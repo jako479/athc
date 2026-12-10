@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import struct
 from collections.abc import Callable
 from pathlib import Path
 
@@ -16,19 +17,20 @@ from athc.cli.gameplan.replace_play import (
     replace_in_gameplan,
     replace_play,
 )
-from athc.errors import FILE_NOT_FOUND, PATH_NOT_FOUND, AthcError
+from athc.errors import AthcError
 from athc.fbpro98_gameplan import (
     CustomPlayRef,
     GamePlan,
     ProfileType,
     read_gameplan,
-    write_gameplan,
 )
 from athc.gameplan import OffenseCategoryRule, Rules
 from athc.gameplan.writer import build_custom_play
 from athc.playpool import PlayPool, read_play_pool
 from tests.conftest import (
+    FILE_NOT_FOUND,
     LEAGUE,
+    PATH_NOT_FOUND,
     PNFL_LABELS,
     athc_toml,
     league_not_found,
@@ -36,6 +38,8 @@ from tests.conftest import (
     toml_error,
 )
 from tests.integration.conftest import (
+    DATA,
+    DENVER_2049,
     GP_DEFENSE,
     GP_OFFENSE,
     PLAYS,
@@ -54,12 +58,26 @@ from tests.integration.conftest import (
 MakeLeague = Callable[..., Path]
 WriteConfig = Callable[..., Path]
 
+# Real plays offense.pln and defense.pln lack, copied from a real pool: the
+# command's league adds them to the curated pool, which holds only those two
+# game plans' plays, so a swap into a copy of either has somewhere to go.
+SWAP_PLAYS = DATA / "replace_play" / "plays"
+
+
+@pytest.fixture(scope="module")
+def swap_pool(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The curated pool with SWAP_PLAYS added, in a folder named `plays`."""
+    pool = tmp_path_factory.mktemp("pool") / PLAYS.name
+    shutil.copytree(PLAYS, pool)
+    shutil.copytree(SWAP_PLAYS, pool, dirs_exist_ok=True)
+    return pool
+
 
 @pytest.fixture(autouse=True)
-def league(make_league: MakeLeague, write_config: WriteConfig) -> Path:
-    """The selected league; its play_path is the curated test pool."""
+def league(make_league: MakeLeague, write_config: WriteConfig, swap_pool: Path) -> Path:
+    """The selected league; its play_path is `swap_pool`."""
     write_config(athc_toml())
-    return make_league(LEAGUE, league_toml(PLAYS))
+    return make_league(LEAGUE, league_toml(swap_pool))
 
 
 # Real plays in the curated pool (and, for OR45RL01, in offense.pln slot 1-1).
@@ -69,6 +87,64 @@ SPECIAL_REPL = "SFFGXPAT"  # offense Field Goal/PAT (special category 1) in the 
 KICKOFF_REPL = "LIONKICK"  # offense Kickoff (special category 2) in the pool
 DEFENSE_REPL = "NY31RL01"  # a defense play in the pool
 MISSING = "NOSUCHPLAYXX"
+
+# The plays in SWAP_PLAYS.
+RM_REPL = "AF23RM02"  # offense Run Middle
+RL_REPL = "ATF25rlS"  # offense Run Left; DEN-OGP1.pln holds it at 1-3
+PML_SWAP = "MN7Xloco"  # offense Pass Medium Left
+PSL_ROLLOUT = "KC1AHwgR"  # offense Pass Short Left; the QB rolls out
+PSL_POCKET = "JJ1AdrgZ"  # offense Pass Short Left; the QB stays in the pocket
+KICKOFF_SWAP = "CIN-KO"  # offense Kickoff (special category 2)
+PASS_LONG_DEFENSE = "KC31plR1"  # defense Pass Long
+
+
+def _records(path: Path) -> list[bytes | None]:
+    """Each of the 86 slots' play record, read where pln.md puts them: the u16
+    offsets at 0x0C count from 0x0C (0 = empty); a custom record (stock flag 0)
+    runs to its path's NUL, a stock one is 18 bytes."""
+    data = path.read_bytes()
+    found: list[bytes | None] = []
+    for offset in struct.unpack_from("<86H", data, 0x0C):
+        start = 0x0C + offset
+        if not offset:
+            found.append(None)
+        elif data[start] == 0:
+            found.append(data[start : data.index(b"\x00", start + 4) + 1])
+        else:
+            found.append(data[start : start + 18])
+    return found
+
+
+def _tail(path: Path) -> bytes:
+    """What follows the G95 block (its size is the u32 at 0x04): J95, S98 and,
+    when the file needs it for its parity, a NUL."""
+    data = path.read_bytes()
+    return data[8 + struct.unpack_from("<I", data, 4)[0] :]
+
+
+def _custom(categories: str, path: str) -> bytes:
+    """A custom play record as pln.md lays it out: stock flag 0, the play file's
+    category bytes (its 0x1E-0x20), then the path in the pool and a NUL."""
+    return b"\x00" + bytes.fromhex(categories) + path.encode("ascii") + b"\x00"
+
+
+# The records replace-play writes for the swapped-in plays.
+RM_REPL_RECORD = _custom("09 00 09", r"plays\Offense\RM\AF23RM02.ply")
+RL_REPL_RECORD = _custom("09 00 05", r"plays\Offense\RL\ATF25rlS.ply")
+PML_SWAP_RECORD = _custom("17 00 17", r"plays\Offense\PML\MN7Xloco.ply")
+KICKOFF_SWAP_RECORD = _custom("01 02 01", r"plays\Special\CIN-KO.ply")
+
+# offense.pln's slots, as pln.md 3.1 numbers them.
+TARGET_SLOT = 0  # 1-1: OR45RL01
+PSL_TARGET_SLOT = 19  # 5-4: AF1AwagR
+KICKOFF_SLOT = 66  # Kickoff's custom slot: LIONKICK
+
+
+def _offense_with(slot: int, record: bytes) -> list[bytes | None]:
+    """offense.pln's records with `record` in `slot`: one swap, the rest kept."""
+    found = _records(GP_OFFENSE)
+    found[slot] = record
+    return found
 
 
 # ── constructed-gameplan helpers ──────────────────────────────────────────────
@@ -91,12 +167,6 @@ def _defense_gameplan(
 ) -> GamePlan:
     """Empty defense gameplan (no clock slots) with the given slots filled."""
     return build_gameplan(ProfileType.DEFENSE, normals, specials)
-
-
-def _write(gp: GamePlan, tmp_path: Path, name: str = "gp.pln") -> Path:
-    path = tmp_path / name
-    write_gameplan(gp, path)
-    return path
 
 
 # ── pick_replacement (constructed gameplans) ──────────────────────────────────
@@ -441,42 +511,39 @@ def test_cli_every_name_is_a_play(
 ) -> None:
     """The location is `--path`: a name that is also a folder is still a
     replacement."""
-    (tmp_path / NORMAL_REPL).mkdir()
-    p = _write(_offense_gameplan(normals={0: offense_normal("OLDRUN")}), tmp_path)
+    (tmp_path / RM_REPL).mkdir()
+    p = _copy_offense(tmp_path)
     monkeypatch.chdir(tmp_path)
-    result = runner.invoke(replace_play, ["OLDRUN", NORMAL_REPL, "--path", str(p)])
+    result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(p)])
     assert result.exit_code == 0
-    assert play_name(read_gameplan(str(p)).normal_plays[0]) == NORMAL_REPL
+    assert _records(p)[TARGET_SLOT] == RM_REPL_RECORD
 
 
 def test_cli_repeated_replacement_tried_once(runner, tmp_path: Path) -> None:
     """A replacement listed again, in any case, is tried once, where it first
     stands."""
-    gp = _offense_gameplan(
-        normals={0: offense_normal("OLDRUN"), 1: offense_normal(NORMAL_REPL, 0x09)}
-    )
-    p = _write(gp, tmp_path)
+    p = _copy_offense(tmp_path)
     result = runner.invoke(
         replace_play,
-        ["OLDRUN", NORMAL_REPL, NORMAL_REPL.lower(), NORMAL_TARGET, "--path", str(p)],
+        [NORMAL_TARGET, NORMAL_REPL, NORMAL_REPL.lower(), RL_REPL, "--path", str(p)],
     )
     assert result.exit_code == 0
     assert result.stdout == (  # one SKIP: the repeat is not tried again
         f"SKIP {p}: '{NORMAL_REPL}' already in the game plan\n"
-        f"OK   {p}: 'OLDRUN' (RL) replaced with '{NORMAL_TARGET}' (RL) [1-1]\n"
+        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{RL_REPL}' (RL) [1-1]\n"
     )
 
 
 def test_cli_repeated_replacement_named_once_in_the_tally(
     runner, tmp_path: Path
 ) -> None:
-    _write(_offense_gameplan(normals={0: offense_normal("OLDRUN")}), tmp_path)
+    _copy_offense(tmp_path)
     result = runner.invoke(
         replace_play,
-        ["OLDRUN", NORMAL_REPL, NORMAL_REPL.lower(), "--path", str(tmp_path)],
+        [NORMAL_TARGET, RM_REPL, RM_REPL.lower(), "--path", str(tmp_path)],
     )
     assert result.stdout.endswith(
-        f"\n'OLDRUN' -> '{NORMAL_REPL}': replaced 1 instance(s) in "
+        f"\n'{NORMAL_TARGET}' -> '{RM_REPL}': replaced 1 instance(s) in "
         "1 game plan(s), 0 failed, 0 not replaced\n"
     )
 
@@ -495,10 +562,10 @@ def test_cli_every_replacement_must_be_in_pool(runner, tmp_path: Path) -> None:
 
 
 def test_cli_no_quiet_option(runner, tmp_path: Path) -> None:
-    p = _write(_offense_gameplan(normals={0: offense_normal("OLDRUN")}), tmp_path)
+    p = _copy_offense(tmp_path)
     original = p.read_bytes()
     result = runner.invoke(
-        replace_play, ["OLDRUN", NORMAL_REPL, "--path", str(p), "-q"]
+        replace_play, [NORMAL_TARGET, NORMAL_REPL, "--path", str(p), "-q"]
     )
     assert result.exit_code == 2
     assert result.stderr.endswith("Error: No such option '-q'.\n")
@@ -520,21 +587,23 @@ def test_cli_league_that_does_not_exist_fails_first(
 
 
 def test_cli_replacement_not_in_pool_exit_2(runner, tmp_path: Path) -> None:
-    p = _write(_offense_gameplan(normals={0: offense_normal("OLDRUN")}), tmp_path)
-    result = runner.invoke(replace_play, ["OLDRUN", MISSING, "--path", str(p)])
+    p = _copy_offense(tmp_path)
+    original = p.read_bytes()
+    result = runner.invoke(replace_play, [NORMAL_TARGET, MISSING, "--path", str(p)])
     assert result.exit_code == 2
     assert result.stderr == (
         f"FAIL Replacement play '{MISSING}' is not in the play pool.\n"
     )
+    assert p.read_bytes() == original
 
 
 def test_cli_replacement_case_insensitive(runner, tmp_path: Path) -> None:
-    p = _target_plan(tmp_path)
+    p = _copy_offense(tmp_path)
     result = runner.invoke(
-        replace_play, [NORMAL_TARGET, NORMAL_REPL.lower(), "--path", str(p)]
+        replace_play, [NORMAL_TARGET, RM_REPL.lower(), "--path", str(p)]
     )
     assert result.exit_code == 0
-    assert play_name(read_gameplan(str(p)).normal_plays[0]) == NORMAL_REPL
+    assert _records(p)[TARGET_SLOT] == RM_REPL_RECORD
 
 
 # ── command: single file ──────────────────────────────────────────────────────
@@ -546,86 +615,71 @@ def _copy_offense(tmp_path: Path, name: str = "offense.pln") -> Path:
     return dst
 
 
-def _target_plan(folder: Path, name: str = "offense.pln") -> Path:
-    """A made-up offense gameplan holding only the target, at 1-1 as in
-    offense.pln. offense.pln holds every offense play in the test pool, so a
-    swap into a copy of it is always refused as already in the game plan."""
-    gp = _offense_gameplan(normals={0: offense_normal(NORMAL_TARGET)})
-    return _write(gp, folder, name)
-
-
 def test_cli_single_file_replaces_normal(runner, tmp_path: Path) -> None:
-    """Target in one slot: swapped; bystander kept."""
-    gp = _offense_gameplan(
-        normals={0: offense_normal("OLDRUN"), 1: offense_normal(OTHER_RM, 0x09)}
-    )
-    p = _write(gp, tmp_path)
-    result = runner.invoke(replace_play, ["OLDRUN", NORMAL_REPL, "--path", str(p)])
+    """Target in one slot: swapped; every other slot kept."""
+    p = _copy_offense(tmp_path)
+    result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(p)])
     assert result.exit_code == 0
-    rt = read_gameplan(str(p))
-    assert play_name(rt.normal_plays[0]) == NORMAL_REPL
-    assert play_name(rt.normal_plays[1]) == OTHER_RM  # untouched
+    assert _records(p) == _offense_with(TARGET_SLOT, RM_REPL_RECORD)
+    # The same counts of plays: J95 and S98 as offense.pln has them.
+    assert _tail(p) in (_tail(GP_OFFENSE), _tail(GP_OFFENSE) + b"\x00")
+    assert p.stat().st_size % 2 == 0  # even: an offense game plan
     assert result.stdout == (
-        f"OK   {p}: 'OLDRUN' (RL) replaced with '{NORMAL_REPL}' (RM) [1-1]\n"
+        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{RM_REPL}' (RM) [1-1]\n"
     )
 
 
 def test_cli_play_in_several_slots_not_replaced(runner, tmp_path: Path) -> None:
-    """One replacement in several slots is a duplicate, which fails check."""
-    old = offense_normal("OLDRUN")
-    p = _write(_offense_gameplan(normals={0: old, 5: old, 63: old}), tmp_path)
-    original = p.read_bytes()
-    result = runner.invoke(replace_play, ["OLDRUN", NORMAL_REPL, "--path", str(p)])
+    """One replacement in several slots is a duplicate, which fails check.
+    defense.pln, saved by the game, holds MN31PL02 at 11-4 and 12-4."""
+    p = tmp_path / "defense.pln"
+    shutil.copy2(GP_DEFENSE, p)
+    result = runner.invoke(
+        replace_play, ["MN31PL02", PASS_LONG_DEFENSE, "--path", str(p)]
+    )
     assert result.exit_code == 1
     assert result.stdout == (
-        f"SKIP {p}: '{NORMAL_REPL}' fails check: Duplicate play '{NORMAL_REPL}' "
-        "at slot 6 (2-2) (already at slot 1 (1-1))\n"
-        f"SKIP {p}: '{NORMAL_REPL}' fails check: Duplicate play '{NORMAL_REPL}' "
-        "at slot 64 (16-4) (already at slot 1 (1-1))\n"
-        f"{p}: 'OLDRUN' not replaced, no valid replacement\n"
+        f"SKIP {p}: '{PASS_LONG_DEFENSE}' fails check: Duplicate play "
+        f"'{PASS_LONG_DEFENSE}' at slot 48 (12-4) (already at slot 44 (11-4))\n"
+        f"{p}: 'MN31PL02' not replaced, no valid replacement\n"
     )
-    assert p.read_bytes() == original
+    assert p.read_bytes() == GP_DEFENSE.read_bytes()
 
 
 def test_cli_output_uses_game_names_without_league_labels(
-    runner, league: Path, tmp_path: Path
+    runner, league: Path, swap_pool: Path, tmp_path: Path
 ) -> None:
     (league / "league.toml").write_text(
-        league_toml(PLAYS, labels=False), encoding="utf-8"
+        league_toml(swap_pool, labels=False), encoding="utf-8"
     )
-    old = offense_normal("OLDRUN")
-    p = _write(_offense_gameplan(normals={0: old}), tmp_path)
-    result = runner.invoke(replace_play, ["OLDRUN", NORMAL_REPL, "--path", str(p)])
+    p = _copy_offense(tmp_path)
+    result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(p)])
     assert result.exit_code == 0
     assert result.stdout == (
-        f"OK   {p}: 'OLDRUN' (Run Left) replaced with '{NORMAL_REPL}' "
+        f"OK   {p}: '{NORMAL_TARGET}' (Run Left) replaced with '{RM_REPL}' "
         "(Run Middle) [1-1]\n"
     )
 
 
 def test_cli_single_file_replaces_special(runner, tmp_path: Path) -> None:
-    gp = _offense_gameplan(
-        specials={1: offense_special("OLDFG", 1), 2: offense_special("KEEPKICK", 2)}
-    )
-    p = _write(gp, tmp_path)
-    result = runner.invoke(replace_play, ["OLDFG", SPECIAL_REPL, "--path", str(p)])
+    """offense.pln's custom Kickoff, LIONKICK, swapped; every other slot kept."""
+    p = _copy_offense(tmp_path)
+    result = runner.invoke(replace_play, [KICKOFF_REPL, KICKOFF_SWAP, "--path", str(p)])
     assert result.exit_code == 0
-    rt = read_gameplan(str(p))
-    assert play_name(rt.custom_special_plays[0]) == SPECIAL_REPL
-    assert play_name(rt.custom_special_plays[1]) == "KEEPKICK"  # untouched
+    assert _records(p) == _offense_with(KICKOFF_SLOT, KICKOFF_SWAP_RECORD)
     assert result.stdout == (
-        f"OK   {p}: Replaced 'OLDFG' (Field Goal/PAT) in special slot 1 "
-        f"with '{SPECIAL_REPL}' (Field Goal/PAT)\n"
+        f"OK   {p}: Replaced '{KICKOFF_REPL}' (Kickoff) in special slot 2 "
+        f"with '{KICKOFF_SWAP}' (Kickoff)\n"
     )
 
 
 def test_cli_single_file_target_case_insensitive(runner, tmp_path: Path) -> None:
-    p = _target_plan(tmp_path)
+    p = _copy_offense(tmp_path)
     result = runner.invoke(
-        replace_play, [NORMAL_TARGET.lower(), NORMAL_REPL, "--path", str(p)]
+        replace_play, [NORMAL_TARGET.lower(), RM_REPL, "--path", str(p)]
     )
     assert result.exit_code == 0
-    assert play_name(read_gameplan(str(p)).normal_plays[0]) == NORMAL_REPL
+    assert _records(p)[TARGET_SLOT] == RM_REPL_RECORD
 
 
 def test_cli_single_file_miss_exit_1(runner, tmp_path: Path) -> None:
@@ -641,76 +695,68 @@ def test_cli_single_file_miss_exit_1(runner, tmp_path: Path) -> None:
 
 
 def test_cli_backup_used_when_first_already_in_plan(runner, tmp_path: Path) -> None:
-    gp = _offense_gameplan(
-        normals={0: offense_normal("OLDRUN"), 1: offense_normal(NORMAL_REPL, 0x09)}
-    )
-    p = _write(gp, tmp_path)
+    p = _copy_offense(tmp_path)
     result = runner.invoke(
-        replace_play, ["OLDRUN", NORMAL_REPL, NORMAL_TARGET, "--path", str(p)]
+        replace_play, [NORMAL_TARGET, NORMAL_REPL, RL_REPL, "--path", str(p)]
     )
     assert result.exit_code == 0
     assert result.stdout == (
         f"SKIP {p}: '{NORMAL_REPL}' already in the game plan\n"
-        f"OK   {p}: 'OLDRUN' (RL) replaced with '{NORMAL_TARGET}' (RL) [1-1]\n"
+        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{RL_REPL}' (RL) [1-1]\n"
     )
-    assert play_name(read_gameplan(str(p)).normal_plays[0]) == NORMAL_TARGET
+    assert _records(p)[TARGET_SLOT] == RL_REPL_RECORD
+
+
+# offense.pln holds 10 Run Middle plays (3-1 to 5-2), by the user category of
+# each play file: one more breaks this rule.
+RM_MAX_10 = "[offense.RM]\nmax_count = 10\n"
+RM_OVER = (
+    "fails check: [Run Middle] Offensive category 'Run Middle' has 11 plays; "
+    "allows at most 10.\n"
+)
 
 
 def test_cli_backup_used_when_first_breaks_rule(
     runner, league: Path, tmp_path: Path
 ) -> None:
-    (league / "gameplan.toml").write_text("[offense.RM]\nmax_count = 0\n", "utf-8")
-    p = _write(_offense_gameplan(normals={0: offense_normal("OLDRUN")}), tmp_path)
+    (league / "gameplan.toml").write_text(RM_MAX_10, "utf-8")
+    p = _copy_offense(tmp_path)
     result = runner.invoke(
-        replace_play, ["OLDRUN", NORMAL_REPL, NORMAL_TARGET, "--path", str(p)]
+        replace_play, [NORMAL_TARGET, RM_REPL, RL_REPL, "--path", str(p)]
     )
     assert result.exit_code == 0
     assert result.stdout == (
-        f"SKIP {p}: '{NORMAL_REPL}' fails check: [Run Middle] Offensive "
-        "category 'Run Middle' has 1 plays; allows at most 0.\n"
-        f"OK   {p}: 'OLDRUN' (RL) replaced with '{NORMAL_TARGET}' (RL) [1-1]\n"
+        f"SKIP {p}: '{RM_REPL}' {RM_OVER}"
+        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{RL_REPL}' (RL) [1-1]\n"
     )
 
 
 def test_cli_rollout_cap_uses_the_play_file(
     runner, league: Path, tmp_path: Path
 ) -> None:
-    """The rollout flag comes from the play file: AF1AwagR's QB rolls out."""
+    """The rollout flag comes from the play file. Of offense.pln's 7 Pass Short
+    Left plays, AF1AwagR's and PS1HwagR's QB rolls out (to some 700 units
+    outside a tackle); KC1AHwgR's does too, JJ1AdrgZ's stays in the pocket."""
     (league / "gameplan.toml").write_text(
-        "[offense.PSL]\nmax_rollouts_count = 0\n", "utf-8"
+        "[offense.PSL]\nmax_rollouts_count = 2\n", "utf-8"
     )
-    p = _write(_offense_gameplan(normals={0: offense_normal("OLDRUN")}), tmp_path)
+    p = _copy_offense(tmp_path)
     result = runner.invoke(
-        replace_play, ["OLDRUN", "AF1AwagR", "JJ1AarrX", "--path", str(p)]
+        replace_play, [NORMAL_TARGET, PSL_ROLLOUT, PSL_POCKET, "--path", str(p)]
     )
     assert result.exit_code == 0
     assert result.stdout == (
-        f"SKIP {p}: 'AF1AwagR' fails check: [Pass Short Left] Offensive "
-        "category 'Pass Short Left' has 1 of 1 rollouts; allows at most 0.\n"
-        f"OK   {p}: 'OLDRUN' (RL) replaced with 'JJ1AarrX' (PSL) [1-1]\n"
+        f"SKIP {p}: '{PSL_ROLLOUT}' fails check: [Pass Short Left] Offensive "
+        "category 'Pass Short Left' has 3 of 8 rollouts; allows at most 2.\n"
+        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{PSL_POCKET}' (PSL) [1-1]\n"
     )
 
 
 # A swap across categories moves one play from the losing category to the
-# gaining one; both counts are checked against the rules afterwards.
-PSL_TARGET = "AF1AwagR"  # offense Pass Short Left, in the pool
-PSL_OTHER = "JJ1AarrX"  # a second Pass Short Left play in the pool
-PML_REPL = "AT4Aqp01"  # offense Pass Medium Left, in the pool
-PML_OTHER = "AT4AcrsB"  # a second Pass Medium Left play in the pool
-
-
-def _psl_pml_plan(tmp_path: Path) -> Path:
-    """Two Pass Short Left plays and one Pass Medium Left, all in the pool, the
-    target at 1-1. Two PSL plays because min_count is not checked on a category
-    the swap empties."""
-    gp = _offense_gameplan(
-        normals={
-            0: offense_normal(PSL_TARGET, 0x07),
-            1: offense_normal(PSL_OTHER, 0x07),
-            2: offense_normal(PML_OTHER, 0x17),
-        }
-    )
-    return _write(gp, tmp_path)
+# gaining one; both counts are checked against the rules afterwards. offense.pln
+# holds 7 Pass Short Left plays (5-3 to 7-1) and 7 Pass Medium Left (10-1 to
+# 11-3), by the user category of each play file.
+PSL_TARGET = "AF1AwagR"  # offense Pass Short Left, at 5-4 of offense.pln
 
 
 def test_cli_cross_category_swap_within_limits(
@@ -719,20 +765,15 @@ def test_cli_cross_category_swap_within_limits(
     """PSL -> PML lands the losing category on its min_count and the gaining one
     on its max_count, so the plan still passes check and the swap is made."""
     (league / "gameplan.toml").write_text(
-        "[offense.PSL]\nmin_count = 1\n[offense.PML]\nmax_count = 2\n", "utf-8"
+        "[offense.PSL]\nmin_count = 6\n[offense.PML]\nmax_count = 8\n", "utf-8"
     )
-    p = _psl_pml_plan(tmp_path)
-    result = runner.invoke(replace_play, [PSL_TARGET, PML_REPL, "--path", str(p)])
+    p = _copy_offense(tmp_path)
+    result = runner.invoke(replace_play, [PSL_TARGET, PML_SWAP, "--path", str(p)])
     assert result.exit_code == 0
     assert result.stdout == (
-        f"OK   {p}: '{PSL_TARGET}' (PSL) replaced with '{PML_REPL}' (PML) [1-1]\n"
+        f"OK   {p}: '{PSL_TARGET}' (PSL) replaced with '{PML_SWAP}' (PML) [5-4]\n"
     )
-    rt = read_gameplan(str(p))
-    assert [play_name(rt.normal_plays[i]) for i in range(3)] == [
-        PML_REPL,
-        PSL_OTHER,
-        PML_OTHER,
-    ]
+    assert _records(p) == _offense_with(PSL_TARGET_SLOT, PML_SWAP_RECORD)
 
 
 def test_cli_cross_category_swap_leaves_losing_category_short(
@@ -741,73 +782,63 @@ def test_cli_cross_category_swap_leaves_losing_category_short(
     """PSL -> PML with PSL already at its min_count: the swap would leave PSL one
     short, so the plan fails check and nothing is replaced."""
     (league / "gameplan.toml").write_text(
-        "[offense.PSL]\nmin_count = 2\n[offense.PML]\nmax_count = 2\n", "utf-8"
+        "[offense.PSL]\nmin_count = 7\n[offense.PML]\nmax_count = 8\n", "utf-8"
     )
-    p = _psl_pml_plan(tmp_path)
-    original = p.read_bytes()
-    result = runner.invoke(replace_play, [PSL_TARGET, PML_REPL, "--path", str(p)])
+    p = _copy_offense(tmp_path)
+    result = runner.invoke(replace_play, [PSL_TARGET, PML_SWAP, "--path", str(p)])
     assert result.exit_code == 1
     assert result.stdout == (
-        f"SKIP {p}: '{PML_REPL}' fails check: [Pass Short Left] Offensive "
-        "category 'Pass Short Left' has 1 plays; requires at least 2.\n"
+        f"SKIP {p}: '{PML_SWAP}' fails check: [Pass Short Left] Offensive "
+        "category 'Pass Short Left' has 6 plays; requires at least 7.\n"
         f"{p}: '{PSL_TARGET}' not replaced, no valid replacement\n"
     )
-    assert p.read_bytes() == original
+    assert p.read_bytes() == GP_OFFENSE.read_bytes()
 
 
 def test_cli_no_valid_replacement_single_file(
     runner, league: Path, tmp_path: Path
 ) -> None:
-    (league / "gameplan.toml").write_text("[offense.RM]\nmax_count = 0\n", "utf-8")
-    gp = _offense_gameplan(
-        normals={0: offense_normal("OLDRUN"), 1: offense_normal(NORMAL_TARGET)}
-    )
-    p = _write(gp, tmp_path)
-    original = p.read_bytes()
+    """The first breaks the rule; the second, SF35Hevy, is at 1-3 already."""
+    (league / "gameplan.toml").write_text(RM_MAX_10, "utf-8")
+    p = _copy_offense(tmp_path)
     result = runner.invoke(
-        replace_play, ["OLDRUN", NORMAL_REPL, NORMAL_TARGET, "--path", str(p)]
+        replace_play, [NORMAL_TARGET, RM_REPL, "SF35Hevy", "--path", str(p)]
     )
     assert result.exit_code == 1
     assert result.stdout == (
-        f"SKIP {p}: '{NORMAL_REPL}' fails check: [Run Middle] Offensive "
-        "category 'Run Middle' has 1 plays; allows at most 0.\n"
-        f"SKIP {p}: '{NORMAL_TARGET}' already in the game plan\n"
-        f"{p}: 'OLDRUN' not replaced, no valid replacement\n"
+        f"SKIP {p}: '{RM_REPL}' {RM_OVER}"
+        f"SKIP {p}: 'SF35Hevy' already in the game plan\n"
+        f"{p}: '{NORMAL_TARGET}' not replaced, no valid replacement\n"
     )
-    assert p.read_bytes() == original
+    assert p.read_bytes() == GP_OFFENSE.read_bytes()
 
 
 def test_cli_directory_counts_not_replaced(
     runner, league: Path, tmp_path: Path
 ) -> None:
-    (league / "gameplan.toml").write_text("[offense.RM]\nmax_count = 0\n", "utf-8")
-    _write(_offense_gameplan(normals={0: offense_normal("OLDRUN")}), tmp_path, "a.pln")
-    full = _offense_gameplan(
-        normals={0: offense_normal("OLDRUN"), 1: offense_normal(NORMAL_TARGET)}
-    )
-    _write(full, tmp_path, "b.pln")
+    """a.pln takes the second replacement; b.pln, Denver's DEN-OGP1.pln, holds
+    it already, and with the first fails check, so it is not replaced."""
+    (league / "gameplan.toml").write_text(RM_MAX_10, "utf-8")
+    a = _copy_offense(tmp_path, "a.pln")
+    b = tmp_path / "b.pln"
+    shutil.copy2(DENVER_2049 / "DEN-OGP1.pln", b)
     result = runner.invoke(
-        replace_play, ["OLDRUN", NORMAL_REPL, NORMAL_TARGET, "--path", str(tmp_path)]
+        replace_play, [NORMAL_TARGET, RM_REPL, RL_REPL, "--path", str(tmp_path)]
     )
     assert result.exit_code == 1
     assert result.stdout.endswith(
-        f"\n'OLDRUN' -> '{NORMAL_REPL}', '{NORMAL_TARGET}': replaced 1 instance(s) "
+        f"\n'{NORMAL_TARGET}' -> '{RM_REPL}', '{RL_REPL}': replaced 1 instance(s) "
         "in 1 game plan(s), 0 failed, 1 not replaced\n"
     )
-    assert play_name(read_gameplan(str(tmp_path / "a.pln")).normal_plays[0]) == (
-        NORMAL_TARGET
-    )
+    assert _records(a) == _offense_with(TARGET_SLOT, RL_REPL_RECORD)
+    assert b.read_bytes() == (DENVER_2049 / "DEN-OGP1.pln").read_bytes()
 
 
 def test_cli_refused_later_replacement_names_it(runner, tmp_path: Path) -> None:
-    gp = _offense_gameplan(
-        normals={0: offense_normal("OLDRUN"), 1: offense_normal(NORMAL_REPL, 0x09)}
-    )
-    p = _write(gp, tmp_path)
-    original = p.read_bytes()
+    p = _copy_offense(tmp_path)
     result = runner.invoke(
         replace_play,
-        ["OLDRUN", NORMAL_REPL, DEFENSE_REPL, NORMAL_TARGET, "--path", str(p)],
+        [NORMAL_TARGET, NORMAL_REPL, DEFENSE_REPL, RL_REPL, "--path", str(p)],
     )
     assert result.exit_code == 2
     assert result.stdout == f"SKIP {p}: '{NORMAL_REPL}' already in the game plan\n"
@@ -815,47 +846,45 @@ def test_cli_refused_later_replacement_names_it(runner, tmp_path: Path) -> None:
         f"FAIL {p}: '{DEFENSE_REPL}' does not fit: Normal slot 0: play has "
         "defensive play_category=0x92, but profile_type is OFFENSE.\n"
     )
-    assert p.read_bytes() == original
+    assert p.read_bytes() == GP_OFFENSE.read_bytes()
 
 
 def test_cli_wildcard_path_works_like_a_folder(runner, tmp_path: Path) -> None:
-    """A tally, and a matched plan without the play stays silent."""
-    _write(_offense_gameplan(normals={0: offense_normal("OLDRUN")}), tmp_path, "a.pln")
-    _write(_offense_gameplan(), tmp_path, "b.pln")
+    """A tally, and a matched plan without the play (defense.pln) stays silent."""
+    a = _copy_offense(tmp_path, "a.pln")
+    shutil.copy2(GP_DEFENSE, tmp_path / "b.pln")
     pattern = str(tmp_path / "*.pln")
-    result = runner.invoke(replace_play, ["OLDRUN", NORMAL_REPL, "--path", pattern])
+    result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL, "--path", pattern])
     assert result.exit_code == 0
     assert result.stdout == (
-        f"OK   {tmp_path / 'a.pln'}: 'OLDRUN' (RL) replaced with '{NORMAL_REPL}' "
-        "(RM) [1-1]\n"
+        f"OK   {a}: '{NORMAL_TARGET}' (RL) replaced with '{RM_REPL}' (RM) [1-1]\n"
         "\n"
-        f"'OLDRUN' -> '{NORMAL_REPL}': replaced 1 instance(s) in 1 game plan(s), "
-        "0 failed, 0 not replaced\n"
+        f"'{NORMAL_TARGET}' -> '{RM_REPL}': replaced 1 instance(s) in "
+        "1 game plan(s), 0 failed, 0 not replaced\n"
     )
 
 
 def test_cli_bad_rules_file_exit_2(runner, league: Path, tmp_path: Path) -> None:
     (league / "gameplan.toml").write_text("not = valid = toml", encoding="utf-8")
-    p = _write(_offense_gameplan(normals={0: offense_normal("OLDRUN")}), tmp_path)
-    original = p.read_bytes()
-    result = runner.invoke(replace_play, ["OLDRUN", NORMAL_REPL, "--path", str(p)])
+    p = _copy_offense(tmp_path)
+    result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(p)])
     assert result.exit_code == 2
     assert result.stderr == (
         f"FAIL {league / 'gameplan.toml'}: {toml_error('not = valid = toml')}\n"
     )
-    assert p.read_bytes() == original
+    assert p.read_bytes() == GP_OFFENSE.read_bytes()
 
 
 # ── command: no backups ───────────────────────────────────────────────────────
 
 
 def test_writes_no_backup(runner, tmp_path: Path) -> None:
-    p = _target_plan(tmp_path)
-    result = runner.invoke(replace_play, [NORMAL_TARGET, NORMAL_REPL, "--path", str(p)])
+    p = _copy_offense(tmp_path)
+    result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(p)])
     assert result.exit_code == 0
     assert list(tmp_path.glob("*.bak")) == []
     assert result.stdout == (  # no "<file>: backup <name>" line any more
-        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{NORMAL_REPL}' (RM) [1-1]\n"
+        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{RM_REPL}' (RM) [1-1]\n"
     )
 
 
@@ -872,27 +901,24 @@ def test_no_backup_option_removed(runner, tmp_path: Path) -> None:
 
 
 def test_cli_directory_updates_matching_files(runner, tmp_path: Path) -> None:
-    _target_plan(tmp_path, "off1.pln")
-    _target_plan(tmp_path, "off2.pln")
+    _copy_offense(tmp_path, "off1.pln")
+    _copy_offense(tmp_path, "off2.pln")
     result = runner.invoke(
-        replace_play, [NORMAL_TARGET, NORMAL_REPL, "--path", str(tmp_path)]
+        replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(tmp_path)]
     )
     assert result.exit_code == 0
     assert "replaced 2 instance(s) in 2 game plan(s), 0 failed" in result.stdout
     for name in ("off1.pln", "off2.pln"):
-        assert (
-            play_name(read_gameplan(str(tmp_path / name)).normal_plays[0])
-            == NORMAL_REPL
-        )
+        assert _records(tmp_path / name) == _offense_with(TARGET_SLOT, RM_REPL_RECORD)
 
 
 def test_cli_directory_leaves_other_side_untouched(runner, tmp_path: Path) -> None:
-    _target_plan(tmp_path)
+    _copy_offense(tmp_path)
     def_pln = tmp_path / "defense.pln"
     shutil.copy2(GP_DEFENSE, def_pln)
     original_def = def_pln.read_bytes()
     result = runner.invoke(
-        replace_play, [NORMAL_TARGET, NORMAL_REPL, "--path", str(tmp_path)]
+        replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(tmp_path)]
     )
     assert result.exit_code == 0
     assert "in 1 game plan(s), 0 failed" in result.stdout
@@ -911,54 +937,57 @@ def test_cli_directory_no_hits_exit_1(runner, tmp_path: Path) -> None:
 def test_cli_recursive_replaces_in_subdir(runner, tmp_path: Path) -> None:
     sub = tmp_path / "team_a"
     sub.mkdir()
-    _target_plan(sub)
+    _copy_offense(sub)
     result = runner.invoke(
-        replace_play, [NORMAL_TARGET, NORMAL_REPL, "--path", str(tmp_path), "-r"]
+        replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(tmp_path), "-r"]
     )
     assert result.exit_code == 0
-    assert (
-        play_name(read_gameplan(str(sub / "offense.pln")).normal_plays[0])
-        == NORMAL_REPL
-    )
+    assert _records(sub / "offense.pln")[TARGET_SLOT] == RM_REPL_RECORD
 
 
 # ── command: validation / errors (target left untouched) ──────────────────────
 
 
 def test_cli_replacement_special_for_normal_fails(runner, tmp_path: Path) -> None:
-    p = _write(_offense_gameplan(normals={0: offense_normal("OLDRUN")}), tmp_path)
-    original = p.read_bytes()
-    result = runner.invoke(replace_play, ["OLDRUN", SPECIAL_REPL, "--path", str(p)])
+    """A Kickoff offense.pln lacks; its own special plays are already in it."""
+    p = _copy_offense(tmp_path)
+    result = runner.invoke(
+        replace_play, [NORMAL_TARGET, KICKOFF_SWAP, "--path", str(p)]
+    )
     assert result.exit_code == 2
     assert result.stderr == (
         f"FAIL {p}: Normal slot 0 contains a special play "
-        "(special_category=1); only non-special plays allowed in normal "
+        "(special_category=2); only non-special plays allowed in normal "
         "slots.\n"
     )
-    assert list(tmp_path.glob("*.bak")) == [] and p.read_bytes() == original
+    assert list(tmp_path.glob("*.bak")) == []
+    assert p.read_bytes() == GP_OFFENSE.read_bytes()
 
 
 def test_cli_replacement_wrong_side_fails(runner, tmp_path: Path) -> None:
-    p = _write(_offense_gameplan(normals={0: offense_normal("OLDRUN")}), tmp_path)
-    original = p.read_bytes()
-    result = runner.invoke(replace_play, ["OLDRUN", DEFENSE_REPL, "--path", str(p)])
+    p = _copy_offense(tmp_path)
+    result = runner.invoke(
+        replace_play, [NORMAL_TARGET, DEFENSE_REPL, "--path", str(p)]
+    )
     assert result.exit_code == 2
     assert result.stderr == (
         f"FAIL {p}: Normal slot 0: play has defensive play_category=0x92, "
         "but profile_type is OFFENSE.\n"
     )
-    assert list(tmp_path.glob("*.bak")) == [] and p.read_bytes() == original
+    assert list(tmp_path.glob("*.bak")) == []
+    assert p.read_bytes() == GP_OFFENSE.read_bytes()
 
 
 def test_cli_replacement_wrong_special_category_fails(runner, tmp_path: Path) -> None:
-    p = _write(_offense_gameplan(specials={1: offense_special("OLDFG", 1)}), tmp_path)
-    original = p.read_bytes()
-    result = runner.invoke(replace_play, ["OLDFG", KICKOFF_REPL, "--path", str(p)])
+    """offense.pln's FG/PAT, SFFGXPAT, for a Kickoff."""
+    p = _copy_offense(tmp_path)
+    result = runner.invoke(replace_play, [SPECIAL_REPL, KICKOFF_SWAP, "--path", str(p)])
     assert result.exit_code == 2
     assert result.stderr == (
         f"FAIL {p}: Special category 1: custom play has special_category=2.\n"
     )
-    assert list(tmp_path.glob("*.bak")) == [] and p.read_bytes() == original
+    assert list(tmp_path.glob("*.bak")) == []
+    assert p.read_bytes() == GP_OFFENSE.read_bytes()
 
 
 def test_cli_missing_path_exit_2(runner, tmp_path: Path) -> None:
@@ -1007,10 +1036,10 @@ def test_cli_play_path_option_removed(runner, tmp_path: Path) -> None:
 
 
 def test_cli_continues_past_failed_file(runner, tmp_path: Path) -> None:
-    _target_plan(tmp_path)
+    _copy_offense(tmp_path)
     (tmp_path / "broken.pln").write_bytes(b"\x00\x01\x02")
     result = runner.invoke(
-        replace_play, [NORMAL_TARGET, NORMAL_REPL, "--path", str(tmp_path)]
+        replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(tmp_path)]
     )
     assert result.exit_code == 2
     assert "replaced 1 instance(s) in 1 game plan(s), 1 failed" in result.stdout
@@ -1021,9 +1050,8 @@ def test_cli_bug_in_one_file_keeps_the_batch_going(
 ) -> None:
     """A bug on one file is reported as unexpected and leaves it as it was;
     the other file is still edited, and the run exits 2."""
-    doomed = _target_plan(tmp_path, "doomed.pln")
-    good = _target_plan(tmp_path, "good.pln")
-    original = doomed.read_bytes()
+    doomed = _copy_offense(tmp_path, "doomed.pln")
+    good = _copy_offense(tmp_path, "good.pln")
 
     def read(path: str) -> GamePlan:
         if Path(path) == doomed:
@@ -1032,20 +1060,20 @@ def test_cli_bug_in_one_file_keeps_the_batch_going(
 
     monkeypatch.setattr("athc.cli.gameplan.replace_play.read_gameplan", read)
     result = runner.invoke(
-        replace_play, [NORMAL_TARGET, NORMAL_REPL, "--path", str(tmp_path)]
+        replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(tmp_path)]
     )
     assert result.exit_code == 2
     assert result.stderr == (
         f"FAIL {doomed}: Unexpected error. See {log_dir / 'athc.log'} for details.\n"
     )
     assert result.stdout == (
-        f"OK   {good}: '{NORMAL_TARGET}' (RL) replaced with '{NORMAL_REPL}' (RM) "
-        "[1-1]\n"
+        f"OK   {good}: '{NORMAL_TARGET}' (RL) replaced with '{RM_REPL}' (RM) [1-1]\n"
         "\n"
-        f"'{NORMAL_TARGET}' -> '{NORMAL_REPL}': replaced 1 instance(s) in "
+        f"'{NORMAL_TARGET}' -> '{RM_REPL}': replaced 1 instance(s) in "
         "1 game plan(s), 1 failed, 0 not replaced\n"
     )
-    assert doomed.read_bytes() == original
+    assert _records(good) == _offense_with(TARGET_SLOT, RM_REPL_RECORD)
+    assert doomed.read_bytes() == GP_OFFENSE.read_bytes()
 
 
 # ── your team's game plans ────────────────────────────────────────────────────
@@ -1053,7 +1081,7 @@ def test_cli_bug_in_one_file_keeps_the_batch_going(
 # Denver's four game plans, named after their keys, in .lg2 order.
 TEAM_PLANS = ("OFF1.pln", "DEF1.pln", "OFF2.pln", "DEF2.pln")
 TALLY = (
-    "'OLDRUN' -> '{repl}': replaced {n} instance(s) in {n} game plan(s), "
+    "'OR45RL01' -> '{repl}': replaced {n} instance(s) in {n} game plan(s), "
     "{failed} failed, 0 not replaced"
 )
 
@@ -1079,18 +1107,15 @@ def team_league(
 
 
 def write_team_plans(folder: Path, names: tuple[str, ...] = TEAM_PLANS) -> None:
-    """OLDRUN in each offense game plan; the defense ones lack it."""
+    """offense.pln, holding OR45RL01, as each offense game plan; defense.pln,
+    which lacks it, as each defense one."""
     for name in dict.fromkeys(names):
-        if name.startswith("OFF"):
-            _write(
-                _offense_gameplan(normals={0: offense_normal("OLDRUN")}), folder, name
-            )
-        else:
-            shutil.copy2(GP_DEFENSE, folder / name)
+        source = GP_OFFENSE if name.startswith("OFF") else GP_DEFENSE
+        shutil.copy2(source, folder / name)
 
 
 def replaced_line(path: Path) -> str:
-    return f"OK   {path}: 'OLDRUN' (RL) replaced with '{NORMAL_REPL}' (RM) [1-1]\n"
+    return f"OK   {path}: '{NORMAL_TARGET}' (RL) replaced with '{RM_REPL}' (RM) [1-1]\n"
 
 
 def test_cli_default_scope_is_your_teams_game_plans(
@@ -1102,30 +1127,30 @@ def test_cli_default_scope_is_your_teams_game_plans(
     write_team_plans(folder)
     here = tmp_path / "here"
     here.mkdir()
-    draft = _write(_offense_gameplan(normals={0: offense_normal("OLDRUN")}), here)
+    draft = _copy_offense(here)
     monkeypatch.chdir(here)
-    result = runner.invoke(replace_play, ["OLDRUN", NORMAL_REPL])
+    result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL])
     assert result.exit_code == 0
     assert result.stdout == (
         replaced_line(folder / "OFF1.pln")
         + replaced_line(folder / "OFF2.pln")
         + "\n"
-        + TALLY.format(repl=NORMAL_REPL, n=2, failed=0)
+        + TALLY.format(repl=RM_REPL, n=2, failed=0)
         + "\n"
     )
-    assert play_name(read_gameplan(draft).normal_plays[0]) == "OLDRUN"
+    assert draft.read_bytes() == GP_OFFENSE.read_bytes()
 
 
 def test_cli_shared_game_plan_once(runner, league: Path, tmp_path: Path) -> None:
     names = ("OFF.pln", "DEF.pln", "OFF.pln", "DEF.pln")
     folder = team_league(league, tmp_path, names, team="Denver")
     write_team_plans(folder, names)
-    result = runner.invoke(replace_play, ["OLDRUN", NORMAL_REPL])
+    result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL])
     assert result.exit_code == 0
     assert result.stdout == (
         replaced_line(folder / "OFF.pln")
         + "\n"
-        + TALLY.format(repl=NORMAL_REPL, n=1, failed=0)
+        + TALLY.format(repl=RM_REPL, n=1, failed=0)
         + "\n"
     )
 
@@ -1137,14 +1162,14 @@ def test_cli_key_is_one_file(
     """A key is one game plan: its line, no tally."""
     folder = team_league(league, tmp_path, team="Denver")
     write_team_plans(folder)
-    result = runner.invoke(replace_play, ["OLDRUN", NORMAL_REPL, "--path", key])
+    result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL, "--path", key])
     if replaced:
         assert result.exit_code == 0
         assert result.stdout == replaced_line(folder / "OFF2.pln")
     else:
         assert result.exit_code == 1
-        assert result.stdout == f"{folder / 'DEF1.pln'}: 'OLDRUN' not found\n"
-    assert play_name(read_gameplan(folder / "OFF1.pln").normal_plays[0]) == "OLDRUN"
+        assert result.stdout == f"{folder / 'DEF1.pln'}: '{NORMAL_TARGET}' not found\n"
+    assert (folder / "OFF1.pln").read_bytes() == GP_OFFENSE.read_bytes()
 
 
 def test_cli_league_location_missing_game_plan_counts_as_failed(
@@ -1153,13 +1178,13 @@ def test_cli_league_location_missing_game_plan_counts_as_failed(
     folder = team_league(league, tmp_path, team="Denver")
     write_team_plans(folder)
     (folder / "OFF2.pln").unlink()
-    result = runner.invoke(replace_play, ["OLDRUN", NORMAL_REPL])
+    result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL])
     assert result.exit_code == 2
     assert result.stderr.endswith(f"FAIL {folder / 'OFF2.pln'}: {FILE_NOT_FOUND}\n")
     assert result.stdout == (
         replaced_line(folder / "OFF1.pln")
         + "\n"
-        + TALLY.format(repl=NORMAL_REPL, n=1, failed=1)
+        + TALLY.format(repl=RM_REPL, n=1, failed=1)
         + "\n"
     )
 
@@ -1169,13 +1194,13 @@ def test_cli_ppp_path_with_no_game_plans(runner, league: Path, tmp_path: Path) -
     mine = tmp_path / "mine"
     mine.mkdir()
     team_league(league, tmp_path, team="Denver", ppp_path=mine)
-    result = runner.invoke(replace_play, ["OLDRUN", NORMAL_REPL])
+    result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL])
     assert result.exit_code == 1
     assert result.stderr.endswith(
         f"WARN {mine}: No Denver game plans. The league file names "
         f"{', '.join(TEAM_PLANS)}.\n"
     )
-    assert result.stdout == "\n" + TALLY.format(repl=NORMAL_REPL, n=0, failed=0) + "\n"
+    assert result.stdout == "\n" + TALLY.format(repl=RM_REPL, n=0, failed=0) + "\n"
 
 
 def test_cli_team_typo_shows_before_the_pool(
@@ -1183,7 +1208,7 @@ def test_cli_team_typo_shows_before_the_pool(
 ) -> None:
     """The team is resolved before the pool is read: no pool WARN lines."""
     team_league(league, tmp_path, team="Denver")
-    result = runner.invoke(replace_play, ["OLDRUN", NORMAL_REPL, "--team", "Denvr"])
+    result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL, "--team", "Denvr"])
     assert result.exit_code == 2
     assert "WARN " not in result.stderr
     assert result.stderr.endswith(
@@ -1193,7 +1218,7 @@ def test_cli_team_typo_shows_before_the_pool(
 
 
 def test_cli_team_with_a_path_is_a_usage_error(runner, tmp_path: Path) -> None:
-    p = _target_plan(tmp_path)
+    p = _copy_offense(tmp_path)
     result = runner.invoke(
         replace_play,
         [NORMAL_TARGET, NORMAL_REPL, "--path", str(p), "--team", "Denver"],

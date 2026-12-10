@@ -2,7 +2,7 @@
 
 Cases covered for the `.lge` league file library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-One row per behavior. `[P]` = parametrized over variants. Input: `make_chunks()` = constructed bytes (one team unless a shape is given; `make_roster_data()` builds one R03), `golden` = real `.lge` in `data/` (`08_TEAMS.lge`, `10_TEAMS.LGE`, `12_TEAMS.LGE` one conference; `PNFL.lge` 18 teams, custom, 2049 after week 6; `NFLPA94.lge` 28; `NFLPI97R.LGE` 30; grouped by chunk kind: `NFLPA93E.LGE` 28, `_default.lge` 30; the PNFL's 2047 season: `PNFL-before-week1.lge`, `PNFL-after-week16.lge`, `PNFL-after-super-bowl.lge`; seasons' ends for the tie-breakers: `PNFL-2043-after-super-bowl.lge`, `PNFL-2046-after-super-bowl.lge`, `PNFL-2048-after-week16.lge`). Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_lge` → 220 passing.
+One row per behavior. `[P]` = parametrized over variants. Input: `make_chunks()` = constructed bytes (one team unless a shape is given; `make_roster_data()` builds one R03), laid out and masked by the tests' own copy of lge.md, `golden` = real `.lge` in `data/` (`08_TEAMS.lge`, `10_TEAMS.LGE`, `12_TEAMS.LGE` one conference; `PNFL.lge` 18 teams, custom, 2049 after week 6; `NFLPA94.lge` 28; `NFLPI97R.LGE` 30; grouped by chunk kind: `NFLPA93E.LGE` 28, `_default.lge` 30; the PNFL's 2047 season: `PNFL-before-week1.lge`, `PNFL-after-week16.lge`, `PNFL-after-super-bowl.lge`; seasons' ends for the tie-breakers: `PNFL-2043-after-super-bowl.lge`, `PNFL-2046-after-super-bowl.lge`, `PNFL-2048-after-week16.lge`). Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_lge` → 220 passing.
 
 ## reader.py — `parse_lge` / `read_lge`
 
@@ -10,15 +10,15 @@ One row per behavior. `[P]` = parametrized over variants. Input: `make_chunks()`
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Custom league, whole tree, incl. leftover text after NULs | golden | every name and record in `PNFL.lge` | `test_custom_league` | ☑ |
-| Teams in file order | golden | `LgeFile.teams`, team N at index N - 1 | `test_teams_are_in_file_order` | ☑ |
+| Teams in file order | golden | `LgeFile.teams` = the 18 names in file order | `test_teams_are_in_file_order` | ☑ |
 | Teams per division, every league size, both chunk orders | golden | 8, 10, 12, 18, 28, 30 teams | `test_league_shape` `[P]` | ☑ |
 | Stock conference and division names | golden | `"American"`, `"Eastern"`, ...; `""` with one conference | `test_stock_league_names` `[P]` | ☑ |
 | Stock teams, incl. a 16-character name and leftover text | golden | official names | `test_stock_league_teams` `[P]` | ☑ |
-| `read` returns `LgeFile`; `parse == read` | golden | equal | `test_read_returns_lge_file_and_matches_parse` | ☑ |
-| `read` accepts a `str` folder | golden | equal to `Path` | `test_read_accepts_str_league_dir` | ☑ |
+| `read` returns `LgeFile`; `parse` and `read` each give the tree | golden | the hand-written `PNFL.lge` tree | `test_read_returns_lge_file_and_matches_parse` | ☑ |
+| `read` accepts a `str` folder | golden | the hand-written `PNFL.lge` tree | `test_read_accepts_str_league_dir` | ☑ |
 | Missing file | league + tmp folder | `OSError` naming `<league_dir>/<league>.lge` | `test_missing_file_raises_oserror_for_built_path` | ☑ |
 | Built file, every chunk at its exact size | make_chunks | one conference, division, team | `test_built_file_parses` | ☑ |
-| Grouped order, incl. a division with no teams | make_chunks | same as nested | `test_grouped_order_reads_like_nested` `[P]` | ☑ |
+| Grouped order, incl. a division with no teams | make_chunks | grouped and nested both give the hand-built tree | `test_grouped_order_reads_like_nested` `[P]` | ☑ |
 | Grouped order, a roster missing | make_chunks | "Expected R03 ..., found S03" | `test_grouped_order_missing_roster_rejected` | ☑ |
 
 ### Names
@@ -92,7 +92,7 @@ One row per behavior. `[P]` = parametrized over variants. Input: `make_chunks()`
 | Roster team numbers 1..N, both chunk orders | golden | every real file | `test_roster_team_numbers_run_in_file_order` `[P]` | ☑ |
 | No real file has a camp set up | golden | every team's table zero | `test_no_real_file_has_a_training_camp_set_up` `[P]` | ☑ |
 | `team_of` | golden | Denver's assigned[0], Jacksonville's open_inactive[0]; unknown id and 0 → None | `test_team_of_rostered_and_unknown_ids` | ☑ |
-| Grouped order pairs roster k with team k | make_chunks | last team's roster number = N | `test_grouped_order_reads_like_nested` `[P]` | ☑ |
+| Grouped order pairs roster k with team k | make_chunks | every team's roster carries its own number, in the hand-built tree | `test_grouped_order_reads_like_nested` `[P]` | ☑ |
 | Every field at its offset, slots 1 and 63, id and jersey at their maxima | make_chunks | assigned[0], injured_reserve[9], permutation, camp rows in order, unknown bytes as written; `players` skips the empty slots | `test_roster_fields_read_at_their_offsets` | ☑ |
 | Slots split into the status groups at their boundaries | make_chunks | a player in slots 1, 34, 35, 46, 47, 53, 54 and 63 lands at each group's first and last index | `test_slots_split_into_the_status_groups_at_their_boundaries` | ☑ |
 | Empty slot with a jersey byte | make_chunks | None | `test_empty_slot_is_none_whatever_its_jersey_byte` | ☑ |

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from athc.config import ConfigFileError, LeagueError, config_file
+from athc.config import ConfigFileError, LeagueError
 from athc.fbpro98_play import DefensiveCategory as D
 from athc.fbpro98_play import OffensiveCategory as O
 from athc.pdbtoexcel import load_config
@@ -23,6 +23,7 @@ from tests.conftest import (
     athc_toml,
     league_toml,
 )
+from tests.unit.pdbtoexcel.conftest import PNFL_ORDER
 
 MakeLeague = Callable[..., Path]
 WriteConfig = Callable[..., Path]
@@ -286,10 +287,10 @@ def test_a_missing_list_is_empty(base: WriteBody) -> None:
 
 
 def test_missing_deleted_plays_is_empty(base: WriteBody) -> None:
-    base(CONVERT_PDB_TOML)
+    toml = base(CONVERT_PDB_TOML)
     cfg = load_config(LEAGUE)
     assert cfg.deleted_plays == frozenset()
-    assert cfg.deleted_plays_file == config_file()
+    assert cfg.deleted_plays_file == toml
 
 
 def test_workbook_options_default_without_section(base: WriteBody) -> None:
@@ -358,14 +359,10 @@ def test_league_overrides_one_option_and_keeps_the_rest(
 def test_league_overrides_one_list_and_keeps_the_rest(
     league: Path, override: WriteBody, key: str, names: str, members: tuple
 ) -> None:
-    base_order = load_config(LEAGUE).category_order
     override(f"{ORDER}{key} = {names}\n")
-    order = load_config(LEAGUE).category_order
     play_type = {"run": RUN, "pass": PASS, "defense": DEFENSE}[key]
-    assert order[play_type] == members
-    assert {t: v for t, v in order.items() if t != play_type} == {
-        t: v for t, v in base_order.items() if t != play_type
-    }
+    # athc.toml gives the PNFL order; the other two lists stay as it has them.
+    assert load_config(LEAGUE).category_order == {**PNFL_ORDER, play_type: members}
 
 
 def test_league_empty_list_overrides_the_base(

@@ -63,4 +63,4 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | Scheduler: conference in league order | golden | orders | `test_scheduler_conference_standings_follow_the_league_order` | ☑ |
 | NFL: one team advances; each division's and conference's best | built | orders | `test_nfl_sends_the_teams_a_step_dropped_back_to_the_first_tie_breaker`, `test_nfl_conference_keeps_only_each_divisions_best`, `test_nfl_league_keeps_each_divisions_then_each_conferences_best` | ☑ |
 | NFL: real season | golden | Miami, Minnesota first; each team once | `test_nfl_on_a_real_season` | ☑ |
-| Two seasons: 2047 -> 2048 as the 2048 standings file; current teams; a team that changed division; a missing move | golden | orders, error | `test_two_seasons.py` | ☑ |
+| Two seasons: 2047 -> 2048 as the 2048 standings file; current teams; 2046 -> 2047, a team that changed division, as the 2047 standings file; a missing move | golden | orders, error | `test_two_seasons.py` | ☑ |

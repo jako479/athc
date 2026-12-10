@@ -2,19 +2,21 @@
 
 Tool-logic unit cases. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md). CLI cases: [../../integration/README.md](../../integration/README.md).
 
-One row per behavior. `[P]` = parametrized. Input: `real` = `2045-2047.pdb` + `.plays.json` snapshot; `synth` = constructed PDB bytes (`write_pdb`); `pool` = injected fake `PlayPool` (`make_record`/`make_pool`); `pln` = real `offense.pln`. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/pdbtoexcel` passes.
+One row per behavior. `[P]` = parametrized. Input: `real` = `2045-2047.pdb`, its expected values read from the bytes; `synth` = PDB records packed from docs/formats/pdb.md, never with the parser's structs (`make_play_data`/`make_tendency`/`write_pdb`); `pool` = injected fake `PlayPool` (`make_record`/`make_pool`); `pln` = real `offense.pln`. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/pdbtoexcel` passes.
 
 ## pdb.py — `PDB` parser
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Real file matches snapshot | real | normalized plays == JSON | `test_real_pdb_matches_snapshot` | ☑ |
+| Real file play counts | real | per play type: every record but the 44 clock markers | `test_real_pdb_play_counts` | ☑ |
+| Real file records | real | run, pass and defense records' stats, negative yards included | `test_real_pdb_records` `[P]` | ☑ |
 | Real tendencies + sample plays | real | 23 tendencies; known keys | `test_real_pdb_tendencies_and_samples` | ☑ |
 | Bad record-type byte | synth | `InvalidPDBError` | `test_invalid_data_type_raises` | ☑ |
 | Duplicate (team, play) merges | synth | counts summed via `+=` | `test_duplicate_play_merges` | ☑ |
 | RENAMED_PLAYS rewritten | synth | new name keyed | `test_renamed_play_is_rewritten` | ☑ |
 | RUNCLOCK/STOPCLOK skipped | synth | not stored | `test_clock_plays_skipped` | ☑ |
-| `PLAY_DATA` `+=` / `is_valid` | — | merge sums; empty invalid | `test_play_data_iadd_and_is_valid` | ☑ |
+| `PLAY_DATA` `+=` / `is_valid` | synth | merge sums; empty invalid | `test_play_data_iadd_and_is_valid` | ☑ |
 | `convert_invalid_play_data` | synth + pool | misclassified run → pass; yards → sacks | `test_convert_invalid_moves_misclassified_run_to_pass` | ☑ |
+| Invalid records are warnings | synth: no play name, no team | two warnings at 0x1 and 0x102; nothing logged | `test_invalid_records_are_warnings_not_logs` | ☑ |
 
 ## config.py
 
@@ -37,12 +39,12 @@ One row per behavior. `[P]` = parametrized. Input: `real` = `2045-2047.pdb` + `.
 | Unknown key in the order / in `[convert-pdb]` | `special`, `zap`; `[convert-pdb.filters]`, `[convert-pdb.zap]` | `Unknown key(s): ... Valid: ...` naming athc.toml | `test_unknown_key_is_an_error` / `test_unknown_top_level_key_is_an_error` | ☑ |
 | Every key from the base | options flipped, lists, `deleted_plays` in athc.toml only | all read; `deleted_plays_file` athc.toml | `test_every_key_from_the_base` | ☑ |
 | No order anywhere / one list missing | no `category_order`; no `run` | every list `()`; that list `()` | `test_missing_lists_default_to_empty` / `test_a_missing_list_is_empty` | ☑ |
-| No `deleted_plays` | none | empty; `deleted_plays_file` athc.toml | `test_missing_deleted_plays_is_empty` | ☑ |
+| No `deleted_plays` | none | empty; `deleted_plays_file` the athc.toml the test wrote | `test_missing_deleted_plays_is_empty` | ☑ |
 | Options without / with the table | none; all three flipped | True / False / True; flipped | `test_workbook_options_default_without_section` / `test_load_config_reads_workbook_options` | ☑ |
 | Every key from the league | nothing in athc.toml, everything in league.toml | all read; `deleted_plays_file` league.toml | `test_every_key_from_the_league` | ☑ |
 | No athc.toml at all | league.toml only | the league's keys and the defaults | `test_league_alone_without_athc_toml` | ☑ |
 | League overrides one option | each of the three options, base flipped | that option the league's, the other two the base's | `test_league_overrides_one_option_and_keeps_the_rest` `[P]` | ☑ |
-| League overrides one list | `run`, `pass`, `defense` | that list the league's, the other two the base's | `test_league_overrides_one_list_and_keeps_the_rest` `[P]` | ☑ |
+| League overrides one list | `run`, `pass`, `defense` | that list the league's, the other two the base's PNFL order (`PNFL_ORDER`) | `test_league_overrides_one_list_and_keeps_the_rest` `[P]` | ☑ |
 | League empty list | `run = []` | no run categories; pass and defense the base's | `test_league_empty_list_overrides_the_base` | ☑ |
 | League `deleted_plays` | base `["A", "C"]`, league `["B"]` | `{"B"}`, replaced whole | `test_league_overrides_deleted_plays_whole` | ☑ |
 | League option, base lists | one option in league.toml | both apply | `test_league_options_and_base_lists` | ☑ |
@@ -81,7 +83,7 @@ One row per behavior. `[P]` = parametrized. Input: `real` = `2045-2047.pdb` + `.
 | % columns follow the run, not the setting | `calculate_percentages` false, run on | "Fumble %" header | `test_percent_columns_follow_the_run_not_the_setting` | ☑ |
 | Totals add "Total Stats" team | synth + pool | summed team present | `test_totals_adds_total_stats_team` | ☑ |
 | Category worksheets when enabled | synth + pool | "Run Categories" sheet + row | `test_category_worksheets_when_enabled` | ☑ |
-| Special / unknown skipped | synth + pool | absent from sheets; "is not in the play pool" warning | `test_special_and_unknown_plays_skipped` | ☑ |
+| Special / unknown skipped | synth + pool | Run Plays holds only its header row (written out); "is not in the play pool" warning | `test_special_and_unknown_plays_skipped` | ☑ |
 | Tendencies written | synth | 16 rows per team | `test_tendencies_written` | ☑ |
 | Slot column from gameplan | synth + pool + pln | slot 0 → "1-1" | `test_slot_column_from_gameplan` | ☑ |
 | Slot column hidden by its own plan | neither, plan 1 only, plan 2 only, both | hidden where absent | `test_slot_options_by_presence` `[P]` | ☑ |

@@ -36,13 +36,14 @@ from athc.config import (
     resolve_league,
     resolve_path,
 )
-from athc.errors import ACCESS_DENIED, DIRECTORY_INVALID, PATH_NOT_FOUND
-from athc.fbpro98_play import CategoryLabels
+from athc.fbpro98_play import CategoryLabels, DefensiveCategory, OffensiveCategory
 from tests.conftest import (
+    ACCESS_DENIED,
     CATEGORIES_TOML,
+    DIRECTORY_INVALID,
     LEAGUE,
     OTHER_LEAGUE,
-    PNFL_LABELS,
+    PATH_NOT_FOUND,
     athc_toml,
     league_not_found,
     no_league_selected,
@@ -430,9 +431,42 @@ def test_league_section_not_a_table_errors(make_league: MakeLeague) -> None:
 # ── [categories] → CategoryLabels ──
 
 
+# CATEGORIES_TOML's tables written out by hand as categories, so a fault in how
+# athc builds labels from the tables shows.
+_PNFL_LABELS = CategoryLabels(
+    offense={
+        OffensiveCategory.RUN_RIGHT: "RR",
+        OffensiveCategory.PASS_SHORT_RIGHT: "PSR",
+        OffensiveCategory.RUN_LEFT: "RL",
+        OffensiveCategory.PASS_SHORT_LEFT: "PSL",
+        OffensiveCategory.RUN_MIDDLE: "RM",
+        OffensiveCategory.PASS_SHORT_MIDDLE: "PSM",
+        OffensiveCategory.RAZZLE_DAZZLE_PASS: "PRD",
+        OffensiveCategory.PASS_MEDIUM_RIGHT: "PMR",
+        OffensiveCategory.PASS_MEDIUM_LEFT: "PML",
+        OffensiveCategory.PASS_MEDIUM_MIDDLE: "PMM",
+        OffensiveCategory.PASS_LONG_RIGHT: "PLR",
+        OffensiveCategory.GOAL_LINE_RUN: "GLR",
+        OffensiveCategory.GOAL_LINE_PASS: "GLP",
+    },
+    defense={
+        DefensiveCategory.RUN_RIGHT: "RunRight",
+        DefensiveCategory.PASS_SHORT: "PassShort",
+        DefensiveCategory.RUN_LEFT: "RunLeft",
+        DefensiveCategory.RUN_MIDDLE: "RunMiddle",
+        DefensiveCategory.RAZZLE_DAZZLE_RUN: "RunDazzle",
+        DefensiveCategory.RAZZLE_DAZZLE_PASS: "PassDazzle",
+        DefensiveCategory.PASS_MEDIUM: "PassMedium",
+        DefensiveCategory.PASS_LONG: "PassLong",
+        DefensiveCategory.GOAL_LINE_RUN: "GLrun",
+        DefensiveCategory.GOAL_LINE_PASS: "GLpass",
+    },
+)
+
+
 def test_categories_load(make_league: MakeLeague) -> None:
     make_league(LEAGUE, "[league]\nplay_path = 'D:/p'\n" + CATEGORIES_TOML)
-    assert load_league_config(LEAGUE).categories == PNFL_LABELS
+    assert load_league_config(LEAGUE).categories == _PNFL_LABELS
 
 
 def test_categories_absent_is_no_labels(make_league: MakeLeague) -> None:

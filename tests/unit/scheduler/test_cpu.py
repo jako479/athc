@@ -48,7 +48,6 @@ def test_auto_workers_never_drop_below_one() -> None:
 def test_this_machine_reports_its_fast_threads() -> None:
     fast = cpu.fast_thread_count()
     assert 1 <= fast <= (os.cpu_count() or fast)
-    assert cpu.auto_workers() == cpu.workers_for(fast)
 
 
 def test_this_machine_reports_a_cpu_name() -> None:

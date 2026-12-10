@@ -16,7 +16,6 @@ import pytest
 from athc.config import (
     ConfigFileError,
     LeagueConfig,
-    config_file,
     layered_settings,
     load_league_config,
 )
@@ -45,11 +44,11 @@ def _league() -> LeagueConfig:
 
 
 def test_base_alone(write_config: WriteConfig, league_file) -> None:
-    write_config("[tool]\na = 1\n")
+    base = write_config("[tool]\na = 1\n")
     league_file()
     settings = layered_settings("tool", _league())
     assert settings.values == {"a": 1}
-    assert settings.source("a") == config_file()
+    assert settings.source("a") == base
 
 
 def test_league_alone(league_file) -> None:
@@ -86,31 +85,31 @@ def test_league_key_replaces_base_key(write_config: WriteConfig, league_file) ->
 def test_base_key_kept_when_league_leaves_it_out(
     write_config: WriteConfig, league_file
 ) -> None:
-    write_config("[tool]\na = 1\n")
+    base = write_config("[tool]\na = 1\n")
     toml = league_file("[tool]\nb = 2\n")
     settings = layered_settings("tool", _league())
     assert settings.values == {"a": 1, "b": 2}
-    assert settings.source("a") == config_file()
+    assert settings.source("a") == base
     assert settings.source("b") == toml
 
 
 def test_nested_table_merges_key_by_key(write_config: WriteConfig, league_file) -> None:
-    write_config("[tool.t]\nx = 1\ny = 2\n")
+    base = write_config("[tool.t]\nx = 1\ny = 2\n")
     toml = league_file("[tool.t]\nx = 3\n")
     settings = layered_settings("tool", _league())
     assert settings.values == {"t": {"x": 3, "y": 2}}
     assert settings.source("t", "x") == toml
-    assert settings.source("t", "y") == config_file()
+    assert settings.source("t", "y") == base
     assert settings.source("t") == toml  # set last by the league
 
 
 def test_tables_merge_at_every_depth(write_config: WriteConfig, league_file) -> None:
-    write_config("[tool.t.u]\np = 1\nq = 2\n")
+    base = write_config("[tool.t.u]\np = 1\nq = 2\n")
     toml = league_file("[tool.t.u]\np = 3\n")
     settings = layered_settings("tool", _league())
     assert settings.values == {"t": {"u": {"p": 3, "q": 2}}}
     assert settings.source("t", "u", "p") == toml
-    assert settings.source("t", "u", "q") == config_file()
+    assert settings.source("t", "u", "q") == base
 
 
 def test_inline_table_merges_like_a_table(
@@ -157,12 +156,12 @@ def test_table_replaces_scalar(write_config: WriteConfig, league_file) -> None:
 def test_empty_league_table_changes_nothing(
     write_config: WriteConfig, league_file
 ) -> None:
-    write_config("[tool]\na = 1\n[tool.t]\nx = 1\n")
+    base = write_config("[tool]\na = 1\n[tool.t]\nx = 1\n")
     league_file("[tool]\n[tool.t]\n")
     settings = layered_settings("tool", _league())
     assert settings.values == {"a": 1, "t": {"x": 1}}
-    assert settings.source("a") == config_file()
-    assert settings.source("t", "x") == config_file()
+    assert settings.source("a") == base
+    assert settings.source("t", "x") == base
 
 
 def test_source_of_an_unset_key_is_key_error(

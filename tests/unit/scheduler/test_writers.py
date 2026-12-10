@@ -66,9 +66,9 @@ def test_txt_writer_render_groups_games_by_week() -> None:
 
 def test_txt_writer_write_creates_file(tmp_path: Path) -> None:
     path = tmp_path / "schedule.txt"
-    writer = TxtScheduleWriter(path)
-    writer.write(SCHEDULE)
-    assert path.read_text(encoding="utf-8") == writer.render(SCHEDULE)
+    TxtScheduleWriter(path).write(SCHEDULE)
+    # LF on every platform: the import format is LF.
+    assert path.read_bytes() == b"Week 1\nBeta#Alpha\nWeek 2\nAlpha#Beta\n"
 
 
 # ---------------------------------------------------------------------------

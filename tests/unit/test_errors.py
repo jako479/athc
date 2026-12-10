@@ -10,11 +10,6 @@ import pytest
 
 from athc.autocontinue import config as autocontinue_config
 from athc.errors import (
-    ACCESS_DENIED,
-    ALREADY_EXISTS,
-    DIRECTORY_INVALID,
-    FILE_NOT_FOUND,
-    PATH_NOT_FOUND,
     AthcError,
     ConfigFileError,
     FileFormatError,
@@ -38,6 +33,13 @@ from athc.profile import ProfileTypeMismatchError
 from athc.profile import RulesFileError as ProfileRulesFileError
 from athc.scheduler import config as scheduler_config
 from athc.scheduler.schedulers.errors import SchedulerError
+from tests.conftest import (
+    ACCESS_DENIED,
+    ALREADY_EXISTS,
+    DIRECTORY_INVALID,
+    FILE_NOT_FOUND,
+    PATH_NOT_FOUND,
+)
 
 
 @pytest.mark.parametrize(

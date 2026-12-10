@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import struct
 from collections.abc import Callable
 from pathlib import Path
 
@@ -10,9 +11,15 @@ import pytest
 
 from athc.cli.gameplan.list_normals import list_normals
 from athc.cli.gameplan.set_normals import set_normals
-from athc.errors import FILE_NOT_FOUND, PATH_NOT_FOUND
-from athc.fbpro98_gameplan import CustomPlayRef, read_gameplan, write_gameplan
-from tests.conftest import LEAGUE, athc_toml, league_not_found, league_toml
+from athc.fbpro98_gameplan import read_gameplan
+from tests.conftest import (
+    FILE_NOT_FOUND,
+    LEAGUE,
+    PATH_NOT_FOUND,
+    athc_toml,
+    league_not_found,
+    league_toml,
+)
 from tests.integration.conftest import (
     EMPTY_SLOTS_PLAYS,
     GP_DEFENSE,
@@ -21,7 +28,6 @@ from tests.integration.conftest import (
     PLAYS,
     TEAM_NAMES,
     lge,
-    play_name,
     set_league,
     team,
 )
@@ -41,19 +47,66 @@ def league(make_league: MakeLeague, write_config: WriteConfig) -> Path:
     return folder
 
 
+def _records(path: Path) -> list[bytes | None]:
+    """Each of the 86 slots' play record, read where pln.md puts them: the u16
+    offsets at 0x0C count from 0x0C (0 = empty); a custom record (stock flag 0)
+    runs to its path's NUL, a stock one is 18 bytes."""
+    data = path.read_bytes()
+    found: list[bytes | None] = []
+    for offset in struct.unpack_from("<86H", data, 0x0C):
+        start = 0x0C + offset
+        if not offset:
+            found.append(None)
+        elif data[start] == 0:
+            found.append(data[start : data.index(b"\x00", start + 4) + 1])
+        else:
+            found.append(data[start : start + 18])
+    return found
+
+
+def _custom(categories: str, path: str) -> bytes:
+    """A custom play record as pln.md lays it out: stock flag 0, the play file's
+    category bytes (its 0x1E-0x20), then the path and a NUL."""
+    return b"\x00" + bytes.fromhex(categories) + path.encode("ascii") + b"\x00"
+
+
+# The records set-normals writes for these pool plays. The path starts with the
+# pool folder's name, `plays`, where offense.pln's start with `PNFL`, so a
+# record set over the same play still shows.
+OR45RL01 = _custom("09 00 05", r"plays\Offense\RL\OR45RL01.ply")
+DN28RM01 = _custom("81 00 89", r"plays\Offense\RM\DN28RM01.ply")
+AT21DRAW = _custom("89 00 81", r"plays\Offense\RR\AT21Draw.ply")
+# offense.pln's special slots (64-85), which set-normals leaves alone.
+OFFENSE_SPECIALS = _records(GP_OFFENSE)[64:]
+
+
+def _tail(path: Path) -> bytes:
+    """What follows the G95 block (its size is the u32 at 0x04): J95, S98 and,
+    when the file needs it for its parity, a NUL."""
+    data = path.read_bytes()
+    return data[8 + struct.unpack_from("<I", data, 4)[0] :]
+
+
+def _offense_tail(normals: int) -> bytes:
+    """J95 and S98 of an offense game plan with `normals` normal plays and
+    offense.pln's 6 custom special plays. The game counts the normal custom,
+    normal stock and custom special plays: offense.pln says 64, 0, 6."""
+    j95 = struct.pack("<4sIBHHH", b"J95:", 7, 1, normals, 0, 6)
+    return j95 + struct.pack("<4sI", b"S98:", 12) + b"STOCK98.MAP\x00"
+
+
 def _copy(tmp_path: Path) -> Path:
     dst = tmp_path / "offense.pln"
     shutil.copy2(GP_OFFENSE, dst)
     return dst
 
 
-def _without_first_normal(path: Path) -> Path:
-    """`path` rewritten with normal slot 0 empty."""
-    gp = read_gameplan(path)
-    gp.normal_plays[0] = None
-    write_gameplan(gp, path)
-    assert read_gameplan(path).normal_plays[0] is None
-    return path
+def _normals_are(path: Path, slots: dict[int, bytes]) -> None:
+    """`path`'s 64 normal slots hold `slots` (0-based) and are otherwise empty;
+    its special slots are offense.pln's."""
+    found = _records(path)
+    assert found[:64] == [slots.get(i) for i in range(64)]
+    assert found[64:] == OFFENSE_SPECIALS
 
 
 def _input(tmp_path: Path, text: str) -> Path:
@@ -125,22 +178,23 @@ def test_removed_options_rejected(runner, tmp_path: Path, extra: list[str]) -> N
 
 
 def test_writes_from_file(runner, tmp_path: Path) -> None:
-    p = _without_first_normal(_copy(tmp_path))
+    p = _copy(tmp_path)
     result = runner.invoke(set_normals, [str(p), str(_input(tmp_path, NORMAL + "\n"))])
     assert result.exit_code == 0
-    rt = read_gameplan(str(p))
-    assert rt.normal_plays[0] is not None and rt.normal_plays[0].name == NORMAL
-    assert all(x is None for x in rt.normal_plays[1:])
+    _normals_are(p, {0: OR45RL01})
+    assert _tail(GP_OFFENSE) == _offense_tail(64)
+    assert _tail(p) in (_offense_tail(1), _offense_tail(1) + b"\x00")
+    assert p.stat().st_size % 2 == 0  # even: an offense game plan
 
 
 def test_a_list_saved_with_a_bom_reads_its_first_play(runner, tmp_path: Path) -> None:
     """Notepad's "UTF-8 with BOM" puts a mark before the first play name."""
-    p = _without_first_normal(_copy(tmp_path))
+    p = _copy(tmp_path)
     inp = tmp_path / "plays.txt"
     inp.write_text(NORMAL + "\n", encoding="utf-8-sig")
     result = runner.invoke(set_normals, [str(p), str(inp)])
     assert result.exit_code == 0
-    assert play_name(read_gameplan(str(p)).normal_plays[0]) == NORMAL
+    assert _records(p)[0] == OR45RL01
 
 
 def test_slot_path_starts_with_play_pool_folder(runner, tmp_path: Path) -> None:
@@ -148,9 +202,8 @@ def test_slot_path_starts_with_play_pool_folder(runner, tmp_path: Path) -> None:
     p = _copy(tmp_path)
     result = runner.invoke(set_normals, [str(p), str(_input(tmp_path, NORMAL + "\n"))])
     assert result.exit_code == 0
-    play = read_gameplan(str(p)).normal_plays[0]
-    assert isinstance(play, CustomPlayRef)
-    assert play.filename == f"{PLAYS.name}\\Offense\\RL\\{NORMAL}.ply"
+    path = f"{PLAYS.name}\\Offense\\RL\\{NORMAL}.ply"
+    assert _records(p)[0] == _custom("09 00 05", path)
 
 
 def test_writes_no_backup(runner, tmp_path: Path) -> None:
@@ -165,17 +218,17 @@ def test_writes_no_backup(runner, tmp_path: Path) -> None:
 
 
 def test_skips_comment_lines(runner, tmp_path: Path) -> None:
-    p = _without_first_normal(_copy(tmp_path))
+    p = _copy(tmp_path)
     inp = _input(tmp_path, f":: header\n{NORMAL}\n:: another\n")
     assert runner.invoke(set_normals, [str(p), str(inp)]).exit_code == 0
-    assert play_name(read_gameplan(str(p)).normal_plays[0]) == NORMAL
+    _normals_are(p, {0: OR45RL01})
 
 
 def test_strips_inline_comments(runner, tmp_path: Path) -> None:
-    p = _without_first_normal(_copy(tmp_path))
+    p = _copy(tmp_path)
     inp = _input(tmp_path, f"{NORMAL} :: my favorite play\n")
     assert runner.invoke(set_normals, [str(p), str(inp)]).exit_code == 0
-    assert play_name(read_gameplan(str(p)).normal_plays[0]) == NORMAL
+    _normals_are(p, {0: OR45RL01})
 
 
 def test_inline_comment_requires_space(runner, tmp_path: Path) -> None:
@@ -203,9 +256,7 @@ def test_blank_lines_leave_their_slots_empty(
     result = runner.invoke(set_normals, [str(p), str(inp)])
     assert result.exit_code == 0
     assert result.stdout == f"OK   {p}: updated (3 normal play(s))\n"
-    slots = read_gameplan(str(p)).normal_plays
-    assert [i for i, s in enumerate(slots) if s is not None] == [0, 2, 5]
-    assert [play_name(slots[i]) for i in (0, 2, 5)] == [NORMAL, "DN28RM01", "AT21Draw"]
+    _normals_are(p, {0: OR45RL01, 2: DN28RM01, 5: AT21DRAW})
 
 
 def test_only_blank_lines_clear_every_slot(runner, tmp_path: Path) -> None:
@@ -214,7 +265,9 @@ def test_only_blank_lines_clear_every_slot(runner, tmp_path: Path) -> None:
     result = runner.invoke(set_normals, [str(p), str(inp)])
     assert result.exit_code == 0
     assert result.stdout == f"OK   {p}: updated (0 normal play(s))\n"
-    assert all(s is None for s in read_gameplan(str(p)).normal_plays)
+    _normals_are(p, {})
+    assert _tail(p) in (_offense_tail(0), _offense_tail(0) + b"\x00")
+    assert p.stat().st_size % 2 == 0
 
 
 def test_last_play_on_slot_64_accepted(runner, tmp_path: Path) -> None:
@@ -222,7 +275,7 @@ def test_last_play_on_slot_64_accepted(runner, tmp_path: Path) -> None:
     inp = _input(tmp_path, "\n" * 63 + NORMAL + "\n")
     result = runner.invoke(set_normals, [str(p), str(inp)])
     assert result.exit_code == 0
-    assert play_name(read_gameplan(str(p)).normal_plays[63]) == NORMAL
+    _normals_are(p, {63: OR45RL01})
 
 
 def test_last_play_on_slot_65_rejected(runner, tmp_path: Path) -> None:
@@ -280,10 +333,10 @@ def test_quiet_is_rejected(runner, tmp_path: Path) -> None:
 
 
 def test_dash_reads_from_console(runner, tmp_path: Path) -> None:
-    p = _without_first_normal(_copy(tmp_path))
+    p = _copy(tmp_path)
     result = runner.invoke(set_normals, [str(p), "-"], input=NORMAL + "\n")
     assert result.exit_code == 0
-    assert play_name(read_gameplan(str(p)).normal_plays[0]) == NORMAL
+    _normals_are(p, {0: OR45RL01})
 
 
 def test_dash_input_errors_name_no_file(runner, tmp_path: Path) -> None:
@@ -391,7 +444,7 @@ def test_play_names_match_any_case(runner, tmp_path: Path) -> None:
         set_normals, [str(p), str(_input(tmp_path, NORMAL.lower() + "\n"))]
     )
     assert result.exit_code == 0
-    assert play_name(read_gameplan(str(p)).normal_plays[0]) == NORMAL
+    _normals_are(p, {0: OR45RL01})
 
 
 def test_malformed_game_plan(runner, tmp_path: Path) -> None:
@@ -494,12 +547,11 @@ def team_league(league: Path, tmp_path: Path, **settings: str | Path) -> Path:
 
 def test_key_sets_your_game_plan(runner, league: Path, tmp_path: Path) -> None:
     folder = team_league(league, tmp_path, team="Denver")
-    _without_first_normal(folder / "OFF1.pln")
     inp = _input(tmp_path, NORMAL + "\n")
     result = runner.invoke(set_normals, ["off1", str(inp)])
     assert result.exit_code == 0
     assert result.stdout == f"OK   {folder / 'OFF1.pln'}: updated (1 normal play(s))\n"
-    assert play_name(read_gameplan(folder / "OFF1.pln").normal_plays[0]) == NORMAL
+    _normals_are(folder / "OFF1.pln", {0: OR45RL01})
 
 
 def test_key_missing_names_the_game_plan(runner, league: Path, tmp_path: Path) -> None:

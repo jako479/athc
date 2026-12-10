@@ -22,7 +22,7 @@ from athc.fbpro98_lge import (
     ranked,
     read_lge,
 )
-from athc.fbpro98_lge.schema import (
+from tests.unit.fbpro98_lge.conftest import (
     CHUNK_HEADER,
     DIVISION_BASE_SIZE,
     ID_C03,
@@ -33,8 +33,8 @@ from athc.fbpro98_lge.schema import (
     ID_T03,
     NAME_SIZE,
     TEAM_TEXT_SIZE,
+    build_empty_roster,
 )
-from tests.unit.fbpro98_lge.conftest import build_empty_roster
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "data"
 LEAGUE = "PNFL"
@@ -188,10 +188,26 @@ def test_custom_league():
 
 
 def test_teams_are_in_file_order():
-    lge = read_lge(LEAGUE, FIXTURE_DIR)
-    assert lge.teams == _teams(lge)
-    assert lge.teams[0].name == "Jacksonville"
-    assert lge.teams[17].name == "San Francisco"
+    assert tuple(team.name for team in read_lge(LEAGUE, FIXTURE_DIR).teams) == (
+        "Jacksonville",
+        "San Diego",
+        "New England",
+        "Miami",
+        "Denver",
+        "Las Vegas",
+        "Cincinnati",
+        "Baltimore",
+        "Pittsburgh",
+        "Atlanta",
+        "New York",
+        "Philadelphia",
+        "Washington",
+        "Green Bay",
+        "Chicago",
+        "Detroit",
+        "Minnesota",
+        "San Francisco",
+    )
 
 
 @pytest.mark.parametrize(
@@ -275,13 +291,15 @@ def test_stock_league_teams(filename: str, number: int, official_name: str):
 
 
 def test_read_returns_lge_file_and_matches_parse():
+    # Each side is checked against the hand-written tree, not against the other.
     lge = read_lge(LEAGUE, FIXTURE_DIR)
     assert isinstance(lge, LgeFile)
-    assert _parse_fixture("PNFL.lge") == lge
+    assert _tree(lge) == PNFL_TREE
+    assert _tree(_parse_fixture("PNFL.lge")) == PNFL_TREE
 
 
 def test_read_accepts_str_league_dir():
-    assert read_lge(LEAGUE, str(FIXTURE_DIR)) == read_lge(LEAGUE, FIXTURE_DIR)
+    assert _tree(read_lge(LEAGUE, str(FIXTURE_DIR))) == PNFL_TREE
 
 
 def test_missing_file_raises_oserror_for_built_path(tmp_path: Path):
@@ -301,15 +319,59 @@ def test_built_file_parses(make_lge):
     assert parse_lge(make_lge()) == LgeFile(conferences=[conference])
 
 
+def _built_team(number: int) -> Team:
+    return Team(f"T{number}", f"N{number}", NO_GAMES, build_empty_roster(number))
+
+
+def _built_division(number: int, *teams: int) -> Division:
+    # No games: the standings keep file order.
+    members = [_built_team(team) for team in teams]
+    return Division(f"D{number}", members, list(members))
+
+
+def _built_conference(number: int, *divisions: Division) -> Conference:
+    teams = [team for division in divisions for team in division.teams]
+    return Conference(f"C{number}", list(divisions), teams)
+
+
 @pytest.mark.parametrize(
-    "shape", [((2,),), ((1,), (2,)), ((2, 1), (1, 3)), ((0, 2), (3,))]
+    ("shape", "expected"),
+    [
+        (((2,),), (_built_conference(1, _built_division(1, 1, 2)),)),
+        (
+            ((1,), (2,)),
+            (
+                _built_conference(1, _built_division(1, 1)),
+                _built_conference(2, _built_division(2, 2, 3)),
+            ),
+        ),
+        (
+            ((2, 1), (1, 3)),
+            (
+                _built_conference(1, _built_division(1, 1, 2), _built_division(2, 3)),
+                _built_conference(
+                    2, _built_division(3, 4), _built_division(4, 5, 6, 7)
+                ),
+            ),
+        ),
+        (
+            ((0, 2), (3,)),
+            (
+                _built_conference(1, _built_division(1), _built_division(2, 1, 2)),
+                _built_conference(2, _built_division(3, 3, 4, 5)),
+            ),
+        ),
+    ],
 )
-def test_grouped_order_reads_like_nested(make_chunks, make_lge, shape):
-    # Every C03, then every D03, T03 and R03; the counts nest them.
+def test_grouped_order_reads_like_nested(
+    make_chunks, make_lge, shape, expected: tuple[Conference, ...]
+):
+    # Every C03, then every D03, T03 and R03; the counts nest them. Both
+    # orders read as the tree written out by hand, each roster with its team.
     grouped = parse_lge(make_lge(make_chunks(shape, grouped=True)))
-    assert grouped == parse_lge(make_lge(make_chunks(shape)))
-    assert grouped.teams[-1].name == f"T{len(grouped.teams)}"
-    assert grouped.teams[-1].roster.team_number == len(grouped.teams)
+    nested = parse_lge(make_lge(make_chunks(shape)))
+    assert grouped == LgeFile(conferences=list(expected))
+    assert nested == LgeFile(conferences=list(expected))
 
 
 def test_grouped_order_missing_roster_rejected(make_chunks, make_lge):

@@ -40,22 +40,44 @@ def _conferences(**overrides):
     return league_from_tables(standings, CONFERENCES_OVERALL, divisions=False)
 
 
+# ONE_PLAYOFF_TEAM_FROM_4_TEAM_DIVISION's tables, worked out by hand from its
+# two conference orders in conftest: each division's finish is its members in
+# their conference's order, and the overall order alternates the conferences.
+DIVISIONAL_STANDINGS = {
+    "AFC_EAST": ("New England", "Miami", "Buffalo", "Jacksonville"),
+    "AFC_WEST": ("Cincinnati", "Pittsburgh", "Denver", "Los Angeles", "Las Vegas"),
+    "NFC_EAST": ("Washington", "Atlanta", "New York", "Philadelphia"),
+    "NFC_WEST": ("Chicago", "Minnesota", "San Francisco", "Green Bay", "Seattle"),
+}
+DIVISIONAL_OVERALL = (
+    "New England",
+    "Washington",
+    "Cincinnati",
+    "Chicago",
+    "Pittsburgh",
+    "Minnesota",
+    "Denver",
+    "San Francisco",
+    "Miami",
+    "Atlanta",
+    "Buffalo",
+    "New York",
+    "Jacksonville",
+    "Philadelphia",
+    "Los Angeles",
+    "Green Bay",
+    "Las Vegas",
+    "Seattle",
+)
+
+
 def _divisional_standings() -> dict[str, tuple[str, ...]]:
-    return {
-        division.name: tuple(team.metro for team in order)
-        for division, order in ONE_PLAYOFF_TEAM_FROM_4_TEAM_DIVISION.division_standings.items()
-    }
-
-
-def _overall() -> tuple[str, ...]:
-    return tuple(
-        team.metro for team in ONE_PLAYOFF_TEAM_FROM_4_TEAM_DIVISION.rankings.overall
-    )
+    return dict(DIVISIONAL_STANDINGS)  # a copy: tests change it
 
 
 def _divisional(standings=None):
     return league_from_tables(
-        standings or _divisional_standings(), _overall(), divisions=True
+        standings or _divisional_standings(), DIVISIONAL_OVERALL, divisions=True
     )
 
 
@@ -206,10 +228,31 @@ def test_divisional_league_structure() -> None:
 
 
 def test_divisional_league_ordered_teams_by_division_then_metro() -> None:
-    teams = ordered_teams(ONE_PLAYOFF_TEAM_FROM_4_TEAM_DIVISION.teams)
-    divisions = [t.division for t in teams]
-    assert divisions == sorted(divisions, key=lambda d: d.number if d else 0)
-    assert list(ONE_PLAYOFF_TEAM_FROM_4_TEAM_DIVISION.teams) == teams
+    # Division by file position (AFC_EAST, AFC_WEST, NFC_EAST, NFC_WEST), then
+    # metro; the league keeps its teams in that order.
+    expected = [
+        "Buffalo",
+        "Jacksonville",
+        "Miami",
+        "New England",
+        "Cincinnati",
+        "Denver",
+        "Las Vegas",
+        "Los Angeles",
+        "Pittsburgh",
+        "Atlanta",
+        "New York",
+        "Philadelphia",
+        "Washington",
+        "Chicago",
+        "Green Bay",
+        "Minnesota",
+        "San Francisco",
+        "Seattle",
+    ]
+    scrambled = list(reversed(ONE_PLAYOFF_TEAM_FROM_4_TEAM_DIVISION.teams))
+    assert [t.metro for t in ordered_teams(scrambled)] == expected
+    assert [t.metro for t in ONE_PLAYOFF_TEAM_FROM_4_TEAM_DIVISION.teams] == expected
 
 
 def test_divisional_league_keeps_each_divisions_finish_order() -> None:
@@ -366,7 +409,6 @@ def test_conference_league_rejects_duplicate_team() -> None:
 def test_conference_league_ordered_teams_by_conference_then_metro() -> None:
     order = [t.metro for t in ordered_teams(CONFERENCES_LEAGUE.teams)]
     assert order == sorted(CONFERENCES_EAST) + sorted(CONFERENCES_WEST)
-    assert list(CONFERENCES_LEAGUE.teams) == ordered_teams(CONFERENCES_LEAGUE.teams)
 
 
 def test_unnamed_conference_errors_go_by_number() -> None:

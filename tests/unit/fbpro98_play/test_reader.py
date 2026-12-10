@@ -23,8 +23,12 @@ from athc.fbpro98_play import (
     parse_play,
     read_play,
 )
-from athc.fbpro98_play.schema import ID_P95, PLY_HEADER
-from tests.unit.fbpro98_play.conftest import build_ply, build_record
+from tests.unit.fbpro98_play.conftest import (
+    ID_P95,
+    PLY_HEADER,
+    build_ply,
+    build_record,
+)
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "data"
 

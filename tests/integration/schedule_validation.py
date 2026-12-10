@@ -1,30 +1,123 @@
-"""Parse a written `.txt` schedule and validate it against every scheduler rule.
+"""Parse a written schedule and report and check them against every scheduler
+rule.
 
-One validator for every league: `validate_schedule` takes the schedule, its
-league and its config and checks every rule that applies -- structural rules
-always, divisional rules when the league has divisions, and the toggled or
-configured rules when the config turns them on. Amounts and counts come from the
-config and the league, never literals. Used by the golden regression test and by
-the solved-schedule unit tests, independently of the solver.
+One validator for every league: `validate_schedule` takes the schedule, the
+League its metros resolve against and the case's `Expected` facts, and checks
+every rule that applies -- structural rules always, divisional rules when the
+league has divisions, and the toggled or configured rules when the case's rules
+turn them on. Every amount and count is written by hand per case, never read
+from athc's own league or rules code, so a bug there cannot pass for correct.
+Used by the golden regression test and by the solved-schedule unit tests,
+independently of the solver.
 """
 
 from __future__ import annotations
 
-import math
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from html import unescape
 from itertools import pairwise
 
-from athc.scheduler.config import Phase2Config, SchedulerConfig, resolve_rivalries
-from athc.scheduler.domain.league import League, Team, team_by_metro
-from athc.scheduler.domain.schedule import GAMES_PER_WEEK, Game, Schedule
-from athc.scheduler.schedulers.types import MatchupPlan, make_matchup
-from athc.scheduler.writers.report import build_schedule_report
+from athc.scheduler.domain.league import Division, League, Team
+from athc.scheduler.domain.schedule import Game, Schedule
 
 # Must match HtmlScheduleWriter's week-by-week column width.
 _HTML_COL_WIDTH = 42
+
+GAMES_PER_WEEK = 9  # 18 teams, all playing every week
+
+# --- A case's facts, written by hand ------------------------------------------
+
+
+@dataclass(frozen=True)
+class SixWeekHomeBalance:
+    """`require_home_balance_per_six_weeks` on: its amounts."""
+
+    min_home_per_six_weeks: int
+    max_home_per_six_weeks: int
+
+
+@dataclass(frozen=True)
+class StreakCaps:
+    """`require_home_away_streak_caps` on: its amounts."""
+
+    max_three_game_home_away_streaks: int
+    max_teams_with_home_streak: int
+    max_teams_with_away_streak: int
+
+
+@dataclass(frozen=True)
+class HomeAwayRules:
+    """Every league's amounts, copied by hand from the case's rules (the rules
+    file's key names); None is a rule the rules turn off."""
+
+    max_consecutive_home_or_away: int
+    home_balance: SixWeekHomeBalance | None
+    require_mixed_home_away_at_season_ends: bool
+    streak_caps: StreakCaps | None
+    max_consecutive_conference_home_or_away: int  # 0: off
+    opening_nonconference_weeks: int  # 0: off
+
+
+@dataclass(frozen=True)
+class DivisionalRules:
+    """A divisional league's amounts, copied by hand from the case's rules
+    (the rules file's key names)."""
+
+    max_consecutive_divisional: int
+    max_three_game_divisional_streaks: int
+    max_non_interleaved_divisional_opponents: int
+    max_teams_divisional_weeks_1_and_2: int
+    five_team_max_divisional_in_9: int
+    four_team_max_divisional_in_7: int
+    five_team_max_divisional_first_5: int
+    five_team_max_divisional_first_6: int
+    five_team_max_divisional_first_8: int
+    five_team_max_divisional_first_10: int
+    four_team_max_divisional_first_4: int
+    four_team_max_divisional_first_8: int
+    four_team_max_divisional_first_10: int
+    four_team_max_teams_open_divisional_pair: int
+    five_team_max_teams_open_divisional_pair: int
+    max_teams_with_divisional_streak: int
+    max_teams_with_two_bunched_rivals: int
+    max_close_rematches: int
+    require_final_week_divisional: bool
+    require_divisional_in_final_two_weeks: bool
+
+
+@dataclass(frozen=True)
+class Divisions:
+    """A divisional league's facts."""
+
+    finish: tuple[tuple[str, ...], ...]  # each division's finish, best first
+    same_place_pairs: frozenset[frozenset[str]]
+    final_week_games: int  # divisional games the final week holds
+    rules: DivisionalRules
+
+
+@dataclass(frozen=True)
+class Expected:
+    """What a case's schedule must hold, written by hand."""
+
+    weeks: int
+    conferences: frozenset[frozenset[str]]  # each conference's members
+    conference_games: Mapping[str, int]  # per team: its conference, not division
+    nonconference_games: Mapping[str, int]  # per team
+    rivalries: frozenset[frozenset[str]]  # the final week's pairs; empty: none
+    rival_hosts: frozenset[str] | None  # None: either rival may host
+    home_away: HomeAwayRules
+    divisions: Divisions | None  # None: a league without divisions
+
+
+def metro_pairs(pairs: Iterable[tuple[str, str]]) -> frozenset[frozenset[str]]:
+    """Name pairs as unordered pairs, as the validator compares them."""
+    return frozenset(frozenset(pair) for pair in pairs)
+
+
+# --- Parsing ------------------------------------------------------------------
 
 
 def parse_schedule_txt(text: str, league: League) -> Schedule:
@@ -33,7 +126,7 @@ def parse_schedule_txt(text: str, league: League) -> Schedule:
     Metros are resolved against `league`, so an unknown or malformed line is a
     hard error rather than a silently dropped game.
     """
-    by_metro = team_by_metro(league.teams)
+    by_metro = {team.metro: team for team in league.teams}
     games: list[Game] = []
     week: int | None = None
     for raw in text.splitlines():
@@ -65,7 +158,7 @@ def parse_schedule_html(html: str, league: League) -> Schedule:
     only the week-by-week block (two columns, `away at home` per cell); the
     team-by-team block that follows is redundant.
     """
-    by_metro = team_by_metro(league.teams)
+    by_metro = {team.metro: team for team in league.teams}
     pre = html.split("<body><pre>", 1)[1].split("</pre>", 1)[0]
     week_block = pre.split("League Schedule by team", 1)[0]  # drop team-by-team
 
@@ -101,95 +194,6 @@ def game_keys(schedule: Schedule) -> set[tuple[int, str, str]]:
     return {(g.week, g.home.metro, g.away.metro) for g in schedule.games}
 
 
-def validate_report(schedule: Schedule, league: League) -> None:
-    """Build the report from `schedule` and assert every row's ranks and SOS
-    values match an independent recomputation."""
-    report = build_schedule_report(
-        schedule=schedule,
-        matchup_plan=MatchupPlan(matchups=()),  # unused by the builder
-        league=league,
-        seed=0,
-        config_path="test",
-        elapsed_time_seconds=0.0,
-    )
-    rows = {row.team: row for row in report.teams}
-    overall = {t: league.rankings.overall_rank(t) for t in league.teams}
-    conf = {t: league.rankings.rank_of(t) for t in league.teams}
-
-    assert len(rows) == len(league.teams), "report is missing team rows"
-    for team in league.teams:
-        row = rows[team.metro]
-        all_opps = _opponents(schedule, team)
-        nc_opps = [o for o in all_opps if o.conference != team.conference]
-        assert row.conference_rank == conf[team], team.metro
-        assert row.overall_rank == overall[team], team.metro
-        assert math.isclose(row.avg_sos, _mean(overall[o] for o in all_opps)), (
-            team.metro
-        )
-        assert math.isclose(
-            row.avg_nonconference_sos, _mean(overall[o] for o in nc_opps)
-        ), team.metro
-        assert math.isclose(
-            row.avg_nonconference_sos_conf, _mean(conf[o] for o in nc_opps)
-        ), team.metro
-        assert row.nonconference_game_ranks == ",".join(
-            str(rank) for rank in sorted(conf[o] for o in set(nc_opps))
-        ), team.metro
-        assert row.nonconference_opponents == tuple(
-            sorted(o.metro for o in set(nc_opps))
-        ), team.metro
-
-
-def validate_report_html(html: str, schedule: Schedule, league: League) -> None:
-    """Assert every row of a written report shows the ranks, orderings and SOS
-    values an independent recomputation from `schedule` gives, as the report
-    prints them (averages to two places)."""
-    rows = {
-        cells[0]: cells
-        for cells in (
-            [unescape(cell) for cell in re.findall(r"<td[^>]*>(.*?)</td>", row)]
-            for row in re.findall(r'<tr data-index="\d+">(.*?)</tr>', html)
-        )
-    }
-    overall = {t: league.rankings.overall_rank(t) for t in league.teams}
-    conf = {t: league.rankings.rank_of(t) for t in league.teams}
-    all_opps = {t: _opponents(schedule, t) for t in league.teams}
-    nc_opps = {
-        t: [o for o in all_opps[t] if o.conference != t.conference]
-        for t in league.teams
-    }
-    # Both orderings rank by the opponents' conference ranks, lowest total
-    # first, ties by team name.
-    sched_rank = _ranks(league.teams, lambda t: sum(conf[o] for o in all_opps[t]))
-    nc_rank = _ranks(league.teams, lambda t: _mean(conf[o] for o in nc_opps[t]))
-
-    assert len(rows) == len(league.teams), "report is missing team rows"
-    for team in league.teams:
-        unique_nc = sorted(set(nc_opps[team]), key=lambda o: o.metro)
-        assert rows[team.metro] == [
-            team.metro,
-            str(overall[team]),
-            str(sched_rank[team]),
-            f"{_mean(overall[o] for o in all_opps[team]):.2f}",
-            str(nc_rank[team]),
-            f"{_mean(overall[o] for o in nc_opps[team]):.2f}",
-            str(conf[team]),
-            f"{_mean(conf[o] for o in nc_opps[team]):.2f}",
-            ",".join(str(rank) for rank in sorted(conf[o] for o in unique_nc)),
-            ", ".join(o.metro for o in unique_nc),
-        ], team.metro
-
-
-def _ranks(teams: Sequence[Team], score) -> dict[Team, int]:
-    ordered = sorted(teams, key=lambda team: (score(team), team.metro))
-    return {team: rank for rank, team in enumerate(ordered, 1)}
-
-
-def _mean(values) -> float:
-    values = list(values)
-    return sum(values) / len(values)
-
-
 def _resolve(by_metro: dict[str, Team], metro: str) -> Team:
     team = by_metro.get(metro.strip())
     if team is None:
@@ -197,25 +201,144 @@ def _resolve(by_metro: dict[str, Team], metro: str) -> Team:
     return team
 
 
-def _opponents(schedule: Schedule, team: Team) -> list[Team]:
-    return [
-        g.away if g.home == team else g.home
-        for g in sorted(schedule.games_for(team), key=lambda g: g.week)
+# --- The report -----------------------------------------------------------------
+
+
+# The report table's columns, in order.
+REPORT_COLUMNS = (
+    "Team",
+    "Overall Rank (1-18)",
+    "Sched Rank (1-18)",
+    "Avg SOS (1-18)",
+    "NC Rank (1-18)",
+    "Avg NC SOS (1-18)",
+    "Conf Rank (1-9)",
+    "Avg NC SOS (1-9)",
+    "NC Game Ranks (1-9)",
+    "Non-Conference Opponents",
+)
+
+
+def validate_report_html(
+    html: str,
+    schedule: Schedule,
+    overall: Sequence[str],
+    conferences: Sequence[Sequence[str]],
+) -> None:
+    """Assert every row of a written report shows the ranks, orderings and SOS
+    values worked out here from `schedule` and the case's standings, written by
+    hand: `overall` the 1-18 finish and `conferences` each conference's 1-9
+    order. Cells are compared as the report prints them (averages to two
+    places)."""
+    overall_rank = {metro: rank for rank, metro in enumerate(overall, 1)}
+    conference_rank = {
+        metro: rank for order in conferences for rank, metro in enumerate(order, 1)
+    }
+    conference_of = {
+        metro: index for index, order in enumerate(conferences) for metro in order
+    }
+    opponents = {
+        metro: [
+            (g.away if g.home.metro == metro else g.home).metro
+            for g in schedule.games
+            if metro in (g.home.metro, g.away.metro)
+        ]
+        for metro in overall
+    }
+    nonconference = {
+        metro: [o for o in opponents[metro] if conference_of[o] != conference_of[metro]]
+        for metro in overall
+    }
+    # Both orderings rank by the opponents' conference ranks, lowest first,
+    # ties by team name: Sched Rank by their total, NC Rank by the
+    # non-conference average.
+    sched_rank = _ranks(
+        overall, lambda metro: sum(conference_rank[o] for o in opponents[metro])
+    )
+    nc_rank = _ranks(
+        overall,
+        lambda metro: _mean([conference_rank[o] for o in nonconference[metro]]),
+    )
+
+    headers, rows = _report_table(html)
+    assert headers == list(REPORT_COLUMNS), "report columns differ"
+    assert sorted(row[0] for row in rows) == sorted(overall), (
+        "report rows are not every team once"
+    )
+    for row in rows:
+        metro = row[0]
+        unique_nc = sorted(set(nonconference[metro]))
+        assert row == [
+            metro,
+            str(overall_rank[metro]),
+            str(sched_rank[metro]),
+            f"{_mean([overall_rank[o] for o in opponents[metro]]):.2f}",
+            str(nc_rank[metro]),
+            f"{_mean([overall_rank[o] for o in nonconference[metro]]):.2f}",
+            str(conference_rank[metro]),
+            f"{_mean([conference_rank[o] for o in nonconference[metro]]):.2f}",
+            ",".join(
+                str(rank) for rank in sorted(conference_rank[o] for o in unique_nc)
+            ),
+            ", ".join(unique_nc),
+        ], metro
+
+
+def _report_table(html: str) -> tuple[list[str], list[list[str]]]:
+    """The report table's column headers and its rows' cells."""
+    # `<th>` or `<th attrs>`, never `<thead>`.
+    headers = [unescape(h) for h in re.findall(r"<th(?: [^>]*)?>(.*?)</th>", html)]
+    rows = [
+        [unescape(cell) for cell in re.findall(r"<td[^>]*>(.*?)</td>", row)]
+        for row in re.findall(r'<tr data-index="\d+">(.*?)</tr>', html)
     ]
+    return headers, rows
+
+
+def _ranks(metros: Iterable[str], score: Callable[[str], float]) -> dict[str, int]:
+    ordered = sorted(metros, key=lambda metro: (score(metro), metro))
+    return {metro: rank for rank, metro in enumerate(ordered, 1)}
+
+
+def _mean(values: Sequence[int]) -> float:
+    return sum(values) / len(values)
+
+
+# --- The schedule ---------------------------------------------------------------
+
+
+def _pair(a: Team, b: Team) -> frozenset[str]:
+    return frozenset((a.metro, b.metro))
+
+
+def _games_for(schedule: Schedule, team: Team) -> list[Game]:
+    return [g for g in schedule.games if team in (g.home, g.away)]
+
+
+def _home_games_for(schedule: Schedule, team: Team) -> list[Game]:
+    return [g for g in schedule.games if g.home == team]
+
+
+def _opponent(game: Game, team: Team) -> Team:
+    return game.away if game.home == team else game.home
+
+
+def _same_division(a: Team, b: Team) -> bool:
+    # Division-less teams never share one.
+    return a.division is not None and a.division == b.division
 
 
 def _home_pattern(schedule: Schedule, team: Team, weeks: int) -> list[bool]:
     pattern = [False] * weeks
-    for game in schedule.home_games_for(team):
+    for game in _home_games_for(schedule, team):
         pattern[game.week - 1] = True
     return pattern
 
 
 def _divisional_pattern(schedule: Schedule, team: Team, weeks: int) -> list[bool]:
     pattern = [False] * weeks
-    for game in schedule.games_for(team):
-        opponent = game.away if game.home == team else game.home
-        if opponent.same_division(team):
+    for game in _games_for(schedule, team):
+        if _same_division(_opponent(game, team), team):
             pattern[game.week - 1] = True
     return pattern
 
@@ -238,9 +361,9 @@ def _count_streaks_of(pattern: Sequence[bool], length: int) -> int:
 
 def _divisional_meeting_weeks(schedule: Schedule, team: Team) -> dict[Team, list[int]]:
     weeks: dict[Team, list[int]] = {}
-    for game in schedule.games_for(team):
-        opponent = game.away if game.home == team else game.home
-        if opponent.same_division(team):
+    for game in _games_for(schedule, team):
+        opponent = _opponent(game, team)
+        if _same_division(opponent, team):
             weeks.setdefault(opponent, []).append(game.week)
     return weeks
 
@@ -263,40 +386,55 @@ def _non_interleaved_count(weeks_by_opp: dict[Team, list[int]]) -> int:
 def _opens_with_divisional_pair(schedule: Schedule, team: Team) -> bool:
     opening = sum(
         1
-        for g in schedule.games_for(team)
-        if g.week in (1, 2)
-        and (g.away if g.home == team else g.home).same_division(team)
+        for g in _games_for(schedule, team)
+        if g.week in (1, 2) and _same_division(_opponent(g, team), team)
     )
     return opening == 2
 
 
-def _is_five_team(team: Team) -> bool:
-    # The model's size split: 5-team divisions take the five_team_* amounts,
-    # every other size the four_team_* amounts.
-    return team.division is not None and team.division.expected_size == 5
-
-
-def validate_schedule(
-    schedule: Schedule, league: League, config: SchedulerConfig, *, season: int
-) -> None:
-    """Assert `schedule` obeys every rule that applies to `league` under
-    `config`. Raises AssertionError on any violation."""
-    weeks = config.league.weeks
-    amounts = config.phase2
+def validate_schedule(schedule: Schedule, league: League, expected: Expected) -> None:
+    """Assert `schedule` obeys every rule that applies to the case `expected`
+    describes; `league` resolves its metros. Raises AssertionError on any
+    violation."""
+    weeks = expected.weeks
     teams = league.teams
 
+    _validate_league(league, expected)
     _validate_structure(schedule, teams, weeks)
-    _validate_inventory(schedule, league, weeks)
-    _validate_home_balance(schedule, league, weeks)
-    _validate_home_away_sequencing(schedule, teams, weeks, amounts)
-    _validate_opening_weeks(schedule, league, amounts)
-    _validate_conference_sequence(schedule, league, amounts)
-    _validate_rivalry_week(schedule, league, config, weeks, season)
-    if league.has_divisions:
+    _validate_inventory(schedule, teams, expected)
+    _validate_home_balance(schedule, teams, expected)
+    _validate_home_away_sequencing(schedule, teams, weeks, expected.home_away)
+    _validate_opening_weeks(schedule, expected.home_away)
+    _validate_conference_sequence(schedule, teams, expected.home_away)
+    _validate_rivalry_week(schedule, weeks, expected)
+    if expected.divisions is not None:
+        divisions = expected.divisions
+        size = {metro: len(order) for order in divisions.finish for metro in order}
         _validate_no_back_to_back(schedule)
-        _validate_divisional_sequencing(schedule, league, weeks, amounts)
-        _validate_divisional_league_caps(schedule, teams, weeks, amounts)
-        _validate_season_ending(schedule, league, weeks, amounts)
+        _validate_divisional_sequencing(schedule, teams, weeks, divisions.rules, size)
+        _validate_divisional_league_caps(schedule, teams, weeks, divisions.rules)
+        _validate_season_ending(schedule, teams, weeks, divisions)
+
+
+def _validate_league(league: League, expected: Expected) -> None:
+    # The checks below sort games by the teams' conferences and divisions, so
+    # those must be the case's.
+    conferences = {
+        frozenset(t.metro for t in league.teams if t.conference == conference)
+        for conference in league.conferences
+    }
+    assert conferences == expected.conferences, "the league's conferences differ"
+    finish = expected.divisions.finish if expected.divisions is not None else ()
+    members: dict[Division, set[str]] = {}
+    for team in league.teams:
+        if team.division is not None:
+            members.setdefault(team.division, set()).add(team.metro)
+    assert {frozenset(m) for m in members.values()} == {
+        frozenset(order) for order in finish
+    }, "the league's divisions differ"
+    assert {
+        tuple(t.metro for t in order) for order in league.division_standings.values()
+    } == set(finish), "the league's division finishes differ"
 
 
 def _validate_structure(
@@ -313,7 +451,7 @@ def _validate_structure(
     for game in schedule.games:
         assert game.home != game.away, f"team plays itself in week {game.week}"
     for team in teams:
-        played = schedule.games_for(team)
+        played = _games_for(schedule, team)
         assert len(played) == weeks, (
             f"{team.metro}: expected {weeks} games, got {len(played)}"
         )
@@ -322,22 +460,21 @@ def _validate_structure(
             assert week_counts[week] == 1, (
                 f"{team.metro}: expected exactly 1 game in week {week}"
             )
-        assert len(schedule.home_games_for(team)) == weeks // 2, (
+        assert len(_home_games_for(schedule, team)) == weeks // 2, (
             f"{team.metro}: expected {weeks // 2} home games"
         )
 
 
-def _validate_inventory(schedule: Schedule, league: League, weeks: int) -> None:
-    teams = league.teams
-    pair_counts: Counter = Counter()
-    for game in schedule.games:
-        pair_counts[make_matchup(game.home, game.away)] += 1
+def _validate_inventory(
+    schedule: Schedule, teams: tuple[Team, ...], expected: Expected
+) -> None:
+    pair_counts = Counter(_pair(g.home, g.away) for g in schedule.games)
 
     for i, team_a in enumerate(teams):
         for team_b in teams[i + 1 :]:
-            pair = make_matchup(team_a, team_b)
-            if team_a.same_division(team_b):
-                meetings = schedule.games_between(team_a, team_b)
+            pair = _pair(team_a, team_b)
+            if _same_division(team_a, team_b):
+                meetings = [g for g in schedule.games if _pair(g.home, g.away) == pair]
                 assert len(meetings) == 2, (
                     f"{team_a.metro}/{team_b.metro}: expected 2 divisional meetings"
                 )
@@ -355,43 +492,40 @@ def _validate_inventory(schedule: Schedule, league: League, weeks: int) -> None:
 
     # The same-place rule: each division place meets the same place in every
     # other-conference division that has that place.
-    for division, order in league.division_standings.items():
-        for other, other_order in league.division_standings.items():
-            if other.conference == division.conference:
-                continue
-            for place, team in enumerate(order):
-                if place < len(other_order):
-                    rival = other_order[place]
-                    assert pair_counts[make_matchup(team, rival)] == 1, (
-                        f"{team.metro}/{rival.metro}: same-place game missing"
-                    )
+    if expected.divisions is not None:
+        for pair in expected.divisions.same_place_pairs:
+            assert pair_counts[pair] == 1, (
+                f"{'/'.join(sorted(pair))}: same-place game missing"
+            )
 
     for team in teams:
         nonconf = [
             g
-            for g in schedule.games_for(team)
+            for g in _games_for(schedule, team)
             if g.home.conference != g.away.conference
         ]
-        expected = league.nonconference_games(team, weeks)
-        assert len(nonconf) == expected, (
-            f"{team.metro}: expected {expected} non-conference games, got {len(nonconf)}"
+        games = expected.nonconference_games[team.metro]
+        assert len(nonconf) == games, (
+            f"{team.metro}: expected {games} non-conference games, got {len(nonconf)}"
         )
 
 
-def _validate_home_balance(schedule: Schedule, league: League, weeks: int) -> None:
+def _validate_home_balance(
+    schedule: Schedule, teams: tuple[Team, ...], expected: Expected
+) -> None:
     # Each team hosts half its conference games and half its non-conference
     # games (the odd game either way).
-    for team in league.teams:
-        conference = len(league.conference_opponents(team))
-        nonconference = league.nonconference_games(team, weeks)
+    for team in teams:
+        conference = expected.conference_games[team.metro]
+        nonconference = expected.nonconference_games[team.metro]
         conf_home = sum(
             1
-            for g in schedule.home_games_for(team)
-            if g.away.conference == team.conference and not g.away.same_division(team)
+            for g in _home_games_for(schedule, team)
+            if g.away.conference == team.conference and not _same_division(g.away, team)
         )
         nonconf_home = sum(
             1
-            for g in schedule.home_games_for(team)
+            for g in _home_games_for(schedule, team)
             if g.away.conference != team.conference
         )
         assert conference // 2 <= conf_home <= (conference + 1) // 2, (
@@ -403,9 +537,11 @@ def _validate_home_balance(schedule: Schedule, league: League, weeks: int) -> No
 
 
 def _validate_home_away_sequencing(
-    schedule: Schedule, teams: tuple[Team, ...], weeks: int, amounts: Phase2Config
+    schedule: Schedule, teams: tuple[Team, ...], weeks: int, rules: HomeAwayRules
 ) -> None:
-    cap = amounts.max_consecutive_home_or_away
+    cap = rules.max_consecutive_home_or_away
+    balance = rules.home_balance
+    caps = rules.streak_caps
     for team in teams:
         home = _home_pattern(schedule, team, weeks)
         away = [not h for h in home]
@@ -419,20 +555,20 @@ def _validate_home_away_sequencing(
                 f"{team.metro}: >{cap} straight away from week {start + 1}"
             )
 
-        if amounts.require_home_balance_per_six_weeks:
+        if balance is not None:
             for start in range(weeks - 5):
                 window_home = sum(home[start : start + 6])
                 assert (
-                    amounts.min_home_per_six_weeks
+                    balance.min_home_per_six_weeks
                     <= window_home
-                    <= amounts.max_home_per_six_weeks
+                    <= balance.max_home_per_six_weeks
                 ), (
                     f"{team.metro} weeks {start + 1}-{start + 6}: {window_home} home "
-                    f"games outside [{amounts.min_home_per_six_weeks}, "
-                    f"{amounts.max_home_per_six_weeks}]"
+                    f"games outside [{balance.min_home_per_six_weeks}, "
+                    f"{balance.max_home_per_six_weeks}]"
                 )
 
-        if amounts.require_mixed_home_away_at_season_ends:
+        if rules.require_mixed_home_away_at_season_ends:
             assert 1 <= sum(home[:3]) <= 2, (
                 f"{team.metro}: 3-game home/away streak to start the season"
             )
@@ -440,31 +576,29 @@ def _validate_home_away_sequencing(
                 f"{team.metro}: 3-game home/away streak to end the season"
             )
 
-        if amounts.require_home_away_streak_caps:
+        if caps is not None:
             total_streaks = _count_streaks_of(home, 3) + _count_streaks_of(away, 3)
-            assert total_streaks <= amounts.max_three_game_home_away_streaks, (
+            assert total_streaks <= caps.max_three_game_home_away_streaks, (
                 f"{team.metro}: {total_streaks} total 3-game home/away streaks"
             )
 
-    if amounts.require_home_away_streak_caps:
+    if caps is not None:
         home_streak = away_streak = 0
         for team in teams:
             home = _home_pattern(schedule, team, weeks)
             home_streak += _count_streaks_of(home, 3) >= 1
             away_streak += _count_streaks_of([not h for h in home], 3) >= 1
-        assert home_streak <= amounts.max_teams_with_home_streak, (
+        assert home_streak <= caps.max_teams_with_home_streak, (
             f"{home_streak} teams with a 3-game home streak"
         )
-        assert away_streak <= amounts.max_teams_with_away_streak, (
+        assert away_streak <= caps.max_teams_with_away_streak, (
             f"{away_streak} teams with a 3-game away streak"
         )
 
 
-def _validate_opening_weeks(
-    schedule: Schedule, league: League, amounts: Phase2Config
-) -> None:
+def _validate_opening_weeks(schedule: Schedule, rules: HomeAwayRules) -> None:
     # Weeks 1..N hold no same-conference game.
-    opening = amounts.opening_nonconference_weeks
+    opening = rules.opening_nonconference_weeks
     for game in schedule.games:
         if game.week <= opening:
             assert game.home.conference != game.away.conference, (
@@ -473,16 +607,16 @@ def _validate_opening_weeks(
 
 
 def _validate_conference_sequence(
-    schedule: Schedule, league: League, amounts: Phase2Config
+    schedule: Schedule, teams: tuple[Team, ...], rules: HomeAwayRules
 ) -> None:
     # Along a team's conference games only: no cap + 1 straight home or away.
-    cap = amounts.max_consecutive_conference_home_or_away
+    cap = rules.max_consecutive_conference_home_or_away
     if cap == 0:
         return
-    for team in league.teams:
+    for team in teams:
         venues = [
             g.home == team
-            for g in sorted(schedule.games_for(team), key=lambda g: g.week)
+            for g in sorted(_games_for(schedule, team), key=lambda g: g.week)
             if g.home.conference == g.away.conference
         ]
         for start in range(len(venues) - cap):
@@ -491,43 +625,43 @@ def _validate_conference_sequence(
             )
 
 
-def _validate_rivalry_week(
-    schedule: Schedule,
-    league: League,
-    config: SchedulerConfig,
-    weeks: int,
-    season: int,
-) -> None:
-    rivalries = resolve_rivalries(league, config.rivalries)
-    if not rivalries:
+def _validate_rivalry_week(schedule: Schedule, weeks: int, expected: Expected) -> None:
+    if not expected.rivalries:
         return
     final = [g for g in schedule.games if g.week == weeks]
-    assert {make_matchup(g.home, g.away) for g in final} == {
-        make_matchup(a, b) for a, b in rivalries
-    }, "the final week is not exactly the rivalry pairs"
-    if config.rivalries.rotate_home_by_season:
-        hosts = {g.home for g in final}
-        expected = {first if season % 2 == 0 else second for first, second in rivalries}
-        assert hosts == expected, f"season {season}: wrong rival hosts"
+    assert {_pair(g.home, g.away) for g in final} == expected.rivalries, (
+        "the final week is not exactly the rivalry pairs"
+    )
+    if expected.rival_hosts is not None:
+        assert {g.home.metro for g in final} == expected.rival_hosts, (
+            "wrong rival hosts"
+        )
 
 
 def _validate_no_back_to_back(schedule: Schedule) -> None:
-    pair_weeks: dict = {}
+    pair_weeks: dict[frozenset[str], list[int]] = {}
     for game in schedule.games:
-        pair_weeks.setdefault(make_matchup(game.home, game.away), []).append(game.week)
+        pair_weeks.setdefault(_pair(game.home, game.away), []).append(game.week)
     for pair, pair_week_list in pair_weeks.items():
         ordered = sorted(pair_week_list)
         for first, second in pairwise(ordered):
             assert second - first > 1, (
-                f"{pair[0].metro}/{pair[1].metro}: back-to-back weeks {first}, {second}"
+                f"{'/'.join(sorted(pair))}: back-to-back weeks {first}, {second}"
             )
 
 
 def _validate_divisional_sequencing(
-    schedule: Schedule, league: League, weeks: int, amounts: Phase2Config
+    schedule: Schedule,
+    teams: tuple[Team, ...],
+    weeks: int,
+    rules: DivisionalRules,
+    size: Mapping[str, int],
 ) -> None:
-    cap = amounts.max_consecutive_divisional
-    for team in league.teams:
+    # `size`: each team's division size. The model's size split: 5-team
+    # divisions take the five_team_* amounts, every other size the four_team_*
+    # amounts.
+    cap = rules.max_consecutive_divisional
+    for team in teams:
         pattern = _divisional_pattern(schedule, team, weeks)
 
         for start in range(weeks - cap):
@@ -543,34 +677,34 @@ def _validate_divisional_sequencing(
         )
 
         assert (
-            _count_streaks_of(pattern, 3) <= amounts.max_three_game_divisional_streaks
+            _count_streaks_of(pattern, 3) <= rules.max_three_game_divisional_streaks
         ), f"{team.metro}: too many 3-game divisional streaks"
 
-        if _is_five_team(team):
+        if size[team.metro] == 5:
             for start in range(weeks - 8):
                 count = sum(pattern[start : start + 9])
-                assert count <= amounts.five_team_max_divisional_in_9, (
+                assert count <= rules.five_team_max_divisional_in_9, (
                     f"{team.metro} weeks {start + 1}-{start + 9}: {count} divisional "
                     f"in 9-game span"
                 )
             windows = (
-                (5, amounts.five_team_max_divisional_first_5),
-                (6, amounts.five_team_max_divisional_first_6),
-                (8, amounts.five_team_max_divisional_first_8),
-                (10, amounts.five_team_max_divisional_first_10),
+                (5, rules.five_team_max_divisional_first_5),
+                (6, rules.five_team_max_divisional_first_6),
+                (8, rules.five_team_max_divisional_first_8),
+                (10, rules.five_team_max_divisional_first_10),
             )
         else:
-            if team.division is not None and team.division.expected_size == 4:
+            if size[team.metro] == 4:
                 for start in range(weeks - 6):
                     count = sum(pattern[start : start + 7])
-                    assert count <= amounts.four_team_max_divisional_in_7, (
+                    assert count <= rules.four_team_max_divisional_in_7, (
                         f"{team.metro} weeks {start + 1}-{start + 7}: {count} "
                         f"divisional in 7-game span"
                     )
             windows = (
-                (4, amounts.four_team_max_divisional_first_4),
-                (8, amounts.four_team_max_divisional_first_8),
-                (10, amounts.four_team_max_divisional_first_10),
+                (4, rules.four_team_max_divisional_first_4),
+                (8, rules.four_team_max_divisional_first_8),
+                (10, rules.four_team_max_divisional_first_10),
             )
         for window, window_cap in windows:
             count = sum(pattern[:window])
@@ -582,26 +716,26 @@ def _validate_divisional_sequencing(
         non_interleaved = _non_interleaved_count(
             _divisional_meeting_weeks(schedule, team)
         )
-        assert non_interleaved <= amounts.max_non_interleaved_divisional_opponents, (
+        assert non_interleaved <= rules.max_non_interleaved_divisional_opponents, (
             f"{team.metro}: {non_interleaved} non-interleaved divisional opponents"
         )
 
-    opening = [t for t in league.teams if _opens_with_divisional_pair(schedule, t)]
-    assert len(opening) <= amounts.max_teams_divisional_weeks_1_and_2, (
+    opening = [t for t in teams if _opens_with_divisional_pair(schedule, t)]
+    assert len(opening) <= rules.max_teams_divisional_weeks_1_and_2, (
         f"{len(opening)} teams open weeks 1-2 both divisional"
     )
-    five = sum(1 for t in opening if _is_five_team(t))
+    five = sum(1 for t in opening if size[t.metro] == 5)
     four = len(opening) - five
-    assert four <= amounts.four_team_max_teams_open_divisional_pair, (
+    assert four <= rules.four_team_max_teams_open_divisional_pair, (
         f"{four} four-team teams open weeks 1-2 both divisional"
     )
-    assert five <= amounts.five_team_max_teams_open_divisional_pair, (
+    assert five <= rules.five_team_max_teams_open_divisional_pair, (
         f"{five} five-team teams open weeks 1-2 both divisional"
     )
 
 
 def _validate_divisional_league_caps(
-    schedule: Schedule, teams: tuple[Team, ...], weeks: int, amounts: Phase2Config
+    schedule: Schedule, teams: tuple[Team, ...], weeks: int, rules: DivisionalRules
 ) -> None:
     div_streak = bunched = 0
     for team in teams:
@@ -611,42 +745,41 @@ def _validate_divisional_league_caps(
         bunched += (
             _non_interleaved_count(_divisional_meeting_weeks(schedule, team)) >= 2
         )
-    assert div_streak <= amounts.max_teams_with_divisional_streak, (
+    assert div_streak <= rules.max_teams_with_divisional_streak, (
         f"{div_streak} teams with a 3-game divisional streak"
     )
-    assert bunched <= amounts.max_teams_with_two_bunched_rivals, (
+    assert bunched <= rules.max_teams_with_two_bunched_rivals, (
         f"{bunched} teams with 2 non-interleaved rivals"
     )
 
-    meeting_weeks: dict = {}
+    meeting_weeks: dict[frozenset[str], list[int]] = {}
     for game in schedule.games:
-        meeting_weeks.setdefault(make_matchup(game.home, game.away), []).append(
-            game.week
-        )
+        meeting_weeks.setdefault(_pair(game.home, game.away), []).append(game.week)
     close = sum(
         1 for w in meeting_weeks.values() if len(w) == 2 and abs(w[0] - w[1]) <= 2
     )
-    assert close <= amounts.max_close_rematches, (
-        f"{close} rematches within a 3-week span"
-    )
+    assert close <= rules.max_close_rematches, f"{close} rematches within a 3-week span"
 
 
 def _validate_season_ending(
-    schedule: Schedule, league: League, weeks: int, amounts: Phase2Config
+    schedule: Schedule, teams: tuple[Team, ...], weeks: int, divisions: Divisions
 ) -> None:
-    if amounts.require_final_week_divisional:
+    rules = divisions.rules
+    if rules.require_final_week_divisional:
         final_divisional = sum(
             1
             for g in schedule.games
-            if g.week == weeks and g.home.same_division(g.away)
+            if g.week == weeks and _same_division(g.home, g.away)
         )
-        assert final_divisional == league.max_divisional_games_per_week, (
+        assert final_divisional == divisions.final_week_games, (
             f"week {weeks}: {final_divisional} divisional games, "
-            f"expected {league.max_divisional_games_per_week}"
+            f"expected {divisions.final_week_games}"
         )
-    if amounts.require_divisional_in_final_two_weeks:
-        for team in league.teams:
-            late = [g for g in schedule.games_for(team) if g.week in (weeks - 1, weeks)]
-            assert any(
-                (g.away if g.home == team else g.home).same_division(team) for g in late
-            ), f"{team.metro}: no divisional game in the final 2 weeks"
+    if rules.require_divisional_in_final_two_weeks:
+        for team in teams:
+            late = [
+                g for g in _games_for(schedule, team) if g.week in (weeks - 1, weeks)
+            ]
+            assert any(_same_division(_opponent(g, team), team) for g in late), (
+                f"{team.metro}: no divisional game in the final 2 weeks"
+            )

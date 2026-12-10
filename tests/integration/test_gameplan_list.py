@@ -11,11 +11,14 @@ import pytest
 
 from athc.cli.gameplan.list_normals import list_normals
 from athc.cli.gameplan.list_specials import list_specials
-from athc.errors import ACCESS_DENIED, ALREADY_EXISTS, FILE_NOT_FOUND, PATH_NOT_FOUND
 from athc.fbpro98_gameplan import ProfileType, write_gameplan
 from tests.conftest import (
+    ACCESS_DENIED,
+    ALREADY_EXISTS,
+    FILE_NOT_FOUND,
     LEAGUE,
     OTHER_LEAGUE,
+    PATH_NOT_FOUND,
     athc_toml,
     league_not_found,
     league_toml,

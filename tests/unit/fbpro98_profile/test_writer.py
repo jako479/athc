@@ -2,7 +2,9 @@
 
 A byte-identical round trip through every fixture is the writer's main check;
 the rest writes what no fixture holds: a profile built from scratch, and an
-edit to each field of a profile.
+edit to each field of a profile. Written files are checked byte by byte, at the
+docs/formats/prf.md offsets below, against the fixtures' bytes and hand-written
+values; nothing is read back with the library.
 """
 
 from __future__ import annotations
@@ -37,7 +39,20 @@ ALL_FIXTURES = [
     DATA / "TST-DEF1-AUD.prf",
 ]
 
-TRAILER_OFFSET = 0x3CB7  # docs/formats/prf.md section 5
+# File offsets from prf.md sections 2 and 3: F95's header, the quarterbacks'
+# substitution pair, the first 6-byte situation record, field goal range, the
+# last PAT record and use audibles; then I95's header, field goal range and use
+# audibles.
+F95_HEADER = b"F95:\x9d\x3c\x00\x00"  # data size 0x3C9D
+F95_QUARTERBACKS = 0x000C
+F95_FIRST_SITUATION = 0x0028
+F95_FIELD_GOAL_RANGE = 0x3B38
+F95_LAST_PAT_SITUATION = 0x3C9B
+F95_USE_AUDIBLES = 0x3CA1
+I95_HEADER = b"I95:\x0a\x00\x00\x00"  # data size 0x0A
+I95_FIELD_GOAL_RANGE = 0x3CB0
+I95_USE_AUDIBLES = 0x3CB3
+AUDIBLES_OFF = b"\x00\x00\x00\x00"
 
 
 def _stem(path: Path) -> str:
@@ -62,6 +77,14 @@ def _weights(
     )
 
 
+def _with_changes(original: bytes, changes: dict[int, bytes]) -> bytes:
+    """`original` with just these bytes changed."""
+    expected = bytearray(original)
+    for offset, value in changes.items():
+        expected[offset : offset + len(value)] = value
+    return bytes(expected)
+
+
 def _profile_from_scratch(profile_type: ProfileType) -> Profile:
     return Profile(
         profile_type=profile_type,
@@ -76,6 +99,26 @@ def _profile_from_scratch(profile_type: ProfileType) -> Profile:
         ],
         field_goal_range=30,
         use_audibles=False,
+    )
+
+
+def _from_scratch_bytes(profile_type: int, trailer: bytes) -> bytes:
+    """_profile_from_scratch's file, laid out by hand from prf.md: every pair at
+    80/90, every record zero, field goal range 30, audibles off."""
+    return (
+        F95_HEADER
+        + b"\x50\x00\x5a\x00" * 8
+        + bytes(2520 * 6)
+        + bytes([30])
+        + bytes(60 * 6)
+        + AUDIBLES_OFF
+        + I95_HEADER
+        + bytes([profile_type])
+        + b"\x00\x00"  # reserved
+        + bytes([30])
+        + b"\x00\x00"  # no embedded game plans
+        + AUDIBLES_OFF
+        + trailer
     )
 
 
@@ -125,19 +168,19 @@ def test_write_refuses_an_invalid_profile_and_writes_nothing(tmp_path: Path) -> 
 # ---------- a profile the fixtures do not hold ----------
 
 
+# The I95 profile type byte: 1 offense, 0 defense.
 @pytest.mark.parametrize(
-    ("profile_type", "trailer"),
-    [(ProfileType.OFFENSE, b"\x00"), (ProfileType.DEFENSE, b"\x00\x00")],
+    ("profile_type", "type_byte", "trailer"),
+    [(ProfileType.OFFENSE, 1, b"\x00"), (ProfileType.DEFENSE, 0, b"\x00\x00")],
     ids=["offense", "defense"],
 )
 def test_write_new_profile_from_scratch(
-    tmp_path: Path, profile_type: ProfileType, trailer: bytes
+    tmp_path: Path, profile_type: ProfileType, type_byte: int, trailer: bytes
 ) -> None:
     profile = _profile_from_scratch(profile_type)
     out_path = tmp_path / "new.prf"
     write_profile(profile, out_path)
-    assert read_profile(out_path) == profile
-    assert out_path.read_bytes()[TRAILER_OFFSET:] == trailer
+    assert out_path.read_bytes() == _from_scratch_bytes(type_byte, trailer)
 
 
 def _edit_field_goal_range(profile: Profile) -> None:
@@ -164,20 +207,44 @@ def _edit_pat_situation(profile: Profile) -> None:
     )
 
 
+# Each edit's bytes in TST-OFF1: both copies of the range and of audibles; the
+# pair as two u16s; Stop Clock as bit 7 of weight 1 (10 | 0x80 = 0x8A).
 @pytest.mark.parametrize(
-    "edit",
+    ("edit", "changes"),
     [
-        pytest.param(_edit_field_goal_range, id="field_goal_range"),
-        pytest.param(_edit_use_audibles, id="use_audibles"),
-        pytest.param(_edit_substitutions, id="substitutions"),
-        pytest.param(_edit_situation, id="situations"),
-        pytest.param(_edit_pat_situation, id="pat_situations"),
+        pytest.param(
+            _edit_field_goal_range,
+            {F95_FIELD_GOAL_RANGE: bytes([45]), I95_FIELD_GOAL_RANGE: bytes([45])},
+            id="field_goal_range",
+        ),
+        pytest.param(
+            _edit_use_audibles,
+            {F95_USE_AUDIBLES: b"\x01", I95_USE_AUDIBLES: b"\x01"},
+            id="use_audibles",
+        ),
+        pytest.param(
+            _edit_substitutions,
+            {F95_QUARTERBACKS: bytes([60, 0, 70, 0])},
+            id="substitutions",
+        ),
+        pytest.param(
+            _edit_situation,
+            {F95_FIRST_SITUATION: bytes([0x16, 0x8A, 0x1A, 3, 0x00, 0])},
+            id="situations",
+        ),
+        pytest.param(
+            _edit_pat_situation,
+            {F95_LAST_PAT_SITUATION: bytes([0x11, 4, 0x12, 2, 0x10, 1])},
+            id="pat_situations",
+        ),
     ],
 )
-def test_write_edited_profile(tmp_path: Path, edit: Callable[[Profile], None]) -> None:
+def test_write_edited_profile(
+    tmp_path: Path, edit: Callable[[Profile], None], changes: dict[int, bytes]
+) -> None:
     edited = read_profile(OFF1)
     edit(edited)
     assert edited != read_profile(OFF1)
     out_path = tmp_path / "edited.prf"
     write_profile(edited, out_path)
-    assert read_profile(out_path) == edited
+    assert out_path.read_bytes() == _with_changes(OFF1.read_bytes(), changes)

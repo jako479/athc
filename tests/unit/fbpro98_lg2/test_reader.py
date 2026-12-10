@@ -20,8 +20,12 @@ from athc.fbpro98_lg2 import (
     parse_lg2,
     read_lg2,
 )
-from athc.fbpro98_lg2.schema import FILENAME_SIZE, FOLDER_SIZE, TEAM_RECORD_SIZE
 from athc.fbpro98_lge import read_lge
+from tests.unit.fbpro98_lg2.conftest import (
+    FILENAME_SIZE,
+    FOLDER_SIZE,
+    TEAM_RECORD_SIZE,
+)
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "data"
 # The same league's .lge, for the team order.
@@ -49,6 +53,59 @@ def _team(folder: str, names: tuple[str, ...]) -> TeamFiles:
 
 # --- real files ---
 
+# Three of PNFL.lg2's teams, by index.
+# Folder and filename fields both hold leftover text after the NUL.
+JACKSONVILLE = _team(
+    "PNFL\\2049\\Plans\\Jacksonville (Matt)",
+    (
+        "JAGS-O1.prf",
+        "JAGS-O1.pln",
+        "JAGS-D1.prf",
+        "JAGS-D1.pln",
+        "JAGS-O2.prf",
+        "JAGS-O2.pln",
+        "JAGS-D2.prf",
+        "JAGS-D2.pln",
+    ),
+)
+# Same game plan in both halves.
+LAS_VEGAS = _team(
+    "PNFL\\2049\\Plans\\Las Vegas (Neil)",
+    (
+        "LVOFF1.prf",
+        "RAIDEROFF.pln",
+        "LVDEF1.prf",
+        "RAIDERDEF.pln",
+        "LVOFF2.prf",
+        "RAIDEROFF.pln",
+        "LVDEF2.prf",
+        "RAIDERDEF.pln",
+    ),
+)
+# Last team.
+SAN_FRANCISCO = _team(
+    "PNFL\\2049\\Plans\\San Francisco (Charlie)",
+    (
+        "49-49-O1.prf",
+        "49-49-O1.pln",
+        "49-49-D1.prf",
+        "49-49-D1.pln",
+        "49-49-O2.prf",
+        "49-49-O2.pln",
+        "49-49-D2.prf",
+        "49-49-D2.pln",
+    ),
+)
+CUSTOM_TEAMS = {0: JACKSONVILLE, 5: LAS_VEGAS, 17: SAN_FRANCISCO}
+
+
+def _assert_is_pnfl(lg2: Lg2File) -> None:
+    # Each way of loading PNFL.lg2 is checked against the known values, not
+    # against another way of loading it.
+    assert lg2.league_type is LeagueType.CUSTOM
+    assert len(lg2.teams) == 18
+    assert {index: lg2.teams[index] for index in CUSTOM_TEAMS} == CUSTOM_TEAMS
+
 
 def test_custom_league_teams_follow_the_lge_order():
     # Each coach's folder is named after the team: `PNFL\2049\Plans\Denver
@@ -61,62 +118,7 @@ def test_custom_league_teams_follow_the_lge_order():
     assert [folder.split(" (")[0] for folder in folders] == names
 
 
-@pytest.mark.parametrize(
-    ("index", "expected"),
-    [
-        # Folder and filename fields both hold leftover text after the NUL.
-        (
-            0,
-            _team(
-                "PNFL\\2049\\Plans\\Jacksonville (Matt)",
-                (
-                    "JAGS-O1.prf",
-                    "JAGS-O1.pln",
-                    "JAGS-D1.prf",
-                    "JAGS-D1.pln",
-                    "JAGS-O2.prf",
-                    "JAGS-O2.pln",
-                    "JAGS-D2.prf",
-                    "JAGS-D2.pln",
-                ),
-            ),
-        ),
-        # Same game plan in both halves.
-        (
-            5,
-            _team(
-                "PNFL\\2049\\Plans\\Las Vegas (Neil)",
-                (
-                    "LVOFF1.prf",
-                    "RAIDEROFF.pln",
-                    "LVDEF1.prf",
-                    "RAIDERDEF.pln",
-                    "LVOFF2.prf",
-                    "RAIDEROFF.pln",
-                    "LVDEF2.prf",
-                    "RAIDERDEF.pln",
-                ),
-            ),
-        ),
-        # Last team.
-        (
-            17,
-            _team(
-                "PNFL\\2049\\Plans\\San Francisco (Charlie)",
-                (
-                    "49-49-O1.prf",
-                    "49-49-O1.pln",
-                    "49-49-D1.prf",
-                    "49-49-D1.pln",
-                    "49-49-O2.prf",
-                    "49-49-O2.pln",
-                    "49-49-D2.prf",
-                    "49-49-D2.pln",
-                ),
-            ),
-        ),
-    ],
-)
+@pytest.mark.parametrize(("index", "expected"), list(CUSTOM_TEAMS.items()))
 def test_custom_league_team_files(index: int, expected: TeamFiles):
     assert read_lg2(LEAGUE, FIXTURE_DIR).teams[index] == expected
 
@@ -124,11 +126,12 @@ def test_custom_league_team_files(index: int, expected: TeamFiles):
 def test_read_returns_lg2_file_and_matches_parse():
     lg2 = read_lg2(LEAGUE, FIXTURE_DIR)
     assert isinstance(lg2, Lg2File)
-    assert parse_lg2(CUSTOM.read_bytes()) == lg2
+    _assert_is_pnfl(lg2)
+    _assert_is_pnfl(parse_lg2(CUSTOM.read_bytes()))
 
 
 def test_read_accepts_str_league_dir():
-    assert read_lg2(LEAGUE, str(FIXTURE_DIR)) == read_lg2(LEAGUE, FIXTURE_DIR)
+    _assert_is_pnfl(read_lg2(LEAGUE, str(FIXTURE_DIR)))
 
 
 def test_custom_league_type():

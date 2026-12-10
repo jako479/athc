@@ -12,15 +12,21 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from athc.fbpro98_lge.schema import ID_C03, ID_D03, ID_L03, ID_R03, ID_S03, ID_T03
 from athc.scheduler.config import load_scheduler_config
 from athc.scheduler.domain.league import League
 from athc.scheduler.league_files import load_league
 from tests.integration.conftest import DATA, EXPECTED
+from tests.integration.schedule_validation import Divisions, Expected, metro_pairs
 from tests.unit.fbpro98_lge.conftest import (
+    ID_C03,
+    ID_D03,
+    ID_L03,
+    ID_R03,
+    ID_S03,
+    ID_T03,
     build_chunk,
     build_conference_data,
     build_division_data,
@@ -30,19 +36,119 @@ from tests.unit.fbpro98_lge.conftest import (
     build_schedule_data,
     build_team_data,
 )
-from tests.unit.scheduler.conftest import CONFERENCES_EAST, CONFERENCES_WEST
+from tests.unit.scheduler.conftest import (
+    CONFERENCES_EAST,
+    CONFERENCES_EAST_RANKED,
+    CONFERENCES_ODD_EXPECTED,
+    CONFERENCES_OVERALL,
+    CONFERENCES_WEST,
+    CONFERENCES_WEST_RANKED,
+    DIVISIONS_EXPECTED,
+    DIVISIONS_RULES,
+)
+
+# The PNFL's 2048 league as the league published it (git dade898^,
+# config/release/leagues/PNFL/standings/2048.league.ini): the 2047 overall
+# finish and division finishes. The conference orders and the same-place pairs
+# are worked out by hand from them.
+OVERALL_2048 = (
+    "Miami",
+    "Minnesota",
+    "Los Angeles",
+    "Chicago",
+    "Denver",
+    "Washington",
+    "Atlanta",
+    "Las Vegas",
+    "New England",
+    "Green Bay",
+    "Cincinnati",
+    "New York",
+    "San Francisco",
+    "Jacksonville",
+    "Philadelphia",
+    "Pittsburgh",
+    "Seattle",
+    "Buffalo",
+)
+DIVISION_FINISH_2048 = (
+    ("Miami", "New England", "Jacksonville", "Buffalo"),
+    ("Los Angeles", "Denver", "Las Vegas", "Cincinnati", "Pittsburgh"),
+    ("Washington", "Atlanta", "New York", "Philadelphia"),
+    ("Chicago", "Minnesota", "Green Bay", "San Francisco", "Seattle"),
+)
+CONFERENCES_2048 = (
+    (
+        "Miami",
+        "Los Angeles",
+        "Denver",
+        "Las Vegas",
+        "New England",
+        "Cincinnati",
+        "Jacksonville",
+        "Pittsburgh",
+        "Buffalo",
+    ),
+    (
+        "Minnesota",
+        "Chicago",
+        "Washington",
+        "Atlanta",
+        "Green Bay",
+        "New York",
+        "San Francisco",
+        "Philadelphia",
+        "Seattle",
+    ),
+)
+SAME_PLACE_PAIRS_2048 = metro_pairs(
+    [
+        ("Miami", "Washington"),
+        ("Miami", "Chicago"),
+        ("New England", "Atlanta"),
+        ("New England", "Minnesota"),
+        ("Jacksonville", "New York"),
+        ("Jacksonville", "Green Bay"),
+        ("Buffalo", "Philadelphia"),
+        ("Buffalo", "San Francisco"),
+        ("Los Angeles", "Washington"),
+        ("Los Angeles", "Chicago"),
+        ("Denver", "Atlanta"),
+        ("Denver", "Minnesota"),
+        ("Las Vegas", "New York"),
+        ("Las Vegas", "Green Bay"),
+        ("Cincinnati", "Philadelphia"),
+        ("Cincinnati", "San Francisco"),
+        ("Pittsburgh", "Seattle"),
+    ]
+)
+# The unit divisional leagues' teams, divisions and amounts (data/
+# divisions.scheduler.toml sets the same), with the 2048 finishes.
+EXPECTED_2048 = replace(
+    DIVISIONS_EXPECTED,
+    divisions=Divisions(
+        finish=DIVISION_FINISH_2048,
+        same_place_pairs=SAME_PLACE_PAIRS_2048,
+        final_week_games=8,  # two per division; a 5-team division strands one
+        rules=DIVISIONS_RULES,
+    ),
+)
 
 
 @dataclass(frozen=True)
 class GoldenCase:
     """A test league: committed, test-owned inputs (the previous and upcoming
     league files, a frozen rules file with every output-affecting key set, the
-    seed) and its golden set."""
+    seed), what its schedule must hold and the standings its report shows,
+    written by hand, and its golden set."""
 
     league: str
     season: int
     previous: str  # file name in data/: the previous season's final .lge
     upcoming: str  # file name in data/: the upcoming season's .lge
+    expected: Expected
+    overall: tuple[str, ...]  # the previous season's 1-18 finish
+    conferences: tuple[tuple[str, ...], ...]  # each conference's 1-9 order
     seed: int = 0
 
     @property
@@ -68,9 +174,18 @@ CASES = (
         2048,
         "PNFL-2047-after-super-bowl.lge",
         "PNFL-2048-after-week1.lge",
+        expected=EXPECTED_2048,
+        overall=OVERALL_2048,
+        conferences=CONFERENCES_2048,
     ),
     GoldenCase(
-        "conferences", 2029, "conferences-previous.lge", "conferences-upcoming.lge"
+        "conferences",
+        2029,
+        "conferences-previous.lge",
+        "conferences-upcoming.lge",
+        expected=CONFERENCES_ODD_EXPECTED,  # rotation on: the second-listed host
+        overall=CONFERENCES_OVERALL,
+        conferences=(CONFERENCES_EAST_RANKED, CONFERENCES_WEST_RANKED),
     ),
 )
 CASE_BY_LEAGUE = {case.league: case for case in CASES}
@@ -94,7 +209,8 @@ def no_warning(line: str) -> None:
 
 def case_league(case: GoldenCase, root: Path) -> League:
     """The case's League, built the way `generate-schedule` builds it, with the
-    case's seed for the coin toss."""
+    case's seed for the coin toss. Input only: a written schedule's metros
+    resolve against it; what the schedule must hold is the case's `expected`."""
     previous, upcoming = write_league_files(case, root)
     renames = load_scheduler_config(case.rules).renames.get(case.season, {})
     return load_league(

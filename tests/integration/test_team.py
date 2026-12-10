@@ -20,13 +20,15 @@ from click.testing import Result
 from athc.cli import cli
 from athc.cli.profile.check import check
 from athc.cli.profile.diff import diff
-from athc.errors import (
+from tests.conftest import (
     ACCESS_DENIED,
     DIRECTORY_INVALID,
     FILE_NOT_FOUND,
+    LEAGUE,
     PATH_NOT_FOUND,
+    athc_toml,
+    league_not_found,
 )
-from tests.conftest import LEAGUE, athc_toml, league_not_found
 from tests.integration.conftest import (
     DENVER,
     HINT,

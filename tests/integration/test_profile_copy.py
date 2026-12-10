@@ -3,27 +3,20 @@
 from __future__ import annotations
 
 import shutil
+import struct
 from collections.abc import Callable
-from copy import deepcopy
 from pathlib import Path
 
 import pytest
 
 from athc.cli import cli
 from athc.cli.profile.copy import copy
-from athc.errors import FILE_NOT_FOUND, PATH_NOT_FOUND
-from athc.fbpro98_profile import (
-    CategoryWeights,
-    Down,
-    FieldPosition,
-    SubstitutionPair,
-    SubstitutionSettings,
-    read_profile,
-    write_profile,
-)
+from tests.conftest import FILE_NOT_FOUND, PATH_NOT_FOUND
 from tests.integration.conftest import (
+    DATA,
     DEF1,
     DENVER,
+    DENVER_2049,
     HINT,
     OFF1,
     build_teams,
@@ -31,8 +24,28 @@ from tests.integration.conftest import (
     profile_file,
 )
 
-_GOAL_LINE = frozenset({FieldPosition.INSIDE_DEF_5, FieldPosition.INSIDE_OFF_5})
 Lg2League = Callable[..., Path]
+
+# Profiles saved by the game, each differing from OFF1 / DEF1 in the setting a
+# test copies (checked by eye at the offsets below).
+OFF2 = DATA / "TST-OFF2.prf"  # stop clocks and goal-line situations
+# Stop clocks: DEF1 has none set.
+DEF2 = DATA.parents[1] / "unit" / "fbpro98_profile" / "data" / "TST-DEF2.prf"
+DEN_OFF1 = DENVER_2049 / "DEN-OFF1.prf"  # PAT table; field-goal range 35
+
+# File offsets from docs/formats/prf.md: F95 data starts at 0x08.
+SUBSTITUTIONS = slice(0x08, 0x28)  # 16 u16 percentages
+SITUATIONS = 0x28  # 2520 six-byte records; bit 7 of byte 1 is the stop clock
+SITUATION_COUNT = 2520
+FIELD_GOAL_RANGE = (0x3B38, 0x3CB0)  # F95's byte and its I95 mirror
+PAT_TABLE = slice(0x3B39, 0x3B39 + 60 * 6)
+
+# The test profiles all share one set of substitutions, so a substitutions
+# source is OFF2 with these patched in; out / in per group: OL, QB, RB, WR, DL,
+# LB, DB, K, every pair differing from the test profiles'.
+NEW_SUBSTITUTIONS = struct.pack(
+    "<16H", 94, 98, 74, 79, 93, 97, 92, 96, 81, 91, 82, 92, 83, 93, 84, 94
+)
 
 HELP = """\
 Usage: athc profile copy [OPTIONS] SOURCE TARGET...
@@ -87,36 +100,70 @@ def _copy_prf(src: Path, dest_dir: Path, *, name: str) -> Path:
     return dest
 
 
-def _mutated_source(src: Path, tmp_path: Path, *, flip: tuple[int, ...]) -> Path:
-    profile = read_profile(str(src))
-    for n in flip:
-        profile.situations[n - 1].stop_clock = not profile.situations[n - 1].stop_clock
-    dest = tmp_path / "source.prf"
-    write_profile(profile, str(dest))
-    return dest
+def _source(folder: Path) -> Path:
+    """A source whose stop clocks differ from OFF1's: a copy of OFF2."""
+    return _copy_prf(OFF2, folder, name="source.prf")
 
 
-def _custom_subs() -> SubstitutionSettings:
-    return SubstitutionSettings(
-        offensive_linemen=SubstitutionPair(10, 20),
-        quarterbacks=SubstitutionPair(75, 80),
-        running_backs=SubstitutionPair(30, 40),
-        receivers=SubstitutionPair(35, 45),
-        defensive_linemen=SubstitutionPair(50, 60),
-        linebackers=SubstitutionPair(55, 65),
-        defensive_backs=SubstitutionPair(60, 70),
-        kickers=SubstitutionPair(65, 75),
-    )
+def _with_stop_clocks(target: bytes, source: bytes) -> bytes:
+    """`target` with each situation's stop-clock bit taken from `source`."""
+    out = bytearray(target)
+    for n in range(SITUATION_COUNT):
+        at = SITUATIONS + 6 * n + 1
+        out[at] = (target[at] & 0x7F) | (source[at] & 0x80)
+    return bytes(out)
 
 
-def _bumped(cw: CategoryWeights) -> CategoryWeights:
-    out = deepcopy(cw)
-    out.weight1 = (cw.weight1 + 1) % 11
-    return out
+def _with_new_substitutions(target: bytes) -> bytes:
+    """`target` with NEW_SUBSTITUTIONS written over its own."""
+    out = bytearray(target)
+    out[SUBSTITUTIONS] = NEW_SUBSTITUTIONS
+    return bytes(out)
 
 
-def _stop_clock(path: Path) -> tuple[bool, ...]:
-    return tuple(s.stop_clock for s in read_profile(str(path)).situations)
+def _substitutions_source(folder: Path) -> Path:
+    """OFF2 with NEW_SUBSTITUTIONS patched in."""
+    source = folder / "source.prf"
+    source.write_bytes(_with_new_substitutions(OFF2.read_bytes()))
+    return source
+
+
+def _with_spans(target: bytes, source: bytes, spans: list[slice]) -> bytes:
+    """`target` with the bytes of `spans` taken from `source`."""
+    out = bytearray(target)
+    for span in spans:
+        out[span] = source[span]
+    return bytes(out)
+
+
+def _records(keep: Callable[[int, int], bool]) -> list[slice]:
+    """The situations whose down (1-4) and field position `keep` takes, in
+    prf.md's order: minutes, down, yards to go, field position (<DEF 5 first,
+    <OFF 5 last), point spread; the two longest yards-to-go groups have no
+    <DEF 5 row."""
+    records: list[slice] = []
+    n = 0
+    for _minutes in range(5):
+        for down in range(1, 5):
+            for yards in range(4):
+                positions = range(5) if yards < 2 else range(1, 5)
+                for position in positions:
+                    for _spread in range(7):
+                        if keep(down, position):
+                            records.append(
+                                slice(SITUATIONS + 6 * n, SITUATIONS + 6 * n + 6)
+                            )
+                        n += 1
+    return records
+
+
+def _goal_line_records() -> list[slice]:
+    """The situations inside either 5."""
+    return _records(lambda _down, position: position in (0, 4))
+
+
+def _fourth_down_records() -> list[slice]:
+    return _records(lambda down, _position: down == 4)
 
 
 # ── usage / argument validation ───────────────────────────────────────────────
@@ -175,56 +222,51 @@ def test_help_screen(runner) -> None:
 
 
 def test_cli_copies_stop_clock_offense(runner, tmp_path: Path) -> None:
-    source = _mutated_source(OFF1, tmp_path, flip=(1, 100, 2520))
     target = _copy_prf(OFF1, tmp_path, name="target.prf")
-    result = runner.invoke(copy, [str(source), str(target), "--stop-clock"])
+    expected = _with_stop_clocks(OFF1.read_bytes(), OFF2.read_bytes())
+    assert expected != OFF1.read_bytes()
+    result = runner.invoke(copy, [str(OFF2), str(target), "--stop-clock"])
     assert result.exit_code == 0
-    assert _stop_clock(target) == _stop_clock(source)
+    assert target.read_bytes() == expected
 
 
 def test_cli_copies_stop_clock_defense(runner, tmp_path: Path) -> None:
-    source = _mutated_source(DEF1, tmp_path, flip=(50, 1500))
     target = _copy_prf(DEF1, tmp_path, name="target.prf")
-    assert (
-        runner.invoke(copy, [str(source), str(target), "--stop-clock"]).exit_code == 0
-    )
-    assert _stop_clock(target) == _stop_clock(source)
+    expected = _with_stop_clocks(DEF1.read_bytes(), DEF2.read_bytes())
+    assert expected != DEF1.read_bytes()
+    assert runner.invoke(copy, [str(DEF2), str(target), "--stop-clock"]).exit_code == 0
+    assert target.read_bytes() == expected
 
 
 def test_cli_copies_sub_percent(runner, tmp_path: Path) -> None:
-    source = tmp_path / "source.prf"
-    profile = read_profile(str(OFF1))
-    profile.substitutions = _custom_subs()
-    write_profile(profile, str(source))
+    source = _substitutions_source(tmp_path)
     target = _copy_prf(OFF1, tmp_path, name="target.prf")
+    expected = _with_new_substitutions(OFF1.read_bytes())
+    assert expected != OFF1.read_bytes()
     result = runner.invoke(copy, [str(source), str(target), "--substitutions"])
     assert result.exit_code == 0
     assert f"OK   {target}: updated (substitutions)" in result.stdout
-    assert read_profile(str(target)).substitutions == _custom_subs()
+    assert target.read_bytes() == expected
 
 
 def test_cli_copies_field_goal_range(runner, tmp_path: Path) -> None:
-    base = read_profile(str(OFF1))
-    new_range = (
-        base.field_goal_range + 1
-        if base.field_goal_range < 50
-        else base.field_goal_range - 1
-    )
-    source = tmp_path / "source.prf"
-    edited = deepcopy(base)
-    edited.field_goal_range = new_range
-    write_profile(edited, str(source))
     target = _copy_prf(OFF1, tmp_path, name="target.prf")
     assert (
-        runner.invoke(copy, [str(source), str(target), "--field-goal-range"]).exit_code
+        runner.invoke(
+            copy, [str(DEN_OFF1), str(target), "--field-goal-range"]
+        ).exit_code
         == 0
     )
-    assert read_profile(str(target)).field_goal_range == new_range
+    expected = bytearray(OFF1.read_bytes())
+    for at in FIELD_GOAL_RANGE:
+        assert expected[at] == 36  # OFF1's range
+        expected[at] = 35  # DEN-OFF1's
+    assert target.read_bytes() == expected
 
 
 def test_cli_updated_line_names_every_copy_in_order(runner, tmp_path: Path) -> None:
     """The copies are listed in the help's order, whatever order they are given."""
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     target = _copy_prf(OFF1, tmp_path, name="target.prf")
     flags = [
         "--pat-logic",
@@ -244,82 +286,48 @@ def test_cli_updated_line_names_every_copy_in_order(runner, tmp_path: Path) -> N
 
 
 def test_cli_copies_goal_line_and_stop_clock_combined(runner, tmp_path: Path) -> None:
-    """Both applied; the OK line names them in the help's order, whatever
-    order they were given in."""
-    base = read_profile(str(OFF1))
-    marker = _bumped(base.situations[0].category_weights)
-    flips = {1, 100, 2520}
-    edited = deepcopy(base)
-    for n, state, s in edited.iter_situations():
-        if n in flips:
-            s.stop_clock = not s.stop_clock
-        if state.field_position in _GOAL_LINE:
-            s.category_weights = marker
-    sits = edited.situations
-    source = tmp_path / "source.prf"
-    write_profile(edited, str(source))
+    """Every stop clock, and the whole of each goal-line situation; the OK line
+    names them in the help's order, whatever order they were given in."""
     target = _copy_prf(OFF1, tmp_path, name="target.prf")
-    run = runner.invoke(copy, [str(source), str(target), "--goal-line", "--stop-clock"])
+    run = runner.invoke(copy, [str(OFF2), str(target), "--goal-line", "--stop-clock"])
     assert run.exit_code == 0
     assert run.stdout.startswith(f"OK   {target}: updated (stop-clock, goal-line)\n")
-    result = read_profile(str(target))
-    assert [s.stop_clock for s in result.situations] == [s.stop_clock for s in sits]
-    goal_line = [
-        s
-        for _, state, s in result.iter_situations()
-        if state.field_position in _GOAL_LINE
-    ]
-    assert goal_line and all(s.category_weights == marker for s in goal_line)
+    source = OFF2.read_bytes()
+    stop_clocks = _with_stop_clocks(OFF1.read_bytes(), source)
+    expected = _with_spans(stop_clocks, source, _goal_line_records())
+    assert expected != stop_clocks
+    assert target.read_bytes() == expected
 
 
 def test_cli_copies_fourth_down(runner, tmp_path: Path) -> None:
-    """Every source situation differs, so only the 4th-down ones may arrive."""
-    base = read_profile(str(OFF1))
-    edited = deepcopy(base)
-    for s in edited.situations:
-        s.stop_clock = not s.stop_clock
-        s.category_weights = _bumped(s.category_weights)
-    sits = edited.situations
-    source = tmp_path / "source.prf"
-    write_profile(edited, str(source))
+    """OFF2 differs from OFF1 in situations on and off 4th down, so only the
+    4th-down ones may arrive, whole."""
     target = _copy_prf(OFF1, tmp_path, name="target.prf")
-    result = runner.invoke(copy, [str(source), str(target), "--fourth-down"])
+    result = runner.invoke(copy, [str(OFF2), str(target), "--fourth-down"])
     assert result.exit_code == 0
     assert f"OK   {target}: updated (fourth-down)" in result.stdout
-    expected = deepcopy(base)
-    expected.situations = [
-        s if state.down == Down.FOURTH else t
-        for (_, state, t), s in zip(base.iter_situations(), sits, strict=True)
-    ]
-    assert read_profile(str(target)) == expected
+    off1, off2 = OFF1.read_bytes(), OFF2.read_bytes()
+    every_situation = slice(SITUATIONS, SITUATIONS + 6 * SITUATION_COUNT)
+    expected = _with_spans(off1, off2, _fourth_down_records())
+    assert expected not in (off1, _with_spans(off1, off2, [every_situation]))
+    assert target.read_bytes() == expected
 
 
 # ── console output ────────────────────────────────────────────────────────────
 
 
-def _bumped_pat_source(src: Path, tmp_path: Path) -> Path:
-    profile = read_profile(str(src))
-    for p in profile.pat_situations:
-        p.category_weights = _bumped(p.category_weights)
-    dest = tmp_path / "source.prf"
-    write_profile(profile, str(dest))
-    return dest
-
-
 def test_cli_copies_pat_logic(runner, tmp_path: Path) -> None:
-    source = _bumped_pat_source(OFF1, tmp_path)
     target = _copy_prf(OFF1, tmp_path, name="target.prf")
-    result = runner.invoke(copy, [str(source), str(target), "--pat-logic"])
+    result = runner.invoke(copy, [str(DEN_OFF1), str(target), "--pat-logic"])
     assert result.exit_code == 0
     assert f"{target}: updated (pat-logic)" in result.stdout
-    assert (
-        read_profile(str(target)).pat_situations
-        == read_profile(str(source)).pat_situations
-    )
+    expected = _with_spans(OFF1.read_bytes(), DEN_OFF1.read_bytes(), [PAT_TABLE])
+    assert expected != OFF1.read_bytes()
+    assert target.read_bytes() == expected
 
 
 def test_cli_prints_updated_line_and_summary(runner, tmp_path: Path) -> None:
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     target = _copy_prf(OFF1, tmp_path, name="target.prf")
     result = runner.invoke(copy, [str(source), str(target), "--stop-clock"])
     assert result.exit_code == 0
@@ -331,7 +339,7 @@ def test_cli_wildcard_target(
     runner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """athc expands the wildcard itself: the two matching profiles only."""
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     targets = tmp_path / "targets"
     targets.mkdir()
     for name in ("Off1.prf", "Off2.prf", "other.prf"):
@@ -340,16 +348,17 @@ def test_cli_wildcard_target(
     result = runner.invoke(copy, [str(source), "Off*.prf", "--stop-clock"])
     assert result.exit_code == 0
     assert "2 file(s) processed, 2 updated, 0 skipped, 0 failed" in result.stdout
-    assert _stop_clock(targets / "Off1.prf") == _stop_clock(source)
-    assert _stop_clock(targets / "Off2.prf") == _stop_clock(source)
-    assert _stop_clock(targets / "other.prf") == _stop_clock(OFF1)
+    expected = _with_stop_clocks(OFF1.read_bytes(), OFF2.read_bytes())
+    assert (targets / "Off1.prf").read_bytes() == expected
+    assert (targets / "Off2.prf").read_bytes() == expected
+    assert (targets / "other.prf").read_bytes() == OFF1.read_bytes()
 
 
 # ── no backups ────────────────────────────────────────────────────────────────
 
 
 def test_cli_writes_no_backup(runner, tmp_path: Path) -> None:
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     target = _copy_prf(OFF1, tmp_path, name="target.prf")
     result = runner.invoke(copy, [str(source), str(target), "--stop-clock"])
     assert result.exit_code == 0
@@ -358,7 +367,7 @@ def test_cli_writes_no_backup(runner, tmp_path: Path) -> None:
 
 
 def test_cli_no_backup_option_removed(runner, tmp_path: Path) -> None:
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     target = _copy_prf(OFF1, tmp_path, name="target.prf")
     result = runner.invoke(
         copy, [str(source), str(target), "--stop-clock", "--no-backup"]
@@ -371,7 +380,7 @@ def test_cli_no_backup_option_removed(runner, tmp_path: Path) -> None:
 
 
 def test_cli_directory_top_level_only(runner, tmp_path: Path) -> None:
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     targets = tmp_path / "targets"
     targets.mkdir()
     shutil.copy2(OFF1, targets / "a.prf")
@@ -384,7 +393,7 @@ def test_cli_directory_top_level_only(runner, tmp_path: Path) -> None:
 
 
 def test_cli_directory_recursive(runner, tmp_path: Path) -> None:
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     targets = tmp_path / "targets"
     targets.mkdir()
     shutil.copy2(OFF1, targets / "top.prf")
@@ -396,7 +405,7 @@ def test_cli_directory_recursive(runner, tmp_path: Path) -> None:
 
 
 def test_cli_offense_source_skips_defense_targets(runner, tmp_path: Path) -> None:
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     targets = tmp_path / "targets"
     targets.mkdir()
     shutil.copy2(OFF1, targets / "off.prf")
@@ -461,7 +470,7 @@ def test_cli_target_of_the_wrong_size_fails(
 
 
 def test_cli_continues_past_failed_file(runner, tmp_path: Path) -> None:
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     targets = tmp_path / "targets"
     targets.mkdir()
     good = targets / "good.prf"
@@ -480,7 +489,7 @@ def test_cli_bug_in_one_file_keeps_the_batch_going(
 ) -> None:
     """A bug on one target is reported as unexpected and leaves it as it was;
     the other is still updated, and the run still exits 2."""
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     doomed = _copy_prf(OFF1, tmp_path, name="doomed.prf")
     good = _copy_prf(OFF1, tmp_path, name="good.prf")
     from athc.cli.profile import copy as copy_module
@@ -503,7 +512,7 @@ def test_cli_bug_in_one_file_keeps_the_batch_going(
         "\n2 file(s) processed, 1 updated, 0 skipped, 1 failed\n"
     )
     assert doomed.read_bytes() == OFF1.read_bytes()
-    assert _stop_clock(good) == _stop_clock(source)
+    assert good.read_bytes() == _with_stop_clocks(OFF1.read_bytes(), OFF2.read_bytes())
 
 
 def test_cli_malformed_source_touches_nothing(runner, tmp_path: Path) -> None:
@@ -547,7 +556,7 @@ def test_cli_folder_holding_source_skips_it(runner, tmp_path: Path) -> None:
     """One TARGET, but a folder: the source in it is only skipped."""
     folder = tmp_path / "drafts"
     folder.mkdir()
-    source = _mutated_source(OFF1, folder, flip=(1,))
+    source = _source(folder)
     other = _copy_prf(OFF1, folder, name="other.prf")
     result = runner.invoke(copy, [str(source), str(folder), "--stop-clock"])
     assert result.exit_code == 0
@@ -582,22 +591,23 @@ def test_cli_missing_target_folder_not_created_exit_2(runner, tmp_path: Path) ->
 def test_cli_key_to_key(runner, denver: Path) -> None:
     """1st half to 2nd half."""
     off1, off2 = _key_file(denver, "off1"), _key_file(denver, "off2")
-    assert _stop_clock(off2) != _stop_clock(off1)
+    expected = _with_stop_clocks(off2.read_bytes(), off1.read_bytes())
+    assert expected != off2.read_bytes()
     result = runner.invoke(copy, ["off1", "off2", "--stop-clock"])
     assert result.exit_code == 0
     assert result.stdout == (
         f"OK   {off2}: updated (stop-clock)\n"
         "\n1 file(s) processed, 1 updated, 0 skipped, 0 failed\n"
     )
-    assert _stop_clock(off2) == _stop_clock(off1)
+    assert off2.read_bytes() == expected
 
 
 def test_cli_file_to_two_keys(runner, denver: Path, tmp_path: Path) -> None:
-    source = tmp_path / "new.prf"
-    profile = read_profile(str(OFF1))
-    profile.substitutions = _custom_subs()
-    write_profile(profile, str(source))
+    source = _substitutions_source(tmp_path)
     off1, off2 = _key_file(denver, "off1"), _key_file(denver, "off2")
+    before = [off1.read_bytes(), off2.read_bytes()]
+    expected = [_with_new_substitutions(b) for b in before]
+    assert all(e != b for e, b in zip(expected, before, strict=True))
     result = runner.invoke(copy, [str(source), "off1", "off2", "--substitutions"])
     assert result.exit_code == 0
     assert result.stdout == (
@@ -605,8 +615,7 @@ def test_cli_file_to_two_keys(runner, denver: Path, tmp_path: Path) -> None:
         f"OK   {off2}: updated (substitutions)\n"
         "\n2 file(s) processed, 2 updated, 0 skipped, 0 failed\n"
     )
-    assert read_profile(str(off1)).substitutions == _custom_subs()
-    assert read_profile(str(off2)).substitutions == _custom_subs()
+    assert [off1.read_bytes(), off2.read_bytes()] == expected
 
 
 @pytest.mark.parametrize("keys", [["def1"], ["def1", "def2"]], ids=["one", "two"])
@@ -648,7 +657,7 @@ def test_cli_key_onto_itself_and_another(runner, denver: Path) -> None:
 
 def test_cli_folder_and_key(runner, denver: Path, tmp_path: Path) -> None:
     """Targets in TARGET order, a folder's files sorted."""
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     folder = tmp_path / "drafts"
     folder.mkdir()
     for name in ("b.prf", "a.prf"):
@@ -663,7 +672,7 @@ def test_cli_folder_and_key(runner, denver: Path, tmp_path: Path) -> None:
 
 
 def test_cli_key_repeated_once(runner, denver: Path, tmp_path: Path) -> None:
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     result = runner.invoke(copy, [str(source), "off2", "OFF2", "--stop-clock"])
     assert result.exit_code == 0
     assert result.stdout == (
@@ -676,7 +685,7 @@ def test_cli_missing_key_target_counts_failed(
     runner, denver: Path, tmp_path: Path
 ) -> None:
     """The other targets are still updated; the run ends with 2."""
-    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    source = _source(tmp_path)
     missing = _key_file(denver, "off2")
     missing.unlink()
     result = runner.invoke(copy, [str(source), "off2", "off1", "--stop-clock"])

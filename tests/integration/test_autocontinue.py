@@ -23,7 +23,8 @@ from PIL import Image
 
 from athc.autocontinue import config
 from athc.cli.autocontinue import autocontinue
-from athc.errors import FILE_NOT_FOUND, AthcError, ConfigFileError
+from athc.errors import AthcError, ConfigFileError
+from tests.conftest import FILE_NOT_FOUND
 
 WriteConfig = Callable[..., Path]
 # One screenshot on the stand-in desktop: where each image's middle shows, by

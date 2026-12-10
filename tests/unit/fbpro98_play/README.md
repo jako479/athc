@@ -2,7 +2,7 @@
 
 Cases covered for the `.ply` parser library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-One row per behavior. `[P]` = parametrized over variants. Input: `make_ply()` = constructed bytes, `golden` = real `.ply` in `data/`. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_play` passes.
+One row per behavior. `[P]` = parametrized over variants. Input: `make_ply()` = constructed bytes, laid out with the tests' own copy of the ply.md layout and codes, `golden` = real `.ply` in `data/`. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_play` passes.
 
 ## reader.py — `parse_play` / `read_play`
 
@@ -56,6 +56,10 @@ Every damaged file gets one message, "The play file is invalid or corrupted."; o
 |---|---|---|---|---|
 | `is_offensive` / `is_defensive` by parity | PlayFile | odd `play_category` → offensive; even → defensive | `test_odd_play_category_is_offensive`, `test_even_play_category_is_defensive` `[P]` | ☑ |
 | `is_special` | PlayFile | `special_category != 0` → True; `0` → False | `test_is_special` | ☑ |
+| Offensive normal category names | PlayFile | every ply.md 3.1 code → its name | `test_offensive_category_name` `[P]` | ☑ |
+| Defensive normal category names | PlayFile | every ply.md 3.2 code → its name | `test_defensive_category_name` `[P]` | ☑ |
+| Offensive special names | PlayFile | every ply.md 3.3 code → its name; `0x01` spelled out as Field Goal/PAT | `test_offensive_special_names` `[P]` | ☑ |
+| Defensive special names | PlayFile | every ply.md 3.3 code → its name; `0x01` spelled out as Field Goal/PAT Defense | `test_defensive_special_names` `[P]` | ☑ |
 | `category` / `category_name` | PlayFile | the enum member and its `long` | `test_category_returns_enum_member` | ☑ |
 | Unrecognized code | PlayFile | `category is UNKNOWN_CATEGORY`; `category_name == "Unknown"` | `test_category_name_of_an_unrecognized_code_is_unknown` | ☑ |
 | Edit by assignment | PlayFile | a changed category byte changes `category`; a list field takes an append | `test_play_file_is_edited_by_assignment` | ☑ |

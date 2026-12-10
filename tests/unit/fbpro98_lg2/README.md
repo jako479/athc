@@ -2,7 +2,7 @@
 
 Cases covered for the `.lg2` league file library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-One row per behavior. `[P]` = parametrized over variants. Input: `make_team()` = constructed bytes, `golden` = real `.lg2` in `data/` (`PNFL.lg2` custom, `NFLPI97.LG2` modern stock, `08_TEAMS.LG2` old stock; `../fbpro98_lge/data/PNFL.lge` gives the team order). Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_lg2` → 40 passing.
+One row per behavior. `[P]` = parametrized over variants. Input: `make_team()` = constructed bytes, sized by the tests' own copy of the lg2.md layout, `golden` = real `.lg2` in `data/` (`PNFL.lg2` custom, `NFLPI97.LG2` modern stock, `08_TEAMS.LG2` old stock; `../fbpro98_lge/data/PNFL.lge` gives the team order). Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_lg2` → 41 passing.
 
 ## reader.py — `parse_lg2` / `read_lg2`
 
@@ -11,8 +11,8 @@ One row per behavior. `[P]` = parametrized over variants. Input: `make_team()` =
 |---|---|---|---|---|
 | Custom league teams in the `.lge` order | golden + `.lge` | 18 folders named after the `.lge` teams, in order | `test_custom_league_teams_follow_the_lge_order` | ☑ |
 | Custom league files, incl. leftover text and a shared game plan | golden | teams 0, 5, 17 exact | `test_custom_league_team_files` `[P]` | ☑ |
-| `read` returns `Lg2File`; `parse == read` | golden | equal | `test_read_returns_lg2_file_and_matches_parse` | ☑ |
-| `read` accepts a `str` folder | golden | equal to `Path` | `test_read_accepts_str_league_dir` | ☑ |
+| `read` returns `Lg2File`; `parse` and `read` each give the known values | golden | `CUSTOM`, 18 teams, teams 0, 5, 17 exact | `test_read_returns_lg2_file_and_matches_parse` | ☑ |
+| `read` accepts a `str` folder | golden | `CUSTOM`, 18 teams, teams 0, 5, 17 exact | `test_read_accepts_str_league_dir` | ☑ |
 | Custom league type | golden | `CUSTOM` | `test_custom_league_type` | ☑ |
 | Edit by assignment | golden | a location changed, teams dropped from the list | `test_lg2_is_edited_by_assignment` | ☑ |
 

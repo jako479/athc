@@ -1,9 +1,11 @@
 """Tests for athc.fbpro98_play.model — PlayFile properties, category_name and
 the play attributes.
 
-The category tests call `resolve_category` with raw bytes so every code can be
-covered, the User Specific (0xFF/0xFE) markers included; the attribute tests
-build a PlayFile directly (no IO) so each rule can be pinned with exact spots.
+The category name tests check every code against hand-written (code, name)
+pairs; the resolve tests call `resolve_category` with raw bytes so every code
+can be covered, the User Specific (0xFF/0xFE) markers included; the attribute
+tests build a PlayFile directly (no IO) so each rule can be pinned with exact
+spots.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from athc.fbpro98_play import (
     SpecialOffensiveCategory,
     resolve_category,
 )
-from athc.fbpro98_play.schema import (
+from tests.unit.fbpro98_play.conftest import (
     COMMAND_CHECK_RECEIVERS,
     COMMAND_MOVE_TO,
     COMMAND_RUN,
@@ -76,6 +78,93 @@ def test_even_play_category_is_defensive(play_category):
 def test_is_special():
     assert _play(special_category=0x02).is_special
     assert not _play(special_category=0x00).is_special
+
+
+# (code, name) written out by hand from docs/formats/ply.md sections 3.1-3.3,
+# so the names are checked against the spec, not against the enum itself.
+# Special 0x01 is spelled out as Field Goal/PAT where ply.md abbreviates it.
+OFFENSIVE_NAMES = [
+    (0x01, "Run Right"),
+    (0x03, "Pass Short Right"),
+    (0x05, "Run Left"),
+    (0x07, "Pass Short Left"),
+    (0x09, "Run Middle"),
+    (0x0B, "Pass Short Middle"),
+    (0x0D, "Razzle Dazzle Run"),
+    (0x0F, "Razzle Dazzle Pass"),
+    (0x13, "Pass Medium Right"),
+    (0x17, "Pass Medium Left"),
+    (0x1B, "Pass Medium Middle"),
+    (0x23, "Pass Long Right"),
+    (0x27, "Pass Long Left"),
+    (0x2B, "Pass Long Middle"),
+    (0x31, "Goal Line Run"),
+    (0x33, "Goal Line Pass"),
+    (0xFF, "User Specific"),
+]
+DEFENSIVE_NAMES = [
+    (0x00, "Run Right"),
+    (0x02, "Pass Short"),
+    (0x04, "Run Left"),
+    (0x08, "Run Middle"),
+    (0x0C, "Razzle Dazzle Run"),
+    (0x0E, "Razzle Dazzle Pass"),
+    (0x12, "Pass Medium"),
+    (0x22, "Pass Long"),
+    (0x30, "Goal Line Run"),
+    (0x32, "Goal Line Pass"),
+    (0xFE, "User Specific"),
+]
+OFFENSIVE_SPECIAL_NAMES = [
+    (0x01, "Field Goal/PAT"),
+    (0x02, "Kickoff"),
+    (0x03, "Punt"),
+    (0x04, "Onside Kick"),
+    (0x05, "Fake FG Run"),
+    (0x06, "Fake FG Pass"),
+    (0x07, "Fake Punt Run"),
+    (0x08, "Fake Punt Pass"),
+    (0x09, "Free Kick"),
+    (0x0A, "Squib Kick"),
+    (0x0B, "Run Clock"),
+    (0x0C, "Stop Clock"),
+]
+DEFENSIVE_SPECIAL_NAMES = [
+    (0x01, "Field Goal/PAT Defense"),
+    (0x02, "Kick Return"),
+    (0x03, "Punt Return"),
+    (0x04, "Onside Return"),
+    (0x05, "Fake FG Run Defense"),
+    (0x06, "Fake FG Pass Defense"),
+    (0x07, "Fake Punt Run Defense"),
+    (0x08, "Fake Punt Pass Defense"),
+    (0x09, "Free Kick Return"),
+    (0x0A, "Squib Return"),
+]
+
+
+@pytest.mark.parametrize(("code", "name"), OFFENSIVE_NAMES)
+def test_offensive_category_name(code, name):
+    play = _play(play_category=0x01, user_category=code)
+    assert play.category_name == name
+
+
+@pytest.mark.parametrize(("code", "name"), DEFENSIVE_NAMES)
+def test_defensive_category_name(code, name):
+    play = _play(play_category=0x00, user_category=code)
+    assert play.category_name == name
+
+
+@pytest.mark.parametrize(("code", "name"), OFFENSIVE_SPECIAL_NAMES)
+def test_offensive_special_names(code, name):
+    play = _play(play_category=0x01, special_category=code)
+    assert play.category_name == name
+
+
+@pytest.mark.parametrize(("code", "name"), DEFENSIVE_SPECIAL_NAMES)
+def test_defensive_special_names(code, name):
+    play = _play(play_category=0x00, special_category=code)
+    assert play.category_name == name
 
 
 def test_category_returns_enum_member():

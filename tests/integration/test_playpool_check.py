@@ -15,11 +15,12 @@ from click.testing import Result
 
 from athc.cli import cli
 from athc.cli.playpool.check import check
-from athc.errors import DIRECTORY_INVALID, PATH_NOT_FOUND
 from athc.playpool.cache import cache_file
 from tests.conftest import (
+    DIRECTORY_INVALID,
     LEAGUE,
     OTHER_LEAGUE,
+    PATH_NOT_FOUND,
     athc_toml,
     league_not_found,
     league_toml,

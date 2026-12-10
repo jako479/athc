@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from athc.errors import FILE_NOT_FOUND
 from athc.fbpro98_play import CategoryLabels
 from athc.fbpro98_profile import Down, FieldPosition, MinutesRemaining, YardsToGo
 from athc.profile import (
@@ -47,6 +46,7 @@ from athc.profile.rules import (
     RUN_RIGHT,
 )
 from tests.conftest import (
+    FILE_NOT_FOUND,
     PNFL_DEFENSE,
     PNFL_LABELS,
     PNFL_OFFENSE,

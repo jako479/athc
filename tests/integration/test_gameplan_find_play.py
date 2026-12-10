@@ -19,7 +19,6 @@ from athc.cli.gameplan.find_play import (
     find_play,
     format_hit_line,
 )
-from athc.errors import DIRECTORY_INVALID, FILE_NOT_FOUND, PATH_NOT_FOUND
 from athc.fbpro98_gameplan import (
     CustomPlayRef,
     GamePlan,
@@ -27,12 +26,13 @@ from athc.fbpro98_gameplan import (
     SpecialSlot,
     StockPlayRef,
     read_gameplan,
-    write_gameplan,
 )
-from athc.fbpro98_lge import read_lge
 from tests.conftest import (
+    DIRECTORY_INVALID,
+    FILE_NOT_FOUND,
     LEAGUE,
     OTHER_LEAGUE,
+    PATH_NOT_FOUND,
     athc_toml,
     league_not_found,
     no_league_selected,
@@ -41,8 +41,8 @@ from tests.integration.conftest import DENVER_2049 as DENVER
 from tests.integration.conftest import (
     DENVER_PLANS,
     GP_DEFENSE,
+    GP_EMPTY_SLOTS,
     GP_OFFENSE,
-    PNFL_LGE,
     BuildLeague,
     at_league,
     build_gameplan,
@@ -76,12 +76,6 @@ def _set_custom_special(gp: GamePlan, category: int, play: CustomPlayRef) -> Gam
     """Place `play` in the custom slot of `category` (1-10)."""
     gp.special_plays[category - 1].custom = play
     return gp
-
-
-def _write(gp: GamePlan, tmp_path: Path, name: str = "gp.pln") -> Path:
-    path = tmp_path / name
-    write_gameplan(gp, path)
-    return path
 
 
 # ── find_in_gameplan ──────────────────────────────────────────────────────────
@@ -281,24 +275,18 @@ def test_cli_finds_custom_special(runner) -> None:
 
 def test_cli_multiple_plays_all_hit(runner, tmp_path: Path) -> None:
     """Several plays across a directory: one play is in two slots of one gameplan,
-    which also holds a second searched play."""
-    gp1 = _set_normal_slots(
-        build_gameplan(ProfileType.OFFENSE),
-        (0, offense_normal("OR45RL01")),  # slot 1-1
-        (6, offense_normal("OR45RL01")),  # slot 2-3 (same play, 2nd slot)
-        (5, offense_normal("DUPRM", user_category=0x09)),  # slot 2-2 (2nd play)
-    )
-    gp2 = _set_normal_slots(
-        build_gameplan(ProfileType.OFFENSE), (0, offense_normal("OR45RL01"))
-    )
-    _write(gp1, tmp_path, "gp1.pln")
-    _write(gp2, tmp_path, "gp2.pln")
-    result = run(runner, "OR45RL01", "DUPRM", "--path", tmp_path)
+    which also holds a second searched play, found in the other gameplan too.
+    Both are saved by the game: defense.pln holds MN31PL02 at 11-4 and 12-4 and
+    NY31rlNS at 1-2; the empty-slots one holds NY31rlNS at 1-4."""
+    gp1 = shutil.copy2(GP_DEFENSE, tmp_path / "gp1.pln")
+    gp2 = shutil.copy2(GP_EMPTY_SLOTS, tmp_path / "gp2.pln")
+    result = run(runner, "MN31PL02", "NY31rlNS", "--path", tmp_path)
     assert result.exit_code == 0
-    assert "'OR45RL01' found in slots 1-1, 2-3" in result.stdout  # two slots in gp1
-    assert "'DUPRM' found in slot 2-2" in result.stdout  # a 2nd different play in gp1
-    assert "'OR45RL01': found 3 instance(s) in 2 game plan(s)" in result.stdout
-    assert "'DUPRM': found 1 instance(s) in 1 game plan(s)" in result.stdout
+    assert f"{gp1}: 'MN31PL02' found in slots 11-4, 12-4" in result.stdout
+    assert f"{gp1}: 'NY31rlNS' found in slot 1-2" in result.stdout
+    assert f"{gp2}: 'NY31rlNS' found in slot 1-4" in result.stdout
+    assert "'MN31PL02': found 2 instance(s) in 1 game plan(s)" in result.stdout
+    assert "'NY31rlNS': found 2 instance(s) in 2 game plan(s)" in result.stdout
 
 
 def test_cli_one_play_found_exit_0(runner) -> None:
@@ -510,10 +498,15 @@ def report(folder: Path, names: Sequence[str], outcomes: list[str]) -> str:
     )
 
 
-def lge_names() -> str:
-    """Every team of PNFL.lge by both names, as the no-match lines list them."""
-    teams = read_lge("PNFL", PNFL_LGE.parent).teams
-    return ", ".join(t.official_name for t in teams)
+# Every team of PNFL.lge by both names, in file order, as the no-match lines
+# list them (the teams of PNFL_TREE in tests/unit/fbpro98_lge/test_reader.py).
+LGE_NAMES = (
+    "Jacksonville Jaguars, San Diego Chargers, New England Patriots, "
+    "Miami Dolphins, Denver Broncos, Las Vegas Raiders, Cincinnati Bengals, "
+    "Baltimore Ravens, Pittsburgh Steelers, Atlanta Falcons, New York Giants, "
+    "Philadelphia Eagles, Washington Redskins, Green Bay Packers, "
+    "Chicago Cardinals, Detroit Lions, Minnesota Vikings, San Francisco 49ers"
+)
 
 
 @pytest.fixture
@@ -683,7 +676,7 @@ def test_team_matches_no_team(runner, pnfl_league: Path) -> None:
     assert result.exit_code == 2
     assert result.stderr == (
         f"FAIL {pnfl_league / 'league.toml'}: [league] team: No team named "
-        f"'Denvr'. Teams: {lge_names()}.\n"
+        f"'Denvr'. Teams: {LGE_NAMES}.\n"
     )
     assert result.stdout == ""
 
@@ -693,7 +686,7 @@ def test_team_option_matches_no_team(runner, pnfl_league: Path) -> None:
     assert result.exit_code == 2
     assert result.stderr.endswith(
         "Error: Invalid value for '--team': no team named 'Denvr'. Teams: "
-        f"{lge_names()}.\n"
+        f"{LGE_NAMES}.\n"
     )
     assert result.stdout == ""
 

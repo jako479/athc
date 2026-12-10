@@ -16,10 +16,17 @@ from pathlib import Path
 
 import pytest
 
-from athc.errors import toml_reason
 from athc.fbpro98_play import CategoryLabels
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Windows' own words for the file errors athc reports, written here by hand so
+# a wrong text in athc shows.
+FILE_NOT_FOUND = "The system cannot find the file specified."
+PATH_NOT_FOUND = "The system cannot find the path specified."
+ACCESS_DENIED = "Access is denied."
+DIRECTORY_INVALID = "The directory name is invalid."
+ALREADY_EXISTS = "Cannot create a file when that file already exists."
 
 # Test league folder names. athc never cares what a league is called; tests that
 # need two leagues use both.
@@ -124,7 +131,7 @@ def toml_error(text: str) -> str:
     `Not valid TOML: <tomllib's own wording>.`"""
     with pytest.raises(tomllib.TOMLDecodeError) as exc:
         tomllib.loads(text)
-    return toml_reason(exc.value)
+    return f"Not valid TOML: {exc.value}."
 
 
 def shipped_files(pattern: str) -> list[Path]:

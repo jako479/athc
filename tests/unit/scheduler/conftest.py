@@ -4,6 +4,10 @@ Solved schedules are built once per league case by `solve_and_report` and
 shared through the `solved*` fixtures, so the scheduler is exercised end to end.
 Any test using one of those fixtures is auto-marked `slow` and skipped by
 default (`-m 'not slow'`); run with `pytest -m slow`.
+
+Each case carries what its schedule must hold (`expected`), worked out by hand
+from the tables here: a test never takes an expected value from athc's own
+league, rules or report code, so a bug there cannot pass for correct.
 """
 
 from __future__ import annotations
@@ -34,6 +38,15 @@ from athc.scheduler.domain.league import (
 from athc.scheduler.domain.schedule import Schedule
 from athc.scheduler.schedulers.types import SchedulerResult, get_scheduler
 from athc.scheduler.writers.report import HtmlReportWriter, build_schedule_report
+from tests.integration.schedule_validation import (
+    DivisionalRules,
+    Divisions,
+    Expected,
+    HomeAwayRules,
+    SixWeekHomeBalance,
+    StreakCaps,
+    metro_pairs,
+)
 
 SLOW_SOLVE_TIME_LIMIT = 1200.0  # cap each slow-test solve at 20 minutes
 
@@ -110,7 +123,8 @@ def _divisional_league(first: Sequence[str], second: Sequence[str]) -> League:
 # in how many of each conference's four playoff teams came from the 4-team
 # division: 1 or 3. With three, it's harder to find a schedule that meets all the
 # league rules, as well as, to stay close to the strength-of-schedule targets.
-ONE_PLAYOFF_TEAM_FROM_4_TEAM_DIVISION = _divisional_league(
+# Each is its two conference orders, best first (conference ranks 1-9).
+ONE_PLAYOFF_TEAM_ORDERS = (
     (
         "New England",
         "Cincinnati",
@@ -134,7 +148,7 @@ ONE_PLAYOFF_TEAM_FROM_4_TEAM_DIVISION = _divisional_league(
         "Seattle",
     ),
 )
-THREE_PLAYOFF_TEAMS_FROM_4_TEAM_DIVISION = _divisional_league(
+THREE_PLAYOFF_TEAMS_ORDERS = (
     (
         "New England",
         "Cincinnati",
@@ -157,6 +171,10 @@ THREE_PLAYOFF_TEAMS_FROM_4_TEAM_DIVISION = _divisional_league(
         "Green Bay",
         "Seattle",
     ),
+)
+ONE_PLAYOFF_TEAM_FROM_4_TEAM_DIVISION = _divisional_league(*ONE_PLAYOFF_TEAM_ORDERS)
+THREE_PLAYOFF_TEAMS_FROM_4_TEAM_DIVISION = _divisional_league(
+    *THREE_PLAYOFF_TEAMS_ORDERS
 )
 DIVISIONS_CONFIG = SchedulerConfig(
     solver=SolverConfig(phase2_time_limit=SLOW_SOLVE_TIME_LIMIT)
@@ -206,6 +224,29 @@ CONFERENCES_OVERALL = (
     "Oregon",
     "Michigan",
 )
+# Each conference's teams in CONFERENCES_OVERALL's order: ranks 1-9.
+CONFERENCES_EAST_RANKED = (
+    "Texas",
+    "Tennessee",
+    "Arkansas",
+    "Boston College",
+    "LSU",
+    "Clemson",
+    "Georgia",
+    "Penn State",
+    "Miami",
+)
+CONFERENCES_WEST_RANKED = (
+    "Notre Dame",
+    "Ohio State",
+    "UCLA",
+    "Washington",
+    "Oklahoma",
+    "USC",
+    "Colorado",
+    "Oregon",
+    "Michigan",
+)
 # EASTERN first: conferences order by position, and the pinned models and
 # goldens were built with EASTERN as the first conference.
 CONFERENCES_LEAGUE = league_from_tables(
@@ -244,15 +285,149 @@ NO_ROTATION_CONFIG = replace(
     rivalries=replace(CONFERENCES_CONFIG.rivalries, rotate_home_by_season=False),
 )
 
+# --- What each case's schedule must hold, worked out by hand -------------------
+
+# The divisional leagues' amounts: DIVISIONS_CONFIG runs the defaults, the
+# values tests/integration/data/divisions.scheduler.toml sets; copied from it.
+DIVISIONS_HOME_AWAY = HomeAwayRules(
+    max_consecutive_home_or_away=3,
+    home_balance=SixWeekHomeBalance(min_home_per_six_weeks=2, max_home_per_six_weeks=4),
+    require_mixed_home_away_at_season_ends=True,
+    streak_caps=StreakCaps(
+        max_three_game_home_away_streaks=1,
+        max_teams_with_home_streak=9,
+        max_teams_with_away_streak=3,
+    ),
+    max_consecutive_conference_home_or_away=0,
+    opening_nonconference_weeks=0,
+)
+DIVISIONS_RULES = DivisionalRules(
+    max_consecutive_divisional=3,
+    max_three_game_divisional_streaks=1,
+    max_non_interleaved_divisional_opponents=2,
+    max_teams_divisional_weeks_1_and_2=4,
+    five_team_max_divisional_in_9=6,
+    four_team_max_divisional_in_7=4,
+    five_team_max_divisional_first_5=3,
+    five_team_max_divisional_first_6=4,
+    five_team_max_divisional_first_8=5,
+    five_team_max_divisional_first_10=6,
+    four_team_max_divisional_first_4=2,
+    four_team_max_divisional_first_8=3,
+    four_team_max_divisional_first_10=4,
+    four_team_max_teams_open_divisional_pair=1,
+    five_team_max_teams_open_divisional_pair=2,
+    max_teams_with_divisional_streak=6,
+    max_teams_with_two_bunched_rivals=2,
+    max_close_rematches=3,
+    require_final_week_divisional=True,
+    require_divisional_in_final_two_weeks=True,
+)
+# Both divisional leagues' division finishes: each division's members in their
+# conference's order, the same in both leagues.
+DIVISION_FINISH = (
+    ("New England", "Miami", "Buffalo", "Jacksonville"),
+    ("Cincinnati", "Pittsburgh", "Denver", "Los Angeles", "Las Vegas"),
+    ("Washington", "Atlanta", "New York", "Philadelphia"),
+    ("Chicago", "Minnesota", "San Francisco", "Green Bay", "Seattle"),
+)
+# Places 1-4 meet the same places of both other-conference divisions; the two
+# 5th places meet each other.
+DIVISIONAL_SAME_PLACE_PAIRS = metro_pairs(
+    (
+        ("New England", "Washington"),
+        ("New England", "Chicago"),
+        ("Miami", "Atlanta"),
+        ("Miami", "Minnesota"),
+        ("Buffalo", "New York"),
+        ("Buffalo", "San Francisco"),
+        ("Jacksonville", "Philadelphia"),
+        ("Jacksonville", "Green Bay"),
+        ("Cincinnati", "Washington"),
+        ("Cincinnati", "Chicago"),
+        ("Pittsburgh", "Atlanta"),
+        ("Pittsburgh", "Minnesota"),
+        ("Denver", "New York"),
+        ("Denver", "San Francisco"),
+        ("Los Angeles", "Philadelphia"),
+        ("Los Angeles", "Green Bay"),
+        ("Las Vegas", "Seattle"),
+    )
+)
+FOUR_TEAM_DIVISIONS = (*_DIVISIONS["AFC_EAST"], *_DIVISIONS["NFC_EAST"])
+FIVE_TEAM_DIVISIONS = (*_DIVISIONS["AFC_WEST"], *_DIVISIONS["NFC_WEST"])
+# Of 16 weeks, a 4-team division's team plays its 3 rivals twice, the other 5
+# conference teams once and 5 non-conference games; a 5-team division's plays
+# 4 twice, 4 once and 4 non-conference. Either way, as many conference games
+# outside the division as non-conference ones.
+DIVISIONAL_LEAGUE_GAMES = {
+    **dict.fromkeys(FOUR_TEAM_DIVISIONS, 5),
+    **dict.fromkeys(FIVE_TEAM_DIVISIONS, 4),
+}
+DIVISIONS_EXPECTED = Expected(
+    weeks=16,
+    conferences=frozenset(
+        {
+            frozenset((*_DIVISIONS["AFC_EAST"], *_DIVISIONS["AFC_WEST"])),
+            frozenset((*_DIVISIONS["NFC_EAST"], *_DIVISIONS["NFC_WEST"])),
+        }
+    ),
+    conference_games=DIVISIONAL_LEAGUE_GAMES,
+    nonconference_games=DIVISIONAL_LEAGUE_GAMES,
+    rivalries=frozenset(),
+    rival_hosts=None,
+    home_away=DIVISIONS_HOME_AWAY,
+    divisions=Divisions(
+        finish=DIVISION_FINISH,
+        same_place_pairs=DIVISIONAL_SAME_PLACE_PAIRS,
+        final_week_games=8,  # two per division; a 5-team division strands one
+        rules=DIVISIONS_RULES,
+    ),
+)
+
+# The conference league's amounts, as CONFERENCES_AMOUNTS sets them; the
+# values tests/integration/data/conferences.scheduler.toml sets, copied from it.
+CONFERENCES_HOME_AWAY = HomeAwayRules(
+    max_consecutive_home_or_away=3,
+    home_balance=None,
+    require_mixed_home_away_at_season_ends=False,
+    streak_caps=None,
+    max_consecutive_conference_home_or_away=2,
+    opening_nonconference_weeks=3,
+)
+FIRST_LISTED_RIVALS = frozenset(first for first, _ in CONFERENCES_RIVALRIES)
+SECOND_LISTED_RIVALS = frozenset(second for _, second in CONFERENCES_RIVALRIES)
+# Of 12 weeks, every team plays the other 8 conference teams once and 4
+# non-conference games. With rotation off, either rival may host.
+CONFERENCES_NO_ROTATION_EXPECTED = Expected(
+    weeks=12,
+    conferences=frozenset({frozenset(CONFERENCES_EAST), frozenset(CONFERENCES_WEST)}),
+    conference_games=dict.fromkeys(CONFERENCES_OVERALL, 8),
+    nonconference_games=dict.fromkeys(CONFERENCES_OVERALL, 4),
+    rivalries=metro_pairs(CONFERENCES_RIVALRIES),
+    rival_hosts=None,
+    home_away=CONFERENCES_HOME_AWAY,
+    divisions=None,
+)
+# The first-listed rival hosts in even seasons, the second in odd.
+CONFERENCES_EVEN_EXPECTED = replace(
+    CONFERENCES_NO_ROTATION_EXPECTED, rival_hosts=FIRST_LISTED_RIVALS
+)
+CONFERENCES_ODD_EXPECTED = replace(
+    CONFERENCES_NO_ROTATION_EXPECTED, rival_hosts=SECOND_LISTED_RIVALS
+)
+
 
 @dataclass(frozen=True)
 class LeagueCase:
-    """A league, its rules and the season to schedule."""
+    """A league, its rules, the season to schedule and what the schedule must
+    hold."""
 
     id: str
     league: League
     config: SchedulerConfig
     season: int
+    expected: Expected
     seed: int | None = None  # None: a random seed, printed with the solve
 
 
@@ -262,21 +437,38 @@ LEAGUE_CASES = (
         ONE_PLAYOFF_TEAM_FROM_4_TEAM_DIVISION,
         DIVISIONS_CONFIG,
         2048,
+        DIVISIONS_EXPECTED,
     ),
     LeagueCase(
         "three-playoff-teams-from-4-team-division",
         THREE_PLAYOFF_TEAMS_FROM_4_TEAM_DIVISION,
         DIVISIONS_CONFIG,
         2048,
+        DIVISIONS_EXPECTED,
     ),
     LeagueCase(
-        "conferences-even-season", CONFERENCES_LEAGUE, CONFERENCES_CONFIG, 2028, seed=7
+        "conferences-even-season",
+        CONFERENCES_LEAGUE,
+        CONFERENCES_CONFIG,
+        2028,
+        CONFERENCES_EVEN_EXPECTED,
+        seed=7,
     ),
     LeagueCase(
-        "conferences-odd-season", CONFERENCES_LEAGUE, CONFERENCES_CONFIG, 2029, seed=7
+        "conferences-odd-season",
+        CONFERENCES_LEAGUE,
+        CONFERENCES_CONFIG,
+        2029,
+        CONFERENCES_ODD_EXPECTED,
+        seed=7,
     ),
     LeagueCase(
-        "conferences-no-rotation", CONFERENCES_LEAGUE, NO_ROTATION_CONFIG, 2029, seed=7
+        "conferences-no-rotation",
+        CONFERENCES_LEAGUE,
+        NO_ROTATION_CONFIG,
+        2029,
+        CONFERENCES_NO_ROTATION_EXPECTED,
+        seed=7,
     ),
 )
 CASE_BY_ID = {case.id: case for case in LEAGUE_CASES}

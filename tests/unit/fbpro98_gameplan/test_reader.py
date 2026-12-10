@@ -7,7 +7,7 @@ import pytest
 
 from athc.errors import AthcError
 from athc.fbpro98_gameplan import (
-    GamePlan,
+    CustomPlayRef,
     InvalidGamePlanError,
     PlayRef,
     ProfileType,
@@ -15,16 +15,6 @@ from athc.fbpro98_gameplan import (
     StockPlayRef,
     parse_gameplan,
     read_gameplan,
-)
-from athc.fbpro98_gameplan.schema import (
-    G95_AUDIBLE,
-    G95_HEADER,
-    G95_OFFSETS_TABLE,
-    G95_PLAY_HEADER,
-    J95_HEADER,
-    J95_PLAN_DATA,
-    S98_EXPECTED_DATA,
-    S98_HEADER,
 )
 from tests.unit.fbpro98_gameplan.conftest import (
     DATA_DIR,
@@ -36,9 +26,20 @@ from tests.unit.fbpro98_gameplan.conftest import (
 )
 
 EXPECTED_DIR = DATA_DIR / "expected"
-OFFSETS_START = G95_HEADER.size + G95_AUDIBLE.size  # play offsets count from here
-RECORDS_START = OFFSETS_START + G95_OFFSETS_TABLE.size
-LAST_SLOT = GamePlan.NUMBER_PLAY_SLOTS - 1  # Stop Clock: the offense file's last record
+
+# The layout from docs/formats/pln.md, written out here so offsets and sizes
+# come from the spec, not from the library. Section 1: every block header is a
+# 4-byte id and a u32 size. Section 2: the play offsets (86 u16s) count from
+# 0x000C, the records start at 0x00B8 and each opens with a 4-byte header.
+# Sections 4 and 5: J95's data is 7 bytes, S98's is "STOCK98.MAP" and a NUL.
+BLOCK_HEADER_SIZE = 8
+OFFSETS_START = 0x000C  # play offsets count from here
+OFFSETS_TABLE = struct.Struct("<86H")
+RECORDS_START = 0x00B8
+PLAY_HEADER_SIZE = 4
+J95_DATA_SIZE = 7
+S98_DATA = b"STOCK98.MAP\x00"
+LAST_SLOT = 85  # Stop Clock (section 3.1): the offense file's last record
 
 # The custom special play of each category 1-10 in the fixtures.
 OFFENSE_SPECIALS = (
@@ -81,7 +82,7 @@ def _slot_names(plays: list[PlayRef | None]) -> list[str]:
 
 def _record_offset(data: bytes | bytearray, slot: int) -> int:
     """Absolute offset of the play record in `slot`, which must be filled."""
-    relative = G95_OFFSETS_TABLE.unpack_from(data, OFFSETS_START)[slot]
+    relative = OFFSETS_TABLE.unpack_from(data, OFFSETS_START)[slot]
     assert relative != 0, f"slot {slot} is empty"
     return OFFSETS_START + relative
 
@@ -156,8 +157,46 @@ def test_defense_clock_categories_are_empty() -> None:
     assert plan.special_plays[10:] == [SpecialSlot(), SpecialSlot()]
 
 
+# offense.pln's special plays, read by hand from its records (pln.md
+# section 2.3), categories 1-12 in order: the custom play's file, if any, then
+# the stock play's name, map offset and map size. Every special record holds
+# play and user category 0x01.
+OFFENSE_SPECIAL_RECORDS = (
+    ("PNFL\\Special\\BCFGPAT.ply", "FGPAT", 0x217F, 305),
+    ("PNFL\\Special\\LACokick.ply", "KICKOFF", 0x22B0, 491),
+    ("PNFL\\Special\\LAC-PUNT.ply", "PUNT", 0x249B, 407),
+    ("PNFL\\Special\\DBONSIDE.ply", "ONSDKICK", 0x2632, 511),
+    (None, "FKFGRUN", 0x2831, 345),
+    (None, "FKFGPASS", 0x298A, 401),
+    (None, "FKPNTRUN", 0x2B1B, 351),
+    (None, "FKPNTPAS", 0x2C7A, 407),
+    ("PNFL\\Special\\BCFREEK.ply", "FREEKICK", 0x2E11, 489),
+    ("PNFL\\Special\\BCSQUIB.ply", "SQUIB", 0x2FFA, 483),
+    (None, "RUNCLOCK", 0x31DD, 333),
+    (None, "STOPCLOK", 0x332A, 333),
+)
+
+
 def test_parse_gameplan_matches_read_gameplan() -> None:
-    assert parse_gameplan(OFFENSE_PATH.read_bytes()) == read_gameplan(OFFENSE_PATH)
+    # Each side is checked against the expected values, not against the other.
+    specials = [
+        SpecialSlot(
+            custom=CustomPlayRef(custom, 0x01, category, 0x01) if custom else None,
+            stock=StockPlayRef(name, offset, size, 0x01, category, 0x01),
+        )
+        for category, (custom, name, offset, size) in enumerate(
+            OFFENSE_SPECIAL_RECORDS, 1
+        )
+    ]
+    for plan in (
+        parse_gameplan(OFFENSE_PATH.read_bytes()),
+        read_gameplan(OFFENSE_PATH),
+    ):
+        assert _slot_names(plan.normal_plays) == _load_expected(
+            "offense_normal_by_slot.txt"
+        )
+        assert plan.special_plays == specials
+        assert plan.profile_type is ProfileType.OFFENSE
 
 
 def test_invalid_gameplan_error_is_athc_error_subclass() -> None:
@@ -181,7 +220,7 @@ def test_error_names_the_path_first(tmp_path: Path) -> None:
 def test_bad_audible_bytes_print_as_hex(
     offense_bytes: bytearray, tmp_path: Path
 ) -> None:
-    offense_bytes[G95_HEADER.size : OFFSETS_START] = b"\x09\x08\x07\x06"
+    offense_bytes[BLOCK_HEADER_SIZE:OFFSETS_START] = b"\x09\x08\x07\x06"
     gameplan_path = tmp_path / "bad_audible.pln"
     gameplan_path.write_bytes(offense_bytes)
     with pytest.raises(InvalidGamePlanError) as exc:
@@ -213,23 +252,23 @@ def test_nonexistent_path_raises_oserror(tmp_path: Path) -> None:
         ("start", RECORDS_START, "G95 block extends past end of file"),
         (
             "g95_end",
-            J95_HEADER.size + J95_PLAN_DATA.size - 1,
+            BLOCK_HEADER_SIZE + J95_DATA_SIZE - 1,
             "File too small to contain J95 block",
         ),
         (
             "g95_end",
-            J95_HEADER.size + J95_PLAN_DATA.size,
+            BLOCK_HEADER_SIZE + J95_DATA_SIZE,
             "File too small to contain S98 block header",
         ),
         (
             "s98_start",
-            S98_HEADER.size - 1,
+            BLOCK_HEADER_SIZE - 1,
             "File too small to contain S98 block header",
         ),
-        ("s98_start", S98_HEADER.size, "S98 block data extends past end of file"),
+        ("s98_start", BLOCK_HEADER_SIZE, "S98 block data extends past end of file"),
         (
             "s98_start",
-            S98_HEADER.size + len(S98_EXPECTED_DATA) - 1,
+            BLOCK_HEADER_SIZE + len(S98_DATA) - 1,
             "S98 block data extends past end of file",
         ),
     ],
@@ -254,7 +293,7 @@ def test_g95_size_past_end_of_file_raises(
     offense_bytes: bytearray, past_end: int, match: str
 ) -> None:
     """A G95 block ending exactly at EOF fits; the J95 block then has no room."""
-    _set_g95_size(offense_bytes, len(offense_bytes) - G95_HEADER.size + past_end)
+    _set_g95_size(offense_bytes, len(offense_bytes) - BLOCK_HEADER_SIZE + past_end)
     with pytest.raises(InvalidGamePlanError, match=match):
         parse_gameplan(bytes(offense_bytes))
 
@@ -262,7 +301,7 @@ def test_g95_size_past_end_of_file_raises(
 def test_truncated_play_header_raises(offense_bytes: bytearray) -> None:
     # End the G95 block two bytes into its last record: too short for a header.
     last = _record_offset(offense_bytes, LAST_SLOT)
-    _set_g95_size(offense_bytes, last + 2 - G95_HEADER.size)
+    _set_g95_size(offense_bytes, last + 2 - BLOCK_HEADER_SIZE)
     with pytest.raises(
         InvalidGamePlanError, match=f"Truncated play header at {last:#x}"
     ):
@@ -271,8 +310,8 @@ def test_truncated_play_header_raises(offense_bytes: bytearray) -> None:
 
 def test_truncated_stock_play_record_raises(offense_bytes: bytearray) -> None:
     # The last record's header fits, its 14-byte stock body does not.
-    body = _record_offset(offense_bytes, LAST_SLOT) + G95_PLAY_HEADER.size
-    _set_g95_size(offense_bytes, body + 1 - G95_HEADER.size)
+    body = _record_offset(offense_bytes, LAST_SLOT) + PLAY_HEADER_SIZE
+    _set_g95_size(offense_bytes, body + 1 - BLOCK_HEADER_SIZE)
     with pytest.raises(
         InvalidGamePlanError, match=f"Truncated stock play record at {body:#x}"
     ):
@@ -331,7 +370,7 @@ def test_offset_at_g95_end_raises(offense_bytes: bytearray) -> None:
 
 def test_missing_null_terminator_raises(offense_bytes: bytearray) -> None:
     # Slot 0 holds a custom play; overwrite its filename's NUL.
-    body = _record_offset(offense_bytes, 0) + G95_PLAY_HEADER.size
+    body = _record_offset(offense_bytes, 0) + PLAY_HEADER_SIZE
     offense_bytes[offense_bytes.index(0, body)] = ord("X")
     with pytest.raises(
         InvalidGamePlanError,
@@ -343,7 +382,7 @@ def test_missing_null_terminator_raises(offense_bytes: bytearray) -> None:
 def test_non_ascii_byte_in_a_filename_raises(offense_bytes: bytearray) -> None:
     # Slot 0 holds a custom play; its filename's first byte becomes 0xE9 (é in
     # cp1252): the field is ASCII, so the file is invalid on read.
-    offense_bytes[_record_offset(offense_bytes, 0) + G95_PLAY_HEADER.size] = 0xE9
+    offense_bytes[_record_offset(offense_bytes, 0) + PLAY_HEADER_SIZE] = 0xE9
     with pytest.raises(InvalidGamePlanError) as exc:
         parse_gameplan(bytes(offense_bytes))
     assert str(exc.value) == "<buffer>: Normal slot 0: filename: Must be ASCII."
@@ -352,7 +391,7 @@ def test_non_ascii_byte_in_a_filename_raises(offense_bytes: bytearray) -> None:
 def test_nul_inside_a_stock_play_name_raises(offense_bytes: bytearray) -> None:
     # The last record is the Stop Clock stock play: a NUL inside its 8-byte
     # name, with text after it, is not a padded name.
-    body = _record_offset(offense_bytes, LAST_SLOT) + G95_PLAY_HEADER.size
+    body = _record_offset(offense_bytes, LAST_SLOT) + PLAY_HEADER_SIZE
     offense_bytes[body + 4] = 0
     with pytest.raises(InvalidGamePlanError) as exc:
         parse_gameplan(bytes(offense_bytes))
@@ -385,7 +424,7 @@ def test_custom_play_in_clock_slot_raises(offense_bytes: bytearray) -> None:
     # its special_category stays 12. Bump the J95 special count so the count
     # check passes and the model gets to judge the slot.
     offense_bytes[_record_offset(offense_bytes, LAST_SLOT)] = 0
-    j95_special = g95_end(offense_bytes) + J95_HEADER.size + 5  # type u8 + 2 x u16
+    j95_special = g95_end(offense_bytes) + BLOCK_HEADER_SIZE + 5  # type u8 + 2 x u16
     (declared,) = struct.unpack_from("<H", offense_bytes, j95_special)
     struct.pack_into("<H", offense_bytes, j95_special, declared + 1)
     # The reader wraps the model's ValueError: a corrupt file, named first.
@@ -400,7 +439,7 @@ def test_custom_play_in_clock_slot_raises(offense_bytes: bytearray) -> None:
 # ---------- errors: J95 and S98 data ----------
 
 
-@pytest.mark.parametrize("size", [J95_PLAN_DATA.size - 1, J95_PLAN_DATA.size + 1])
+@pytest.mark.parametrize("size", [J95_DATA_SIZE - 1, J95_DATA_SIZE + 1])
 def test_invalid_j95_data_size_raises(offense_bytes: bytearray, size: int) -> None:
     struct.pack_into("<I", offense_bytes, g95_end(offense_bytes) + 4, size)
     with pytest.raises(InvalidGamePlanError, match=f"J95 data size {size}"):
@@ -408,21 +447,19 @@ def test_invalid_j95_data_size_raises(offense_bytes: bytearray, size: int) -> No
 
 
 def test_invalid_profile_type_raises(offense_bytes: bytearray) -> None:
-    offense_bytes[g95_end(offense_bytes) + J95_HEADER.size] = 2
+    offense_bytes[g95_end(offense_bytes) + BLOCK_HEADER_SIZE] = 2
     with pytest.raises(InvalidGamePlanError, match="Invalid J95 profile type 2"):
         parse_gameplan(bytes(offense_bytes))
 
 
 def test_j95_count_mismatch_raises(offense_bytes: bytearray) -> None:
-    j95_data = g95_end(offense_bytes) + J95_HEADER.size
+    j95_data = g95_end(offense_bytes) + BLOCK_HEADER_SIZE
     struct.pack_into("<H", offense_bytes, j95_data + 1, 9999)  # the custom count
     with pytest.raises(InvalidGamePlanError, match="J95 counts"):
         parse_gameplan(bytes(offense_bytes))
 
 
-@pytest.mark.parametrize(
-    "size", [len(S98_EXPECTED_DATA) - 1, len(S98_EXPECTED_DATA) + 1]
-)
+@pytest.mark.parametrize("size", [len(S98_DATA) - 1, len(S98_DATA) + 1])
 def test_invalid_s98_data_size_raises(offense_bytes: bytearray, size: int) -> None:
     struct.pack_into("<I", offense_bytes, s98_start(offense_bytes) + 4, size)
     with pytest.raises(InvalidGamePlanError, match=f"S98 data size {size}"):
@@ -430,7 +467,7 @@ def test_invalid_s98_data_size_raises(offense_bytes: bytearray, size: int) -> No
 
 
 def test_invalid_s98_data_content_raises(offense_bytes: bytearray) -> None:
-    offense_bytes[s98_start(offense_bytes) + S98_HEADER.size] = ord("X")
+    offense_bytes[s98_start(offense_bytes) + BLOCK_HEADER_SIZE] = ord("X")
     with pytest.raises(InvalidGamePlanError, match=r"S98 data .* != expected"):
         parse_gameplan(bytes(offense_bytes))
 

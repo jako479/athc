@@ -4,6 +4,18 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-10 — **Test sources**: an audit of every test file (2026-10-18)
+  found tests whose input or expected values came from athc's own code
+  (constants, layouts, writers, readers, the ranking it tests), so a bug
+  there could pass for correct. Those now come from real game files or
+  hand-written values: the Windows error texts and TOML messages, the
+  `.lg2`, `.lge`, `.ply` and `.pdb` byte builders (layouts from the format
+  specs), the writer and command results (checked byte by byte at the
+  documented offsets), and the scheduler's pairs, counts, standings and
+  report rows. Merged after the later test reviews, so their tests and API
+  changes stay; the convert-pdb golden is kept beside the hand-worked
+  checks, and copy sources that must differ from their target are test-set
+  profiles with bytes set by hand, never a coach's real files.
 - 2026-12-10 — **profile tests**: an earlier review of the profile tests
   (2026-10-18) merged after the 2026-10-23 one had covered most of it,
   including the non-table rules check. The later review's tests stay; only

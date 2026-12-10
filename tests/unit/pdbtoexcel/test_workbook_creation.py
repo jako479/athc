@@ -16,7 +16,10 @@ from athc.pdbtoexcel.excel_workbook import ExcelPdbWorkbook
 from athc.pdbtoexcel.pdb import PDB, PLAY_DATA
 from tests.conftest import PNFL_LABELS
 from tests.unit.pdbtoexcel.conftest import (
+    DEFENSE_TYPE,
+    PASS_TYPE,
     PNFL_ORDER,
+    RUN_TYPE,
     make_play_data,
     make_pool,
     make_record,
@@ -25,8 +28,6 @@ from tests.unit.pdbtoexcel.conftest import (
 )
 
 RUN = PLAY_DATA.PLAY_TYPE.RUN
-PASS = PLAY_DATA.PLAY_TYPE.PASS
-DEFENSE = PLAY_DATA.PLAY_TYPE.DEFENSE
 
 # user_category codes: Run Left 0x05, Run Middle 0x09, Run Right 0x01.
 RUN_LEFT, RUN_MIDDLE = 0x05, 0x09
@@ -72,8 +73,8 @@ def _rows(ws):
     return list(ws.iter_rows(values_only=True))
 
 
-def _run_play(name: str, team: str = "Bears", **stats: int) -> PLAY_DATA:
-    return make_play_data(RUN, team, name, **stats)
+def _run_play(name: str, team: str = "Bears", **stats: int) -> bytes:
+    return make_play_data(RUN_TYPE, team, name, **stats)
 
 
 def test_base_sheets_and_run_row(tmp_path: Path) -> None:
@@ -105,7 +106,13 @@ def test_run_row_with_no_attempts_writes_zeros(tmp_path: Path) -> None:
 
 def test_pass_row_screen_and_stats(tmp_path: Path) -> None:
     play = make_play_data(
-        PASS, "Jets", "PASS1", play_count=10, completions=6, sacks=2, total_yards=70
+        PASS_TYPE,
+        "Jets",
+        "PASS1",
+        play_count=10,
+        completions=6,
+        sacks=2,
+        total_yards=70,
     )
     record = make_record(
         "PASS1", play_category=0x01, user_category=0x03, screen=True
@@ -117,7 +124,7 @@ def test_pass_row_screen_and_stats(tmp_path: Path) -> None:
 
 def test_defense_row_front_type(tmp_path: Path) -> None:
     play = make_play_data(
-        DEFENSE,
+        DEFENSE_TYPE,
         "Vikes",
         "DEF1",
         run_plays_against=5,
@@ -202,7 +209,11 @@ def test_special_and_unknown_plays_skipped(tmp_path: Path) -> None:
         "STPLAY", play_category=0x01, user_category=0x09, special_category=0x02
     )
     wb, creator = _convert(tmp_path, plays, [record])
-    assert _rows(wb["Run Plays"]) == [_rows(_build(tmp_path, [], [])["Run Plays"])[0]]
+    header = (
+        "Team", "Category", "Slot 1", "Slot 2", "Play", "Type", "Rushes", "Yards",
+        "Avg", "Fumbles", "Fumble %", "TD", "TD %",
+    )  # fmt: skip
+    assert _rows(wb["Run Plays"]) == [header]  # no data row
     assert creator.warnings == ["Play 'GHOST' is not in the play pool."]
 
 
@@ -436,8 +447,8 @@ def test_filters_run_from_the_header_to_the_last_row(tmp_path: Path) -> None:
     plays = [
         _run_play("RUN1", play_count=1, total_yards=1),
         _run_play("RUN1", team="Jets", play_count=1, total_yards=1),
-        make_play_data(PASS, "Jets", "PASS1", play_count=1),
-        make_play_data(DEFENSE, "Vikes", "DEF1", run_plays_against=1),
+        make_play_data(PASS_TYPE, "Jets", "PASS1", play_count=1),
+        make_play_data(DEFENSE_TYPE, "Vikes", "DEF1", run_plays_against=1),
     ]
     records = [
         make_record("RUN1", play_category=0x01, user_category=RUN_MIDDLE),

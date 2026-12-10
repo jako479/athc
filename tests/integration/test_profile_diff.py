@@ -12,11 +12,10 @@ from pathlib import Path
 import pytest
 
 from athc.cli import cli
-from athc.cli.profile.diff import _CSV_COLUMNS, _infer_format, diff, render, render_csv
-from athc.errors import ALREADY_EXISTS, FILE_NOT_FOUND
+from athc.cli.profile.diff import _infer_format, diff, render, render_csv
 from athc.fbpro98_profile import ProfileType
 from athc.profile import ProfileDiff, SituationChange, SlotChange
-from tests.conftest import LEAGUE
+from tests.conftest import ALREADY_EXISTS, FILE_NOT_FOUND, LEAGUE
 from tests.integration.conftest import (
     ATHC,
     DATA,
@@ -218,7 +217,23 @@ def test_output_csv_rows_and_crlf(runner, tmp_path: Path) -> None:
     assert b"\r\n" in raw  # Excel-friendly line endings
     rows = list(csv.reader(io.StringIO(raw.decode("utf-8"))))
     assert rows[0] == [f"# {BASE} -> {MOD}"]  # provenance first
-    assert list(_CSV_COLUMNS) in rows  # column header present
+    # Column header present, written out as in expected/diff_all_fields.csv.
+    assert [
+        "sit",
+        "minutes",
+        "down",
+        "yards",
+        "field",
+        "spread",
+        "stop_old",
+        "stop_new",
+        "slot1_old",
+        "slot1_new",
+        "slot2_old",
+        "slot2_new",
+        "slot3_old",
+        "slot3_new",
+    ] in rows
     data_rows = [r for r in rows if r and r[0] == "1"]
     assert data_rows and " ".join(data_rows[0][1:6]) == ">5 1st 0-1 <DEF5 Ahd8+"
 

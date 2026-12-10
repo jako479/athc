@@ -6,7 +6,6 @@ as a script: `python -m tests.integration.test_convert_pdb --snapshot-update`.
 
 from __future__ import annotations
 
-import ctypes
 import json
 import os
 import shutil
@@ -23,20 +22,17 @@ from openpyxl.worksheet.worksheet import Worksheet
 from athc.cli import cli
 from athc.cli.convert_pdb import convert_pdb
 from athc.config import play_dir
-from athc.errors import (
-    ACCESS_DENIED,
-    ALREADY_EXISTS,
-    DIRECTORY_INVALID,
-    FILE_NOT_FOUND,
-    PATH_NOT_FOUND,
-    ConfigFileError,
-)
+from athc.errors import ConfigFileError
 from athc.pdbtoexcel import config as pdbtoexcel_config
-from athc.pdbtoexcel.pdb import PLAY_DATA
 from athc.playpool.cache import cache_file
 from tests.conftest import (
+    ACCESS_DENIED,
+    ALREADY_EXISTS,
     CONVERT_PDB_TOML,
+    DIRECTORY_INVALID,
+    FILE_NOT_FOUND,
     LEAGUE,
+    PATH_NOT_FOUND,
     athc_toml,
     league_toml,
     make_league_dir,
@@ -326,7 +322,7 @@ def test_no_category_order_exports_nothing(
     tmp_path: Path,
 ) -> None:
     """No category_order in athc.toml or league.toml: every list is empty, so
-    the pool the golden workbook fills gives no play rows."""
+    the week's own pool, which holds every play in it, gives no play rows."""
     write_config(athc_toml())
     make_league(LEAGUE, league_toml(POOL_PLAYS))
     out = tmp_path / "o.xlsx"
@@ -368,7 +364,7 @@ def test_league_override_changes_the_order(
 @pytest.mark.usefixtures("league")
 def test_invalid_pdb_content_exit_2(runner, tmp_path: Path) -> None:
     bad = tmp_path / "bad.pdb"
-    bad.write_bytes(bytes([9]) + b"\x00" * ctypes.sizeof(PLAY_DATA))
+    bad.write_bytes(bytes([9]) + b"\x00" * 256)  # one play record's size (pdb.md)
     result = runner.invoke(convert_pdb, [str(bad), str(tmp_path / "o.xlsx")])
     assert result.exit_code == 2
     assert result.stderr.splitlines()[-1] == (
@@ -608,12 +604,103 @@ def test_no_play_path_exit_2(
     assert result.stdout == "" and not (tmp_path / "o.xlsx").exists()
 
 
-# ── golden workbook ───────────────────────────────────────────────────────────
-# A real week's .pdb converted against its own pool and both game plans, category
-# worksheets on; every cell compared to the golden JSON.
+# ── a real week's workbook ────────────────────────────────────────────────────
+# 48W17.pdb converted against its own pool and both game plans, category
+# worksheets on, percentages on and sacks left out of pass attempts (the
+# defaults). Every WEEK_ value is worked out by hand from the record bytes
+# (docs/formats/pdb.md), the play files and the game plans; the golden JSON
+# pins every cell besides.
+
+WEEK_SHEETS = [
+    "Options",
+    "Run Plays",
+    "Pass Plays",
+    "Def Plays",
+    "Tendencies",
+    "Run Categories",
+    "Pass Categories",
+    "Def Categories",
+]
+WEEK_HEADERS = {
+    "Run Plays": [
+        "Team", "Category", "Slot 1", "Slot 2", "Play", "Type", "Rushes", "Yards",
+        "Avg", "Fumbles", "Fumble %", "TD", "TD %",
+    ],
+    "Pass Plays": [
+        "Team", "Category", "Slot 1", "Slot 2", "Play", "Type", "Comp", "Att",
+        "Comp %", "Yards", "Y/Comp", "Y/Att", "Fumbles", "Int", "Int %", "Sacks",
+        "Sack %", "TD", "TD %",
+    ],
+    "Def Plays": [
+        "Team", "Category", "Slot 1", "Slot 2", "Play", "Type", "Calls", "Yards",
+        "Avg", "vs Run", "Yards", "Avg", "vs Pass", "Yards", "Avg", "Fumbles",
+        "Int", "Int %", "Sacks", "Sack %", "TD/Def", "TD/Off", "TD/Off %",
+    ],
+    "Tendencies": ["Team", "Situation", "Runs", "Passes"],
+    "Run Categories": [
+        "Team", "Category", "Rushes", "Yards", "Avg", "Fumbles", "Fumble %", "TD",
+        "TD %",
+    ],
+    "Pass Categories": [
+        "Team", "Category", "Comp", "Att", "Comp %", "Yards", "Y/Comp", "Y/Att",
+        "Fumbles", "Int", "Int %", "Sacks", "Sack %", "TD", "TD %",
+    ],
+    "Def Categories": [
+        "Team", "Category", "Calls", "Yards", "Avg", "vs Run", "Yards", "Avg",
+        "vs Pass", "Yards", "Avg", "Fumbles", "Int", "Int %", "Sacks", "Sack %",
+        "TD/Def", "TD/Off", "TD/Off %",
+    ],
+}  # fmt: skip
+# Each play sheet's (team, play) rows, then its Total Stats rows, one per play.
+# The PDB holds 628 play records from 8 teams, no two for one team and play: 5
+# clock markers and 22 special records are dropped. Of the 116 runs, 8 are
+# passes by their play files and move to the 197 passes, 2 onto a pass line
+# the team already has; 1 pass is a run: 109 and 202. 26 of the 288 defense
+# records are kick and punt returns, left out: 262.
+WEEK_PLAY_ROWS = {
+    "Run Plays": (109, 80),
+    "Pass Plays": (202, 165),
+    "Def Plays": (262, 221),
+}
+# Four rows in full: (sheet, the row). The Slot 1 column is the play's slot in
+# offense.pln or defense.pln (-o, -d); Slot 2 has no plan.
+WEEK_ROWS = [
+    # Pittsburgh's one TT10draw record: 1 rush for 5 yards. The play is Run
+    # Right (user category 0x81) and its QB runs (a Run command after the
+    # snap); offense.pln slot 4.
+    (
+        "Run Plays",
+        ["Pittsburgh", "RR", "2-1", None, "TT10draw", "QB run", 1, 5, 5, 0, 0, 0, 0],
+    ),
+    # Green Bay's GPA3XfaZ: 4 plays, 1 completion for 8 yards, 1 sack, so 1 of
+    # 3 attempts. Pass Short Right (0x83), no Screens folder; slot 35.
+    (
+        "Pass Plays",
+        [
+            "Green Bay", "PSR", "9-4", None, "GPA3XfaZ", None, 1, 3, 0.33, 8, 8, 2.7,
+            0, 0, 0, 1, 0.25, 0, 0,
+        ],
+    ),
+    # Washington's DN23PS11: 2 runs against for 10 yards, 1 pass for 7, one
+    # offensive TD. Pass Short (0x82) with two DTs, the 2-DL front;
+    # defense.pln slot 29.
+    (
+        "Def Plays",
+        [
+            "Washington", "PassShort", "8-2", None, "DN23PS11", "2-DL", 3, 17, 5.7, 2,
+            10, 5, 1, 7, 7, 0, 0, 0, 0, 0, 0, 1, 0.333,
+        ],
+    ),
+    # OR45RL01 run by Miami (4 yards), Green Bay (1 yard, a TD) and Buffalo
+    # (4 yards). Run Left (0x05), no QB run; offense.pln slot 0.
+    (
+        "Run Plays",
+        ["Total Stats", "RL", "1-1", None, "OR45RL01", None, 3, 9, 3, 0, 0, 1, 0.333],
+    ),
+]  # fmt: skip
 
 
-def _golden_league(config_dir: Path) -> None:
+def _week_league(config_dir: Path) -> None:
     """Select a league under `config_dir` whose pool is the PDB's own, with the
     PNFL labels and order, and turn the category worksheets on."""
     make_league_dir(config_dir, LEAGUE, league_toml(POOL_PLAYS))
@@ -625,7 +712,7 @@ def _golden_league(config_dir: Path) -> None:
     )
 
 
-def _convert_golden(runner: CliRunner, out: Path) -> None:
+def _convert_week(runner: CliRunner, out: Path) -> None:
     result = runner.invoke(
         convert_pdb,
         [str(PDB), str(out), "-o", str(GP_OFFENSE), "-d", str(GP_DEFENSE)],
@@ -654,10 +741,31 @@ def _golden_text(cells: dict[str, list[list[object]]]) -> str:
     return "{\n" + sheets + "\n}\n"
 
 
-def test_workbook_matches_golden(runner, config_dir: Path, tmp_path: Path) -> None:
-    _golden_league(config_dir)
+def test_week_workbook_sheets_rows_and_values(
+    runner, config_dir: Path, tmp_path: Path
+) -> None:
+    _week_league(config_dir)
     out = tmp_path / "out.xlsx"
-    _convert_golden(runner, out)
+    _convert_week(runner, out)
+    cells = _workbook_cells(out)
+    assert list(cells) == WEEK_SHEETS
+    for name, header in WEEK_HEADERS.items():
+        assert cells[name][0] == header, name
+    for name, (teams, totals) in WEEK_PLAY_ROWS.items():
+        body = cells[name][1:]
+        assert sum(row[0] != "Total Stats" for row in body) == teams, name
+        assert sum(row[0] == "Total Stats" for row in body) == totals, name
+    for name, expected in WEEK_ROWS:
+        found = [row for row in cells[name] if row[0] == expected[0]]
+        assert [row for row in found if row[4] == expected[4]] == [expected]
+
+
+def test_workbook_matches_golden(runner, config_dir: Path, tmp_path: Path) -> None:
+    # Every cell against the saved golden: a drift check beside the values
+    # worked out by hand above.
+    _week_league(config_dir)
+    out = tmp_path / "out.xlsx"
+    _convert_week(runner, out)
     assert _workbook_cells(out) == json.loads(GOLDEN.read_text(encoding="utf-8"))
 
 
@@ -669,9 +777,9 @@ def _snapshot_update() -> None:
         config_dir = Path(raw) / "config"
         config_dir.mkdir()
         os.environ["ATHC_CONFIG_DIR"] = str(config_dir)
-        _golden_league(config_dir)
+        _week_league(config_dir)
         out = Path(raw) / "out.xlsx"
-        _convert_golden(CliRunner(), out)
+        _convert_week(CliRunner(), out)
         text = _golden_text(_workbook_cells(out))
     GOLDEN.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
     print(f"wrote {GOLDEN}")
@@ -680,22 +788,10 @@ def _snapshot_update() -> None:
 # ── progress, warnings and the OK line ────────────────────────────────────────
 
 
-def _golden_play_rows() -> int:
-    """Play rows in the golden workbook: one per (team, play) stat line, the
-    Total Stats rows aside."""
-    sheets = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    return sum(
-        1
-        for name in ("Run Plays", "Pass Plays", "Def Plays")
-        for row in sheets[name][1:]
-        if row[0] != "Total Stats"
-    )
-
-
 def test_progress_on_stderr_and_ok_line(
     runner, config_dir: Path, tmp_path: Path
 ) -> None:
-    _golden_league(config_dir)
+    _week_league(config_dir)
     out = tmp_path / "w.xlsx"
     result = runner.invoke(
         convert_pdb,
@@ -703,7 +799,8 @@ def test_progress_on_stderr_and_ok_line(
     )
     assert result.exit_code == 0
     assert result.stderr == f"Creating {out}\n"
-    assert result.stdout == f"OK   {out}: {_golden_play_rows()} play(s)\n"
+    # The (team, play) rows of WEEK_PLAY_ROWS: 109 + 202 + 262.
+    assert result.stdout == f"OK   {out}: 573 play(s)\n"
 
 
 @pytest.mark.usefixtures("league")

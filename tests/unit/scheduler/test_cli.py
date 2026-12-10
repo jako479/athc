@@ -10,7 +10,6 @@ upcoming file. The real solve runs only in the slow fixtures; here
 from __future__ import annotations
 
 import shutil
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -20,8 +19,8 @@ import athc.cli.generate_schedule as cli_module
 import athc.scheduler.main as main_module
 from athc.cli import cli
 from athc.cli.generate_schedule import generate_schedule
-from athc.errors import DIRECTORY_INVALID, AthcError
-from athc.scheduler.config import SchedulerConfig, load_scheduler_config
+from athc.errors import AthcError
+from athc.scheduler.config import SchedulerConfig, SolverConfig
 from athc.scheduler.domain.league import Conference, Team
 from athc.scheduler.domain.schedule import Game, Schedule
 from athc.scheduler.main import GeneratedSchedule
@@ -29,7 +28,12 @@ from athc.scheduler.schedulers import utils
 from athc.scheduler.schedulers.errors import SchedulerError
 from athc.scheduler.schedulers.types import MatchupPlan, SchedulerResult
 from athc.scheduler.schedulers.utils import CTRL_C_EVENT
-from tests.conftest import athc_toml, league_not_found, no_league_selected
+from tests.conftest import (
+    DIRECTORY_INVALID,
+    athc_toml,
+    league_not_found,
+    no_league_selected,
+)
 
 from .test_config import LEAGUE
 from .test_league_files import DATA, PREVIOUS_2047, UPCOMING_2048
@@ -399,9 +403,10 @@ def test_phase2_time_limit_replaces_only_phase_2s_limit(
     assert isinstance(config, SchedulerConfig)
     assert config.solver.phase1_time_limit == 40.0
     assert config.solver.phase2_time_limit == 7
-    expected = load_scheduler_config(rules)
-    assert config == replace(
-        expected, solver=replace(expected.solver, phase2_time_limit=7)
+    # What the file sets, with the option's phase-2 limit in place of the file's.
+    assert config == SchedulerConfig(
+        solver=SolverConfig(phase1_time_limit=40.0, phase2_time_limit=7.0),
+        renames={2048: {"Baltimore": "Los Angeles"}},
     )
 
 

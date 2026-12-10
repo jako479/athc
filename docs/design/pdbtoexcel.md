@@ -149,7 +149,8 @@ option is a usage error. `OUTPUT` follows the rules in
 
 ### Tests
 
-- `tests/unit/pdbtoexcel/` — PDB parsing (real fixture + snapshot), config
+- `tests/unit/pdbtoexcel/` — PDB parsing (a real `.pdb`, values read by
+  hand from its bytes; synthetic records packed by the tests' own encoder), config
   (every key from athc.toml alone, from league.toml alone and mixed a key at
   a time, each message naming its file, the shipped files), workbook
   creation (synthetic PDB + injected pool, read back with openpyxl: labels,
@@ -157,7 +158,8 @@ option is a usage error. `OUTPUT` follows the rules in
   the Options sheet's names, the row highlight).
 - `tests/integration/test_convert_pdb.py` — CLI end-to-end (the default
   output, the options, the team's game plans from each source, the setting
-  errors), plus a golden workbook: a real week's `.pdb` (`48W17.pdb`)
-  converted against its own play pool, which holds every play in it, the PNFL
-  labels and order and both game plans, every cell compared to
-  `expected/48W17.workbook.json`.
+  errors), plus a real week's workbook: `48W17.pdb` converted against its own
+  play pool, which holds every play in it, the PNFL labels and order and both
+  game plans; the sheet names, headers, row counts and four full rows are
+  worked out by hand from the record bytes, the play files and the game plans,
+  and every cell is compared to `expected/48W17.workbook.json`.

@@ -39,8 +39,11 @@ DIVISIONS_2048 = (
     ("Washington", "Atlanta", "New York", "Philadelphia"),
     ("Chicago", "Minnesota", "Green Bay", "San Francisco", "Seattle"),
 )
-# The 2047 order by the scheduler method with seed 0; level teams fall to the
-# seed's coin toss.
+# The 2047 standings file (git dade898^,
+# config/release/leagues/PNFL/standings/2047.league.ini): the overall order,
+# then each division's finish. Its overall section names New York A
+# "Baltimore" and Indianapolis "Cincinnati"; after MOVES_2047 they are
+# Cincinnati and Baltimore.
 OVERALL_2047 = (
     "Pittsburgh",
     "Washington",

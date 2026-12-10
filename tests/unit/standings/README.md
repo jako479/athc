@@ -15,7 +15,7 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | Streak: wins, losses, tie last, tie ends the run, no games | built | `W2`, `L2`, `-`, `W1`, `-` | `test_streak` `[P]` | ☑ |
 | Playoff games not counted | built | regular season only | `test_playoff_games_not_counted` | ☑ |
 | Every team has a row | built | one per team | `test_every_team_has_a_row` | ☑ |
-| Rows match the file's own records | golden | W, L, T, PF, PA equal `Team.record` | `test_rows_match_the_file_records` `[P]` | ☑ |
+| Rows match the file's records | golden | W, L, T, PF, PA tallied by hand from each file's scores | `test_rows_match_the_file_records` `[P]` | ☑ |
 
 ## views.py
 

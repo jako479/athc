@@ -2,54 +2,70 @@
 
 `build_chunks` builds a valid .lge as a list of chunks; replace, drop or add
 one to get the malformed and edge buffers no real file holds, then join them
-with `build_lge`. `mask` is the tests' own copy of the game's mask.
+with `build_lge`. `mask` is the tests' own copy of the game's mask, and the
+layout below is the tests' own, from docs/formats/lge.md.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from struct import Struct
 
 import pytest
 
 from athc.fbpro98_lge import Roster
-from athc.fbpro98_lge.schema import (
-    CHUNK_HEADER,
-    CONFERENCE_BASE_SIZE,
-    CONFERENCE_DIVISIONS_OFFSET,
-    CONFERENCE_NAME_OFFSET,
-    DIVISION_BASE_SIZE,
-    DIVISION_NAME_OFFSET,
-    DIVISION_TEAMS_OFFSET,
-    GAME,
-    GAME_PLAYED,
-    ID_C03,
-    ID_D03,
-    ID_L03,
-    ID_R03,
-    ID_S03,
-    ID_T03,
-    LEAGUE_BASE_SIZE,
-    LEAGUE_CONFERENCES_OFFSET,
-    MASK_FACTOR,
-    NICKNAME_OFFSET,
-    ROSTER_ASSIGNED_SLOTS,
-    ROSTER_CAMP_OFFSET,
-    ROSTER_CAMP_ROW,
-    ROSTER_CAMP_ROWS,
-    ROSTER_CHUNK_SIZE,
-    ROSTER_INJURED_RESERVE_SLOTS,
-    ROSTER_NUMBERS_OFFSET,
-    ROSTER_OPEN_ACTIVE_SLOTS,
-    ROSTER_OPEN_INACTIVE_SLOTS,
-    ROSTER_PERMUTATION_OFFSET,
-    ROSTER_PERMUTATION_SIZE,
-    ROSTER_PLAYERS_OFFSET,
-    ROSTER_TEAM_SIZE,
-    ROSTER_UNKNOWN_OFFSET,
-    ROSTER_UNKNOWN_SIZE,
-    TEAM_CHUNK_SIZE,
-    TEAM_NAME_OFFSET,
-)
+
+# Section 1: each chunk is a 4-byte id, a u32 data size, then the data.
+CHUNK_HEADER = Struct("<4sI")
+ID_L03 = b"L03:"
+ID_C03 = b"C03:"
+ID_D03 = b"D03:"
+ID_T03 = b"T03:"
+ID_R03 = b"R03:"
+ID_S03 = b"S03:"
+
+# Sections 2-4: L03, C03 and D03 are a fixed part plus one id byte per
+# conference, division or team.
+LEAGUE_BASE_SIZE = 89
+LEAGUE_CONFERENCES_OFFSET = 0x01
+CONFERENCE_BASE_SIZE = 29
+CONFERENCE_DIVISIONS_OFFSET = 0x02
+CONFERENCE_NAME_OFFSET = 0x04
+DIVISION_BASE_SIZE = 29
+DIVISION_TEAMS_OFFSET = 0x03
+DIVISION_NAME_OFFSET = 0x04
+NAME_SIZE = 25  # conference and division names
+
+# Sections 5 and 6; the T03 offsets are into the 170 masked bytes.
+TEAM_CHUNK_SIZE = 171
+ROSTER_CHUNK_SIZE = 325
+TEAM_NAME_OFFSET = 0x36
+NICKNAME_OFFSET = 0x47
+TEAM_TEXT_SIZE = 17
+
+# Section 6: the R03 offsets are into the 323 masked bytes after the team
+# number.
+ROSTER_TEAM_SIZE = 2
+ROSTER_ASSIGNED_SLOTS = 34
+ROSTER_OPEN_ACTIVE_SLOTS = 12
+ROSTER_OPEN_INACTIVE_SLOTS = 7
+ROSTER_INJURED_RESERVE_SLOTS = 10
+ROSTER_PLAYERS_OFFSET = 0x00
+ROSTER_NUMBERS_OFFSET = 0x7E
+ROSTER_PERMUTATION_OFFSET = 0xBD
+ROSTER_PERMUTATION_SIZE = 10
+ROSTER_CAMP_OFFSET = 0xC7
+ROSTER_CAMP_ROWS = 8
+ROSTER_CAMP_ROW = Struct("8B")  # one percentage per rating
+ROSTER_UNKNOWN_OFFSET = 0x107
+ROSTER_UNKNOWN_SIZE = 60
+
+# Section 8: byte i is XORed with (0x69 * team + i) mod 256.
+MASK_FACTOR = 0x69
+
+# Section 7: home, home score, away, away score, overtime, status.
+GAME = Struct("6B")
+GAME_PLAYED = 0
 
 
 def build_chunk(tag: bytes, data: bytes) -> bytes:

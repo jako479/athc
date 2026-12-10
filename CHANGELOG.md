@@ -7,6 +7,7 @@ high-level change completed alongside it gets its own line.
 
 ## athc
 
+- athc: tests take their input and expected data from real game files or hand-written values, never from athc's own code
 - profile: tests also cover the other side's labels in a rules section, a missing rules file among several, each situation filter, rules staying on their own side, and every copy option at once
 - profile: `copy` skips only a real profile of the other side; a broken target fails instead of being skipped as the other side
 - athc: the release README rewritten short and plain: setup, getting started, the status words, exit codes and getting help; a user-facing CHANGELOG.txt ships in place of this file; USAGE_ORIGINAL.txt is gone

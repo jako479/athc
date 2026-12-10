@@ -2,7 +2,7 @@
 
 `make_entry` and `make_team` build valid .lg2 bytes; override a field to get
 the malformed and edge buffers no real file holds. A value as long as its
-field leaves no NUL.
+field leaves no NUL. The sizes are the tests' own, from docs/formats/lg2.md.
 """
 
 from __future__ import annotations
@@ -11,7 +11,12 @@ from collections.abc import Sequence
 
 import pytest
 
-from athc.fbpro98_lg2.schema import FILENAME_SIZE, FOLDER_SIZE, TEAM_TRAILER_SIZE
+# Section 2.3: a file entry is the folder field, then the filename field.
+FOLDER_SIZE = 0x105
+FILENAME_SIZE = 0x106
+# Section 2.2: eight file entries, then the 9-byte trailer.
+TEAM_TRAILER_SIZE = 9
+TEAM_RECORD_SIZE = 0x1061
 
 DEFAULT_FOLDER = b"Plans\\Team"
 DEFAULT_FILENAMES = (

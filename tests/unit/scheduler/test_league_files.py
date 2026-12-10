@@ -69,7 +69,12 @@ REAL_2048_FINISH = {
     "West2": ["Chicago", "Minnesota", "Green Bay", "San Francisco", "Seattle"],
 }
 
-# The 2047 order with SEED; level teams fall to the seed's coin toss.
+# The 2047 standings as the league published them (git dade898^,
+# config/release/leagues/PNFL/standings/2047.league.ini) in the 2047 names.
+# That file's overall section was written with New York A as Baltimore and
+# Indianapolis as Cincinnati; with the 2047 renames (New York A -> Cincinnati,
+# Indianapolis -> Baltimore) they are fourth and ninth here. Its division
+# finishes already use the 2047 names.
 OVERALL_2047 = [
     "Pittsburgh",
     "Washington",

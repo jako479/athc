@@ -20,21 +20,15 @@ from click.testing import Result
 
 from athc.cli import cli
 from athc.cli.check_ppp import check_ppp
-from athc.errors import (
+from athc.errors import AthcError
+from tests.conftest import (
     ACCESS_DENIED,
+    CATEGORIES_TOML,
     DIRECTORY_INVALID,
     FILE_NOT_FOUND,
-    PATH_NOT_FOUND,
-    AthcError,
-)
-from athc.fbpro98_lge import read_lge
-from athc.fbpro98_profile import read_profile
-from athc.profile import RuleName, load_rules, validate_profile
-from tests.conftest import (
-    CATEGORIES_TOML,
     LEAGUE,
     OTHER_LEAGUE,
-    PNFL_LABELS,
+    PATH_NOT_FOUND,
     athc_toml,
     no_league_selected,
     no_rules_configured,
@@ -51,7 +45,6 @@ from tests.integration.conftest import (
     GP_RULES,
     OFF1,
     PLAYS,
-    PNFL_LGE,
     PPP_TREE,
     RULES_TOML,
     TEAM_NAMES,
@@ -76,6 +69,18 @@ TEAM_NOT_SET = (
     "Team is not set. Run 'athc config set team NAME' or pass --team or --all-teams."
 )
 LEAGUE_LOCATION_HINT = "Run 'athc config set ppp_path FOLDER' or pass the folder."
+
+# Every PNFL offense label but GLP, as a TOML list.
+ALL_BUT_GLP = (
+    '["GLR", "RL", "RM", "RR", "PRD", "PLR", "PML", "PMM", "PMR", "PSL", "PSM", "PSR"]'
+)
+# The 42 situations TST-OFF1.prf gives Goal Line Pass (code 0x05) a weight in,
+# read by eye from the file's category-weight records (docs/formats/prf.md 2.3).
+GLP_SITUATIONS = (
+    2, 3, 5, 6, 7, 12, 31, 36, 38, 39, 41, 127, 133, 134, 135, 136, 139, 141,
+    143, 148, 149, 150, 162, 163, 164, 165, 254, 255, 260, 261, 262, 265, 266,
+    269, 272, 276, 289, 291, 292, 301, 314, 315,
+)  # fmt: skip
 
 
 @pytest.fixture
@@ -744,18 +749,16 @@ def test_cli_profile_allowed_lists_use_the_league_labels(
     runner, build_league: BuildLeague, write_config: WriteConfig, tmp_path: Path
 ) -> None:
     """The profile rules' allowed lists are read with the labels in the
-    league's league.toml; without them `RM` would not load."""
-    rules = write_toml(tmp_path, 'allowed_offensive_categories = ["RM"]\n')
+    league's league.toml; without them the labels would not load. Every label
+    but GLP is allowed, so only the situations that weight Goal Line Pass are
+    banned."""
+    rules = write_toml(tmp_path, f"allowed_offensive_categories = {ALL_BUT_GLP}\n")
     build_league(profile_rules=rules)
     write_config(athc_toml())
     banned = [
-        f"  [situation {v.situation_number}] {v.message}"
-        for v in validate_profile(
-            read_profile(OFF1), load_rules([rules], labels=PNFL_LABELS)
-        )
-        if v.rule_name is RuleName.OFFENSE_DISALLOWED_CATEGORY
+        f"  [situation {n}] Situation {n} uses banned categories: 0x05"
+        for n in GLP_SITUATIONS
     ]
-    assert banned
     result = run(runner, OFF1, GP_OFFENSE)
     assert result.exit_code == 1
     lines = result.stdout.splitlines()
@@ -913,6 +916,63 @@ def test_dir_unlisted_files_are_ignored(runner, lg2_league, tmp_path: Path) -> N
     )
 
 
+def _compat_off_clean_report() -> str:
+    """compat_off_clean.prf's report with offense.pln, worked out by hand.
+
+    Every situation of the profile weights Run Middle, Pass Short Left and
+    Pass Medium Left (codes 03, 0D, 0A), every PAT Field Goal/PAT, and its QB
+    substitution is the game's 80/90. By the situation layout in
+    docs/formats/prf.md 2.3.4, profile_rules.toml's >5:00 rules then catch
+    every 2nd down (127-224), whose allowed lists leave out PSL and PML, and
+    the 3rd downs that need PSR (2-5, 295-315), PMR (6-10, 323-343) or PLR
+    (>10, 358-371). offense.pln backs all three categories and the PAT, and
+    holds nine other categories and a custom punt the profile never weights.
+    """
+    lines = [
+        "compat_off_clean.prf: 156 violation(s), 10 game plan issue(s) "
+        "(offense, FG range 20)",
+        "  Quarterbacks out_percent must be 75, got 80.",
+        "  Quarterbacks in_percent must be 80, got 90.",
+    ]
+    lines += [
+        f"  [situation {n}] Situation {n} uses disallowed categories: 0x0A, 0x0D"
+        for n in range(127, 225)
+    ]
+    for first, last, code in (
+        (295, 315, "0x0F"),
+        (323, 343, "0x0C"),
+        (358, 371, "0x09"),
+    ):
+        lines += [
+            f"  [situation {n}] Situation {n} is missing a mandatory category "
+            f"(one of: {code})"
+            for n in range(first, last + 1)
+        ]
+    lines += [
+        f"  game plan: play category {name} is in the game plan but not used by "
+        "the profile"
+        for name in (
+            "Run Left",
+            "Run Right",
+            "Goal Line Pass",
+            "Razzle Dazzle Pass",
+            "Pass Long Right",
+            "Pass Medium Middle",
+            "Pass Medium Right",
+            "Pass Short Middle",
+            "Pass Short Right",
+        )
+    ]
+    lines.append(
+        "  game plan: special category Punt is in the game plan but not used by "
+        "the profile"
+    )
+    return "".join(f"{line}\n" for line in lines)
+
+
+COMPAT_OFF_CLEAN_REPORT = _compat_off_clean_report()
+
+
 def test_dir_shared_gameplan_is_reported_once(
     runner, lg2_league, tmp_path: Path
 ) -> None:
@@ -922,12 +982,10 @@ def test_dir_shared_gameplan_is_reported_once(
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE, COMPAT_OFF_CLEAN)
     result = run(runner, "--all-teams", folder)
     files = [folder / p.name for p in (OFF1, GP_OFFENSE, COMPAT_OFF_CLEAN)]
-    pair = normalized(
-        run(runner, COMPAT_OFF_CLEAN, GP_OFFENSE), COMPAT_OFF_CLEAN, GP_OFFENSE
-    )
-    clean_report = pair[: pair.index("\noffense.pln: ") + 1]
     assert normalized(result, *files).startswith(
-        golden("compat_offense", "offense") + clean_report + "\n3 file(s) checked, "
+        golden("compat_offense", "offense")
+        + COMPAT_OFF_CLEAN_REPORT
+        + "\n3 file(s) checked, "
     )
 
 
@@ -1386,11 +1444,14 @@ def test_dir_all_teams_with_no_files_on_one_line(
 
 
 def test_dir_all_teams_real_league(runner, pnfl_league: Path) -> None:
-    lge_teams = read_lge("PNFL", PNFL_LGE.parent).teams
-    others = ", ".join(t.name for t in lge_teams if t.name != "Denver")
     result = run(runner, "--all-teams", DENVER)
+    # PNFL.lge's teams but Denver, in file order (PNFL_TREE in
+    # tests/unit/fbpro98_lge/test_reader.py).
     assert result.stderr.endswith(
-        f"WARN {DENVER}: No files for 17 team(s): {others}.\n"
+        f"WARN {DENVER}: No files for 17 team(s): Jacksonville, San Diego, "
+        "New England, Miami, Las Vegas, Cincinnati, Baltimore, Pittsburgh, "
+        "Atlanta, New York, Philadelphia, Washington, Green Bay, Chicago, "
+        "Detroit, Minnesota, San Francisco.\n"
     )
     assert tally(result).endswith(", 0 missing, 17 team(s) with no files")
 
@@ -1574,10 +1635,15 @@ def denver_heads(folder: Path) -> list[str]:
     return [str(folder / name) for name in DENVER_FILES]
 
 
-def lge_names() -> str:
-    """Every team of PNFL.lge by both names, as the no-match lines list them."""
-    teams = read_lge("PNFL", PNFL_LGE.parent).teams
-    return ", ".join(t.official_name for t in teams)
+# Every team of PNFL.lge by both names, in file order, as the no-match lines
+# list them (PNFL_TREE in tests/unit/fbpro98_lge/test_reader.py).
+PNFL_TEAMS = (
+    "Jacksonville Jaguars, San Diego Chargers, New England Patriots, "
+    "Miami Dolphins, Denver Broncos, Las Vegas Raiders, Cincinnati Bengals, "
+    "Baltimore Ravens, Pittsburgh Steelers, Atlanta Falcons, New York Giants, "
+    "Philadelphia Eagles, Washington Redskins, Green Bay Packers, "
+    "Chicago Cardinals, Detroit Lions, Minnesota Vikings, San Francisco 49ers"
+)
 
 
 @pytest.mark.parametrize("source", ["team", "--team"])
@@ -1602,7 +1668,7 @@ def test_team_matches_no_team(runner, pnfl_league: Path) -> None:
     assert result.exit_code == 2
     assert result.stderr == (
         f"FAIL {pnfl_league / 'league.toml'}: [league] team: No team named "
-        f"'Denvr'. Teams: {lge_names()}.\n"
+        f"'Denvr'. Teams: {PNFL_TEAMS}.\n"
     )
     assert result.stdout == ""
 
@@ -1612,7 +1678,7 @@ def test_team_option_matches_no_team(runner, pnfl_league: Path) -> None:
     assert result.exit_code == 2
     assert result.stderr.endswith(
         "Error: Invalid value for '--team': no team named 'Denvr'. Teams: "
-        f"{lge_names()}.\n"
+        f"{PNFL_TEAMS}.\n"
     )
     assert result.stdout == ""
 

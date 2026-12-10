@@ -8,8 +8,8 @@ In `test_config.py`, `test_league_files.py` and `test_cli.py`. The test league i
 | Case | Expected | Test | Status |
 |---|---|---|---|
 | Reads values | parsed floats/ints | `test_load_scheduler_config_reads_values` | ☑ |
-| No file | all defaults | `test_load_scheduler_config_defaults_when_no_file` | ☑ |
-| Missing keys | per-key defaults | `test_load_scheduler_config_defaults_when_keys_missing` | ☑ |
+| No file | every default, written out by hand | `test_load_scheduler_config_defaults_when_no_file` | ☑ |
+| Missing keys | per-key defaults, written out by hand | `test_load_scheduler_config_defaults_when_keys_missing` | ☑ |
 | UTF-8 BOM | skipped; values read | `test_load_scheduler_config_skips_bom` | ☑ |
 | Bad value / TOML / unknown key | `ConfigFileError` | `test_load_scheduler_config_errors_*`, `test_load_scheduler_config_rejects_*` | ☑ |
 | `solver_workers` | default and `"auto"` → `"auto"`; 1 accepted; 0 and other text rejected | `test_solver_workers_*` | ☑ |
@@ -19,7 +19,7 @@ In `test_config.py`, `test_league_files.py` and `test_cli.py`. The test league i
 | `[phase2]`, `[league]`, `[rivalries]` | parsed; defaults; 0 off, -1 error; bad shapes error | `test_load_scheduler_config_reads_*`, `test_zero_is_off_and_negative_is_rejected` | ☑ |
 | `[renames.<season>]` | parsed per season, names stripped; default `{}` | `test_load_scheduler_config_reads_renames`, `test_renames_default_to_none` | ☑ |
 | Bad `[renames]` | not a table; key not a year; season not a table; value not a name; blank name; renamed to itself; two teams to one name | `test_bad_renames_name_the_table_and_key` `[P]` | ☑ |
-| Explicit path missing | `ConfigFileError`; `required=False` → defaults; present → read | `test_load_scheduler_config_explicit_path_must_exist`, `test_load_scheduler_config_optional_path_*` | ☑ |
+| Explicit path missing | `ConfigFileError`; `required=False` → every default, written out by hand; present → read | `test_load_scheduler_config_explicit_path_must_exist`, `test_load_scheduler_config_optional_path_*` | ☑ |
 | `check_weeks` / `check_opening_weeks` / `resolve_rivalries` | both sides of each limit | `test_check_weeks_*`, `test_check_opening_weeks_*`, `test_resolve_rivalries_*` | ☑ |
 | Rules path | `leagues/<league>/scheduler.toml`; `LeagueError` without the league folder | `test_scheduler_rules_path_*` | ☑ |
 
@@ -27,7 +27,7 @@ In `test_config.py`, `test_league_files.py` and `test_cli.py`. The test league i
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Real 2047 -> 2048 | golden | the league's published 2048 order and division finishes; empty conference names; divisions by position | `test_2048_league_matches_the_real_final_standings` | ☑ |
-| Real 2046 -> 2047 | golden | a realignment and four renames: divisions from the upcoming file, finish and overall from the 2046 records | `test_2047_league_follows_realignment_and_renames` | ☑ |
+| Real 2046 -> 2047 | golden | a realignment and four renames: divisions from the upcoming file; the league's published 2047 order and division finishes (the order's two misnamed renamed teams put right) | `test_2047_league_follows_realignment_and_renames` | ☑ |
 | Previous season not finished | golden (an opening-week file) | `warn` hears `<file>: Season not finished. 142 game(s) not played.`; the League is built | `test_unfinished_season_is_a_warning` | ☑ |
 | Renamed team not listed | golden, no renames | `Team(s) not in <upcoming>: Baltimore. List renamed teams under [renames.2048] in <rules>.` | `test_unmatched_previous_team_names_the_renames_table` | ☑ |
 | Rename names an unknown or taken team | golden | `ConfigFileError` naming the rules file, table and key | `test_rename_naming_an_unknown_or_taken_team` `[P]` | ☑ |
@@ -56,7 +56,7 @@ In `test_config.py`, `test_league_files.py` and `test_cli.py`. The test league i
 | No `--season` / non-integer `--phase2-time-limit` / `--workers` | exit 2 | `test_requires_season`, `test_rejects_non_integer_phase2_time_limit`, `test_no_worker_count_override` | ☑ |
 | `--seed` (0 to 2147483647) | 0 and 2147483647 forwarded; -1 and 2147483648 exit 2 with `must be 0 to 2147483647, got <n>.`, never reaching the run | `test_seed_at_its_bounds_is_forwarded`, `test_seed_past_its_bounds_is_a_usage_error` `[P]` | ☑ |
 | No `--seed` | a seed from 0 to 1,000,000 | `test_no_seed_draws_one_from_0_to_1000000` | ☑ |
-| `--phase2-time-limit` (1 or more) | 1 forwarded; 0 exits 2 with `must be 1 or more, got 0.`; replaces only phase 2's limit | `test_phase2_time_limit_of_1_is_forwarded`, `test_phase2_time_limit_of_0_is_a_usage_error`, `test_phase2_time_limit_replaces_only_phase_2s_limit` | ☑ |
+| `--phase2-time-limit` (1 or more) | 1 forwarded; 0 exits 2 with `must be 1 or more, got 0.`; replaces only phase 2's limit: the run gets the file's settings with the option's limit | `test_phase2_time_limit_of_1_is_forwarded`, `test_phase2_time_limit_of_0_is_a_usage_error`, `test_phase2_time_limit_replaces_only_phase_2s_limit` | ☑ |
 | No `--previous` | the upcoming file as both files | `test_without_previous_the_upcoming_file_gives_both` | ☑ |
 | No `--previous`, `[renames.<season>]` set | the table is ignored; the run reaches the solver | `test_without_previous_the_renames_are_ignored` | ☑ |
 | No league resolvable | exit 2 + "No league selected" | `test_errors_when_no_league_is_configured` | ☑ |

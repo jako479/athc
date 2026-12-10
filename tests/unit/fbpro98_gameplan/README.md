@@ -1,8 +1,8 @@
 # fbpro98_gameplan — Test Matrix
 
-Covers reader / model / writer for the `.pln` gameplan library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md). **Implemented** — `pytest tests/unit/fbpro98_gameplan` → 96 passing. Status: ☑ done. `[P]` = parametrized.
+Covers reader / model / writer for the `.pln` gameplan library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md). **Implemented** — `pytest tests/unit/fbpro98_gameplan` → 108 passing. Status: ☑ done. `[P]` = parametrized.
 
-Inputs: game-saved `offense.pln` / `defense.pln` in `data/` (+ `data/expected/*_normal_by_slot.txt`, the 64-slot name dumps); the error tests mutate or cut a copy of the offense bytes (`offense_bytes` in `conftest.py`). `both_sides` in `conftest.py` runs a test on both files.
+Inputs: game-saved `offense.pln` / `defense.pln` in `data/` (+ `data/expected/*_normal_by_slot.txt`, the 64-slot name dumps); the error tests mutate or cut a copy of the offense bytes (`offense_bytes` in `conftest.py`) at offsets from the tests' own copy of the pln.md layout. `both_sides` in `conftest.py` runs a test on both files. Writer tests split the written bytes at the pln.md offsets and compare them with the real files' bytes and hand-written records and counts; nothing is read back.
 
 ## reader.py — `test_reader.py`
 
@@ -13,7 +13,7 @@ Inputs: game-saved `offense.pln` / `defense.pln` in `data/` (+ `data/expected/*_
 | Normal plays: exact slot layout vs `expected/*_normal_by_slot.txt` | ☑ |
 | Custom special plays of categories 1-10 (expected names inline) | ☑ |
 | Clock categories 11/12: offense `RUNCLOCK` / `STOPCLOK` stock records in full; defense empty | ☑ |
-| `parse_gameplan(bytes) == read_gameplan(path)`; `InvalidGamePlanError` is an `AthcError` | ☑ |
+| `parse_gameplan(bytes)` and `read_gameplan(path)` each give offense.pln's slots, its hand-read special records and its profile type; `InvalidGamePlanError` is an `AthcError` | ☑ |
 
 ### Error → `InvalidGamePlanError`
 | Case | Status |
@@ -43,10 +43,10 @@ Inputs: game-saved `offense.pln` / `defense.pln` in `data/` (+ `data/expected/*_
 | Area | Status |
 |---|---|
 | `build_gameplan` reproduces the file; `write_gameplan` round trip byte-identical (both fixtures); no temp file left | ☑ |
-| Special plays survive a normal-plays write | ☑ |
+| Special plays survive a normal-plays write: offense.pln's special records unchanged after the new normal record | ☑ |
 | `build_gameplan` refuses an invalid plan; `write_gameplan` refuses one and writes nothing | ☑ |
-| Empty slot → zero offset in the offsets table; `<64` slots filled, the rest empty; all 64 filled | ☑ |
-| J95 counts follow the normal plays; a stock play in a normal slot counts as stock; custom special plays set the special count | ☑ |
+| Empty slot → zero offset in the offsets table; `<64` slots filled, the rest empty; all 64 filled: offsets, record bytes and counts as written by hand | ☑ |
+| J95 counts follow the normal plays; a stock play in a normal slot counts as stock; custom special plays set the special count (records in slot order, by hand) | ☑ |
 | Pad to the side's parity (offense even, defense odd) `[P]` | ☑ |
 
 No `test_schema.py`: the reader and writer tests pin every constant.

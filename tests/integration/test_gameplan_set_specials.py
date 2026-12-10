@@ -3,22 +3,28 @@
 from __future__ import annotations
 
 import shutil
+import struct
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from athc.cli.gameplan.set_specials import set_specials
-from athc.errors import FILE_NOT_FOUND, PATH_NOT_FOUND
-from athc.fbpro98_gameplan import GamePlan, read_gameplan, write_gameplan
-from tests.conftest import LEAGUE, athc_toml, league_not_found, league_toml
+from athc.fbpro98_gameplan import GamePlan, read_gameplan
+from tests.conftest import (
+    FILE_NOT_FOUND,
+    LEAGUE,
+    PATH_NOT_FOUND,
+    athc_toml,
+    league_not_found,
+    league_toml,
+)
 from tests.integration.conftest import (
     GP_DEFENSE,
     GP_OFFENSE,
     PLAYS,
     TEAM_NAMES,
     lge,
-    play_name,
     set_league,
     team,
 )
@@ -37,19 +43,52 @@ def league(make_league: MakeLeague, write_config: WriteConfig) -> Path:
     return folder
 
 
+def _records(path: Path) -> list[bytes | None]:
+    """Each of the 86 slots' play record, read where pln.md puts them: the u16
+    offsets at 0x0C count from 0x0C (0 = empty); a custom record (stock flag 0)
+    runs to its path's NUL, a stock one is 18 bytes."""
+    data = path.read_bytes()
+    found: list[bytes | None] = []
+    for offset in struct.unpack_from("<86H", data, 0x0C):
+        start = 0x0C + offset
+        if not offset:
+            found.append(None)
+        elif data[start] == 0:
+            found.append(data[start : data.index(b"\x00", start + 4) + 1])
+        else:
+            found.append(data[start : start + 18])
+    return found
+
+
+def _tail(path: Path) -> bytes:
+    """What follows the G95 block (its size is the u32 at 0x04): J95, S98 and,
+    when the file needs it for its parity, a NUL."""
+    data = path.read_bytes()
+    return data[8 + struct.unpack_from("<I", data, 4)[0] :]
+
+
+# Kickoff's custom slot is 66 (pln.md 3.1). The record set-specials writes
+# there for LIONKICK: stock flag 0, the play file's category bytes (0x1E-0x20),
+# the path and a NUL. The path starts with the pool folder's name, `plays`,
+# where offense.pln's starts with `PNFL`, so setting the play it holds shows.
+KICKOFF_SLOT = 66
+LIONKICK = b"\x00\x01\x02\x01" + rb"plays\Special\LIONKICK.ply" + b"\x00"
+# The same slot holds Kick Return on defense (pln.md 3.2); CIN-KR's record, as
+# defense.pln's but for the path.
+CIN_KR = b"\x00\x00\x02\x00" + rb"plays\Special\CIN-KR.ply" + b"\x00"
+
+
+def _with_lionkick(path: Path) -> list[bytes | None]:
+    """`path`'s records with LIONKICK's in the kickoff slot."""
+    found = _records(path)
+    found[KICKOFF_SLOT] = LIONKICK
+    return found
+
+
 def _copy(tmp_path: Path, name: str = "offense.pln", src: Path = GP_OFFENSE) -> Path:
     dst = tmp_path / name
     shutil.copy2(src, dst)
     return dst
-
-
-def _without_special(path: Path, category: int = 2) -> Path:
-    """`path` rewritten with special category `category`'s custom slot empty."""
-    gp = read_gameplan(path)
-    gp.special_plays[category - 1].custom = None
-    write_gameplan(gp, path)
-    assert read_gameplan(path).custom_special_plays[category - 1] is None
-    return path
 
 
 def _input(tmp_path: Path, text: str) -> Path:
@@ -128,41 +167,35 @@ def test_removed_options_rejected(runner, tmp_path: Path, extra: list[str]) -> N
 
 
 def test_writes_special_from_file(runner, tmp_path: Path) -> None:
-    p = _without_special(_copy(tmp_path))
+    p = _copy(tmp_path)
     result = runner.invoke(
         set_specials, ["--path", str(p), str(_input(tmp_path, SPECIAL + "\n"))]
     )
     assert result.exit_code == 0
-    placed = read_gameplan(str(p)).custom_special_plays[1]
-    assert placed is not None and placed.name == SPECIAL
+    assert _records(p)[KICKOFF_SLOT] == LIONKICK
+    # The same plays in the same slots: J95 and S98 as offense.pln has them.
+    assert _tail(p) in (_tail(GP_OFFENSE), _tail(GP_OFFENSE) + b"\x00")
+    assert p.stat().st_size % 2 == 0  # even: an offense game plan
 
 
 def test_a_list_saved_with_a_bom_reads_its_first_play(runner, tmp_path: Path) -> None:
     """Notepad's "UTF-8 with BOM" puts a mark before the first play name."""
-    p = _without_special(_copy(tmp_path))
+    p = _copy(tmp_path)
     inp = tmp_path / "spec.txt"
     inp.write_text(SPECIAL + "\n", encoding="utf-8-sig")
     result = runner.invoke(set_specials, ["--path", str(p), str(inp)])
     assert result.exit_code == 0
-    placed = read_gameplan(str(p)).custom_special_plays[1]
-    assert placed is not None and placed.name == SPECIAL
+    assert _records(p)[KICKOFF_SLOT] == LIONKICK
 
 
 def test_merge_preserves_other_categories(runner, tmp_path: Path) -> None:
-    p = _without_special(_copy(tmp_path))
-    before = read_gameplan(str(p)).custom_special_plays
+    """Every other slot, normal or special, keeps offense.pln's record."""
+    p = _copy(tmp_path)
     result = runner.invoke(
         set_specials, ["--path", str(p), str(_input(tmp_path, SPECIAL + "\n"))]
     )
     assert result.exit_code == 0
-    after = read_gameplan(str(p)).custom_special_plays
-    assert after[1] is not None and after[1].name == SPECIAL
-    for i in range(len(after)):
-        if i == 1:
-            continue
-        assert (after[i] is None) == (before[i] is None)
-        if before[i] is not None:
-            assert play_name(after[i]) == play_name(before[i])
+    assert _records(p) == _with_lionkick(GP_OFFENSE)
 
 
 def test_writes_no_backup(runner, tmp_path: Path) -> None:
@@ -176,28 +209,28 @@ def test_writes_no_backup(runner, tmp_path: Path) -> None:
 
 
 def test_skips_and_strips_comments(runner, tmp_path: Path) -> None:
-    p = _without_special(_copy(tmp_path))
+    p = _copy(tmp_path)
     inp = _input(tmp_path, f":: header\n{SPECIAL} :: kickoff\n")
     result = runner.invoke(set_specials, ["--path", str(p), str(inp)])
     assert result.exit_code == 0
-    assert play_name(read_gameplan(str(p)).custom_special_plays[1]) == SPECIAL
+    assert _records(p) == _with_lionkick(GP_OFFENSE)
 
 
 def test_blank_lines_are_skipped(runner, tmp_path: Path) -> None:
     """Each special play goes to its own category, so a blank line means
     nothing; two of them are not a duplicate."""
-    p = _without_special(_copy(tmp_path))
+    p = _copy(tmp_path)
     inp = _input(tmp_path, f"\n\n{SPECIAL}\n\n")
     result = runner.invoke(set_specials, ["--path", str(p), str(inp)])
     assert result.exit_code == 0
-    assert play_name(read_gameplan(str(p)).custom_special_plays[1]) == SPECIAL
+    assert _records(p) == _with_lionkick(GP_OFFENSE)
 
 
 def test_dash_reads_from_console(runner, tmp_path: Path) -> None:
-    p = _without_special(_copy(tmp_path))
+    p = _copy(tmp_path)
     result = runner.invoke(set_specials, ["--path", str(p), "-"], input=SPECIAL + "\n")
     assert result.exit_code == 0
-    assert play_name(read_gameplan(str(p)).custom_special_plays[1]) == SPECIAL
+    assert _records(p) == _with_lionkick(GP_OFFENSE)
 
 
 def test_dash_input_errors_name_no_file(runner, tmp_path: Path) -> None:
@@ -419,7 +452,7 @@ def test_defense_input_skips_offense_files(runner, tmp_path: Path) -> None:
     plans = _plans(tmp_path)
     off = _copy(plans, "off.pln")
     off_pre = off.read_bytes()
-    deff = _without_special(_copy(plans, "def.pln", src=GP_DEFENSE))
+    deff = _copy(plans, "def.pln", src=GP_DEFENSE)
     result = runner.invoke(
         set_specials, ["--path", str(plans), str(_input(tmp_path, "CIN-KR\n"))]
     )
@@ -430,7 +463,10 @@ def test_defense_input_skips_offense_files(runner, tmp_path: Path) -> None:
         "\n"
         "2 file(s) processed, 1 updated, 1 skipped, 0 failed\n"
     )
-    assert play_name(read_gameplan(deff).custom_special_plays[1]) == "CIN-KR"
+    # Every other slot keeps defense.pln's record.
+    expected = _records(GP_DEFENSE)
+    expected[KICKOFF_SLOT] = CIN_KR
+    assert _records(deff) == expected
     assert off.read_bytes() == off_pre
 
 
@@ -556,20 +592,16 @@ def test_default_scope_is_your_teams_game_plans(
     """An offense list updates the offense game plans and skips the defense
     ones, in .lg2 order, then the tally."""
     folder = team_league(league, tmp_path, names, team="Denver")
-    for name in dict.fromkeys(names):
-        if name.startswith("OFF"):
-            _without_special(folder / name)
     result = runner.invoke(set_specials, [str(_input(tmp_path, SPECIAL + "\n"))])
     assert result.exit_code == 0
     lines = []
     for name in dict.fromkeys(names):
         if name.startswith("OFF"):
             lines.append(f"OK   {folder / name}: updated (6 special play(s))")
-            assert play_name(read_gameplan(folder / name).custom_special_plays[1]) == (
-                SPECIAL
-            )
+            assert _records(folder / name) == _with_lionkick(GP_OFFENSE)
         else:
             lines.append(f"SKIP {folder / name}: defense game plan")
+            assert (folder / name).read_bytes() == GP_DEFENSE.read_bytes()
     assert result.stdout == "\n".join(lines) + f"\n\n{tally}\n"
 
 

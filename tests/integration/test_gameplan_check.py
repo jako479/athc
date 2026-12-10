@@ -11,14 +11,16 @@ from pathlib import Path
 import pytest
 
 from athc.cli.gameplan.check import check, check_file
-from athc.errors import ACCESS_DENIED, FILE_NOT_FOUND, PATH_NOT_FOUND
 from athc.fbpro98_gameplan import InvalidGamePlanError
 from athc.gameplan import Rules, load_rules
 from athc.playpool import PlayPool, read_play_pool
 from athc.playpool.cache import cache_file
 from tests.conftest import (
+    ACCESS_DENIED,
     CATEGORIES_TOML,
+    FILE_NOT_FOUND,
     LEAGUE,
+    PATH_NOT_FOUND,
     PNFL_LABELS,
     athc_toml,
     league_not_found,

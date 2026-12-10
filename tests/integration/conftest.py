@@ -18,10 +18,19 @@ from athc.fbpro98_gameplan import (
     SpecialSlot,
     StockPlayRef,
 )
-from athc.fbpro98_lg2.schema import FILENAME_SIZE, FOLDER_SIZE, TEAM_TRAILER_SIZE
-from athc.fbpro98_lge.schema import ID_C03, ID_D03, ID_L03, ID_R03, ID_S03, ID_T03
 from tests.conftest import CATEGORIES_TOML, LEAGUE, athc_toml
+from tests.unit.fbpro98_lg2.conftest import (
+    FILENAME_SIZE,
+    FOLDER_SIZE,
+    TEAM_TRAILER_SIZE,
+)
 from tests.unit.fbpro98_lge.conftest import (
+    ID_C03,
+    ID_D03,
+    ID_L03,
+    ID_R03,
+    ID_S03,
+    ID_T03,
     build_chunk,
     build_conference_data,
     build_division_data,

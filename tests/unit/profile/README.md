@@ -200,19 +200,25 @@ One row per behavior. Input: `built` = `Profile`/`GamePlan` constructed in-test.
 | PAT label, every PAT situation | every walked PAT game state | its two bucket labels | `test_pat_label_of_every_pat_situation` | ☑ |
 | Sub label, every group | str | `OL` … `K` | `test_sub_label_of_every_group` | ☑ |
 
-## writer.py — `ProfileWriter.apply` (real `.prf` + mutated sources)
+## writer.py — `ProfileWriter.apply`
+
+Input: source → target, the test profiles in `data/` and `../fbpro98_profile/data/`. OFF1-AUD is OFF1 with audibles on. A source is TST-OFF2 / TST-DEF2 (`src OFF` / `src DEF`) with hand-written values patched in at the docs/formats/prf.md offsets: every substitution pair, the field goal range (31 / 35), the PAT table and the named situations, plus audibles on for defense; then every situation still equal to the target's gets its stop clock flipped. So a source differs from its target in every part a copy can take, and a copy that takes more than asked shows. Expected: literals read from the targets' bytes and the patched-in values (subs, FG range, named situations and PAT situations), and the whole result against the files' bytes decoded per docs/formats/prf.md; which situations a 4th-down or goal-line copy takes comes from the prf.md layout, worked out in the test.
+
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| stop-clock: replace all (weights kept) / idempotent | OFF1 | every situation's bit copied | `test_copy_stop_clock_replaces_every_situation` / `_idempotent_when_source_equals_target` | ☑ |
-| No flags → target unchanged | OFF1 | `result == target` | `test_copy_no_flags_returns_target_unchanged` | ☑ |
-| stop-clock on defense | DEF1 | bits copied | `test_copy_stop_clock_works_on_defense` | ☑ |
-| sub-percent: replaces only the substitutions | OFF1 | whole result | `test_copy_sub_percent_replaces_only_substitutions` | ☑ |
-| field-goal-range: replaces only the range | OFF1 | whole result | `test_copy_field_goal_range_replaces_only_the_range` | ☑ |
-| fourth-down only / on defense | OFF1 / DEF1 | only 4th-down situations copied | `test_copy_fourth_down_copies_only_fourth_down_situations` / `_works_on_defense` | ☑ |
-| goal-line only, both inside-5 buckets | OFF1 | only goal-line copied | `test_copy_goal_line_copies_only_goal_line_situations` | ☑ |
-| fourth-down / goal-line / both slot counts | OFF1 | 630 / 840 / 1260 situations copied | `test_copy_fourth_down_and_goal_line_slot_counts` `[P]` | ☑ |
-| pat-logic: replaces only the PAT table / on defense / untouched without flag | OFF1 / DEF1 | PAT table copied, rest intact | `test_copy_pat_logic_replaces_only_the_pat_table` / `_works_on_defense` / `test_copy_without_pat_logic_leaves_pat_situations_alone` | ☑ |
-| Combined flags independent | OFF1 | each field applied | `test_combined_flags_apply_each_independently` | ☑ |
-| fourth-down + stop-clock combine | OFF1 | clean overlap | `test_fourth_down_and_stop_clock_combine_cleanly` | ☑ |
+| stop-clock: replace all (weights kept) | src OFF → OFF1-AUD | every situation's bit copied, weights kept (sit 908, 1023, 1041, 1513) | `test_copy_stop_clock_replaces_every_situation` | ☑ |
+| stop-clock idempotent | OFF1 → OFF1 | target's bytes | `test_copy_stop_clock_idempotent_when_source_equals_target` | ☑ |
+| No flags → target unchanged | src OFF → OFF1-AUD | target's bytes | `test_copy_no_flags_returns_target_unchanged` | ☑ |
+| stop-clock on defense | src DEF → DEF1 | bits copied (sit 1146, 1398) | `test_copy_stop_clock_works_on_defense` | ☑ |
+| sub-percent: replaces only the substitutions | src OFF → OFF1-AUD | all 8 patched pairs copied; FG 36, situations, PAT kept | `test_copy_sub_percent_replaces_only_substitutions` | ☑ |
+| `apply` writes neither file | src OFF → OFF1-AUD copy | both files' bytes unchanged | `test_apply_writes_neither_file` | ☑ |
+| field-goal-range: replaces only the range | src OFF → OFF1-AUD | FG 31 copied, situations kept | `test_copy_field_goal_range_replaces_only_the_range` | ☑ |
+| fourth-down only / on defense | src OFF → OFF1-AUD / src DEF → DEF1 | only 4th-down situations copied whole (sit 908 / 1398) | `test_copy_fourth_down_copies_only_fourth_down_situations` / `_works_on_defense` | ☑ |
+| goal-line only, both inside-5 buckets | src OFF → OFF1-AUD | only <DEF 5 and <OFF 5 copied whole (sit 1513, 1041) | `test_copy_goal_line_copies_only_goal_line_situations` | ☑ |
+| fourth-down / goal-line / both slot counts | src OFF → OFF1-AUD | exactly 630 / 840 / 1260 situations changed, those of the prf.md layout, copied whole | `test_copy_fourth_down_and_goal_line_slot_counts` `[P]` | ☑ |
+| pat-logic: replaces only the PAT table / on defense | src OFF → OFF1-AUD / src DEF → DEF1 | PAT table copied (PAT 1, 7 / 1, 60); subs, FG, situations kept | `test_copy_pat_logic_replaces_only_the_pat_table` / `_works_on_defense` | ☑ |
+| PAT untouched without the flag | src OFF → OFF1-AUD, stop clock only | PAT 1, 7 kept | `test_copy_without_pat_logic_leaves_pat_situations_alone` | ☑ |
+| Combined flags independent | src OFF → OFF1-AUD | subs, FG 31 and 4th downs copied; rest kept | `test_combined_flags_apply_each_independently` | ☑ |
+| fourth-down + stop-clock combine | src OFF → OFF1-AUD | bit on every situation, 4th downs whole | `test_fourth_down_and_stop_clock_combine_cleanly` | ☑ |
 | Side mismatch raises before any copy | OFF1↔DEF1, no flags | `ProfileTypeMismatchError` with both types, "<target>: Cannot copy from <source> (offense) to a defense profile." | `test_mismatch_raises_before_any_copy` | ☑ |
 | Side mismatch onto offense | DEF1→OFF1 | "… (defense) to an offense profile." | `test_mismatch_onto_offense_says_an` | ☑ |

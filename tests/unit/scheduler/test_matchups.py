@@ -33,10 +33,72 @@ from athc.scheduler.schedulers.types import (
     make_matchup,
 )
 from athc.scheduler.schedulers.utils import make_solver, run_solver
+from tests.integration.schedule_validation import metro_pairs
 
-from .conftest import MATCHUP_CASES, LeagueCase, league_from_tables
+from .conftest import (
+    CONFERENCES_EAST_RANKED,
+    CONFERENCES_OVERALL,
+    CONFERENCES_WEST_RANKED,
+    DIVISIONAL_LEAGUE_GAMES,
+    DIVISIONAL_SAME_PLACE_PAIRS,
+    MATCHUP_CASES,
+    ONE_PLAYOFF_TEAM_ORDERS,
+    THREE_PLAYOFF_TEAMS_ORDERS,
+    LeagueCase,
+    league_from_tables,
+)
 
 FAST_SLOPE = 2.5
+
+ONE = "one-playoff-team-from-4-team-division"
+THREE = "three-playoff-teams-from-4-team-division"
+CONFERENCES = "conferences-even-season"
+
+# The expectations here and each case's `expected` (non-conference games per
+# team) are worked out by hand from the tables in conftest.
+
+# Each case's two conference orders, best first: conference ranks 1-9.
+CONFERENCE_ORDERS = {
+    ONE: ONE_PLAYOFF_TEAM_ORDERS,
+    THREE: THREE_PLAYOFF_TEAMS_ORDERS,
+    CONFERENCES: (CONFERENCES_EAST_RANKED, CONFERENCES_WEST_RANKED),
+}
+SAME_PLACE_PAIRS = {
+    ONE: DIVISIONAL_SAME_PLACE_PAIRS,
+    THREE: DIVISIONAL_SAME_PLACE_PAIRS,
+    CONFERENCES: frozenset(),
+}
+# The same-place pairs and the cross-conference rivalry: the divisional cases
+# list no rivalries; of the conference league's, only Oklahoma-Texas crosses.
+FIXED_PAIRS = {
+    ONE: DIVISIONAL_SAME_PLACE_PAIRS,
+    THREE: DIVISIONAL_SAME_PLACE_PAIRS,
+    CONFERENCES: metro_pairs([("Oklahoma", "Texas")]),
+}
+# Fixed games per team: two for places 1-4, one for the two 5th places; one
+# for each cross-conference rival.
+DIVISIONAL_FIXED_DEGREE = {
+    **dict.fromkeys(DIVISIONAL_LEAGUE_GAMES, 2),
+    "Las Vegas": 1,
+    "Seattle": 1,
+}
+FIXED_DEGREE = {
+    ONE: DIVISIONAL_FIXED_DEGREE,
+    THREE: DIVISIONAL_FIXED_DEGREE,
+    CONFERENCES: {**dict.fromkeys(CONFERENCES_OVERALL, 0), "Oklahoma": 1, "Texas": 1},
+}
+
+# Target opponent rank sums by (slope, games), for conference ranks 1-9: 5 a
+# game, the slope tilting 4 games (every case's smallest non-conference
+# count) by slope x (rank - 5) / 4 each.
+TARGETS = {
+    (0.0, 4): (20.0,) * 9,
+    (0.0, 5): (25.0,) * 9,
+    (1.8, 4): (12.8, 14.6, 16.4, 18.2, 20.0, 21.8, 23.6, 25.4, 27.2),
+    (1.8, 5): (17.8, 19.6, 21.4, 23.2, 25.0, 26.8, 28.6, 30.4, 32.2),
+    (2.5, 4): (10.0, 12.5, 15.0, 17.5, 20.0, 22.5, 25.0, 27.5, 30.0),
+    (2.5, 5): (15.0, 17.5, 20.0, 22.5, 25.0, 27.5, 30.0, 32.5, 35.0),
+}
 
 
 def _weeks(case: LeagueCase) -> int:
@@ -80,25 +142,26 @@ def _nonconference_opponents(team: Team, matchups: Matchups) -> list[Team]:
     ]
 
 
-def _expected_same_place_pairs(league: League) -> set:
-    """Each division place vs the same place in every other-conference division
-    that has that place, computed independently of the builder."""
-    standings = league.division_standings
-    pairs = set()
-    for division, order in standings.items():
-        for other, other_order in standings.items():
-            if other.conference == division.conference:
-                continue
-            for place, team in enumerate(order):
-                if place < len(other_order):
-                    pairs.add(make_matchup(team, other_order[place]))
-    return pairs
+def _nonconference_degree(league: League, matchups: Matchups) -> dict[str, int]:
+    """Each team's non-conference opponent count, all of them distinct."""
+    degree: dict[str, int] = {}
+    for team in league.teams:
+        opponents = _nonconference_opponents(team, matchups)
+        assert len(opponents) == len(set(opponents)), team.metro
+        degree[team.metro] = len(opponents)
+    return degree
 
 
-def _expected_fixed_pairs(case: LeagueCase) -> set:
-    rivalries = resolve_rivalries(case.league, case.config.rivalries)
-    cross = {make_matchup(a, b) for a, b in rivalries if a.conference != b.conference}
-    return _expected_same_place_pairs(case.league) | cross
+def _metro_pairs(pairs: Iterable[Matchup]) -> frozenset[frozenset[str]]:
+    return frozenset(frozenset((a.metro, b.metro)) for a, b in pairs)
+
+
+def _conference_ranks(case: LeagueCase) -> dict[str, int]:
+    return {
+        metro: rank
+        for order in CONFERENCE_ORDERS[case.id]
+        for rank, metro in enumerate(order, 1)
+    }
 
 
 def _avg_opponent_conf_rank(team: Team, matchups: Matchups, league: League) -> float:
@@ -143,11 +206,8 @@ def test_divisional_twice_conference_once_nonconference_at_most_once(
 def test_nonconference_degree_matches_the_league(
     plan: MatchupPlan, matchup_case: LeagueCase
 ) -> None:
-    league = matchup_case.league
-    for team in league.teams:
-        opponents = _nonconference_opponents(team, plan.matchups)
-        expected = league.nonconference_games(team, _weeks(matchup_case))
-        assert len(opponents) == len(set(opponents)) == expected, team.metro
+    degree = _nonconference_degree(matchup_case.league, plan.matchups)
+    assert degree == matchup_case.expected.nonconference_games
 
 
 def test_inventory_uses_canonical_pair_ordering(plan: MatchupPlan) -> None:
@@ -304,9 +364,9 @@ def test_fewer_weeks_give_fewer_nonconference_games(case: LeagueCase) -> None:
     weeks = _weeks(case) - 2
     plan = _builder(case, weeks=weeks).build_matchup_plan()
     assert len(plan.matchups) == weeks * GAMES_PER_WEEK
-    for team in case.league.teams:
-        expected = case.league.nonconference_games(team, weeks)
-        assert len(_nonconference_opponents(team, plan.matchups)) == expected
+    # 10 weeks less the 8 conference games.
+    expected = dict.fromkeys(case.expected.nonconference_games, 2)
+    assert _nonconference_degree(case.league, plan.matchups) == expected
 
 
 # --- Fixed non-conference games: same-place pairs and cross-conference rivalries
@@ -315,14 +375,15 @@ def test_fewer_weeks_give_fewer_nonconference_games(case: LeagueCase) -> None:
 def test_fixed_pairs_are_same_place_pairs_and_cross_rivalries(
     plan: MatchupPlan, matchup_case: LeagueCase
 ) -> None:
-    expected = _expected_fixed_pairs(matchup_case)
-    assert plan.fixed_nonconference_pairs == expected
-    assert expected <= set(plan.matchups)
+    expected = FIXED_PAIRS[matchup_case.id]
+    assert _metro_pairs(plan.fixed_nonconference_pairs) == expected
+    assert all(a.metro < b.metro for a, b in plan.fixed_nonconference_pairs)
+    assert expected <= _metro_pairs(plan.matchups)
 
 
 def test_same_place_pairs_match_the_divisions(matchup_case: LeagueCase) -> None:
     pairs = _builder(matchup_case)._same_place_pairs()
-    assert pairs == _expected_same_place_pairs(matchup_case.league)
+    assert _metro_pairs(pairs) == SAME_PLACE_PAIRS[matchup_case.id]
     assert all(a.conference != b.conference for a, b in pairs)
 
 
@@ -340,25 +401,9 @@ def test_same_place_pair_count_for_two_4_and_two_5_team_divisions(
 def test_fixed_pair_degree_follows_the_places(
     plan: MatchupPlan, matchup_case: LeagueCase
 ) -> None:
-    league = matchup_case.league
-    cross_rivals = {
-        team
-        for a, b in resolve_rivalries(league, matchup_case.config.rivalries)
-        if a.conference != b.conference
-        for team in (a, b)
-    }
-    degree = _team_counts(plan.fixed_nonconference_pairs)
-    for division, order in league.division_standings.items():
-        for place, team in enumerate(order):
-            expected = sum(
-                1
-                for other, other_order in league.division_standings.items()
-                if other.conference != division.conference and place < len(other_order)
-            )
-            assert degree[team] == expected + (team in cross_rivals), team.metro
-    if not league.has_divisions:
-        for team in league.teams:
-            assert degree[team] == (1 if team in cross_rivals else 0), team.metro
+    counts = _team_counts(plan.fixed_nonconference_pairs)
+    degree = {team.metro: counts[team] for team in matchup_case.league.teams}
+    assert degree == FIXED_DEGREE[matchup_case.id]
 
 
 def test_fixed_pairs_follow_division_standings_not_rank() -> None:
@@ -395,7 +440,28 @@ def test_fixed_pairs_follow_division_standings_not_rank() -> None:
     }
     league = league_from_tables(standings, overall, divisions=True)
     plan = MatchupBuilder(league).build_matchup_plan()
-    assert plan.fixed_nonconference_pairs == _expected_same_place_pairs(league)
+    # The same-place pairs of `standings`, worked out by hand.
+    assert _metro_pairs(plan.fixed_nonconference_pairs) == metro_pairs(
+        [
+            ("Jacksonville", "Washington"),
+            ("Jacksonville", "Chicago"),
+            ("New England", "Atlanta"),
+            ("New England", "Minnesota"),
+            ("Miami", "New York"),
+            ("Miami", "San Francisco"),
+            ("Buffalo", "Philadelphia"),
+            ("Buffalo", "Green Bay"),
+            ("Cincinnati", "Washington"),
+            ("Cincinnati", "Chicago"),
+            ("Pittsburgh", "Atlanta"),
+            ("Pittsburgh", "Minnesota"),
+            ("Denver", "New York"),
+            ("Denver", "San Francisco"),
+            ("Los Angeles", "Philadelphia"),
+            ("Los Angeles", "Green Bay"),
+            ("Las Vegas", "Seattle"),
+        ]
+    )
     jacksonville = next(t for t in league.teams if t.metro == "Jacksonville")
     fixed_opponents = {
         j if i == jacksonville else i
@@ -419,16 +485,12 @@ def test_fixed_pairs_follow_division_standings_not_rank() -> None:
 def test_difficulty_is_near_line_target(case: LeagueCase, slope: float) -> None:
     # Soft target: every team's opponent rank sum lands within 4 of it.
     plan = _builder(case, slope=slope).build_matchup_plan()
-    league = case.league
-    games = {
-        team: league.nonconference_games(team, _weeks(case)) for team in league.teams
-    }
-    tilted = min(games.values())
-    for team in league.teams:
-        total = _opponent_rank_sum(team, plan.matchups, league)
-        target = difficulty_target(
-            league.rankings.rank_of(team), games[team], tilted, slope
-        )
+    rank = _conference_ranks(case)
+    games = case.expected.nonconference_games
+    for team in case.league.teams:
+        opponents = _nonconference_opponents(team, plan.matchups)
+        total = sum(rank[opponent.metro] for opponent in opponents)
+        target = TARGETS[slope, games[team.metro]][rank[team.metro] - 1]
         assert abs(total - target) <= 4, (
             f"{team.metro}: opponent rank sum {total} far from target {target:.2f}"
         )
@@ -515,15 +577,12 @@ def test_random_nonconference_keeps_the_inventory_and_fixed_pairs(
     matchup_case: LeagueCase,
 ) -> None:
     plan = _random_plan(matchup_case, seed=11)
-    league = matchup_case.league
-    weeks = _weeks(matchup_case)
-    assert len(plan.matchups) == weeks * GAMES_PER_WEEK
-    assert plan.fixed_nonconference_pairs == _expected_fixed_pairs(matchup_case)
+    assert len(plan.matchups) == _weeks(matchup_case) * GAMES_PER_WEEK
+    fixed = _metro_pairs(plan.fixed_nonconference_pairs)
+    assert fixed == FIXED_PAIRS[matchup_case.id]
     assert plan.fixed_nonconference_pairs <= set(plan.matchups)
-    for team in league.teams:
-        opponents = _nonconference_opponents(team, plan.matchups)
-        expected = league.nonconference_games(team, weeks)
-        assert len(opponents) == len(set(opponents)) == expected, team.metro
+    degree = _nonconference_degree(matchup_case.league, plan.matchups)
+    assert degree == matchup_case.expected.nonconference_games
 
 
 def test_random_nonconference_repeats_for_a_seed(matchup_case: LeagueCase) -> None:

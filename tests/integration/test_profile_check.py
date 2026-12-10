@@ -12,10 +12,10 @@ import pytest
 
 from athc.cli import cli
 from athc.cli.profile.check import check, check_file
-from athc.errors import FILE_NOT_FOUND
 from athc.fbpro98_profile import InvalidProfileError
 from athc.profile import ProfileRules, load_rules
 from tests.conftest import (
+    FILE_NOT_FOUND,
     LEAGUE,
     OTHER_LEAGUE,
     PNFL_LABELS,
@@ -45,6 +45,18 @@ from tests.integration.conftest import (
 
 WriteConfig = Callable[..., Path]
 MakeLeague = Callable[..., Path]
+
+# Every PNFL offense label but GLP, as a TOML list.
+ALL_BUT_GLP = (
+    '["GLR", "RL", "RM", "RR", "PRD", "PLR", "PML", "PMM", "PMR", "PSL", "PSM", "PSR"]'
+)
+# The 42 situations TST-OFF1.prf gives Goal Line Pass (code 0x05) a weight in,
+# read by eye from the file's category-weight records (docs/formats/prf.md 2.3).
+GLP_SITUATIONS = (
+    2, 3, 5, 6, 7, 12, 31, 36, 38, 39, 41, 127, 133, 134, 135, 136, 139, 141,
+    143, 148, 149, 150, 162, 163, 164, 165, 254, 255, 260, 261, 262, 265, 266,
+    269, 272, 276, 289, 291, 292, 301, 314, 315,
+)  # fmt: skip
 
 # An athc.toml that is not valid TOML.
 BROKEN = "[athc\nbroken\n"
@@ -450,17 +462,24 @@ def test_cli_allowed_lists_use_the_league_labels(
     runner, make_league: MakeLeague, write_config: WriteConfig
 ) -> None:
     """The allowed lists are read with the labels in the league's league.toml;
-    without them `RM` would not load."""
+    without them the labels would not load. Every label but GLP is allowed, so
+    only the situations that weight Goal Line Pass are banned."""
     folder = make_league(LEAGUE, league_toml())
     rules = folder / "profile.toml"
-    rules.write_text('allowed_offensive_categories = ["RM"]\n', encoding="utf-8")
+    rules.write_text(
+        f"allowed_offensive_categories = {ALL_BUT_GLP}\n", encoding="utf-8"
+    )
     write_config(athc_toml())
-    _, report = check_file(OFF1, load_rules([rules], labels=PNFL_LABELS))
-    assert "uses banned categories" in report
     result = runner.invoke(check, [str(OFF1)])
     assert result.exit_code == 1
+    banned = "".join(
+        f"  [situation {n}] Situation {n} uses banned categories: 0x05\n"
+        for n in GLP_SITUATIONS
+    )
     assert result.stdout == (
-        f"{report}\n\n1 file(s) checked, 1 with violations, 0 failed\n"
+        f"{OFF1}: 42 violation(s) (offense, FG range 36)\n"
+        + banned
+        + "\n1 file(s) checked, 1 with violations, 0 failed\n"
     )
 
 

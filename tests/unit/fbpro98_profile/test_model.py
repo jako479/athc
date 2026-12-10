@@ -281,7 +281,11 @@ def test_pat_situation_weights_are_checked_too() -> None:
 
 
 # Both ends of the layout and the first and last cell of each yards-to-go group,
-# plus a down and a minutes boundary, from docs/formats/prf.md section 2.3.4.
+# plus a down and a minutes boundary, the last minutes bucket's first cell and
+# two cells inside the blocks, worked out by hand from docs/formats/prf.md
+# section 2.3.4: each (minutes, down) block is 126 records, yards 0-1 and 2-5
+# hold 35 each, 6-10 and >10 hold 28 each (no <DEF 5), and each field position
+# holds the 7 point spreads.
 SITUATION_CORNERS = [
     (
         1,
@@ -413,6 +417,40 @@ SITUATION_CORNERS = [
             PointSpread.AHEAD_8_OR_MORE,
         ),
     ),
+    # Inside the blocks: >1-2 and 3rd down follow 10 blocks (1260 records),
+    # then 35 records of yards 0-1, 2 field positions and 3 spreads; >:15-1
+    # and 2nd down follow 13 blocks (1638), then 70 records, 2 field
+    # positions and 5 spreads.
+    (
+        1313,
+        GameState(
+            MinutesRemaining.ONE_TO_TWO,
+            Down.THIRD,
+            YardsToGo.TWO_TO_FIVE,
+            FieldPosition.DEF_35_TO_OFF_35,
+            PointSpread.TIED,
+        ),
+    ),
+    (
+        1728,
+        GameState(
+            MinutesRemaining.FIFTEEN_SEC_TO_ONE,
+            Down.SECOND,
+            YardsToGo.SIX_TO_TEN,
+            FieldPosition.OFF_35_TO_OFF_5,
+            PointSpread.BEHIND_4_TO_7,
+        ),
+    ),
+    (
+        2017,
+        GameState(
+            MinutesRemaining.ZERO_TO_FIFTEEN_SEC,
+            Down.FIRST,
+            YardsToGo.ZERO_TO_ONE,
+            FieldPosition.INSIDE_DEF_5,
+            PointSpread.AHEAD_8_OR_MORE,
+        ),
+    ),
     (
         2520,
         GameState(
@@ -439,13 +477,33 @@ def test_game_state_rejects_numbers_past_limits(situation_number: int) -> None:
         Profile.game_state(situation_number)
 
 
-# Both ends of the PAT layout and the minutes boundary, from prf.md section 2.5.1.
+# Both ends of the PAT layout and of every minutes bucket, and the tied spread
+# in two buckets, worked out by hand from prf.md section 2.5.1: each minutes
+# bucket holds the 15 point spreads in order.
 PAT_CORNERS = [
     (1, PatGameState(PatMinutesRemaining.OVER_FIVE, PatPointSpread.AHEAD_12_OR_MORE)),
+    (8, PatGameState(PatMinutesRemaining.OVER_FIVE, PatPointSpread.TIED)),
     (15, PatGameState(PatMinutesRemaining.OVER_FIVE, PatPointSpread.BEHIND_13_OR_MORE)),
     (
         16,
         PatGameState(PatMinutesRemaining.TWO_TO_FIVE, PatPointSpread.AHEAD_12_OR_MORE),
+    ),
+    (
+        30,
+        PatGameState(PatMinutesRemaining.TWO_TO_FIVE, PatPointSpread.BEHIND_13_OR_MORE),
+    ),
+    (
+        31,
+        PatGameState(PatMinutesRemaining.ONE_TO_TWO, PatPointSpread.AHEAD_12_OR_MORE),
+    ),
+    (38, PatGameState(PatMinutesRemaining.ONE_TO_TWO, PatPointSpread.TIED)),
+    (
+        45,
+        PatGameState(PatMinutesRemaining.ONE_TO_TWO, PatPointSpread.BEHIND_13_OR_MORE),
+    ),
+    (
+        46,
+        PatGameState(PatMinutesRemaining.ZERO_TO_ONE, PatPointSpread.AHEAD_12_OR_MORE),
     ),
     (
         60,

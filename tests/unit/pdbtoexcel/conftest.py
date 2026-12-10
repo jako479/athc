@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import struct
+from collections.abc import Iterable
 from pathlib import Path
 
 from athc.fbpro98_play import DefensiveCategory as D
 from athc.fbpro98_play import DefensiveFront, PlayFile
 from athc.fbpro98_play import OffensiveCategory as O
 from athc.pdbtoexcel.config import CategoryOrder
-from athc.pdbtoexcel.pdb import PLAY_DATA, TENDENCY_DATA
+from athc.pdbtoexcel.pdb import PLAY_DATA
 from athc.playpool import (
     DefensivePlay,
     OffensivePlay,
@@ -20,7 +22,6 @@ from athc.playpool import (
 
 DATA = Path(__file__).resolve().parent / "data"
 REAL_PDB = DATA / "2045-2047.pdb"
-PLAYS_SNAPSHOT = DATA / "2045-2047.plays.json"
 
 # The PNFL category order (what tests/conftest.py's CONVERT_PDB_TOML resolves to).
 PNFL_ORDER: CategoryOrder = {
@@ -51,32 +52,68 @@ PNFL_ORDER: CategoryOrder = {
 }
 
 
-def make_play_data(
-    play_type: PLAY_DATA.PLAY_TYPE, team: str, name: str, **stats: int
-) -> PLAY_DATA:
-    play = PLAY_DATA()
-    play.play_type = play_type
-    play.team_name = team.encode("ASCII")
-    play.play_name = name.encode("ASCII")
-    for key, value in stats.items():
-        setattr(play, key, value)
-    return play
+# Synthetic .pdb records are packed here from docs/formats/pdb.md, never with
+# the parser's own structs, so a layout mistake there cannot sit on both sides
+# of a test.
+
+# Play type codes (section 2).
+RUN_TYPE = 0
+PASS_TYPE = 1
+DEFENSE_TYPE = 3
+
+# Play record body, 256 bytes: play type, team name, play name, then the
+# STAT_FIELDS in file order from 0xC4.
+PLAY_FORMAT = "<I64s128si7I2i3I2i"
+STAT_FIELDS = (
+    "total_yards",
+    "play_count",
+    "completions",
+    "sacks",
+    "fumbles",
+    "interceptions",
+    "touchdowns_offense",
+    "touchdowns_defense",
+    "unknown1",
+    "unknown2",
+    "points_scored",
+    "run_plays_against",
+    "pass_plays_against",
+    "rush_yards_allowed",
+    "pass_yards_allowed",
+)
+# Tendency record body, 192 bytes: team name, then 8 situations x 4 downs.
+TENDENCY_FORMAT = "<64s32I"
 
 
-def write_pdb(path: Path, plays=(), tendencies=()) -> Path:
+def make_play_data(play_type: int, team: str, name: str, **stats: int) -> bytes:
+    """One play record's body; any stat not given is 0."""
+    unknown = stats.keys() - set(STAT_FIELDS)
+    if unknown:
+        raise TypeError(f"Unknown stat field(s): {sorted(unknown)}")
+    return struct.pack(
+        PLAY_FORMAT,
+        play_type,
+        team.encode("ascii"),
+        name.encode("ascii"),
+        *(stats.get(field, 0) for field in STAT_FIELDS),
+    )
+
+
+def write_pdb(
+    path: Path, plays: Iterable[bytes] = (), tendencies: Iterable[bytes] = ()
+) -> Path:
     """Write a minimal .pdb: each play prefixed with a 0 byte, each tendency with 1."""
     with path.open("wb") as f:
         for play in plays:
-            f.write(b"\x00" + bytes(play))  # data-type 0 = PLAY
+            f.write(b"\x00" + play)  # tag 0x00 = play
         for tendency in tendencies:
-            f.write(b"\x01" + bytes(tendency))  # data-type 1 = TENDENCY
+            f.write(b"\x01" + tendency)  # tag 0x01 = tendency
     return path
 
 
-def make_tendency(team: str) -> TENDENCY_DATA:
-    t = TENDENCY_DATA()
-    t.team_name = team.encode("ASCII")
-    return t
+def make_tendency(team: str) -> bytes:
+    """One tendency record's body: the team name, every count 0."""
+    return struct.pack(TENDENCY_FORMAT, team.encode("ascii"), *([0] * 32))
 
 
 def make_record(

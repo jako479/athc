@@ -258,7 +258,22 @@ def test_stop_clock_situations(expected: FixtureExpectation) -> None:
 
 
 def test_parse_profile_from_buffer_matches_read_profile() -> None:
-    assert parse_profile(OFF1.read_bytes()) == read_profile(OFF1)
+    # Each side is checked against TST-OFF1's pinned values above, not against
+    # the other.
+    expected = next(e for e in EXPECTATIONS if e.path == OFF1)
+    for profile in (parse_profile(OFF1.read_bytes()), read_profile(OFF1)):
+        assert profile.profile_type is expected.profile_type
+        assert profile.field_goal_range == expected.field_goal_range
+        assert profile.use_audibles is False
+        assert profile.substitutions == expected.substitutions
+        assert _as_record(profile.situations[0]) == expected.first_situation
+        assert _as_record(profile.situations[-1]) == expected.last_situation
+        flagged = profile.stop_clock_situations
+        assert len(flagged) == expected.stop_clock_count
+        ends = tuple((n, _as_record(s)) for n, _, s in flagged[:1] + flagged[-1:])
+        assert ends == expected.stop_clock_ends
+        assert profile.pat_situations[0].category_weights == PAT_FIELD_GOAL
+        assert profile.pat_situations[-1].category_weights == PAT_FIELD_GOAL
 
 
 @pytest.mark.parametrize("error", [InvalidProfileError, UnsupportedProfileError])

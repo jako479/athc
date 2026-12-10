@@ -48,7 +48,7 @@ The "league" input is a selected league folder whose `profile.toml` is the test 
 | No league configured | empty config | exit 2; stderr: `FAIL League is not set ...` | `test_cli_no_league` | ☑ |
 | League folder without rules | `leagues/<NAME>/` | exit 2; stderr: `FAIL No rules configured ...` | `test_cli_no_rules_in_league_folder` | ☑ |
 | Rules from the league folder | `leagues/<NAME>/profile.toml` + `[athc] league` | exit 1 | `test_cli_rules_from_league_folder` | ☑ |
-| Allowed lists read with the league's labels | `allowed_offensive_categories = ["RM"]` + league.toml labels | exit 1; the report `check_file` gives | `test_cli_allowed_lists_use_the_league_labels` | ☑ |
+| Allowed lists read with the league's labels | every PNFL offense label but GLP + league.toml labels | exit 1; whole stdout: the 42 `TST-OFF1.prf` situations that weight GLP (0x05), written by hand | `test_cli_allowed_lists_use_the_league_labels` | ☑ |
 | `--league` picks the folder | two leagues | exit 1 | `test_cli_league_flag_picks_folder` | ☑ |
 | `profile_rules` list | relative to the league folder | exit 1 | `test_cli_profile_rules_list_relative_to_league_folder` | ☑ |
 | `profile_rules` layering | base + overlay with `min_categories = 4` | exit 1; the overlay read last: the report `check_file` gives with both files in order | `test_cli_rules_layering` | ☑ |
@@ -209,7 +209,7 @@ In [test_gameplan_list.py](test_gameplan_list.py). Reads `data/offense.pln` / `d
 
 # `athc gameplan find-play`
 
-In [test_gameplan_find_play.py](test_gameplan_find_play.py). Pure helpers (`find_in_gameplan`, `format_hit_line`) on constructed gameplans; CLI tier on real `data/offense.pln` / `data/defense.pln` and tmp-written constructed gameplans, through `--path`; the team tier on `pnfl_league` (`PNFL.lg2` + `PNFL.lge`, Denver's and Las Vegas's 2049 plans at their league locations) or a built league (`lg2_league`). Normal hits read `'OR45RL01' found in slots 1-3, 16-2` (no category); special hits read `'BCFGPAT' found in special slot 1 (Field Goal/PAT)`. A single game plan without the play prints `not found`; a set prints nothing for a miss. No pool or rules; with a path no league either. The team rows stand for all three batch commands; matching a team by name, nickname or both, and the match-count and team-count limits, are check-ppp's tests of the same resolver.
+In [test_gameplan_find_play.py](test_gameplan_find_play.py). Pure helpers (`find_in_gameplan`, `format_hit_line`) on constructed gameplans; CLI tier on real game plans (`data/offense.pln`, `data/defense.pln`, `data/empty_slots/defense.pln`) and copies of them in tmp, through `--path`; the team tier on `pnfl_league` (`PNFL.lg2` + `PNFL.lge`, Denver's and Las Vegas's 2049 plans at their league locations) or a built league (`lg2_league`). Normal hits read `'OR45RL01' found in slots 1-3, 16-2` (no category); special hits read `'BCFGPAT' found in special slot 1 (Field Goal/PAT)`. A single game plan without the play prints `not found`; a set prints nothing for a miss. No pool or rules; with a path no league either. The team rows stand for all three batch commands; matching a team by name, nickname or both, and the match-count and team-count limits, are check-ppp's tests of the same resolver.
 
 ## helpers (constructed gameplans)
 | Case | Expected | Test | Status |
@@ -232,7 +232,7 @@ In [test_gameplan_find_play.py](test_gameplan_find_play.py). Pure helpers (`find
 | Single file hit (normal / special) | data | stdout: slot(s); special adds category; no summary | `test_cli_single_file_hit` / `test_cli_finds_custom_special` | ☑ |
 | Single file miss | data | exit 1; stdout: `<file>: 'play' not found` | `test_cli_single_file_miss_exit_1` | ☑ |
 | Case-insensitive | data | hit | `test_cli_single_file_case_insensitive` | ☑ |
-| Several plays over a dir; one play in 2 slots of a gameplan that holds 2 of them; summary | tmp | exit 0; stdout: per-play "found N instance(s) in M game plan(s)" | `test_cli_multiple_plays_all_hit` | ☑ |
+| Several plays over a dir; one play in 2 slots of a gameplan that holds 2 of them; summary | copies of `defense.pln` (MN31PL02 @ 11-4, 12-4; NY31rlNS @ 1-2) and `empty_slots/defense.pln` (NY31rlNS @ 1-4) | exit 0; stdout: per-play "found N instance(s) in M game plan(s)": MN31PL02 2 in 1, NY31rlNS 2 in 2 | `test_cli_multiple_plays_all_hit` | ☑ |
 | Multiple plays, one found (grep rule) | data | exit 0 | `test_cli_one_play_found_exit_0` | ☑ |
 | Multiple plays, none found | data | exit 1 | `test_cli_no_play_found_exit_1` | ☑ |
 | Directory: hit in one file, miss in the other | tmp | exit 0; stdout: hit line only; no `not found` line; footer | `test_cli_directory_reports_hits_only` | ☑ |
@@ -288,7 +288,7 @@ In [test_gameplan_find_play.py](test_gameplan_find_play.py). Pure helpers (`find
 
 # `athc gameplan set-normals`
 
-In [test_gameplan_set_normals.py](test_gameplan_set_normals.py). Operates on a tmp copy of `data/offense.pln` with the curated pool (a selected league whose `play_path` is `data/plays`). Edits in place, no backup; `check` validates. The key rows add a built `.lg2`/`.lge` (Denver's game plans named after their keys, `OFF1.pln` there) to that league. Exit 0 = updated, 2 = usage or error (nothing written).
+In [test_gameplan_set_normals.py](test_gameplan_set_normals.py). Operates on a tmp copy of `data/offense.pln` with the curated pool (a selected league whose `play_path` is `data/plays`). Edits in place, no backup; `check` validates. The key rows add a built `.lg2`/`.lge` (Denver's game plans named after their keys, `OFF1.pln` there) to that league. Exit 0 = updated, 2 = usage or error (nothing written). Results are read back by their bytes at pln.md's offsets (slot records, J95/S98, parity); a record set-normals writes starts its path with the pool folder `plays\`, offense.pln's with `PNFL\`.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
@@ -297,7 +297,7 @@ In [test_gameplan_set_normals.py](test_gameplan_set_normals.py). Operates on a t
 | A `.pln` as the play list | `<pln> offense.pln` | exit 2; stderr: `FAIL <list>: Not a valid play list.`; untouched | `test_play_list_not_text` | ☑ |
 | `--team` with a path | `<pln> plays.txt --team Denver` | exit 2; stderr ends `Error: --team requires a game plan key (off1, def1, off2 or def2).` | `test_team_with_a_path_is_a_usage_error` | ☑ |
 | Removed options rejected | `--stdin`, `--no-backup`, `--play-path`, `--playpool-rules` | exit 2; stderr: Click's "No such option" | `test_removed_options_rejected` `[P]` | ☑ |
-| Writes normals from file | tmp | slot 0 set, rest cleared | `test_writes_from_file` | ☑ |
+| Writes normals from file | tmp | slot 1-1 holds the play's record, the other 63 are empty, specials as in offense.pln; J95 counts 1, 0, 6; even size | `test_writes_from_file` | ☑ |
 | List saved with a BOM | UTF-8 with BOM | first play placed | `test_a_list_saved_with_a_bom_reads_its_first_play` | ☑ |
 | Slot path starts with the play pool's folder name | tmp | `<pool folder>\Offense\RL\<play>.ply` | `test_slot_path_starts_with_play_pool_folder` | ☑ |
 | No backup | tmp | stdout: `OK` line; no `.bak` | `test_writes_no_backup` | ☑ |
@@ -327,14 +327,14 @@ In [test_gameplan_set_normals.py](test_gameplan_set_normals.py). Operates on a t
 
 # `athc gameplan set-specials`
 
-In [test_gameplan_set_specials.py](test_gameplan_set_specials.py). Tmp copies of `offense.pln` / `defense.pln`, with the curated pool from a selected league (`play_path` = `data/plays`). Merge semantics; your team's four by default, `--path` for a file, key, folder, tree or wildcard; wrong-side files skipped by size parity; no backup. The team rows add a built `.lg2`/`.lge` (Denver's game plans named after their keys, all four there) to that league. Exit 0 = all updated, 2 = usage, setup error or a failed file.
+In [test_gameplan_set_specials.py](test_gameplan_set_specials.py). Tmp copies of `offense.pln` / `defense.pln`, with the curated pool from a selected league (`play_path` = `data/plays`). Merge semantics; your team's four by default, `--path` for a file, key, folder, tree or wildcard; wrong-side files skipped by size parity; no backup. The team rows add a built `.lg2`/`.lge` (Denver's game plans named after their keys, all four there) to that league. Exit 0 = all updated, 2 = usage, setup error or a failed file. Results are read back by their bytes at pln.md's offsets.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Needs INPUT_FILE / a `.pln` as the list / no `-q` | — / `<pln>` alone / `-q` | exit 2: `Error: Missing argument 'INPUT_FILE'.` / `FAIL <pln>: Not a valid play list.`, untouched / `Error: No such option '-q'.`, untouched | `test_requires_input_file` / `test_play_list_not_text` / `test_no_quiet_option` | ☑ |
 | `--league NOPE` | a missing list too | exit 2; stderr: `FAIL League 'NOPE' not found ...` only | `test_league_that_does_not_exist_fails_first` | ☑ |
 | Removed options rejected | `--stdin`, `--no-backup`, `--play-path`, `--playpool-rules` | exit 2; stderr: Click's "No such option" | `test_removed_options_rejected` `[P]` | ☑ |
-| Writes special from file; merge preserves others | tmp | slot 1 set; rest intact | `test_writes_special_from_file` / `test_merge_preserves_other_categories` | ☑ |
+| Writes special from file; merge preserves others | tmp | Kickoff's custom slot (66) holds `plays\Special\LIONKICK.ply`; every other record as in offense.pln; J95/S98 unchanged | `test_writes_special_from_file` / `test_merge_preserves_other_categories` | ☑ |
 | List saved with a BOM | UTF-8 with BOM | first play placed | `test_a_list_saved_with_a_bom_reads_its_first_play` | ☑ |
 | No backup | tmp | no `.bak`; no backup note | `test_writes_no_backup` | ☑ |
 | Comments; `-` reads the console | tmp | parsed; set | `test_skips_and_strips_comments` / `test_dash_reads_from_console` | ☑ |
@@ -366,7 +366,7 @@ In [test_gameplan_set_specials.py](test_gameplan_set_specials.py). Tmp copies of
 
 # `athc gameplan replace-play`
 
-In [test_gameplan_replace_play.py](test_gameplan_replace_play.py). `pick_replacement`, `replace_in_gameplan` / `format_replacement_lines` helpers on constructed offense/defense gameplans; CLI tier on constructed gameplans written to tmp (one holding `OR45RL01` @ 1-1 for the plain swaps) and tmp copies of `offense.pln` where nothing is swapped, against the curated pool (a selected league whose `play_path` is `data/plays`); the team rows add a built `.lg2`/`.lge` (Denver's game plans named after their keys). The location is `--path`; nothing else is positional. Finds the target like `find-play` (normal + custom-special, case-insensitive), swaps each hit for the first replacement (each must be in the pool) not already in the game plan and with which it passes `check`. A play's normal hits collapse to one line, slots bracketed in order at the end — `'OLD' (cat) replaced with 'NEW' (cat) [1-3][4-2]`; specials print one line each — `Replaced 'OLD' (cat) in special slot N with 'NEW' (cat)`; short category; a skipped replacement is a `SKIP` line. The GamePlan model validates each swap (side; special category). Rules from the league's `gameplan.toml` when present. Exit 0 = clean, 1 = nothing replaced or no valid replacement, 2 = usage, setup error or a failed file.
+In [test_gameplan_replace_play.py](test_gameplan_replace_play.py). `pick_replacement`, `replace_in_gameplan` / `format_replacement_lines` helpers on constructed offense/defense gameplans; CLI tier on tmp copies of real game plans (`offense.pln`; `defense.pln` and Denver's `DEN-OGP1.pln` where noted), against `data/plays` plus `data/replace_play/plays`, real plays copied from `data/48W17-plays` that those game plans lack (a selected league whose `play_path` is that pool, built in tmp); results are read back by their bytes at pln.md's offsets; the team rows add a built `.lg2`/`.lge` (Denver's game plans named after their keys). The location is `--path`; nothing else is positional. Finds the target like `find-play` (normal + custom-special, case-insensitive), swaps each hit for the first replacement (each must be in the pool) not already in the game plan and with which it passes `check`. A play's normal hits collapse to one line, slots bracketed in order at the end — `'OLD' (cat) replaced with 'NEW' (cat) [1-3][4-2]`; specials print one line each — `Replaced 'OLD' (cat) in special slot N with 'NEW' (cat)`; short category; a skipped replacement is a `SKIP` line. The GamePlan model validates each swap (side; special category). Rules from the league's `gameplan.toml` when present. Exit 0 = clean, 1 = nothing replaced or no valid replacement, 2 = usage, setup error or a failed file.
 
 ## `pick_replacement` (constructed gameplans, curated pool)
 | Case | Expected | Test | Status |
@@ -410,33 +410,33 @@ In [test_gameplan_replace_play.py](test_gameplan_replace_play.py). `pick_replace
 | Every name is a play | a replacement that is also a folder in the cwd; `--path <pln>` | exit 0; replaced with it | `test_cli_every_name_is_a_play` | ☑ |
 | A replacement listed again, any case | `NEW new OTHER` | one `SKIP` for `NEW`, then `OTHER` used / the tally names `NEW` once | `test_cli_repeated_replacement_tried_once` / `test_cli_repeated_replacement_named_once_in_the_tally` | ☑ |
 | Every replacement must be in the pool | data + flags | exit 2; stderr: `FAIL` "is not in the play pool"; unchanged | `test_cli_every_replacement_must_be_in_pool` | ☑ |
-| `-q` not offered | tmp + flags | exit 2; stderr ends `Error: No such option '-q'.`; unchanged | `test_cli_no_quiet_option` | ☑ |
+| `-q` not offered | offense.pln + flags | exit 2; stderr ends `Error: No such option '-q'.`; unchanged | `test_cli_no_quiet_option` | ☑ |
 | `--league NOPE` | a missing `--path` too | exit 2; stderr: `FAIL League 'NOPE' not found ...` only | `test_cli_league_that_does_not_exist_fails_first` | ☑ |
-| Replacement not in pool | tmp + flags | exit 2; stderr: `FAIL` "is not in the play pool" | `test_cli_replacement_not_in_pool_exit_2` | ☑ |
-| Replacement case-insensitive | data + flags | exit 0; resolves | `test_cli_replacement_case_insensitive` | ☑ |
+| Replacement not in pool | offense.pln + flags | exit 2; stderr: `FAIL` "is not in the play pool" | `test_cli_replacement_not_in_pool_exit_2` | ☑ |
+| Replacement case-insensitive | offense.pln + flags | exit 0; resolves | `test_cli_replacement_case_insensitive` | ☑ |
 
 ## command — single file
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Replaces a normal play; bystander kept | tmp + flags | `'OLDRUN' (RL) replaced with … [1-1]` | `test_cli_single_file_replaces_normal` | ☑ |
-| Play in several slots | tmp + flags | the duplicates fail `check`: `SKIP` lines, not replaced; exit 1; unchanged | `test_cli_play_in_several_slots_not_replaced` | ☑ |
+| Replaces a normal play; the rest kept | offense.pln | `'OR45RL01' (RL) replaced with 'AF23RM02' (RM) [1-1]`; every other record kept | `test_cli_single_file_replaces_normal` | ☑ |
+| Play in several slots | defense.pln (MN31PL02 @ 11-4, 12-4) | the duplicate fails `check`: a `SKIP` line, not replaced; exit 1; unchanged | `test_cli_play_in_several_slots_not_replaced` | ☑ |
 | Output without league labels | league.toml with no `[categories]` | `(Run Left)` / `(Run Middle)` | `test_cli_output_uses_game_names_without_league_labels` | ☑ |
-| Replaces a custom-special play; others kept | tmp + flags | other special intact; `… in special slot 1 with …` | `test_cli_single_file_replaces_special` | ☑ |
-| Case-insensitive target | data + flags | replaced | `test_cli_single_file_target_case_insensitive` | ☑ |
-| Miss (untouched) | data + flags | exit 1; stdout: "not found"; unchanged | `test_cli_single_file_miss_exit_1` | ☑ |
+| Replaces a custom-special play; others kept | offense.pln | `Replaced 'LIONKICK' (Kickoff) in special slot 2 with 'CIN-KO' (Kickoff)`; every other record kept | `test_cli_single_file_replaces_special` | ☑ |
+| Case-insensitive target | offense.pln | replaced | `test_cli_single_file_target_case_insensitive` | ☑ |
+| Miss (untouched) | offense.pln | exit 1; stdout: "not found"; unchanged | `test_cli_single_file_miss_exit_1` | ☑ |
 
 ## command — backup replacements and league rules
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| First already in the game plan | constructed | `SKIP … already in the game plan`, then `OK` with the second; exit 0 | `test_cli_backup_used_when_first_already_in_plan` | ☑ |
-| First breaks a `gameplan.toml` rule | constructed; `[offense.RM] max_count = 0` | `SKIP … fails check: [Run Middle] …`, then `OK`; exit 0 | `test_cli_backup_used_when_first_breaks_rule` | ☑ |
-| Rollout cap uses the play file | constructed; `[offense.PSL] max_rollouts_count = 0` | the rollout (AF1AwagR) skipped, the other used | `test_cli_rollout_cap_uses_the_play_file` | ☑ |
-| Swap across categories, both landing on their limits | constructed; `[offense.PSL] min_count = 1`, `[offense.PML] max_count = 2` | `OK … (PSL) replaced with … (PML)`; exit 0 | `test_cli_cross_category_swap_within_limits` | ☑ |
-| Swap across categories leaves the losing category short | constructed; `[offense.PSL] min_count = 2` | `SKIP … requires at least 2.`, not replaced; exit 1; unchanged | `test_cli_cross_category_swap_leaves_losing_category_short` | ☑ |
-| None fits, single file | constructed | `SKIP` lines, `<file>: 'OLDRUN' not replaced, no valid replacement`; exit 1; unchanged | `test_cli_no_valid_replacement_single_file` | ☑ |
-| None fits in one of two | tmp dir | tally `… 0 failed, 1 not replaced`; exit 1 | `test_cli_directory_counts_not_replaced` | ☑ |
-| Later replacement refused by the model | constructed | `SKIP` line, then `FAIL <file>: 'NEW' does not fit: …`; exit 2; unchanged | `test_cli_refused_later_replacement_names_it` | ☑ |
-| Wildcard `--path` | tmp `*.pln` | athc expands it; works like a folder: tally, miss silent | `test_cli_wildcard_path_works_like_a_folder` | ☑ |
+| First already in the game plan | offense.pln | `SKIP … already in the game plan`, then `OK` with the second; exit 0 | `test_cli_backup_used_when_first_already_in_plan` | ☑ |
+| First breaks a `gameplan.toml` rule | offense.pln (10 RM); `[offense.RM] max_count = 10` | `SKIP … fails check: [Run Middle] …`, then `OK`; exit 0 | `test_cli_backup_used_when_first_breaks_rule` | ☑ |
+| Rollout cap uses the play file | offense.pln (2 of 7 PSL roll out); `[offense.PSL] max_rollouts_count = 2` | the rollout (KC1AHwgR) skipped, `has 3 of 8 rollouts`; JJ1AdrgZ used | `test_cli_rollout_cap_uses_the_play_file` | ☑ |
+| Swap across categories, both landing on their limits | offense.pln (7 PSL, 7 PML); `[offense.PSL] min_count = 6`, `[offense.PML] max_count = 8` | `OK … (PSL) replaced with … (PML)`; exit 0 | `test_cli_cross_category_swap_within_limits` | ☑ |
+| Swap across categories leaves the losing category short | offense.pln; `[offense.PSL] min_count = 7` | `SKIP … has 6 plays; requires at least 7.`, not replaced; exit 1; unchanged | `test_cli_cross_category_swap_leaves_losing_category_short` | ☑ |
+| None fits, single file | offense.pln; `[offense.RM] max_count = 10` | `SKIP` lines, `<file>: 'OR45RL01' not replaced, no valid replacement`; exit 1; unchanged | `test_cli_no_valid_replacement_single_file` | ☑ |
+| None fits in one of two | offense.pln + DEN-OGP1.pln | tally `… 0 failed, 1 not replaced`; exit 1 | `test_cli_directory_counts_not_replaced` | ☑ |
+| Later replacement refused by the model | offense.pln | `SKIP` line, then `FAIL <file>: 'NEW' does not fit: …`; exit 2; unchanged | `test_cli_refused_later_replacement_names_it` | ☑ |
+| Wildcard `--path` | `*.pln` over offense.pln + defense.pln | athc expands it; works like a folder: tally, miss silent | `test_cli_wildcard_path_works_like_a_folder` | ☑ |
 | Malformed `gameplan.toml` | league | exit 2; `FAIL <gameplan.toml>: TOML parse error …`; unchanged | `test_cli_bad_rules_file_exit_2` | ☑ |
 
 ## command — no backups
@@ -448,30 +448,30 @@ In [test_gameplan_replace_play.py](test_gameplan_replace_play.py). `pick_replace
 ## command — directory / tree
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Directory updates matching files + summary | tmp + flags | exit 0; stdout tally "replaced 2 … in 2 game plan(s)" | `test_cli_directory_updates_matching_files` | ☑ |
-| Other-side file has no hit → untouched | tmp + flags | exit 0; stdout tally "in 1 game plan(s)"; def unchanged | `test_cli_directory_leaves_other_side_untouched` | ☑ |
-| No hits anywhere | tmp + flags | exit 1; stdout tally "replaced 0 … in 0 game plan(s)" | `test_cli_directory_no_hits_exit_1` | ☑ |
-| Recursive subdir | tmp + flags | exit 0; replaced | `test_cli_recursive_replaces_in_subdir` | ☑ |
+| Directory updates matching files + summary | two offense.pln | exit 0; stdout tally "replaced 2 … in 2 game plan(s)" | `test_cli_directory_updates_matching_files` | ☑ |
+| Other-side file has no hit → untouched | offense.pln + defense.pln | exit 0; stdout tally "in 1 game plan(s)"; def unchanged | `test_cli_directory_leaves_other_side_untouched` | ☑ |
+| No hits anywhere | offense.pln | exit 1; stdout tally "replaced 0 … in 0 game plan(s)" | `test_cli_directory_no_hits_exit_1` | ☑ |
+| Recursive subdir | offense.pln in a subfolder | exit 0; replaced | `test_cli_recursive_replaces_in_subdir` | ☑ |
 
 ## command — validation / errors (target left untouched)
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Special replacement for a normal hit | tmp + flags | exit 2; stderr: `FAIL`; no `.bak`; unchanged | `test_cli_replacement_special_for_normal_fails` | ☑ |
-| Wrong-side replacement | tmp + flags | exit 2; stderr: `FAIL`; no `.bak`; unchanged | `test_cli_replacement_wrong_side_fails` | ☑ |
-| Wrong special category | tmp + flags | exit 2; stderr: `FAIL`; no `.bak`; unchanged | `test_cli_replacement_wrong_special_category_fails` | ☑ |
+| Special replacement for a normal hit | offense.pln; CIN-KO (Kickoff) | exit 2; stderr: `FAIL … (special_category=2) …`; no `.bak`; unchanged | `test_cli_replacement_special_for_normal_fails` | ☑ |
+| Wrong-side replacement | offense.pln | exit 2; stderr: `FAIL`; no `.bak`; unchanged | `test_cli_replacement_wrong_side_fails` | ☑ |
+| Wrong special category | offense.pln | exit 2; stderr: `FAIL`; no `.bak`; unchanged | `test_cli_replacement_wrong_special_category_fails` | ☑ |
 | Missing `--path` file | tmp + flags | exit 2; stderr: `FAIL <path>: ...`; no tally | `test_cli_missing_path_exit_2` | ☑ |
 | Malformed `.pln` | tmp + flags | exit 2; stderr: `FAIL <file>: ...` | `test_cli_malformed_pln_exit_2` | ☑ |
 | League `play_path` missing | tmp | exit 2; stderr: `FAIL <play path>: The system cannot find the path specified. Run 'athc config set play_path FOLDER'.` | `test_cli_invalid_play_path_exit_2` | ☑ |
 | `--play-path` removed | option | exit 2; stderr: Click's "No such option" | `test_cli_play_path_option_removed` | ☑ |
-| Continues past a failed file | tmp + flags | exit 2; stderr: `FAIL` for the bad file; stdout tally: 1 replaced, 1 failed | `test_cli_continues_past_failed_file` | ☑ |
-| Bug in one file, batch goes on | two files; the reader raises `RuntimeError` for one | exit 2; stderr: `FAIL <file>: Unexpected error. See <log> for details.`; that file untouched, the other replaced | `test_cli_bug_in_one_file_keeps_the_batch_going` | ☑ |
+| Continues past a failed file | offense.pln + a bad file | exit 2; stderr: `FAIL` for the bad file; stdout tally: 1 replaced, 1 failed | `test_cli_continues_past_failed_file` | ☑ |
+| Bug in one file, batch goes on | two copies of offense.pln; the reader raises `RuntimeError` for one | exit 2; stderr: `FAIL <file>: Unexpected error. See <log> for details.`; that file untouched, the other replaced | `test_cli_bug_in_one_file_keeps_the_batch_going` | ☑ |
 
 ## command — your team's game plans
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Default scope | `team = Denver`; `OLDRUN` in `OFF1.pln` and `OFF2.pln`; a plan in the cwd | the two offense plans replaced in `.lg2` order, misses silent, tally `replaced 2 instance(s) in 2 game plan(s)`; the cwd plan untouched | `test_cli_default_scope_is_your_teams_game_plans` | ☑ |
+| Default scope | `team = Denver`; offense.pln as `OFF1.pln` and `OFF2.pln`, defense.pln as the defense ones; a plan in the cwd | the two offense plans replaced in `.lg2` order, misses silent, tally `replaced 2 instance(s) in 2 game plan(s)`; the cwd plan untouched | `test_cli_default_scope_is_your_teams_game_plans` | ☑ |
 | Shared game plan once | off1 = off2 = `OFF.pln` | one `OK` line; `replaced 1 instance(s) in 1 game plan(s)` | `test_cli_shared_game_plan_once` | ☑ |
-| A key is one file | `--path off2` / `DEF1` | the `OK` line / `<file>: 'OLDRUN' not found`, exit 1; no tally; off1 untouched | `test_cli_key_is_one_file` `[P]` | ☑ |
+| A key is one file | `--path off2` / `DEF1` | the `OK` line / `<file>: 'OR45RL01' not found`, exit 1; no tally; off1 untouched | `test_cli_key_is_one_file` `[P]` | ☑ |
 | League location: one missing | `OFF2.pln` removed | exit 2; `FAIL <folder>\OFF2.pln: ...`; tally `1 failed` | `test_cli_league_location_missing_game_plan_counts_as_failed` | ☑ |
 | `ppp_path` with none of the four | empty `ppp_path` | exit 1; the scope `WARN`; zero tally | `test_cli_ppp_path_with_no_game_plans` | ☑ |
 | `--team` typo before the pool | `--team Denvr` | exit 2; no pool `WARN`; `Error: Invalid value for '--team': no team named 'Denvr'. ...` | `test_cli_team_typo_shows_before_the_pool` | ☑ |
@@ -526,7 +526,7 @@ In [test_profile_diff.py](test_profile_diff.py). Inputs: real `TST-OFF1/OFF2/DEF
 
 # `athc profile copy`
 
-In [test_profile_copy.py](test_profile_copy.py). Inputs: real `TST-OFF1/DEF1.prf` plus per-test mutated sources written to `tmp_path`. No rules (validate afterward with `check`). `ProfileWriter` unit tests live in `tests/unit/profile/test_writer.py`. Key rows use `build_teams` from [conftest.py](conftest.py).
+In [test_profile_copy.py](test_profile_copy.py). Inputs: real profiles: `TST-OFF1/DEF1.prf` as targets; as sources `TST-OFF2.prf` (stop clocks, goal-line situations), `tests/unit/fbpro98_profile/data/TST-DEF2.prf` (defense stop clocks), Denver's `DEN-OFF1.prf` (PAT table, FG range 38) and `DEN-OFF2.prf` (substitutions). Results are checked by bytes at prf.md's offsets: the source's in the copied range, the target's elsewhere. No rules (validate afterward with `check`). `ProfileWriter` unit tests live in `tests/unit/profile/test_writer.py`. Key rows use `build_teams` from [conftest.py](conftest.py).
 
 ## command (CliRunner)
 | Case | Input | Expected | Test | Status |
@@ -537,18 +537,18 @@ In [test_profile_copy.py](test_profile_copy.py). Inputs: real `TST-OFF1/DEF1.prf
 | `--sub-percent` removed | option | exit 2; stderr: Click's "No such option '--sub-percent'" | `test_cli_sub_percent_option_removed` | ☑ |
 | Help screen | `--help` | stdout == the plan's screen (78 columns) | `test_help_screen` | ☑ |
 | Wildcard TARGET | `Off*.prf` in tmp | athc expands it: the two matches updated, the other untouched; exit 0 | `test_cli_wildcard_target` | ☑ |
-| Copy stop-clock (offense / defense) | mutated src | exit 0; bits copied | `test_cli_copies_stop_clock_offense` / `_defense` | ☑ |
-| Copy substitutions / field-goal-range | mutated src | exit 0; field copied; stdout: "updated (substitutions)" | `test_cli_copies_sub_percent` / `_field_goal_range` | ☑ |
-| Goal-line + stop-clock combined | mutated src; `--goal-line --stop-clock` | exit 0; both applied; stdout: `OK   <file>: updated (stop-clock, goal-line)`, the help's order | `test_cli_copies_goal_line_and_stop_clock_combined` | ☑ |
-| Copy fourth-down | src differing in every situation | exit 0; only the 4th-down situations copied; stdout: "updated (fourth-down)" | `test_cli_copies_fourth_down` | ☑ |
-| Copy pat-logic | mutated src | exit 0; PAT table copied; stdout: "updated (pat-logic)" | `test_cli_copies_pat_logic` | ☑ |
-| Updated line + summary | mutated src | stdout: `OK   <file>: updated (stop-clock)`; tally | `test_cli_prints_updated_line_and_summary` | ☑ |
-| Every copy option at once | all six, given in reverse | exit 0; stdout: `updated (stop-clock, substitutions, field-goal-range, fourth-down, goal-line, pat-logic)` | `test_cli_updated_line_names_every_copy_in_order` | ☑ |
+| Copy stop-clock (offense / defense) | TST-OFF2 / TST-DEF2 | exit 0; bits copied | `test_cli_copies_stop_clock_offense` / `_defense` | ☑ |
+| Copy substitutions / field-goal-range | TST-OFF2 with hand-set substitutions / DEN-OFF1 | exit 0; field copied; stdout: "updated (substitutions)" | `test_cli_copies_sub_percent` / `_field_goal_range` | ☑ |
+| Goal-line + stop-clock combined | TST-OFF2; `--goal-line --stop-clock` | exit 0; both applied; stdout: `OK   <file>: updated (stop-clock, goal-line)`, the help's order | `test_cli_copies_goal_line_and_stop_clock_combined` | ☑ |
+| Copy fourth-down | TST-OFF2 | exit 0; only the 4th-down situations copied; stdout: "updated (fourth-down)" | `test_cli_copies_fourth_down` | ☑ |
+| Copy pat-logic | DEN-OFF1 | exit 0; PAT table copied; stdout: "updated (pat-logic)" | `test_cli_copies_pat_logic` | ☑ |
+| Updated line + summary | TST-OFF2 | stdout: `OK   <file>: updated (stop-clock)`; tally | `test_cli_prints_updated_line_and_summary` | ☑ |
+| Every copy option at once | TST-OFF2; all six, given in reverse | exit 0; stdout: `updated (stop-clock, substitutions, field-goal-range, fourth-down, goal-line, pat-logic)` | `test_cli_updated_line_names_every_copy_in_order` | ☑ |
 
 ## no backups / bulk / failures
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| No backup written or reported | mutated src | no `.bak`; no backup note | `test_cli_writes_no_backup` | ☑ |
+| No backup written or reported | TST-OFF2 | no `.bak`; no backup note | `test_cli_writes_no_backup` | ☑ |
 | `--no-backup` removed | option | exit 2; stderr: Click's "No such option" | `test_cli_no_backup_option_removed` | ☑ |
 | Directory top-level / `-r` | dir | exit 0; stdout tally: 2 processed | `test_cli_directory_top_level_only` / `test_cli_directory_recursive` | ☑ |
 | Offense source skips defense targets | dir mix | wrong side untouched | `test_cli_offense_source_skips_defense_targets` | ☑ |
@@ -567,7 +567,7 @@ In [test_profile_copy.py](test_profile_copy.py). Inputs: real `TST-OFF1/DEF1.prf
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | 1st half to 2nd half | `off1 off2 --stop-clock` | exit 0; stdout: `OK   <DEN-OFF2>: updated (stop-clock)` and the tally; bits copied | `test_cli_key_to_key` | ☑ |
-| File to two keys | `new.prf off1 off2 --substitutions` | exit 0; both `updated (substitutions)`; subs copied | `test_cli_file_to_two_keys` | ☑ |
+| File to two keys | `DEN-OFF2.prf off1 off2 --substitutions` | exit 0; both `updated (substitutions)`; subs copied | `test_cli_file_to_two_keys` | ☑ |
 | Offense key to defense keys | `off1 def1` / `off1 def1 def2` | exit 0; one `SKIP <file>: defense profile` per target; untouched | `test_cli_offense_key_to_defense_keys` `[P]` | ☑ |
 | Key onto itself | `off1 off1` | exit 2; stderr: `FAIL <file>: The file cannot be copied onto itself.`; stdout empty; untouched | `test_cli_key_onto_itself` | ☑ |
 | Key onto itself and another | `off1 off1 off2` | exit 0; `SKIP <file>: the source profile`, off2 updated; tally 1 updated, 1 skipped | `test_cli_key_onto_itself_and_another` | ☑ |
@@ -690,7 +690,7 @@ Argument errors check nothing, since both files are required.
 | Config error stops before the files | no league; OFF1 + broken.pln | exit 2; stderr: `FAIL League is not set ...` only; stdout empty | `test_cli_config_error_stops_before_the_files` / `test_cli_first_config_error_stops_the_run` | ☑ |
 | No `play_path` / not a directory | league folder | exit 2; stderr: `FAIL`; no `--play-path` hint | `test_cli_no_play_path` / `test_cli_play_path_not_a_directory` | ☑ |
 | Bad rules TOML | profile / gameplan | exit 2; stderr: `FAIL <file>: Not valid TOML: ...`; neither file checked | `test_cli_bad_rules_toml` `[P]` | ☑ |
-| Profile allowed lists read with the league's labels | `allowed_offensive_categories = ["RM"]` + league.toml labels | exit 1; the banned-category lines `validate_profile` gives | `test_cli_profile_allowed_lists_use_the_league_labels` | ☑ |
+| Profile allowed lists read with the league's labels | every PNFL offense label but GLP + league.toml labels | exit 1; the banned-category lines of the 42 situations that weight GLP, written by hand | `test_cli_profile_allowed_lists_use_the_league_labels` | ☑ |
 | Rule lists in `league.toml` | `profile_rules` + `gameplan_rules` arrays | exit 1 | `test_cli_rule_lists_in_league_toml` | ☑ |
 | Listed rules file missing | `*_rules` → absent file | exit 2; stderr: `FAIL` naming the path | `test_cli_missing_listed_rules_file` `[P]` | ☑ |
 | Malformed `athc.toml` | bad TOML | exit 2; stderr: `FAIL <athc.toml>: Not valid TOML: ...` | `test_cli_malformed_toml` | ☑ |
@@ -707,7 +707,7 @@ Every case passes `--all-teams` unless it says otherwise; the tally adds `missin
 | Names ignore case | `.lg2` upper, file lower | exit 1; "2 file(s)" | `test_dir_names_ignore_case` | ☑ |
 | Half a pair | profile without its gameplan | the profile checked alone; `WARN <dir>\offense.pln: The system cannot find the file specified.`; `1 missing` | `test_dir_half_a_pair_is_skipped` | ☑ |
 | Unlisted files ignored | extra `.prf` / `.pln` | only the listed pair | `test_dir_unlisted_files_are_ignored` | ☑ |
-| Shared gameplan once | one gameplan, two profiles | gameplan report once; 2nd profile's report = two-file mode's | `test_dir_shared_gameplan_is_reported_once` | ☑ |
+| Shared gameplan once | one gameplan, two profiles | gameplan report once; 2nd profile's report as worked out by hand (156 violations, 10 game plan issues) | `test_dir_shared_gameplan_is_reported_once` | ☑ |
 | Profile in two pairs | one profile, two gameplans | profile reported twice; "4 file(s)" | `test_dir_profile_in_two_pairs_is_reported_twice` | ☑ |
 | Same pair twice | two teams list it | checked once | `test_dir_same_pair_twice_is_checked_once` | ☑ |
 | `.lg2` folders ignored | other folder in `.lg2` | exit 1 | `test_dir_league_file_folders_are_ignored` | ☑ |
@@ -852,7 +852,7 @@ Its cases are in [test-matrix-autocontinue.md](test-matrix-autocontinue.md).
 
 # `athc convert-pdb`
 
-In [test_convert_pdb.py](test_convert_pdb.py). Input: a real week's `.pdb` (`48W17.pdb`); the Tendencies count uses a three-season one (`2045-2047.pdb`). Most cases use a selected league with the PNFL labels and order (`league_toml()`, and `CONVERT_PDB_TOML` in athc.toml), whose `play_path` is an empty `tmp_path` folder, so the workbook builds with populated Tendencies and empty play sheets. **Golden regression**: a real week's `.pdb` converted against its own play pool, which holds every play in it, the PNFL labels and order, both game plans (`-o`/`-d`) and the category worksheets on; every sheet's cells (read back with openpyxl, floats rounded to 6 places) must equal the golden file, one row per line. Regenerate with `python -m tests.integration.test_convert_pdb --snapshot-update`. Per-row behavior on constructed data is in `tests/unit/pdbtoexcel/test_workbook_creation.py`. Slot-column cases use `lg2_league` (a built `.lg2` and `.lge` with `offense.pln` and `defense.pln` as Denver's four game plans) or `pnfl_league` (the real 2049 league file, with the test set of plans). Exit 0 done (warnings keep 0) / 2 usage or error.
+In [test_convert_pdb.py](test_convert_pdb.py). Input: a real week's `.pdb` (`48W17.pdb`); the Tendencies count uses a three-season one (`2045-2047.pdb`). Most cases use a selected league with the PNFL labels and order (`league_toml()`, and `CONVERT_PDB_TOML` in athc.toml), whose `play_path` is an empty `tmp_path` folder, so the workbook builds with populated Tendencies and empty play sheets. **A real week's workbook**: `48W17.pdb` converted against its own play pool, which holds every play in it, the PNFL labels and order, both game plans (`-o`/`-d`) and the category worksheets on; the sheet names, headers, row counts and four full rows are worked out by hand from the record bytes, the play files and the game plans, and every sheet's cells (read back with openpyxl, floats rounded to 6 places) must equal the golden file, one row per line. Regenerate the golden with `python -m tests.integration.test_convert_pdb --snapshot-update`. Per-row behavior on constructed data is in `tests/unit/pdbtoexcel/test_workbook_creation.py`. Slot-column cases use `lg2_league` (a built `.lg2` and `.lge` with `offense.pln` and `defense.pln` as Denver's four game plans) or `pnfl_league` (the real 2049 league file, with the test set of plans). Exit 0 done (warnings keep 0) / 2 usage or error.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
@@ -888,12 +888,13 @@ In [test_convert_pdb.py](test_convert_pdb.py). Input: a real week's `.pdb` (`48W
 | `OUTPUT` ending in `\` | `reports\`, no `reports\` | exit 0; folder created; `49W6.xlsm` inside | `test_output_ending_in_a_backslash_is_a_new_folder` | ☑ |
 | `OUTPUT` without an extension | `week6` | exit 0; `week6.xlsm` written | `test_output_without_an_extension_gets_xlsm` | ☑ |
 | Percentages over the setting | `calculate_percentages` true / false × no flag, `--percentages`, `--no-percentages` | exit 0; "Fumble %" header when the flag, else the setting, says so | `test_percentages_override_the_setting` `[P]` | ☑ |
-| Progress and the OK line | golden league + `-o`/`-d` | exit 0; stderr: `Creating <file>` only, no warnings; stdout: `OK   <file>: <n> play(s)`, n from the golden | `test_progress_on_stderr_and_ok_line` | ☑ |
+| Progress and the OK line | the week's league + `-o`/`-d` | exit 0; stderr: `Creating <file>` only, no warnings; stdout: `OK   <file>: 573 play(s)` | `test_progress_on_stderr_and_ok_line` | ☑ |
 | Empty pool | league with no plays | exit 0; stderr: `WARN Play '...' is not in the play pool.` per play; stdout: `OK   <file>: 0 play(s)` | `test_empty_pool_warns_per_play_and_writes_no_play_rows` | ☑ |
 | No league set | no athc.toml | exit 2; stderr: `FAIL League is not set ...`, one line; stdout empty | `test_cli_no_league_is_one_line_error` | ☑ |
 | Config from the league folder | `league.toml` | `play_path` resolved; a missing `play_path` is a `ConfigFileError` naming `league.toml` | `test_config_play_path_from_league_folder` / `test_config_missing_play_path_is_an_error` | ☑ |
 | The installed `athc` script runs `convert-pdb` | data + dir | exit 0; stdout: `OK   <file>: 0 play(s)`; stderr: `Creating <file>`, then `WARN` lines | `test_entry_point_subprocess` | ☑ |
-| Workbook matches golden | a real week's `.pdb` + its own pool + `-o`/`-d` + category sheets | every cell equal to the golden file | `test_workbook_matches_golden` | ☑ |
+| A real week's workbook | `48W17.pdb` + its own pool + `-o`/`-d` + category sheets | 8 sheets in order; each header; 109/202/262 team rows and 80/165/221 Total Stats rows; four rows in full, worked out by hand | `test_week_workbook_sheets_rows_and_values` | ☑ |
+| Workbook matches golden | the same | every cell equal to the golden file | `test_workbook_matches_golden` | ☑ |
 | `-o` alone, team set | `team` set, plans in place, `-o try3.pln` | exit 0; no plan line; offense Slot 1 shown and filled, the other three hidden | `test_plan_option_fills_its_slot_alone` | ☑ |
 | Plan option reads no league file | `team` set, no `path`, `-d` | exit 0 | `test_plan_option_reads_no_league_file` | ☑ |
 | `-o2` / `-d2` alone | `-o2`, `-d2` | exit 0; Slot 2 shown and filled, Slot 1 hidden | `test_second_half_option_alone_shows_slot_2` | ☑ |
@@ -938,12 +939,12 @@ In [test_convert_pdb.py](test_convert_pdb.py). Input: a real week's `.pdb` (`48W
 
 # `athc generate-schedule`
 
-In [test_generate_schedule.py](test_generate_schedule.py). Slow (a full solve per league) → `pytest -m slow`; not run by default. One test parametrized over two test leagues — `divisions` (the real 2048 PNFL season: `data/PNFL-2047-after-super-bowl.lge` and `data/PNFL-2048-after-week1.lge`) and `conferences` (2029: `data/conferences-previous.lge` and `data/conferences-upcoming.lge`, built by `league_files.py` from the test league's tables). For each it copies the two league files to `previous/<league>.lge` and `upcoming/<league>.lge`, installs the league in the config dir as `leagues/<league>/` — a `league.toml` whose `path` is the `upcoming/` folder (so the upcoming file is the default `--upcoming`) and the frozen `data/<league>.scheduler.toml` as `scheduler.toml` — then runs the scheduler end-to-end via the CLI (`athc generate-schedule --league <league> --previous previous/<league>.lge`) at a fixed seed (no `--phase2-time-limit`; the rules file drives the solve). **Golden regression**: validates the produced schedule against every rule that applies to that league (`schedule_validation.py`, the one validator), cross-checks that the `.html` schedule encodes the same games as the `.txt`, checks every row of the written report against a recomputation of its ranks, orderings and SOS values (`validate_report_html`), then asserts the three output files byte-match the league's goldens in `expected/` (`schedule_<season>.*`; report run-info fields normalized). Depends on the fixed `solver_workers` reproducibility contract. Regenerate the built conference files and both golden sets with `python -m tests.integration.test_generate_schedule --snapshot-update`. Two fast tests guard the built files: they reproduce the conference test league exactly, and the committed bytes match the builder.
+In [test_generate_schedule.py](test_generate_schedule.py). Slow (a full solve per league) → `pytest -m slow`; not run by default. One test parametrized over two test leagues — `divisions` (the real 2048 PNFL season: `data/PNFL-2047-after-super-bowl.lge` and `data/PNFL-2048-after-week1.lge`) and `conferences` (2029: `data/conferences-previous.lge` and `data/conferences-upcoming.lge`, built by `league_files.py` from the test league's tables). For each it copies the two league files to `previous/<league>.lge` and `upcoming/<league>.lge`, installs the league in the config dir as `leagues/<league>/` — a `league.toml` whose `path` is the `upcoming/` folder (so the upcoming file is the default `--upcoming`) and the frozen `data/<league>.scheduler.toml` as `scheduler.toml` — then runs the scheduler end-to-end via the CLI (`athc generate-schedule --league <league> --previous previous/<league>.lge`) at a fixed seed (no `--phase2-time-limit`; the rules file drives the solve). **Golden regression**: validates the produced schedule against every rule that applies to that league (`schedule_validation.py`, the one validator) using the case's hand-written facts (amounts copied from the frozen rules file, games per team, same-place pairs, rival hosts, division finishes; never athc's own league or rules code), cross-checks that the `.html` schedule encodes the same games as the `.txt`, checks every row of the written report against ranks, orderings and SOS worked out from the schedule and the case's hand-written standings (`validate_report_html`), then asserts the three output files byte-match the league's goldens in `expected/` (`schedule_<season>.*`; report run-info fields normalized). Depends on the fixed `solver_workers` reproducibility contract. Regenerate the built conference files and both golden sets with `python -m tests.integration.test_generate_schedule --snapshot-update`. Two fast tests guard the built files: they give the conference test league's hand-written conferences, team order, overall and conference orders and no divisions, and the committed bytes match the builder.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Schedule follows every rule + matches golden, per league | the two `.lge` files; `--league`, `--season --previous --seed` | exit 0; all rules pass; 3 files byte-equal to that league's `expected/` goldens | `test_generate_schedule_matches_golden[divisions]` / `[conferences]` | ☑ |
-| Built conference files | `league_files.py` | reproduce the conference test league; committed bytes match | `test_conference_league_files_reproduce_the_test_league`, `test_committed_conference_league_files_match_the_builder` | ☑ |
+| Schedule follows every rule + matches golden, per league | the two `.lge` files; `--league`, `--season --previous --seed` | exit 0; all rules pass against the case's hand-written facts; the written report's rows match the schedule; 3 files byte-equal to that league's `expected/` goldens | `test_generate_schedule_matches_golden[divisions]` / `[conferences]` | ☑ |
+| Built conference files | `league_files.py` | give the conference test league's hand-written conferences, team order, overall and conference orders, no divisions; committed bytes match | `test_conference_league_files_reproduce_the_test_league`, `test_committed_conference_league_files_match_the_builder` | ☑ |
 
 ---
 
@@ -980,7 +981,7 @@ In [test_config.py](test_config.py). Direct tests of `load_league_config()` / `l
 | Known key in the wrong shape | `play_path = ['x']`; `gameplan_rules = 'x'` | `path()` / `rule_files()` raise `ConfigFileError` naming the file | `test_path_rejects_an_array_value` / `test_rule_files_rejects_a_string_value` | ☑ |
 | `string()` | a value, spaces around it, blank, absent | the value without its spaces; `None` for blank and absent | `test_string_value` `[P]` | ☑ |
 | `string()` of an array | `team = ['x']` | `ConfigFileError` `[league] team: Expected a string, got an array.` naming the file | `test_string_rejects_an_array_value` | ☑ |
-| `[categories]` load | PNFL tables | `cfg.categories == PNFL_LABELS` | `test_categories_load` | ☑ |
+| `[categories]` load | PNFL tables | `cfg.categories` equals the PNFL tables written by hand as categories | `test_categories_load` | ☑ |
 | `[categories]` absent / one side | none; defense only | `CategoryLabels()`; offense empty | `test_categories_absent_is_no_labels` / `test_one_side_only_loads` | ☑ |
 | `[categories]` errors | unknown key, empty / non-string label, duplicate, game-name label, non-table | `ConfigFileError` names the file | `test_categories_errors_name_the_file` `[P]` | ☑ |
 | `play_dir()` of a folder | folder | the folder | `test_play_dir_is_the_folder` | ☑ |
@@ -1167,10 +1168,10 @@ In [test_standings.py](test_standings.py). The selected league's `path` holds `t
 |---|---|---|---|---|
 | Each view | mid-season | stdout equals the golden; stderr empty | `test_view_matches_golden` `[P]` | ☑ |
 | Defaults | mid-season | same as `--view game --method scheduler` | `test_defaults_are_the_game_view_by_the_scheduler` | ☑ |
-| Records match the file | mid-season | W, L, T, PF, PA equal `Team.record` | `test_records_match_the_file` | ☑ |
+| Records match the file | mid-season | W, L, T, PF, PA tallied by hand from the file's scores | `test_records_match_the_file` | ☑ |
 | League view numbered 1 to the team count | mid-season | 1-18 | `test_league_view_numbers_every_team` | ☑ |
 | Conference view numbered per conference | mid-season | 1-9, 1-9 | `test_conference_view_numbers_each_conference` | ☑ |
-| Each method orders the league view | mid-season | the library's `league()` order | `test_method_orders_the_league_view` `[P]` | ☑ |
+| Each method orders the league view | mid-season | the order worked out by hand: scheduler and nfl put Jacksonville over San Francisco (net points / head-to-head), game the reverse (strength of schedule, each opponent once) | `test_method_orders_the_league_view` `[P]` | ☑ |
 | Before week 1 | before week 1 | every row 0, `.000`, `0-0`, `0`, `-` | `test_before_week_one_shows_every_team_at_zero` | ☑ |
 | Same file, same order | before week 1 | five runs alike | `test_same_file_same_order` | ☑ |
 | `--league` picks the league | second league | its name as the title | `test_league_option_picks_the_league` | ☑ |

@@ -3,33 +3,52 @@
 `make_ply` builds a valid .ply byte buffer; override one field to produce the
 malformed buffers the reader error tests need (no real file can be "truncated
 at exactly byte N" or carry a bad magic). `build_record` encodes one player
-record, logic boxes included, for buffers whose players need logic.
+record, logic boxes included, for buffers whose players need logic. The
+layout and codes below are the tests' own, from docs/formats/ply.md.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from itertools import accumulate
+from struct import Struct
 
 import pytest
 
 from athc.fbpro98_play import LogicBox
-from athc.fbpro98_play.schema import (
-    ID_P95,
-    PLY_ARGUMENT,
-    PLY_BOX,
-    PLY_BOX_COUNT,
-    PLY_COMMAND,
-    PLY_HEADER,
-    PLY_METADATA,
-    PLY_METADATA_OFFSET,
-    PLY_PLAYER_DATA_BASE,
-    PLY_PLAYER_HEADER,
-    PLY_PLAYER_OFFSETS,
-)
 
-_DEFAULT_PLAYER_HEADER = (1, 1, 0x20)  # rank, type, position
-_RECORDS_FILE_START = PLY_METADATA_OFFSET + PLY_METADATA.size  # 0x21
+# Section 1: the "P95:" id and the data size, the 11 u16 player offsets
+# (relative to 0x0008), then the play, special and user category bytes.
+ID_P95 = b"P95:"
+PLY_HEADER = Struct("<4sI")
+PLY_PLAYER_OFFSETS = Struct("<11H")
+PLY_METADATA = Struct("<3B")
+PLY_PLAYER_DATA_BASE = 0x0008
+# Section 2: rank, role, position; a box list is a u16 count of boxes, each
+# box x, y and a command count, each command a code, an argument count and
+# the i16 arguments.
+PLY_PLAYER_HEADER = Struct("<BBH")
+PLY_BOX_COUNT = Struct("<H")
+PLY_BOX = Struct("<hhH")
+PLY_COMMAND = Struct("<BB")
+PLY_ARGUMENT = Struct("<h")
+
+# Section 2.5 command codes.
+COMMAND_MOVE_TO = 0x02
+COMMAND_TIMED_PASS = 0x06
+COMMAND_CHECK_RECEIVERS = 0x08
+COMMAND_RUN = 0x0C
+# Section 4.1 position codes.
+POSITION_G = 0x0010
+POSITION_T = 0x0011
+POSITION_C = 0x0012
+POSITION_QB = 0x0020
+POSITION_WR = 0x0080
+POSITION_DT = 0x0101
+POSITION_DE = 0x0102
+
+_DEFAULT_PLAYER_HEADER = (1, 1, POSITION_QB)  # rank, type, position
+_RECORDS_FILE_START = 0x0021  # right after the category bytes
 
 
 def _encode_boxes(boxes: Sequence[LogicBox]) -> bytes:

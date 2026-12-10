@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import textwrap
+from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from athc.config import LeagueError
-from athc.errors import FILE_NOT_FOUND, ConfigFileError
+from athc.errors import ConfigFileError
 from athc.scheduler import config
 from athc.scheduler.config import (
     Phase2Config,
@@ -19,7 +21,7 @@ from athc.scheduler.config import (
     scheduler_rules_path,
 )
 from athc.scheduler.domain.league import lookup_team
-from tests.conftest import ROOT, shipped_files, shipped_id
+from tests.conftest import FILE_NOT_FOUND, ROOT, shipped_files, shipped_id
 
 from .conftest import (
     CONFERENCES_LEAGUE,
@@ -31,6 +33,86 @@ LEAGUE = "divisions"  # the test league's name
 
 # Every shipped scheduler rules file.
 SHIPPED_RULES = shipped_files("*/scheduler.toml")
+
+# Every [phase2] default, written out by hand.
+PHASE2_DEFAULTS = {
+    "max_consecutive_home_or_away": 3,
+    "min_home_per_six_weeks": 2,
+    "max_home_per_six_weeks": 4,
+    "max_three_game_home_away_streaks": 1,
+    "max_consecutive_conference_home_or_away": 0,
+    "opening_nonconference_weeks": 0,
+    "require_home_balance_per_six_weeks": True,
+    "require_home_away_streak_caps": True,
+    "require_mixed_home_away_at_season_ends": True,
+    "max_consecutive_divisional": 3,
+    "max_three_game_divisional_streaks": 1,
+    "max_non_interleaved_divisional_opponents": 2,
+    "max_teams_divisional_weeks_1_and_2": 4,
+    "five_team_max_divisional_in_9": 6,
+    "four_team_max_divisional_in_7": 4,
+    "five_team_max_divisional_first_5": 3,
+    "five_team_max_divisional_first_6": 4,
+    "five_team_max_divisional_first_8": 5,
+    "five_team_max_divisional_first_10": 6,
+    "four_team_max_divisional_first_4": 2,
+    "four_team_max_divisional_first_8": 3,
+    "four_team_max_divisional_first_10": 4,
+    "four_team_max_teams_open_divisional_pair": 1,
+    "five_team_max_teams_open_divisional_pair": 2,
+    "max_teams_with_home_streak": 9,
+    "max_teams_with_away_streak": 3,
+    "max_teams_with_divisional_streak": 6,
+    "max_teams_with_two_bunched_rivals": 2,
+    "max_close_rematches": 3,
+    "soft_home_streak_lo": 5,
+    "soft_home_streak_hi": 7,
+    "soft_home_streak_weight": 155,
+    "soft_away_streak_lo": 0,
+    "soft_away_streak_hi": 4,
+    "soft_away_streak_weight": 115,
+    "soft_divisional_streak_lo": 2,
+    "soft_divisional_streak_hi": 6,
+    "soft_divisional_streak_weight": 109,
+    "soft_four_team_frontload_lo": 3,
+    "soft_four_team_frontload_hi": 5,
+    "soft_four_team_frontload_weight": 111,
+    "soft_five_team_frontload_lo": 2,
+    "soft_five_team_frontload_hi": 5,
+    "soft_five_team_frontload_weight": 68,
+    "soft_non_interleaved_lo": 0,
+    "soft_non_interleaved_hi": 3,
+    "soft_non_interleaved_weight": 116,
+    "soft_close_rematches_lo": 0,
+    "soft_close_rematches_hi": 2,
+    "soft_close_rematches_weight": 215,
+    "soft_open_weeks_1_2_lo": 0,
+    "soft_open_weeks_1_2_hi": 4,
+    "soft_open_weeks_1_2_weight": 100,
+    "require_final_week_divisional": True,
+    "require_divisional_in_final_two_weeks": True,
+}
+
+# Every setting a rules file without a key gets, written out by hand.
+DEFAULTS = {
+    "league": {"weeks": 16},
+    "solver": {
+        "phase1_time_limit": 120.0,
+        "phase2_time_limit": 300.0,
+        "solver_workers": "auto",
+    },
+    "phase1": {"difficulty_slope": 2.5, "random_nonconference": False},
+    "phase2": PHASE2_DEFAULTS,
+    "rivalries": {"pairs": (), "rotate_home_by_season": True},
+    "renames": {},
+}
+
+
+def _settings(cfg: SchedulerConfig) -> dict[str, Any]:
+    """Every setting as plain values; the file they came from is not one."""
+    settings = asdict(cfg)
+    del settings["source"]
+    return settings
 
 
 # ---------------------------------------------------------------------------
@@ -91,12 +173,12 @@ def test_load_scheduler_config_reads_values(config_dir: Path) -> None:
 def test_load_scheduler_config_defaults_when_no_file(config_dir: Path) -> None:
     _league_folder(config_dir)  # league exists, scheduler.toml does not
     cfg = _load()
-    assert cfg.solver.phase1_time_limit == config.DEFAULT_PHASE1_TIME_LIMIT
-    assert cfg.solver.phase2_time_limit == config.DEFAULT_PHASE2_TIME_LIMIT
-    assert cfg.solver.solver_workers == config.DEFAULT_SOLVER_WORKERS
-    assert cfg.phase1.difficulty_slope == config.DEFAULT_DIFFICULTY_SLOPE
+    assert cfg.solver.phase1_time_limit == 120.0
+    assert cfg.solver.phase2_time_limit == 300.0
+    assert cfg.solver.solver_workers == "auto"
+    assert cfg.phase1.difficulty_slope == 2.5
     assert cfg.phase1.random_nonconference is False
-    assert cfg.phase2 == config.Phase2Config()
+    assert asdict(cfg.phase2) == PHASE2_DEFAULTS
 
 
 def test_load_scheduler_config_defaults_when_keys_missing(config_dir: Path) -> None:
@@ -104,7 +186,7 @@ def test_load_scheduler_config_defaults_when_keys_missing(config_dir: Path) -> N
     cfg = _load()
     assert cfg.phase1.difficulty_slope == 2.0
     assert cfg.phase1.random_nonconference is False
-    assert cfg.solver.phase2_time_limit == config.DEFAULT_PHASE2_TIME_LIMIT
+    assert cfg.solver.phase2_time_limit == 300.0
 
 
 def test_load_scheduler_config_errors_on_invalid_value(config_dir: Path) -> None:
@@ -427,10 +509,8 @@ def test_a_bad_value_names_its_table_and_key_first(
 def test_load_scheduler_config_optional_path_defaults_when_missing(
     tmp_path: Path,
 ) -> None:
-    assert (
-        load_scheduler_config(tmp_path / "missing.toml", required=False)
-        == SchedulerConfig()
-    )
+    cfg = load_scheduler_config(tmp_path / "missing.toml", required=False)
+    assert _settings(cfg) == DEFAULTS
 
 
 def test_load_scheduler_config_optional_path_reads_when_present(
@@ -505,7 +585,8 @@ def test_load_scheduler_config_reads_rivalries(config_dir: Path) -> None:
 
 
 def test_rivalries_default_to_none() -> None:
-    assert SchedulerConfig().rivalries == RivalriesConfig()
+    assert SchedulerConfig().rivalries.pairs == ()
+    assert SchedulerConfig().rivalries.rotate_home_by_season is True
     assert RivalriesConfig().rotate_home_by_season is True
 
 

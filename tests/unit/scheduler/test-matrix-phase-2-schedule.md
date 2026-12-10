@@ -2,25 +2,26 @@
 
 Cases for `schedule_builder.py`. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md). Design: [scheduler-phase-2-schedule.md](../../../docs/design/scheduler-phase-2-schedule.md).
 
-Two layers. Model wiring in `test_schedule_builder.py` (fast, no solve). Every rule on a solved schedule in `test_schedule_rules.py`, through the one validator (`tests/integration/schedule_validation.py`), for every league case: two divisional standings variants, the conference league in an even season, an odd season, and with rotation off. Solved cases are `slow` (`pytest -m slow`). Status: ☑ covered · ☐ no test yet.
+Two layers. Model wiring in `test_schedule_builder.py` (fast, no solve). Every rule on a solved schedule in `test_schedule_rules.py`, through the one validator (`tests/integration/schedule_validation.py`), for every league case: two divisional standings variants, the conference league in an even season, an odd season, and with rotation off. Each case's amounts, counts, pairs and hosts are written by hand (its `expected` in conftest), never read from athc's league or rules code. Solved cases are `slow` (`pytest -m slow`). Status: ☑ covered · ☐ no test yet.
 
 ### Solved schedules — the validator (every case)
 | Rule group | Applies when | Status |
 |---|---|---|
+| The league is the case's: conference members, division members and finishes | always | ☑ |
 | Structure: `weeks × 9` games, 9 a week, one game per team per week, `weeks / 2` home, no self play | always | ☑ |
-| Inventory: divisional pairs twice (split home/away), conference pairs once, non-conference ≤ once, counts from the league | always | ☑ |
-| Hosting: half the conference games, half the non-conference games (odd game either way) | always | ☑ |
+| Inventory: divisional pairs twice (split home/away), conference pairs once, non-conference ≤ once, the case's non-conference count per team and same-place pairs | always | ☑ |
+| Hosting: half the case's conference games, half its non-conference games (odd game either way) | always | ☑ |
 | Max consecutive home/away (`max_consecutive_home_or_away`) | always | ☑ |
 | 2–4 home in every 6 weeks | `require_home_balance_per_six_weeks` | ☑ |
 | First / last 3 weeks mix home and away | `require_mixed_home_away_at_season_ends` | ☑ |
 | ≤ N three-game home/away streaks per team; league caps on streak teams | `require_home_away_streak_caps` | ☑ |
 | Opening weeks all non-conference | `opening_nonconference_weeks` > 0 | ☑ |
 | Conference-sequence streak cap | `max_consecutive_conference_home_or_away` > 0 | ☑ |
-| Rivalry week is exactly the pairs; host by season parity | `[rivalries]`; `rotate_home_by_season` | ☑ |
+| Rivalry week is exactly the pairs; the first-listed rival hosts in even seasons, the second in odd | `[rivalries]`; `rotate_home_by_season` | ☑ |
 | No back-to-back rematch | divisions | ☑ |
 | Divisional streaks, start/end, density and front-load by division size, non-interleaved cap, opening-pair caps | divisions | ☑ |
 | League caps: divisional streak teams, bunched rivals, close rematches | divisions | ☑ |
-| Final week all-divisional; a divisional game in the last two weeks | divisions + toggles | ☑ |
+| Final week all-divisional (8 games); a divisional game in the last two weeks | divisions + toggles | ☑ |
 
 Tests: `test_solved_schedule_obeys_every_rule`, `test_solved_schedule_realizes_the_phase_one_inventory`, `test_even_season_first_listed_rival_hosts`, `test_odd_season_second_listed_rival_hosts`, `test_rotation_off_still_plays_rivalries_in_the_final_week`.
 

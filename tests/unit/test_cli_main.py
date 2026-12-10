@@ -14,7 +14,8 @@ import pytest
 from click.testing import CliRunner
 
 from athc.cli import CONTEXT_SETTINGS, AthcCommand, cli
-from athc.errors import ALREADY_EXISTS, FILE_NOT_FOUND, AthcError
+from athc.errors import AthcError
+from tests.conftest import ALREADY_EXISTS, FILE_NOT_FOUND
 
 
 def _command(raiser: Callable[[], None]) -> click.Command:

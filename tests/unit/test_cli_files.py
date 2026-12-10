@@ -17,12 +17,12 @@ from athc.cli._files import (
     resolve_output,
     resolve_output_folder,
 )
-from athc.errors import (
+from athc.errors import AthcError
+from tests.conftest import (
     ACCESS_DENIED,
     DIRECTORY_INVALID,
     FILE_NOT_FOUND,
     PATH_NOT_FOUND,
-    AthcError,
 )
 
 # ── collect_files ─────────────────────────────────────────────────────────────

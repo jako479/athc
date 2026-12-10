@@ -11,15 +11,7 @@ from typing import Any
 
 import pytest
 
-from athc.errors import ACCESS_DENIED
 from athc.fbpro98_play import CategoryLabels, Command, DefensiveFront, LogicBox
-from athc.fbpro98_play.schema import (
-    COMMAND_MOVE_TO,
-    COMMAND_RUN,
-    COMMAND_TIMED_PASS,
-    POSITION_QB,
-    POSITION_T,
-)
 from athc.playpool import (
     DefensivePlay,
     OffensivePlay,
@@ -29,8 +21,17 @@ from athc.playpool import (
     read_play_pool,
 )
 from athc.playpool.reader import folder_warnings
-from tests.conftest import PNFL_LABELS
-from tests.unit.fbpro98_play.conftest import build_ply, build_record
+from tests.conftest import ACCESS_DENIED, PNFL_LABELS
+from tests.unit.fbpro98_play.conftest import (
+    COMMAND_MOVE_TO,
+    COMMAND_RUN,
+    COMMAND_TIMED_PASS,
+    POSITION_QB,
+    POSITION_T,
+    POSITION_WR,
+    build_ply,
+    build_record,
+)
 from tests.unit.playpool.conftest import PLAYS, MakePlay
 
 ALL_POOLS = ["league_pool", "flat_pool", "arbitrary_pool"]
@@ -124,7 +125,7 @@ def _write_play(
         for x in (-300, 300)
     ]
     qb = build_record(POSITION_QB, after_snap=qb_after_snap)
-    others = [build_record(0x80)] * 8  # WR
+    others = [build_record(POSITION_WR)] * 8
     data = build_ply(
         play_category=user_category,
         user_category=user_category,

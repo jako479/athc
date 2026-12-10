@@ -73,32 +73,78 @@ def test_every_team_has_a_row() -> None:
     assert {id(team) for team in lge.teams} == set(rows_of(lge))
 
 
+# W, L, T, PF and PA per team, in file order, tallied by hand from each file's
+# regular-season scores (docs/formats/lge.md section 7). The 2047 season ends
+# after the Super Bowl, whose playoff games do not count; its New England,
+# Denver, Baltimore and Cincinnati lines are also in the fbpro98_lge tests.
+PNFL_2048_AFTER_WEEK16 = (
+    (7, 9, 0, 296, 360),  # Jacksonville
+    (10, 6, 0, 395, 346),  # Buffalo
+    (8, 8, 0, 334, 331),  # New England
+    (10, 6, 0, 298, 257),  # Miami
+    (6, 10, 0, 312, 326),  # Denver
+    (8, 8, 0, 351, 347),  # Las Vegas
+    (12, 4, 0, 422, 346),  # Cincinnati
+    (5, 11, 0, 265, 379),  # Los Angeles
+    (10, 6, 0, 326, 258),  # Pittsburgh
+    (7, 9, 0, 433, 420),  # Atlanta
+    (4, 12, 0, 275, 411),  # New York
+    (2, 14, 0, 321, 441),  # Philadelphia
+    (14, 2, 0, 431, 251),  # Washington
+    (8, 8, 0, 359, 380),  # Green Bay
+    (13, 3, 0, 439, 266),  # Chicago
+    (4, 12, 0, 323, 413),  # Seattle
+    (9, 7, 0, 333, 294),  # Minnesota
+    (7, 9, 0, 327, 414),  # San Francisco
+)
+PNFL_2047_AFTER_SUPER_BOWL = (
+    (6, 10, 0, 351, 368),  # Jacksonville
+    (4, 12, 0, 286, 438),  # Buffalo
+    (7, 8, 1, 351, 369),  # New England
+    (11, 5, 0, 351, 318),  # Miami
+    (9, 6, 1, 362, 323),  # Denver
+    (8, 8, 0, 358, 393),  # Las Vegas
+    (7, 9, 0, 359, 456),  # Cincinnati
+    (13, 3, 0, 371, 235),  # Baltimore
+    (5, 10, 1, 310, 365),  # Pittsburgh
+    (9, 7, 0, 382, 347),  # Atlanta
+    (7, 9, 0, 348, 388),  # New York
+    (6, 10, 0, 362, 348),  # Philadelphia
+    (9, 6, 1, 364, 332),  # Washington
+    (7, 9, 0, 331, 374),  # Green Bay
+    (12, 4, 0, 454, 263),  # Chicago
+    (5, 11, 0, 351, 408),  # Seattle
+    (11, 5, 0, 359, 265),  # Minnesota
+    (6, 10, 0, 330, 390),  # San Francisco
+)
+NO_GAMES = (0, 0, 0, 0, 0)
+
+
 @pytest.mark.parametrize(
-    "filename",
+    ("filename", "expected"),
     [
-        "PNFL-2048-after-week16.lge",
-        "PNFL-after-super-bowl.lge",
-        "PNFL-before-week1.lge",
-        "NFLPI97R.LGE",
+        ("PNFL-2048-after-week16.lge", PNFL_2048_AFTER_WEEK16),
+        ("PNFL-after-super-bowl.lge", PNFL_2047_AFTER_SUPER_BOWL),
+        ("PNFL-before-week1.lge", (NO_GAMES,) * 18),
+        ("NFLPI97R.LGE", (NO_GAMES,) * 30),  # a stock league, not played
     ],
 )
-def test_rows_match_the_file_records(filename: str) -> None:
-    """The reader's own records count the same regular-season games."""
+def test_rows_match_the_file_records(
+    filename: str, expected: tuple[tuple[int, int, int, int, int], ...]
+) -> None:
+    """Each row counts the file's regular-season games."""
     lge = real_lge(filename)
     rows = rows_of(lge)
-    for team in lge.teams:
-        row = rows[id(team)]
-        record = team.record
-        assert (
-            row.overall.wins,
-            row.overall.losses,
-            row.overall.ties,
-            row.points_for,
-            row.points_against,
-        ) == (
-            record.wins,
-            record.losses,
-            record.ties,
-            record.points_for,
-            record.points_against,
-        ), team.name
+    assert (
+        tuple(
+            (
+                row.overall.wins,
+                row.overall.losses,
+                row.overall.ties,
+                row.points_for,
+                row.points_against,
+            )
+            for row in (rows[id(team)] for team in lge.teams)
+        )
+        == expected
+    )

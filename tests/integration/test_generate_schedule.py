@@ -21,7 +21,6 @@ import pytest
 
 from athc.cli import cli
 from athc.fbpro98_lge import parse_lge
-from athc.scheduler.config import load_scheduler_config
 from athc.scheduler.league_files import league_from_files
 from tests.conftest import make_league_dir, write_config_file
 from tests.integration.conftest import DATA, EXPECTED
@@ -42,7 +41,13 @@ from tests.integration.schedule_validation import (
     validate_report_html,
     validate_schedule,
 )
-from tests.unit.scheduler.conftest import CONFERENCES_LEAGUE
+from tests.unit.scheduler.conftest import (
+    CONFERENCES_EAST,
+    CONFERENCES_EAST_RANKED,
+    CONFERENCES_OVERALL,
+    CONFERENCES_WEST,
+    CONFERENCES_WEST_RANKED,
+)
 
 # Report fields that vary run-to-run / machine-to-machine; normalized before
 # any golden comparison. Everything else in the report is schedule-derived and
@@ -117,17 +122,18 @@ def _generate(
 
 
 def _validate(case: GoldenCase, root: Path, txt: str, html: str, report: str) -> None:
-    """Correctness of each output file, independent of the golden bytes: the
-    .txt schedule obeys every rule, the .html schedule encodes the same games,
-    and the written report's ranks/SOS values are correct for this schedule."""
+    """Correctness of each output file, independent of the golden bytes and of
+    athc's own league, rules and report code: the .txt schedule obeys every
+    rule, the .html schedule encodes the same games, and the written report's
+    ranks and SOS values are correct for this schedule, all against the case's
+    hand-written facts."""
     league = case_league(case, root / "validate")
-    config = load_scheduler_config(case.rules)
     schedule = parse_schedule_txt(txt, league)
-    validate_schedule(schedule, league, config, season=case.season)
+    validate_schedule(schedule, league, case.expected)
     assert game_keys(parse_schedule_html(html, league)) == game_keys(schedule), (
         "HTML schedule does not encode the same games as the .txt"
     )
-    validate_report_html(report, schedule, league)
+    validate_report_html(report, schedule, case.overall, case.conferences)
 
 
 # --- the built conference league files (fast) ----------------------------------
@@ -147,7 +153,24 @@ def test_conference_league_files_reproduce_the_test_league() -> None:
         rules_path=case.rules,
         warn=no_warning,
     )
-    assert league == CONFERENCES_LEAGUE
+    # The conference test league's hand-written tables.
+    assert [(c.number, c.name) for c in league.conferences] == [
+        (1, "EASTERN"),
+        (2, "WESTERN"),
+    ]
+    assert [
+        {t.metro for t in league.teams if t.conference == c} for c in league.conferences
+    ] == [set(CONFERENCES_EAST), set(CONFERENCES_WEST)]
+    assert [t.metro for t in league.teams] == [
+        *sorted(CONFERENCES_EAST),
+        *sorted(CONFERENCES_WEST),
+    ]
+    assert [t.metro for t in league.rankings.overall] == list(CONFERENCES_OVERALL)
+    assert [
+        [t.metro for t in league.rankings.ranked(c)] for c in league.conferences
+    ] == [list(CONFERENCES_EAST_RANKED), list(CONFERENCES_WEST_RANKED)]
+    assert all(t.division is None for t in league.teams)
+    assert league.division_standings == {}
 
 
 def test_committed_conference_league_files_match_the_builder() -> None:
@@ -208,7 +231,7 @@ def _snapshot_update() -> None:
                 os.chdir(output)
 
                 txt, html, report = _generate(output, case, previous)
-                # valid before freezing
+                # Never freeze an invalid schedule.
                 _validate(case, workdir / "files", txt, html, report)
 
                 EXPECTED.mkdir(exist_ok=True)
