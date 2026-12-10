@@ -3,6 +3,7 @@ numbers."""
 
 from __future__ import annotations
 
+from athc.fbpro98_standings import TeamTouchdownRecord
 from athc.fbpro98_standings.season import Result, season_of
 from tests.unit.fbpro98_standings.leagues import build_league, names, real_lge, win
 
@@ -20,15 +21,9 @@ def test_teams_numbered_in_file_order_with_their_division_and_conference():
 
 def test_a_game_counts_for_both_teams():
     season = season_of(build_league(SHAPE, [("A", 20, "B", 10)]))
-    assert season.results[0] == (
-        Result(opponent=1, scored=20, allowed=10, division=True, conference=True),
-    )
-    assert season.results[1] == (
-        Result(opponent=0, scored=10, allowed=20, division=True, conference=True),
-    )
     assert season.results == (
-        (Result(1, 20, 10, True, True),),
-        (Result(0, 10, 20, True, True),),
+        (Result(opponent=1, scored=20, allowed=10, division=True, conference=True),),
+        (Result(opponent=0, scored=10, allowed=20, division=True, conference=True),),
         (),
         (),
     )
@@ -36,13 +31,8 @@ def test_a_game_counts_for_both_teams():
 
 def test_games_marked_division_and_conference():
     season = season_of(build_league(SHAPE, [("A", 20, "C", 10), ("A", 20, "D", 10)]))
-    against_c, against_d = season.results[0]
-    assert (against_c.division, against_c.conference) == (False, True)
-    assert (against_d.division, against_d.conference) == (False, False)
-    assert against_c == Result(2, 20, 10, False, True)
-    assert against_d == Result(3, 20, 10, False, False)
     assert season.results == (
-        (against_c, against_d),
+        (Result(2, 20, 10, False, True), Result(3, 20, 10, False, False)),
         (),
         (Result(0, 10, 20, False, True),),
         (Result(0, 10, 20, False, False),),
@@ -50,17 +40,13 @@ def test_games_marked_division_and_conference():
 
 
 def test_won_and_lost():
+    # Equal results say nothing about `won` and `lost`, so each is asserted.
     season = season_of(build_league(SHAPE, [("A", 20, "B", 10), ("A", 10, "C", 10)]))
     won, tied = season.results[0]
     assert (won.won, won.lost) == (True, False)
     assert (tied.won, tied.lost) == (False, False)
-    assert season.results[1][0].lost
-    assert season.results == (
-        (Result(1, 20, 10, True, True), Result(2, 10, 10, False, True)),
-        (Result(0, 10, 20, True, True),),
-        (Result(0, 10, 10, False, True),),
-        (),
-    )
+    (lost,) = season.results[1]
+    assert (lost.won, lost.lost) == (False, True)
 
 
 def test_playoff_round_reached_and_the_final():
@@ -88,8 +74,19 @@ def test_no_champion_before_the_final_is_played():
     assert (season.champion, season.runner_up) == (None, None)
 
 
+def test_net_touchdowns_by_team_number():
+    # Team 2 is B, at index 1.
+    season = season_of(build_league(SHAPE), [TeamTouchdownRecord(2, 5, 1)])
+    assert season.net_touchdowns == (0, 4, 0, 0)
+
+
+def test_net_touchdowns_default_to_zero():
+    assert season_of(build_league(SHAPE)).net_touchdowns == (0, 0, 0, 0)
+
+
 def test_real_season():
-    season = season_of(real_lge("PNFL-2047-after-super-bowl.lge"))
+    # 2047 after the Super Bowl.
+    season = season_of(real_lge("PNFL-after-super-bowl.lge"))
     assert len(season.teams) == 18
     assert all(len(games) == 16 for games in season.results)
     champion, runner_up = season.champion, season.runner_up

@@ -3,10 +3,11 @@ on small leagues built in code."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from athc.fbpro98_standings import steps
+from athc.fbpro98_standings import TeamTouchdownRecord, steps
 from athc.fbpro98_standings.season import Season, season_of
 from tests.unit.fbpro98_standings.leagues import Played, Shape, build_league, win
 
@@ -28,8 +29,9 @@ def _context(
     *games: Played,
     shape: Shape = SHAPE,
     playoffs: list[list[Played]] | None = None,
+    touchdowns: Iterable[TeamTouchdownRecord] = (),
 ) -> _Context:
-    return _Context(season_of(build_league(shape, games, playoffs or [])))
+    return _Context(season_of(build_league(shape, games, playoffs or []), touchdowns))
 
 
 def test_percentage_counts_a_tie_as_half_a_win_and_no_game_as_zero():
@@ -188,6 +190,14 @@ def test_combined_ranking_within_the_conference_or_the_league():
         1: -4,
         2: -4,
     }
+
+
+def test_net_touchdowns_in_all_games():
+    # Records are by team number, 1 to N: A is 1, B is 2; C has none.
+    context = _context(
+        touchdowns=[TeamTouchdownRecord(1, 10, 6), TeamTouchdownRecord(2, 3, 5)]
+    )
+    assert steps.net_touchdowns([A, B, C], context) == {A: 4, B: -2, C: 0}
 
 
 def test_division_finish_for_teams_of_one_division():

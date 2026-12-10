@@ -5,14 +5,14 @@ athc standings
 standings  --  show the league's standings as played so far
    --------------------------------------------------------
 
-   Reads the league's .lge from the folder path names in its league.toml.
-   The league comes from --league NAME, or from [athc] league in athc.toml;
-   its .lge, named after the league, is read from the folder path names in
-   its league.toml. --view game (the default) shows the game's standings
-   screen; --view league, conference or division shows ESPN's tab of that
-   name, with home, away, division and conference records, point difference
-   and streak. --method picks the tie-breakers: scheduler (the default),
-   game or nfl.
+   Reads the league's .lge and .dat from the folder path names in its
+   league.toml. The league comes from --league NAME, or from [athc] league
+   in athc.toml; its .lge and .dat, named after the league, are read from
+   the folder path names in its league.toml. --view game (the default)
+   shows the game's standings screen; --view league, conference or division
+   shows ESPN's tab of that name, with home, away, division and conference
+   records, point difference and streak. --method picks the tie-breakers:
+   scheduler (the default), game or nfl.
 
    Show help:
       athc standings -h
@@ -44,13 +44,18 @@ standings  --  show the league's standings as played so far
    Order:
 
       --method picks the tie-breakers: scheduler (default), game or nfl.
-      Teams still level at the end are ordered by one fixed coin toss, so
-      the same file always shows the same order. Only regular-season games
-      count.
+      Net touchdowns, read from the .dat, are the last step before the
+      coin toss in the game's division and conference orders and in every
+      nfl order; the scheduler's orders do not use them. Teams still level
+      at the end are ordered by one fixed coin toss, so the same files
+      always show the same order. Only regular-season games count.
 
    Output and exit codes:
 
       The view goes to stdout. Exit 0; 2 on an error: no league, no path in
-      league.toml, a missing or broken .lge, a bad option. The shared
-      scheme: EXIT CODES in README.txt.
+      league.toml, a missing or broken .lge or .dat (FAIL <file>: The
+      system cannot find the file specified.), a .dat that is not the
+      league's (FAIL <dat>: Touchdown record for team 19: Not a team in the
+      file (18 teams).), a bad option. The shared scheme: EXIT CODES in
+      README.txt.
 

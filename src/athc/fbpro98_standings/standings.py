@@ -17,6 +17,7 @@ from athc.fbpro98_standings.methods import (
 from athc.fbpro98_standings.moves import match
 from athc.fbpro98_standings.season import Season, season_of
 from athc.fbpro98_standings.steps import Value
+from athc.fbpro98_standings.touchdowns import TeamTouchdownRecord
 
 
 class Standings:
@@ -27,10 +28,14 @@ class Standings:
     own divisions, and answers for the current file's divisions, conferences
     and teams; `team_moves` maps each team whose name changed from its
     previous name to its current one. `seed` makes the coin toss repeatable.
+    `touchdowns` holds one record per team of the season ranked, keyed by
+    its team number in that season's file; a team without a record has 0.
 
     Raises:
         ValueError: an unknown method; `team_moves` without `previous`.
-        StandingsError: the two files and the team moves do not fit together.
+        StandingsError: the two files and the team moves do not fit together;
+            a touchdown record for a team the ranked file does not have, or a
+            second record for one team.
     """
 
     def __init__(
@@ -41,6 +46,7 @@ class Standings:
         *,
         method: Method,
         seed: int | None = None,
+        touchdowns: Iterable[TeamTouchdownRecord] = (),
     ) -> None:
         if method not in METHODS:
             raise ValueError(f"Unknown method: {method!r}. Valid: {', '.join(METHODS)}")
@@ -51,10 +57,10 @@ class Standings:
         self._ranked_of: tuple[int, ...]
         if previous is None:
             self._ranked_of = tuple(range(len(current.teams)))
-            season = season_of(current)
+            season = season_of(current, touchdowns)
         else:
             self._ranked_of = match(previous, current, team_moves or {})
-            season = season_of(previous)
+            season = season_of(previous, touchdowns)
         self._current_of = {
             ranked: number for number, ranked in enumerate(self._ranked_of)
         }
@@ -176,11 +182,18 @@ class _Ranker:
 
     def _break(self, group: list[int], rules: Rules) -> list[int]:
         """Orders one level group: one team at a time (the NFL), or by
-        regrouping (the game)."""
+        regrouping (the game). The NFL resolves league teams of both
+        conferences from the bottom, as its draft order does: the lowest goes
+        last, and the rest are resolved again."""
         if len(group) == 1:
             return group
         if not rules.one_advances:
             return self._regroup(group, rules)
+        conference = self._method.conference
+        if conference is not None and self._spans_conferences(group, rules):
+            lowest = self._lowest(group, rules, conference)
+            rest = [team for team in group if team != lowest]
+            return [*self._break(rest, rules), lowest]
         ordered: list[int] = []
         rest = list(group)
         while rest:
@@ -228,12 +241,48 @@ class _Ranker:
                 return self._toss(candidates)[0]
         return candidates[0]
 
+    def _spans_conferences(self, group: list[int], rules: Rules) -> bool:
+        """League standings' level teams of more than one conference (the
+        NFL)."""
+        return (
+            rules.by_division_first
+            and rules is self._method.league
+            and len({self.season.conference_of[team] for team in group}) > 1
+        )
+
+    def _lowest(self, group: list[int], rules: Rules, conference: Rules) -> int:
+        """The single lowest team of league teams of both conferences: each
+        division's lowest, of those each conference's lowest, and of those the
+        one the tie-breakers rank last. A step that drops some teams sends the
+        rest back to the first tie-breaker; level after every one, the coin
+        toss."""
+        season = self.season
+        candidates = self._of_each(
+            group, season.division_of, self._method.division, lowest=True
+        )
+        candidates = self._of_each(
+            candidates, season.conference_of, conference, lowest=True
+        )
+        while len(candidates) > 1:
+            for step in rules.breakers:
+                values = step(candidates, self)
+                if values is None:
+                    continue
+                lowest = min(values.values())
+                bottom = [team for team in candidates if values[team] == lowest]
+                if len(bottom) < len(candidates):
+                    candidates = bottom
+                    break
+            else:
+                return self._toss(candidates)[-1]
+        return candidates[0]
+
     def _narrow(self, group: list[int], rules: Rules) -> tuple[list[int], Rules]:
         """The NFL's rule for teams of different divisions. Teams of one
         division use the division rules; in league standings, teams of one
-        conference use the conference rules. Otherwise only each division's
-        best goes on, and in league standings only each conference's best of
-        those."""
+        conference use the conference rules (teams of both never get here:
+        `_break` resolves them from the bottom). Otherwise only each
+        division's best goes on."""
         if not rules.by_division_first:
             return group, rules
         season = self.season
@@ -242,20 +291,23 @@ class _Ranker:
             return group, method.division
         conference = method.conference
         if rules is method.league and conference is not None:
-            if len({season.conference_of[team] for team in group}) == 1:
-                return group, conference
-            group = self._best_of_each(group, season.division_of, method.division)
-            return self._best_of_each(group, season.conference_of, conference), rules
-        return self._best_of_each(group, season.division_of, method.division), rules
+            return group, conference
+        best_of_each = self._of_each(
+            group, season.division_of, method.division, lowest=False
+        )
+        return best_of_each, rules
 
-    def _best_of_each(
-        self, group: list[int], part_of: Sequence[int], rules: Rules
+    def _of_each(
+        self, group: list[int], part_of: Sequence[int], rules: Rules, *, lowest: bool
     ) -> list[int]:
-        """The best team of each division (or conference) in the group."""
+        """The best team of each division (or conference) in the group, or
+        with `lowest` its lowest: the first or the last in its members' order
+        by `rules`."""
         parts: dict[int, list[int]] = {}
         for team in group:
             parts.setdefault(part_of[team], []).append(team)
-        return sorted(self._break(members, rules)[0] for members in parts.values())
+        place = -1 if lowest else 0
+        return sorted(self._break(members, rules)[place] for members in parts.values())
 
     def _toss(self, group: list[int]) -> list[int]:
         """The level teams in the coin's order."""

@@ -1162,21 +1162,25 @@ In [test_config.py](test_config.py). `league` through `resolve_league()`; the ot
 
 # `athc standings`
 
-In [test_standings.py](test_standings.py). The selected league's `path` holds `tests/unit/fbpro98_lge/data/PNFL-2048-after-week16.lge` as `test_league.lge` (an autouse fixture); a second league holds `PNFL-before-week1.lge`. Goldens in `expected/standings_{game,league,conference,division}.txt`. Exit 0 done / 2 error.
+In [test_standings.py](test_standings.py). The selected league's `path` holds `tests/unit/fbpro98_lge/data/PNFL-2048-after-week16.lge` as `test_league.lge` and `tests/unit/fbpro98_stats/data/PNFL-2048-after-week16.dat` as `test_league.dat` (an autouse fixture); a second league holds `PNFL-before-week1.lge` and `PNFL-before-week1.dat`. Goldens in `expected/standings_{game,league,conference,division}.txt` (the scheduler's, the default method) and `expected/standings_league_{game,nfl}.txt`, each written once from the command. Exit 0 done / 2 error.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Each view | mid-season | stdout equals the golden; stderr empty | `test_view_matches_golden` `[P]` | ☑ |
-| Defaults | mid-season | same as `--view game --method scheduler` | `test_defaults_are_the_game_view_by_the_scheduler` | ☑ |
-| Records match the file | mid-season | W, L, T, PF, PA tallied by hand from the file's scores | `test_records_match_the_file` | ☑ |
-| League view numbered 1 to the team count | mid-season | 1-18 | `test_league_view_numbers_every_team` | ☑ |
-| Conference view numbered per conference | mid-season | 1-9, 1-9 | `test_conference_view_numbers_each_conference` | ☑ |
-| Each method orders the league view | mid-season | the order worked out by hand: scheduler and nfl put Jacksonville over San Francisco (net points / head-to-head), game the reverse (strength of schedule, each opponent once) | `test_method_orders_the_league_view` `[P]` | ☑ |
+| Each view | after week 16 | stdout equals the golden; stderr empty | `test_view_matches_golden` `[P]` | ☑ |
+| Defaults | after week 16 | same as `--view game --method scheduler` | `test_defaults_are_the_game_view_by_the_scheduler` | ☑ |
+| Records match the file | after week 16 | W, L, T, PF, PA tallied by hand from the file's scores | `test_records_match_the_file` | ☑ |
+| League view numbered 1 to the team count | after week 16 | 1-18 | `test_league_view_numbers_every_team` | ☑ |
+| Conference view numbered per conference | after week 16 | 1-9, 1-9 | `test_conference_view_numbers_each_conference` | ☑ |
+| Each method orders the league view | after week 16 | the order worked out by hand: scheduler and nfl put Jacksonville over San Francisco (net points / head-to-head), game the reverse (strength of schedule, each opponent once) | `test_method_orders_the_league_view` `[P]` | ☑ |
 | Before week 1 | before week 1 | every row 0, `.000`, `0-0`, `0`, `-` | `test_before_week_one_shows_every_team_at_zero` | ☑ |
 | Same file, same order | before week 1 | five runs alike | `test_same_file_same_order` | ☑ |
 | `--league` picks the league | second league | its name as the title | `test_league_option_picks_the_league` | ☑ |
 | No league selected | athc.toml without league | exit 2; stderr: `FAIL League is not set ...`; stdout empty | `test_no_league_selected` | ☑ |
+| `--league bogus` | no such folder | exit 2; stderr: `FAIL League 'bogus' not found ...`; stdout empty | `test_league_not_found` | ☑ |
 | No `path` | league.toml without `path` | exit 2; stderr: `FAIL <league.toml>: League files folder is not set. Run 'athc config set path FOLDER'.` | `test_no_path` | ☑ |
-| Missing `.lge` | file removed | exit 2; stderr: `FAIL <file>: The system cannot find the file specified.` | `test_missing_lge` | ☑ |
+| Missing `.lge` | both files removed | exit 2; stderr: `FAIL <lge>: The system cannot find the file specified.` (the `.lge` is read first) | `test_missing_lge` | ☑ |
 | Broken `.lge` | empty file | exit 2; stderr: `FAIL <file>: Empty file.` | `test_broken_lge` | ☑ |
+| Missing `.dat` | file removed | exit 2; stderr: `FAIL <dat>: The system cannot find the file specified.` | `test_missing_dat` | ☑ |
+| Broken `.dat` | empty file | exit 2; stderr: `FAIL <dat>: File is 0 bytes, shorter than the 140-byte header.` | `test_broken_dat` | ☑ |
+| `.dat` of another league | one record for team 19; the `.lge` has 18 teams | exit 2; stderr: `FAIL <dat>: Touchdown record for team 19: Not a team in the file (18 teams).` | `test_dat_of_another_league` | ☑ |
 | Bad `--view` / `--method` | `bogus` | usage error on stderr, exit 2 | `test_bad_choice_is_a_usage_error` `[P]` | ☑ |

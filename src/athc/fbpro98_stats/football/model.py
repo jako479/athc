@@ -105,6 +105,25 @@ class TeamStats:
     game_details: GameDetails | None = None
     two_point_conversions: TwoPointConversions | None = None
 
+    @property
+    def touchdowns(self) -> int:
+        """Every touchdown the block's records count: rushing, passing,
+        interception returns, punt returns, kick returns and fumble
+        recoveries; a category with no record counts 0. Receiving is left
+        out because a passing touchdown is a receiving touchdown, so the
+        receiving record repeats the passing record's count. In a team's own
+        blocks this is what it scored, in its opponents' blocks what it
+        allowed."""
+        scoring = (
+            self.rushing,
+            self.passing,
+            self.interceptions,
+            self.punt_returns,
+            self.kick_returns,
+            self.fumble_recoveries,
+        )
+        return sum(stat.touchdowns for stat in scoring if stat is not None)
+
 
 @dataclass(slots=True)
 class ExtraPoints:

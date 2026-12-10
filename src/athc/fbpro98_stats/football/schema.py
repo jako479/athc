@@ -1,27 +1,7 @@
-"""Binary layout constants for the FbPro98 .dat stats file format.
-
-Used by the reader. See docs/formats/stats.md for the full format.
+"""Football constants of the FbPro98 .dat stats file: what a record's type
+and id mean. The file's own layout (header, slots, records) is the database
+layer's, in ctree/schema.py. See docs/formats/stats.md, sections 4 and 5.
 """
-
-from struct import Struct
-
-HEADER_SIZE = 140
-RECORD_SIZE = 20
-
-# Header fields.
-FILE_END_OFFSET = 0x00  # u32: file size - 1
-SLOTS_END_OFFSET = 0x08  # u32: last byte of the last slot
-RECORDS_OFFSET = 0x18  # u32: records in use
-RECORD_SIZE_OFFSET = 0x2C  # u16
-U32 = Struct("<I")
-U16 = Struct("<H")
-
-# A record: type, id, then the values, signed as the game shows them.
-RECORD = Struct("<HH8h")
-VALUES_PER_RECORD = 8
-
-# A deleted slot's first byte; no type starts with it.
-DELETED_MARK = 0xFF
 
 # Block bases: a record's type is its block's base plus its category.
 PLAYER_LAST_GAME = 0

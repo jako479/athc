@@ -1,4 +1,9 @@
-"""Parse FbPro98 .dat stats files into StatsFile objects. See docs/formats/stats.md."""
+"""Parse FbPro98 .dat stats files into StatsFile objects. See docs/formats/stats.md.
+
+This is the football layer: the database layer (ctree) reads the file as a
+header and raw records, and `stats_of` gives each record its meaning by its
+type and id. `parse_stats` and `read_stats` run the two layers in turn.
+"""
 
 from __future__ import annotations
 
@@ -9,7 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from athc.errors import FileFormatError
-from athc.fbpro98_stats.model import (
+from athc.fbpro98_stats.ctree import DataFile, InvalidDataFileError, parse_data_file
+from athc.fbpro98_stats.ctree.schema import VALUES_PER_RECORD
+from athc.fbpro98_stats.football.model import (
     AllProPick,
     Award,
     AwardKind,
@@ -35,7 +42,7 @@ from athc.fbpro98_stats.model import (
     TeamStats,
     TwoPointConversions,
 )
-from athc.fbpro98_stats.schema import (
+from athc.fbpro98_stats.football.schema import (
     ALL_PRO_PICKS,
     AWARD_DEFENSE_FIRST_CONFERENCE,
     AWARD_DEFENSE_SECOND_CONFERENCE,
@@ -44,19 +51,16 @@ from athc.fbpro98_stats.schema import (
     AWARD_OFFENSE_SECOND_CONFERENCE,
     AWARD_ROOKIE,
     COACH_OF_THE_YEAR_ID,
-    DELETED_MARK,
     DOWNS,
     EXTRA_POINTS,
     FIELD_GOAL_RANGES,
     FIELD_GOALS,
-    FILE_END_OFFSET,
     FIRST_DOWNS,
     FUMBLE_RECOVERIES,
     FUMBLES,
     GAME_DETAILS,
     HALL_OF_FAME_NOMINEE,
     HALL_OF_FAME_POINTS,
-    HEADER_SIZE,
     HONORS,
     INTERCEPTIONS,
     KICK_RETURNS,
@@ -72,21 +76,13 @@ from athc.fbpro98_stats.schema import (
     PUNTING,
     PUNTING_UNUSED_VALUE,
     RECEIVING,
-    RECORD,
-    RECORD_SIZE,
-    RECORD_SIZE_OFFSET,
-    RECORDS_OFFSET,
     RUSHING,
     SACKS,
     SAFETIES,
-    SLOTS_END_OFFSET,
     TACKLES,
     TEAM_LAST_GAME,
     TEAM_SEASON,
     TWO_POINT_CONVERSIONS,
-    U16,
-    U32,
-    VALUES_PER_RECORD,
 )
 
 StrPath = str | PathLike[str]
@@ -111,9 +107,9 @@ def read_stats(league: str, league_dir: StrPath) -> StatsFile:
         Parsed StatsFile.
 
     Raises:
-        InvalidStatsError: If the file is shorter than its header, a header
-            size or count does not match the file, or a record has an unknown
-            type, a repeated type and id, or an honor id that does not decode.
+        InvalidStatsError: If the file is not a well-formed data file (the
+            database layer's checks), or a record has a type that is not a
+            stats type or an honor id that does not decode.
         OSError: If the file cannot be opened or read.
     """
     file_path = Path(league_dir) / f"{league}.dat"
@@ -132,82 +128,48 @@ def parse_stats(buffer: bytes, path: StrPath = "<buffer>") -> StatsFile:
         Parsed StatsFile.
 
     Raises:
-        InvalidStatsError: If the buffer is shorter than its header, a header
-            size or count does not match the file, or a record has an unknown
-            type, a repeated type and id, or an honor id that does not decode.
+        InvalidStatsError: As for `read_stats`.
+    """
+    try:
+        data = parse_data_file(buffer, path)
+    except InvalidDataFileError as error:
+        # The database layer's problem in its own words, so no ctree type
+        # leaves the library.
+        raise InvalidStatsError(error.reason, error.path) from error
+    return stats_of(data, path)
+
+
+def stats_of(data: DataFile, path: StrPath = "<buffer>") -> StatsFile:
+    """Give a data file's records their football meaning.
+
+    Args:
+        data: A .dat as the database layer read it.
+        path: Path used only in error messages. Defaults to "<buffer>" when
+            the data did not come from disk.
+
+    Returns:
+        The records as a StatsFile.
+
+    Raises:
+        InvalidStatsError: If a record, in slot order, has a type that is not
+            a stats type or an honor id that does not decode.
     """
     file_path = Path(path)
-    if len(buffer) < HEADER_SIZE:
-        raise InvalidStatsError(
-            f"File is {len(buffer)} bytes, shorter than the {HEADER_SIZE}-byte header.",
-            file_path,
-        )
-    (file_end,) = U32.unpack_from(buffer, FILE_END_OFFSET)
-    if file_end != len(buffer) - 1:
-        raise InvalidStatsError(
-            f"File end at {FILE_END_OFFSET:#04x} is {file_end}, "
-            f"expected {len(buffer) - 1}, the file size less one.",
-            file_path,
-        )
-    (record_size,) = U16.unpack_from(buffer, RECORD_SIZE_OFFSET)
-    if record_size != RECORD_SIZE:
-        raise InvalidStatsError(
-            f"Record size at {RECORD_SIZE_OFFSET:#04x} is {record_size}, "
-            f"expected {RECORD_SIZE}.",
-            file_path,
-        )
-    (slots_end,) = U32.unpack_from(buffer, SLOTS_END_OFFSET)
-    _check_slots_end(slots_end, file_end, file_path)
     found = _Found()
-    # Where each (type, id) was seen.
-    seen: dict[tuple[int, int], int] = {}
-    for offset in range(HEADER_SIZE, slots_end + 1, RECORD_SIZE):
-        if buffer[offset] == DELETED_MARK:
+    for record in data.records:
+        label = f"Record at {record.offset:#x}"
+        if record.type in _STATS:
+            base, name, decode = _STATS[record.type]
+            found.stats[base].setdefault(record.id, {})[name] = decode(record.values)
             continue
-        type_, id_, *values = RECORD.unpack_from(buffer, offset)
-        label = f"Record at {offset:#x}"
-        if type_ not in _STATS and type_ not in _HONORS:
+        if record.type not in _HONORS:
             raise InvalidStatsError(
-                f"{label}: Type {type_} is not a stats type.", file_path
+                f"{label}: Type {record.type} is not a stats type.", file_path
             )
-        if (type_, id_) in seen:
-            raise InvalidStatsError(
-                f"{label}: Type {type_}, id {id_} repeats "
-                f"the record at {seen[type_, id_]:#x}.",
-                file_path,
-            )
-        seen[type_, id_] = offset
-        if type_ in _STATS:
-            base, name, decode = _STATS[type_]
-            found.stats[base].setdefault(id_, {})[name] = decode(tuple(values))
-            continue
-        problem = _HONORS[type_](found, id_, tuple(values))
+        problem = _HONORS[record.type](found, record.id, record.values)
         if problem:
             raise InvalidStatsError(f"{label}: {problem}", file_path)
-    (records,) = U32.unpack_from(buffer, RECORDS_OFFSET)
-    if records != len(seen):
-        raise InvalidStatsError(
-            f"Records at {RECORDS_OFFSET:#04x} is {records}, "
-            f"expected {len(seen)}, the live slots.",
-            file_path,
-        )
     return found.stats_file()
-
-
-def _check_slots_end(slots_end: int, file_end: int, path: Path) -> None:
-    # Slots end is the last byte of the last slot, so an empty file's is the
-    # header's last byte.
-    label = f"Slots end at {SLOTS_END_OFFSET:#04x} is {slots_end}"
-    if slots_end < HEADER_SIZE - 1:
-        raise InvalidStatsError(
-            f"{label}, below the header's last byte ({HEADER_SIZE - 1}).", path
-        )
-    if (slots_end - (HEADER_SIZE - 1)) % RECORD_SIZE:
-        raise InvalidStatsError(
-            f"{label}, not the end of a whole {RECORD_SIZE}-byte slot.", path
-        )
-    if slots_end > file_end:
-        raise InvalidStatsError(f"{label}, past the file end ({file_end}).", path)
 
 
 @dataclass(slots=True)

@@ -2,8 +2,9 @@
 
 For division, conference and league standings, each method gives the steps
 that sort every team and the tie-breakers for the teams still level. Net
-touchdowns, in the game's and the NFL's lists, are not in the league file and
-are left out; the coin toss, always last, is the ranking's own.
+touchdowns, last in the game's division and conference lists and in the
+NFL's lists, come from the caller's records; the coin toss, always last, is
+the ranking's own.
 """
 
 from __future__ import annotations
@@ -36,7 +37,12 @@ class Rules:
 
     by_division_first: bool = False
     """Level teams of one division use the division rules; otherwise only
-    each division's best goes on (the NFL's wild-card and draft rules)."""
+    each division's best goes on (the NFL's wild-card rules). In league
+    standings, level teams of one conference use the conference rules, and
+    teams of both conferences are resolved from the bottom, as the NFL's
+    draft order is: each division's lowest, of those each conference's
+    lowest, and of those the one the tie-breakers rank last goes last; the
+    rest are resolved again."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,23 +58,25 @@ class MethodRules:
     league: Rules
 
 
-# The manual's list (page 129).
+# The manual's list (page 129), up to net touchdowns.
+_GAME_STEPS = (
+    steps.head_to_head,
+    steps.division_percentage,
+    steps.conference_percentage,
+    steps.division_net_points,
+    steps.net_points,
+    steps.strength_of_schedule(each_opponent_once=True),
+)
 _GAME_TIES = Rules(
     sort=(steps.win_percentage,),
-    breakers=(
-        steps.head_to_head,
-        steps.division_percentage,
-        steps.conference_percentage,
-        steps.division_net_points,
-        steps.net_points,
-        steps.strength_of_schedule(each_opponent_once=True),
-    ),
+    breakers=(*_GAME_STEPS, steps.net_touchdowns),
 )
 
 GAME = MethodRules(
     division=_GAME_TIES,
     conference=_GAME_TIES,
-    # The draft order (page 136), reversed.
+    # The league order of page 136; next season's draft order is this list
+    # read from the bottom.
     league=Rules(
         sort=(
             steps.champion_then_runner_up,
@@ -80,8 +88,9 @@ GAME = MethodRules(
 )
 
 SCHEDULER = MethodRules(
-    # The game's own steps.
-    division=_GAME_TIES,
+    # The game's own steps without net touchdowns: generate-schedule's
+    # ranking, which this method reproduces, has none.
+    division=Rules(sort=(steps.win_percentage,), breakers=_GAME_STEPS),
     conference=None,
     league=Rules(
         sort=(
@@ -93,8 +102,9 @@ SCHEDULER = MethodRules(
     ),
 )
 
-# The NFL's tiebreaking procedures and draft order, reversed, for league
-# standings.
+# The NFL's tiebreaking procedures; the league standings follow its
+# selection-meeting rules, and next season's draft order is that list read
+# from the bottom.
 _NFL_DIVISION = Rules(
     sort=(steps.win_percentage,),
     breakers=(
@@ -108,6 +118,7 @@ _NFL_DIVISION = Rules(
         steps.combined_ranking("league"),
         steps.common_net_points,
         steps.net_points,
+        steps.net_touchdowns,
     ),
     one_advances=True,
 )
@@ -127,11 +138,13 @@ NFL = MethodRules(
             steps.combined_ranking("league"),
             steps.conference_net_points,
             steps.net_points,
+            steps.net_touchdowns,
         ),
         one_advances=True,
         by_division_first=True,
     ),
-    # Teams of different conferences: the interconference steps.
+    # Teams of different conferences: the interconference steps, from the
+    # bottom.
     league=Rules(
         sort=(
             steps.playoff_round,
@@ -144,6 +157,7 @@ NFL = MethodRules(
             steps.strength_of_victory,
             steps.combined_ranking("league"),
             steps.net_points,
+            steps.net_touchdowns,
         ),
         one_advances=True,
         by_division_first=True,

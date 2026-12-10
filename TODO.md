@@ -2,6 +2,9 @@
 
 ## 1.0.0
 
+- [ ] standings: `--method` becomes `--rules league|game|nfl` (`league` the default, the former `scheduler`), `--view league` becomes `rankings`, generate-schedule ranks through the library's `league` rules, functions are named by what they do; see [docs/design/TODO/standings-cleanup-design.md](docs/design/TODO/standings-cleanup-design.md)
+- [ ] generate-schedule: rank the previous season with the standings library's `league` rules instead of its own ranking in `league_files.py`; that ranking's overall sort compares division place across divisions (the `place` key: a division winner outranks a runner-up of another division when tied on playoff round, record and strength of schedule), which no rule of the game, the NFL or the league does, division place belonging to the matchup formula only, and which the library already skips across divisions; then fix [scheduler.md](docs/design/scheduler.md#the-standings), the PNFL and scheduler columns of [standings-tie-breakers.md](docs/research/standings-tie-breakers.md) and the test matrix; no golden changes, no real season hit it
+- [x] standings: net touchdowns in the tie-breakers, from `<league>.dat`
 - [ ] playpool: decide whether the cache needs commands to show or clear it, or other upkeep
 - [x] playpool: cache the play files so a run reads only the new or changed ones
 - [ ] autocontinue: add a static image test with the game full screen
@@ -53,14 +56,13 @@
 
 ## 2.0.0
 
-- standings: net touchdowns in the tie-breakers, from `<league>.dat`; see [docs/design/TODO/standings-net-touchdowns.md](docs/design/TODO/standings-net-touchdowns.md)
 - athc: stat corrections — fix stats the game records wrong in `<league>.dat`; see [docs/design/TODO/game-stats-correction.md](docs/design/TODO/game-stats-correction.md)
 - gameplan: set-normals checks the resulting game plan and, if it fails, asks for confirmation before replacing
 - athc: update the file specs and their ImHex patterns from the Sierra source findings; see [docs/research/sierra-source.md](docs/research/sierra-source.md#14-planned-spec-changes)
 - athc: document the game behaviors and fix comments and code from the Sierra source findings and the updated specs; see [docs/research/sierra-source.md](docs/research/sierra-source.md#15-other-planned-changes)
 - [x] autocontinue: full test set (real screens with the pointer off, on and lit; a test per setting; a pointer helper in the sandbox game; a test matrix)
 - athc: tests: remove the help description length test (`test_description_fits_the_range`)
-- view-standings: provide the official NFL tie-breaking rules (needs total TDs, etc.)
+- [x] view-standings: provide the official NFL tie-breaking rules (needs total TDs, etc.)
 - view-standings: add a playoff race setting that describes what needs to happen for a team to make the playoffs
 - [x] autocontinue: CLI plan and improvements (every setting optional with shipped defaults, `--delay`, `-n/--dry-run`, window lines, click on the button)
 - playpool: add a `playpool find-play` command

@@ -41,6 +41,12 @@ athc standings                  DONE
 
 ## standings
 
+- Net touchdowns (2026-10-22): the command reads the league's `.dat` beside
+  its `.lge` and passes one touchdown record per team to the library; net
+  touchdowns are the last step before the coin toss in `--method game`'s
+  division and conference orders and in every `nfl` order; the scheduler's
+  order is unchanged. A missing or broken `.dat`, or one that
+  does not fit the `.lge`, is a `FAIL` naming the `.dat`.
 - `athc standings` (2026-10-13): the league's standings as played so far,
   from its current `.lge`; `--view game` (default, the game's screen),
   `league`, `conference`, `division` (ESPN's tabs); `--method scheduler`
@@ -149,7 +155,7 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
 - `docs/` is one folder per kind of doc, flat inside: one doc per module (its
   README and ARCHITECTURE merged), `formats/` (every file spec with its
   patterns), `research/` and `proposals/` (pending designs and plans; a
-  finished pair folds into the docs and goes, the rule in AGENTS.md). Index:
+  finished pair folds into the docs and goes, the rule in AGENTS.md). Map:
   [docs/README.md](docs/README.md).
 - Python 3.13 is the floor: `pyproject.toml`, ruff and pyright all target it.
 - `league.toml`, the rule files and `scheduler.toml` may start with a UTF-8 BOM
@@ -165,7 +171,7 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
 - A league's category labels come from `league.toml` (`CategoryLabels`); the
   category enum carries only codes and game names.
 - A file spec holds only the layout, its validity rules and open questions; a
-  library's API is in its doc, indexed in [docs/README.md](docs/README.md).
+  library's API is in its design doc in `docs/design/`.
 - A league's rule files sit beside its `league.toml`; there is no `rules\`
   subfolder.
 - Tests never name a real league: test leagues get neutral names, rules come
@@ -453,12 +459,27 @@ ratings. Docs: [design](docs/design/fbpro98_pyr.md),
 
 ## fbpro98_standings (library)
 
-Ranks a league's teams from its `.lge` files: division, conference and league
-standings by the game's, the scheduler's or the NFL's tie-breakers. Docs:
-[fbpro98_standings.md](docs/design/fbpro98_standings.md) (the design doc: each
-method's steps),
-[tie-breakers research](docs/research/standings-tie-breakers.md).
+Ranks a league's teams from its `.lge` files and the caller's team touchdown
+records: division, conference and league standings by the game's, the
+scheduler's or the NFL's tie-breakers. Docs:
+[fbpro98_standings.md](docs/design/fbpro98_standings.md) (the design doc: how
+athc applies the rules, each step's arithmetic, the level groups and the
+readings), the rules in full in [docs/specs/](docs/specs/README.md)
+([NFL](docs/specs/nfl-tie-breaking.md), [game](docs/specs/fbpro98-tie-breaking.md),
+[side by side](docs/research/standings-tie-breakers.md)).
 
+- Docs (2026-10-22): the NFL's and the manual's tie-breaking rules are
+  references of their own in `docs/specs/`; the design doc keeps only how athc
+  applies them.
+
+- NFL league ties (2026-10-22): level teams of both conferences are resolved
+  from the bottom, as the NFL's draft order is: each division's lowest, of
+  those each conference's lowest, and the league steps place one last.
+- Net touchdowns (2026-10-22): `Standings(..., touchdowns=)` takes one
+  `TeamTouchdownRecord` per team, counted by the caller; the step runs last
+  before the coin toss in the game's division and conference lists and in
+  every NFL list. The scheduler's lists have no such step. Checked against
+  the game's own season-end standings of 2044, 2045, 2046 and 2048.
 - One season, or last season's results for this season's divisions and
   teams, with team moves for teams whose name changed; a seeded coin toss.
 - Library in, with unit tests. Used by `athc standings`; `fbpro98_lge` and
@@ -470,12 +491,17 @@ Reads a league's `.dat`: player, team and opponents stats for the last game,
 season and career, and the honors. Docs:
 [fbpro98_stats.md](docs/design/fbpro98_stats.md), [spec](docs/formats/stats.md).
 
+- Two layers (2026-10-22): `ctree/` reads the `.dat` as a c-tree header and
+  raw records, no football; `football/` gives the records their meaning and
+  adds `TeamStats.touchdowns`, every touchdown a team block counts (receiving
+  left out, as it repeats passing). The rest of the public API is unchanged.
 - Mutable model (2026-10-26): dict and list fields, edited by assignment;
   the writer to come builds on it.
 - Reader in, with unit tests on the 2047 PNFL season (after weeks 1, 9 and
-  16 and the Super Bowl), checked against the `.lge` scores.
-- Read only; never touches the `.idx`. Nothing uses it yet; first consumer:
-  the standings' net-touchdowns tie-breaker.
+  16 and the Super Bowl), checked against the `.lge` scores, and on the
+  week-16 files of 2044, 2045, 2046 and 2048.
+- Read only; never touches the `.idx`. First consumer: `athc standings`, for
+  the net-touchdowns tie-breaker.
 
 ## gameplan
 

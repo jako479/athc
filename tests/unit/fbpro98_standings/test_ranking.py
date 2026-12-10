@@ -9,7 +9,12 @@ from typing import cast
 import pytest
 
 from athc.fbpro98_lge import Conference, Division, Game, LgeFile, Team
-from athc.fbpro98_standings import Method, Standings
+from athc.fbpro98_standings import (
+    Method,
+    Standings,
+    StandingsError,
+    TeamTouchdownRecord,
+)
 from athc.fbpro98_standings.methods import METHODS, MethodRules, Rules
 from athc.fbpro98_standings.season import season_of
 from athc.fbpro98_standings.standings import _Ranker
@@ -82,25 +87,38 @@ def test_without_a_seed_the_same_question_gets_the_same_answer():
 
 
 def test_unknown_method_rejected():
-    with pytest.raises(ValueError, match="Unknown method: 'xfl'"):
+    with pytest.raises(ValueError) as info:
         Standings(build_league(SIX), method=cast(Method, "xfl"))
+    assert str(info.value) == "Unknown method: 'xfl'. Valid: game, scheduler, nfl"
 
 
 def test_team_moves_need_the_previous_file():
-    with pytest.raises(ValueError, match="team_moves needs the previous season's"):
+    with pytest.raises(ValueError) as info:
         Standings(build_league(SIX), team_moves={"A": "B"}, method="game")
+    assert str(info.value) == "team_moves needs the previous season's file."
 
 
 def test_a_division_of_another_file_rejected():
     other = build_league(SIX).conferences[0].divisions[0]
-    with pytest.raises(ValueError, match="Not a division of the current file: 'D1'"):
+    with pytest.raises(ValueError) as info:
         Standings(build_league(SIX), method="game").division(other)
+    assert str(info.value) == "Not a division of the current file: 'D1'."
 
 
 def test_a_conference_of_another_file_rejected():
     other = build_league(SIX).conferences[0]
-    with pytest.raises(ValueError, match="Not a conference of the current file: 'C1'"):
+    with pytest.raises(ValueError) as info:
         Standings(build_league(SIX), method="game").conference(other)
+    assert str(info.value) == "Not a conference of the current file: 'C1'."
+
+
+def test_a_touchdown_record_for_a_team_not_in_the_file_rejected():
+    records = [TeamTouchdownRecord(4, 1, 0)]
+    with pytest.raises(StandingsError) as info:
+        Standings(build_league(THREE), method="game", touchdowns=records)
+    assert str(info.value) == (
+        "Touchdown record for team 4: Not a team in the file (3 teams)."
+    )
 
 
 def test_an_empty_division_has_no_standings():

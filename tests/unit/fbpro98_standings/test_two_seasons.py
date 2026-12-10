@@ -7,8 +7,8 @@ import re
 
 import pytest
 
-from athc.fbpro98_standings import Standings, StandingsError
-from tests.unit.fbpro98_standings.leagues import names, real_lge
+from athc.fbpro98_standings import Standings, StandingsError, TeamTouchdownRecord
+from tests.unit.fbpro98_standings.leagues import build_league, names, real_lge, win
 
 # The 2048 standings file (git dade898^,
 # config/release/leagues/PNFL/standings/2048.league.ini): the overall order,
@@ -80,7 +80,7 @@ MOVES_2047 = {
 
 
 def test_2047_to_2048_matches_the_2048_standings_file():
-    previous = real_lge("PNFL-2047-after-super-bowl.lge")
+    previous = real_lge("PNFL-after-super-bowl.lge")
     current = real_lge("PNFL-2048-after-week1.lge")
     standings = Standings(current, previous, MOVES_2048, method="scheduler", seed=0)
     assert names(standings.league()) == OVERALL_2048
@@ -95,12 +95,9 @@ def test_2047_to_2048_matches_the_2048_standings_file():
 
 
 def test_answers_are_the_current_files_teams():
-    previous = real_lge("PNFL-2047-after-super-bowl.lge")
+    previous = real_lge("PNFL-after-super-bowl.lge")
     current = real_lge("PNFL-2048-after-week1.lge")
     standings = Standings(current, previous, MOVES_2048, method="scheduler", seed=0)
-    assert all(
-        any(team is known for known in current.teams) for team in standings.league()
-    )
     assert sorted(map(id, standings.league())) == sorted(map(id, current.teams))
 
 
@@ -133,8 +130,33 @@ def test_a_team_that_changed_division_brings_its_record():
     )
 
 
+@pytest.mark.parametrize(
+    ("records", "expected"),
+    [
+        (
+            (TeamTouchdownRecord(1, 3, 1), TeamTouchdownRecord(2, 1, 1)),
+            ("A", "B", "C"),
+        ),
+        (
+            (TeamTouchdownRecord(1, 1, 1), TeamTouchdownRecord(2, 3, 1)),
+            ("B", "A", "C"),
+        ),
+    ],
+    ids=["A up", "B up"],
+)
+def test_touchdowns_are_the_previous_seasons(records, expected):
+    # Last season A and B each beat C 20-10, level through every other step;
+    # this season's file lists the same teams as B, A, C. The records are
+    # keyed by the previous file's numbers: A is 1 there and 2 here.
+    previous = build_league([[["A", "B", "C"]]], [win("A", "C"), win("B", "C")])
+    current = build_league([[["B", "A", "C"]]])
+    standings = Standings(current, previous, method="game", seed=0, touchdowns=records)
+    division = current.conferences[0].divisions[0]
+    assert names(standings.division(division)) == expected
+
+
 def test_a_missing_team_move_is_an_error():
-    previous = real_lge("PNFL-2047-after-super-bowl.lge")
+    previous = real_lge("PNFL-after-super-bowl.lge")
     current = real_lge("PNFL-2048-after-week1.lge")
     with pytest.raises(
         StandingsError,

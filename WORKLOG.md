@@ -174,6 +174,43 @@ Where things stand now: [STATUS.md](STATUS.md).
   `defense` or a section not a table, a non-string `fields` entry); the
   loader now checks them the way the gameplan loader does. The `load_rules`
   and `display.py` docstrings and the design doc's layout now match the code.
+- 2026-10-22 — **tie-break docs**: no doc held the NFL's procedures or the
+  manual's lists in full, and the standings design doc mixed the rules with
+  how the code applies them. The third-party rules now have a folder of
+  their own, `docs/specs/`, with the NFL's page restated step by step in its
+  own order and terms and the manual's rules as the project recorded them;
+  the side-by-side comparison moved there from research; the design doc
+  keeps each step's exact arithmetic, how level groups are ordered and the
+  readings athc chose where a source is silent. `docs/README.md` listed
+  every doc and went stale with each one; it is now a map of the folders
+  and their entry points, and the architecture doc keeps only what each
+  kind of doc contains.
+- 2026-10-22 — **standings tests**: a review of the feature's tests found
+  that most tie-break steps had a test of their arithmetic and a test that
+  read the list, but none that showed the step deciding a league where the
+  next step would have said otherwise, and that the real files' ties never
+  reach past conference record. Every step of every list now has such a
+  built league, its order worked by hand; the one-direction tests of a
+  list's last step got a seed and the mirrored case; the integration test
+  that checked the command against the library it wraps checks goldens; the
+  matrices say which tests use made-up steps.
+- 2026-10-22 — **standings**: a review against the NFL's draft procedure
+  found the `nfl` league order breaking a tie between teams of both
+  conferences from the top, where the NFL finds each division's, then each
+  conference's, then the league's lowest club, which picks first. The two
+  differ when results run in a circle. The ranking now resolves such a group
+  from the bottom, the lowest club last; same-division and same-conference
+  groups are unchanged.
+- 2026-10-22 — **standings**: the game's and the NFL's tie-breakers end with
+  net touchdowns, which the `.lge` lacks and the `.dat` holds, so
+  `athc standings` now reads the `.dat` beside the `.lge` and passes one
+  touchdown record per team to `fbpro98_standings`, which runs the step last
+  before the coin toss; the scheduler's order stays as generate-schedule
+  ranks it, with no such step. On the way `fbpro98_stats` was split into a
+  c-tree database layer and a football layer, so the coming stat corrections
+  only add to it. Verified against the game's own season-end standings of
+  2044, 2045, 2046 and 2048 and the `.lge`'s points of 2044-2048; no PNFL
+  tie of those seasons reached the step, so built leagues exercise it.
 - 2026-10-22 — **fbpro98_profile situations**: a situation stored its number
   and five game-state buckets, all fixed by its place in the profile, and its
   constructor cross-checked them. It now holds only its rules, as a game

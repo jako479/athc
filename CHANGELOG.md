@@ -7,6 +7,12 @@ high-level change completed alongside it gets its own line.
 
 ## athc
 
+- athc: `docs/README.md` is a map of the docs folders and their entry points, no longer a list of every doc
+- athc: the NFL's tie-breaking procedures and the game manual's tie-breakers are references of their own in `docs/specs/`; the standings design doc says only how athc applies them
+- standings: tests show every tie-break step of every order deciding a built league where the next step would have reversed it, the league view's golden for each method, and a wrong `--league`
+- standings: the nfl order breaks a league tie between teams of both conferences from the bottom, as the NFL's draft order does
+- standings: net touchdowns, read from the league's .dat, break the ties the game's and the NFL's other steps leave; the scheduler's order is unchanged
+- fbpro98_stats: the .dat library gives a team's touchdowns, scored and allowed
 - athc: tests take their input and expected data from real game files or hand-written values, never from athc's own code
 - profile: tests also cover the other side's labels in a rules section, a missing rules file among several, each situation filter, rules staying on their own side, and every copy option at once
 - profile: `copy` skips only a real profile of the other side; a broken target fails instead of being skipped as the other side

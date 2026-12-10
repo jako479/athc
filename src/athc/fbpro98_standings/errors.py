@@ -2,4 +2,5 @@
 
 
 class StandingsError(ValueError):
-    """The league files and the team moves do not fit together."""
+    """The league files, the team moves and the touchdown records do not fit
+    together."""

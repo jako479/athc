@@ -585,7 +585,9 @@ Usage: athc standings [OPTIONS]
 
   Show the league's standings as played so far.
 
-  Reads the league's .lge from the folder 'path' names in league.toml.
+  Reads the league's .lge and .dat from the folder 'path' names in
+  league.toml. Net touchdowns from the .dat are the game's and the NFL's last
+  tie-breaker before the coin toss.
 
 Options:
   --view [game|league|conference|division]

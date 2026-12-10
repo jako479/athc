@@ -1,6 +1,6 @@
 """Read a Front Page Sports Football Pro '98 stats file (.dat)."""
 
-from athc.fbpro98_stats.model import (
+from athc.fbpro98_stats.football.model import (
     AllProPick,
     Award,
     AwardKind,
@@ -26,7 +26,11 @@ from athc.fbpro98_stats.model import (
     TeamStats,
     TwoPointConversions,
 )
-from athc.fbpro98_stats.reader import InvalidStatsError, parse_stats, read_stats
+from athc.fbpro98_stats.football.reader import (
+    InvalidStatsError,
+    parse_stats,
+    read_stats,
+)
 
 __all__ = [
     "AllProPick",

@@ -14,20 +14,28 @@ from tests.conftest import (
     LEAGUE,
     OTHER_LEAGUE,
     athc_toml,
+    league_not_found,
     no_league_selected,
 )
 from tests.integration.conftest import EXPECTED
+from tests.unit.fbpro98_stats.conftest import build_dat, build_record
 
 MakeLeague = Callable[..., Path]
 WriteConfig = Callable[..., Path]
 
-LGE_DATA = Path(__file__).resolve().parents[1] / "unit" / "fbpro98_lge" / "data"
-MID_SEASON = LGE_DATA / "PNFL-2048-after-week16.lge"
+UNIT_DATA = Path(__file__).resolve().parents[1] / "unit"
+LGE_DATA = UNIT_DATA / "fbpro98_lge" / "data"
+STATS_DATA = UNIT_DATA / "fbpro98_stats" / "data"
+# Each season's .lge with the .dat the game kept beside it: 2048 after week
+# 16, the regular season complete, and 2047 before any game.
+SEASON_END = LGE_DATA / "PNFL-2048-after-week16.lge"
+SEASON_END_DAT = STATS_DATA / "PNFL-2048-after-week16.dat"
 BEFORE_WEEK_ONE = LGE_DATA / "PNFL-before-week1.lge"
+BEFORE_WEEK_ONE_DAT = STATS_DATA / "PNFL-before-week1.dat"
 
-# MID_SEASON's W, L, T, PF and PA per team, in file order, tallied by hand
+# SEASON_END's W, L, T, PF and PA per team, in file order, tallied by hand
 # from the scores of its 16 played weeks (docs/formats/lge.md section 7).
-MID_SEASON_RECORDS = {
+SEASON_END_RECORDS = {
     "Jacksonville Jaguars": (7, 9, 0, 296, 360),
     "Buffalo Bills": (10, 6, 0, 395, 346),
     "New England Patriots": (8, 8, 0, 334, 331),
@@ -48,8 +56,8 @@ MID_SEASON_RECORDS = {
     "San Francisco 49ers": (7, 9, 0, 327, 414),
 }
 
-# MID_SEASON's league order by each method, worked out by hand from its games
-# and the steps in docs/fbpro98_standings.md. No playoff game is played, so
+# SEASON_END's league order by each method, worked out by hand from its games
+# and the steps in docs/design/fbpro98_standings.md. No playoff game is played, so
 # every method sorts by W-L-T %, then strength of schedule, tougher first. The
 # 10-6, 8-8, 7-9 and 4-12 teams all differ on it but for Jacksonville and San
 # Francisco, both 33/64 with every game counted: the scheduler puts
@@ -99,20 +107,25 @@ GAME_ORDER = (
 )
 
 
-def _install(make_league: MakeLeague, tmp_path: Path, name: str, source: Path) -> Path:
-    """A league folder whose `path` holds `source` as `<name>.lge`."""
+def _install(
+    make_league: MakeLeague, tmp_path: Path, name: str, lge: Path, dat: Path
+) -> Path:
+    """A league folder whose `path` holds `lge` as `<name>.lge` and `dat` as
+    `<name>.dat`."""
     files = tmp_path / f"{name}-files"
     files.mkdir()
-    shutil.copy(source, files / f"{name}.lge")
+    shutil.copy(lge, files / f"{name}.lge")
+    shutil.copy(dat, files / f"{name}.dat")
     make_league(name, f"[league]\npath = '{files}'\n")
     return files
 
 
 @pytest.fixture(autouse=True)
 def league(make_league: MakeLeague, write_config: WriteConfig, tmp_path: Path) -> Path:
-    """The selected league, its `.lge` the mid-season PNFL file."""
+    """The selected league, its `.lge` and `.dat` the PNFL pair after week 16
+    of 2048, the regular season complete."""
     write_config(athc_toml())
-    return _install(make_league, tmp_path, LEAGUE, MID_SEASON)
+    return _install(make_league, tmp_path, LEAGUE, SEASON_END, SEASON_END_DAT)
 
 
 def _expected(view: str) -> list[str]:
@@ -146,7 +159,8 @@ def test_defaults_are_the_game_view_by_the_scheduler(runner) -> None:
 
 
 def test_records_match_the_file(runner) -> None:
-    """W, L, T, PF and PA of every team equal the file's own records."""
+    """W, L, T, PF and PA of every team equal the ones tallied by hand from
+    the file's scores."""
     result = runner.invoke(standings, ["--view", "league"])
     rows = _espn_rows(result.stdout.splitlines())
     shown = {
@@ -154,7 +168,7 @@ def test_records_match_the_file(runner) -> None:
         for cells in rows
     }
     assert len(rows) == 18
-    assert shown == MID_SEASON_RECORDS
+    assert shown == SEASON_END_RECORDS
 
 
 def test_league_view_numbers_every_team(runner) -> None:
@@ -190,7 +204,7 @@ def test_method_orders_the_league_view(
 def test_before_week_one_shows_every_team_at_zero(
     runner, make_league: MakeLeague, tmp_path: Path
 ) -> None:
-    _install(make_league, tmp_path, OTHER_LEAGUE, BEFORE_WEEK_ONE)
+    _install(make_league, tmp_path, OTHER_LEAGUE, BEFORE_WEEK_ONE, BEFORE_WEEK_ONE_DAT)
     result = runner.invoke(standings, ["--view", "league", "--league", OTHER_LEAGUE])
     assert result.exit_code == 0
     rows = _espn_rows(result.stdout.splitlines())
@@ -203,7 +217,7 @@ def test_before_week_one_shows_every_team_at_zero(
 
 def test_same_file_same_order(runner, make_league: MakeLeague, tmp_path: Path) -> None:
     """Before week 1 every team is level, so the coin decides every place."""
-    _install(make_league, tmp_path, OTHER_LEAGUE, BEFORE_WEEK_ONE)
+    _install(make_league, tmp_path, OTHER_LEAGUE, BEFORE_WEEK_ONE, BEFORE_WEEK_ONE_DAT)
     args = ["--view", "league", "--league", OTHER_LEAGUE]
     first = runner.invoke(standings, args).stdout
     assert all(runner.invoke(standings, args).stdout == first for _ in range(4))
@@ -212,7 +226,7 @@ def test_same_file_same_order(runner, make_league: MakeLeague, tmp_path: Path) -
 def test_league_option_picks_the_league(
     runner, make_league: MakeLeague, tmp_path: Path
 ) -> None:
-    _install(make_league, tmp_path, OTHER_LEAGUE, BEFORE_WEEK_ONE)
+    _install(make_league, tmp_path, OTHER_LEAGUE, BEFORE_WEEK_ONE, BEFORE_WEEK_ONE_DAT)
     result = runner.invoke(standings, ["--view", "league", "--league", OTHER_LEAGUE])
     assert result.exit_code == 0
     assert result.stdout.splitlines()[0] == OTHER_LEAGUE
@@ -225,6 +239,13 @@ def test_no_league_selected(
     result = runner.invoke(standings, [])
     assert result.exit_code == 2
     assert result.stderr == no_league_selected(config_dir, LEAGUE)
+    assert result.stdout == ""
+
+
+def test_league_not_found(runner, config_dir: Path) -> None:
+    result = runner.invoke(standings, ["--league", "bogus"])
+    assert result.exit_code == 2
+    assert result.stderr == league_not_found(config_dir, "bogus", LEAGUE)
     assert result.stdout == ""
 
 
@@ -241,7 +262,10 @@ def test_no_path(runner, config_dir: Path) -> None:
 
 
 def test_missing_lge(runner, league: Path) -> None:
+    """The `.lge` is read first, so with both files missing it is the one
+    named."""
     (league / f"{LEAGUE}.lge").unlink()
+    (league / f"{LEAGUE}.dat").unlink()
     result = runner.invoke(standings, [])
     assert result.exit_code == 2
     assert result.stderr == f"FAIL {league / f'{LEAGUE}.lge'}: {FILE_NOT_FOUND}\n"
@@ -253,6 +277,39 @@ def test_broken_lge(runner, league: Path) -> None:
     result = runner.invoke(standings, [])
     assert result.exit_code == 2
     assert result.stderr == f"FAIL {league / f'{LEAGUE}.lge'}: Empty file.\n"
+    assert result.stdout == ""
+
+
+def test_missing_dat(runner, league: Path) -> None:
+    (league / f"{LEAGUE}.dat").unlink()
+    result = runner.invoke(standings, [])
+    assert result.exit_code == 2
+    assert result.stderr == f"FAIL {league / f'{LEAGUE}.dat'}: {FILE_NOT_FOUND}\n"
+    assert result.stdout == ""
+
+
+def test_broken_dat(runner, league: Path) -> None:
+    dat = league / f"{LEAGUE}.dat"
+    dat.write_bytes(b"")
+    result = runner.invoke(standings, [])
+    assert result.exit_code == 2
+    assert result.stderr == (
+        f"FAIL {dat}: File is 0 bytes, shorter than the 140-byte header.\n"
+    )
+    assert result.stdout == ""
+
+
+def test_dat_of_another_league(runner, league: Path) -> None:
+    """A .dat with a team the 18-team .lge does not have: one team-season
+    rushing record (type 130 + 2) for team 19, with one touchdown."""
+    dat = league / f"{LEAGUE}.dat"
+    dat.write_bytes(build_dat([build_record(132, 19, [0, 0, 0, 1])]))
+    result = runner.invoke(standings, [])
+    assert result.exit_code == 2
+    assert result.stderr == (
+        f"FAIL {dat}: Touchdown record for team 19: "
+        "Not a team in the file (18 teams).\n"
+    )
     assert result.stdout == ""
 
 

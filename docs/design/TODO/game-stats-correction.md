@@ -1,10 +1,10 @@
 # Proposal — game stats correction
 
-Status: proposal; nothing implemented.
+Status: proposal; the two-layer library and net touchdowns in the standings are in, the corrections are not.
 
 ## Why
 
-The game records some stats wrong, and athc should fix them in `<league>.dat` (spec: [formats/stats.md](../../formats/stats.md)). This doc says what a fix touches, lays out the library and says how it reads and writes the file; [standings-net-touchdowns.md](standings-net-touchdowns.md) covers net touchdowns in the standings.
+The game records some stats wrong, and athc should fix them in `<league>.dat` (spec: [formats/stats.md](../../formats/stats.md)). This doc says what a fix touches, lays out the library and says how it reads and writes the file; the two layers are in ([fbpro98_stats.md](../fbpro98_stats.md#how-it-works)), and so are net touchdowns in the standings ([fbpro98_standings.md](../fbpro98_standings.md), [standings.md](../standings.md)).
 
 ## The file
 
@@ -15,14 +15,14 @@ The game records some stats wrong, and athc should fix them in `<league>.dat` (s
 ## Layout
 
 - One package, `fbpro98_stats`, never two installable ones.
-- Two subpackages inside it, side by side: `ctree/`, the database layer, and `stats/`, the football layer.
+- Two subpackages inside it, side by side: `ctree/`, the database layer, and `football/`, the football layer.
 - `fbpro98_stats/__init__.py` exposes the football functions; subcommands never see `ctree`.
 
 ```
 src/athc/fbpro98_stats/
 ├── __init__.py     # the library's API
 ├── ctree/          # the database layer: the files as bytes and raw records; no football knowledge
-└── stats/          # the football layer: named stats, the game's rules, one function per bug
+└── football/       # the football layer: named stats, the game's rules, one function per bug
 ```
 
 ## One way in
@@ -54,7 +54,7 @@ def write_file(path: Path, data: bytes) -> None:
         raise
 ```
 
-## The football layer, `stats/`
+## The football layer, `football/`
 
 - Turns a raw record into named stats and back; reading the file and fixing a record both go through it.
 - Holds the game's rules: a player record carries only a player id and a team record only a team id, so the file never links a player to a team; and no all-zero record exists, a rule of the game, not of the database.
@@ -62,37 +62,7 @@ def write_file(path: Path, data: bytes) -> None:
 
 ## Net touchdowns
 
-`fbpro98_standings` takes only what it needs, so a change to the stats file never reaches it.
-
-```python
-from dataclasses import dataclass
-
-
-@dataclass(frozen=True)
-class TeamTouchdownRecord:
-    team_id: int
-    touchdowns_scored: int
-    touchdowns_allowed: int
-
-    @property
-    def net_touchdowns(self) -> int:
-        return self.touchdowns_scored - self.touchdowns_allowed
-```
-
-`athc standings` does the mapping; a sketch, where `touchdowns()` sums a team's touchdowns across the categories:
-
-```python
-stats = fbpro98_stats.read_stats(league, league_dir)
-records = [
-    TeamTouchdownRecord(
-        team_id=team_id,
-        touchdowns_scored=touchdowns(stats.team_season[team_id]),
-        touchdowns_allowed=touchdowns(stats.opponents_season[team_id]),
-    )
-    for team_id in stats.team_season
-]
-fbpro98_standings.calculate_net_touchdowns(records)
-```
+In: `fbpro98_standings` takes one `TeamTouchdownRecord` per team, so a change to the stats file never reaches it, and `athc standings` builds the records from both season blocks ([fbpro98_standings.md](../fbpro98_standings.md), [standings.md](../standings.md)).
 
 ## Corrections
 

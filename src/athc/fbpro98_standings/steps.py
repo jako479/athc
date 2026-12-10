@@ -216,6 +216,12 @@ def conference_net_points(group: Sequence[int], context: Context) -> Values:
     }
 
 
+def net_touchdowns(group: Sequence[int], context: Context) -> Values:
+    """Touchdowns scored minus touchdowns allowed, in every game."""
+    season = context.season
+    return {team: season.net_touchdowns[team] for team in group}
+
+
 def division_finish(group: Sequence[int], context: Context) -> Values | None:
     """Level teams all of one division keep their order in its standings;
     skipped for teams of different divisions."""

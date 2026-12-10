@@ -1,5 +1,6 @@
 """One league file's season as numbers: each team's played regular-season
-games and how far it went in the playoffs.
+games, how far it went in the playoffs, and its net touchdowns from the
+caller's records.
 
 Teams are numbered 0..N-1 in file order (conference, division, team), the
 order `LgeFile.teams` gives, and found by identity, so two teams that look
@@ -8,9 +9,14 @@ the same never mix.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from athc.fbpro98_lge import Game, LgeFile, Team
+from athc.fbpro98_standings.touchdowns import (
+    TeamTouchdownRecord,
+    net_touchdowns_by_team,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +68,10 @@ class Season:
     runner_up: int | None
     """The last round's loser; None until that game is played."""
 
+    net_touchdowns: tuple[int, ...]
+    """Each team's regular-season touchdowns scored less allowed, from the
+    caller's records; 0 for a team without a record."""
+
     def division_members(self, division: int) -> tuple[int, ...]:
         """The division's teams in file order."""
         return tuple(
@@ -69,8 +79,14 @@ class Season:
         )
 
 
-def season_of(lge: LgeFile) -> Season:
-    """The file's season: its regular-season games and playoff results."""
+def season_of(lge: LgeFile, touchdowns: Iterable[TeamTouchdownRecord] = ()) -> Season:
+    """The file's season: its regular-season games and playoff results, and
+    the net touchdowns of `touchdowns`, one record per team number.
+
+    Raises:
+        StandingsError: a record for a team the file does not have, or a
+        second record for one team.
+    """
     teams = tuple(lge.teams)
     number = {id(team): index for index, team in enumerate(teams)}
     division_of: list[int] = []
@@ -116,6 +132,7 @@ def season_of(lge: LgeFile) -> Season:
         playoff_round=tuple(playoff_round),
         champion=champion,
         runner_up=runner_up,
+        net_touchdowns=net_touchdowns_by_team(touchdowns, len(teams)),
     )
 
 

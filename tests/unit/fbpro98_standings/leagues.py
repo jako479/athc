@@ -2,8 +2,10 @@
 
 `build_league` makes an `LgeFile` in code from a shape of team names and the
 games by name; `win` writes one game. `real_lge` reads a real `.lge` from the
-fbpro98_lge or integration test data. Records stay at zero: the library works
-from the games, never from `Team.record`.
+fbpro98_lge test data; `real_touchdowns` reads a real `.dat` from the
+fbpro98_stats test data as team touchdown records. Every W-L-T record
+(`Team.record`) stays at zero: the library works from the games, never from
+it.
 """
 
 from __future__ import annotations
@@ -20,10 +22,13 @@ from athc.fbpro98_lge import (
     Team,
     parse_lge,
 )
+from athc.fbpro98_standings import TeamTouchdownRecord
+from athc.fbpro98_stats import read_stats
 from tests.unit.fbpro98_lge.conftest import build_empty_roster
 
-TESTS = Path(__file__).resolve().parents[2]
-DATA_DIRS = (TESTS / "unit" / "fbpro98_lge" / "data", TESTS / "integration" / "data")
+UNIT = Path(__file__).resolve().parents[1]
+LGE_DATA = UNIT / "fbpro98_lge" / "data"
+STATS_DATA = UNIT / "fbpro98_stats" / "data"
 NO_GAMES = Record(0, 0, 0, 0, 0)
 
 
@@ -84,12 +89,24 @@ def build_league(
 
 
 def real_lge(filename: str) -> LgeFile:
-    """A real `.lge` from the test data folders."""
-    for folder in DATA_DIRS:
-        path = folder / filename
-        if path.exists():
-            return parse_lge(path.read_bytes(), path)
-    raise FileNotFoundError(filename)
+    """A real `.lge` from the fbpro98_lge test data."""
+    path = LGE_DATA / filename
+    return parse_lge(path.read_bytes(), path)
+
+
+def real_touchdowns(filename: str) -> tuple[TeamTouchdownRecord, ...]:
+    """The team touchdown records of a real `.dat`: one per team number in
+    either season block, scored from the team's own block, allowed from its
+    opponents', 0 where a block has no record for the team."""
+    stats = read_stats(Path(filename).stem, STATS_DATA)
+    scored = {number: team.touchdowns for number, team in stats.team_season.items()}
+    allowed = {
+        number: team.touchdowns for number, team in stats.opponents_season.items()
+    }
+    return tuple(
+        TeamTouchdownRecord(number, scored.get(number, 0), allowed.get(number, 0))
+        for number in sorted(scored.keys() | allowed.keys())
+    )
 
 
 def names(teams: Sequence[Team]) -> tuple[str, ...]:

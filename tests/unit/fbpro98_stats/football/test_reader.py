@@ -1,13 +1,17 @@
-"""Tests for athc.fbpro98_stats.reader.
+"""Tests for athc.fbpro98_stats.football.reader.
 
-Real fixtures in data/ (the 2047 PNFL season) cover whole-file parsing and are
-checked against the .lge; built bytes cover each category, the honors, and
-every check at its limit and one past it.
+Real fixtures in ../data/ (the 2047 PNFL season) cover whole-file parsing and
+are checked against the .lge; built records cover each category, the honors
+and the football checks at their limits; built bytes cover what reaches the
+layer through `parse_stats` and `read_stats`: deleted slots, the path, and
+how a database problem comes out. The database layer's own checks, the bytes
+it ignores and the values and ids it reads are in ../ctree/test_reader.py.
 """
 
 from __future__ import annotations
 
-from dataclasses import fields
+from collections.abc import Sequence
+from dataclasses import fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -43,12 +47,14 @@ from athc.fbpro98_stats import (
     parse_stats,
     read_stats,
 )
+from athc.fbpro98_stats.ctree import DataFile, Header, InvalidDataFileError, Record
+from athc.fbpro98_stats.football.reader import stats_of
 
 RUSHING = Rushing(attempts=1, yards=2, long=3, touchdowns=4)
 EXTRA_POINTS = ExtraPoints(attempts=1, made=2)
 TWO_POINT_CONVERSIONS = TwoPointConversions(attempts=1, made=2)
 
-# The two player last-game rushing records `_two_slots` builds, decoded.
+# The two player last-game rushing records `_live_deleted_live` builds, decoded.
 TWO_RUSHERS = StatsFile(
     player_last_game={
         1: PlayerStats(rushing=Rushing(attempts=1, yards=0, long=0, touchdowns=0)),
@@ -59,12 +65,19 @@ TWO_RUSHERS = StatsFile(
 # The 2047 PNFL season: copies of PNFL.dat from 47PNFL1, 47PNFL9, 47PNFL16 and
 # 47PNFL19 (after the Super Bowl), and 47PNFL1's PNFL.lge. Expected values are
 # the bytes at the offset each comment names, or the .lge.
-FIXTURE_DIR = Path(__file__).resolve().parent / "data"
-LGE_DIR = Path(__file__).resolve().parents[1] / "fbpro98_lge" / "data"
+FIXTURE_DIR = Path(__file__).resolve().parents[1] / "data"
+LGE_DIR = Path(__file__).resolve().parents[2] / "fbpro98_lge" / "data"
 WEEK1 = "PNFL-after-week1"
 WEEK9 = "PNFL-after-week9"
 WEEK16 = "PNFL-after-week16"
 SUPER_BOWL = "PNFL-after-super-bowl"
+# Other seasons' files after week 16, copied for the fbpro98_standings tests.
+OTHER_SEASONS = (
+    "PNFL-2044-after-week16",
+    "PNFL-2045-after-week16",
+    "PNFL-2046-after-week16",
+    "PNFL-2048-after-week16",
+)
 
 
 def _stats(league: str) -> StatsFile:
@@ -465,24 +478,35 @@ def test_hall_of_fame_nominee(player: int, expected: HallOfFameNominee):
     assert _stats(WEEK16).player_career[player].hall_of_fame_nominee == expected
 
 
+def _touchdowns(stat: Passing | Receiving | None) -> int:
+    # Every team of a season block has both records; a missing one would
+    # let the agreement pass for nothing.
+    assert stat is not None
+    return stat.touchdowns
+
+
+@pytest.mark.parametrize("league", [WEEK1, WEEK9, WEEK16, SUPER_BOWL, *OTHER_SEASONS])
+@pytest.mark.parametrize("block", ["team_season", "opponents_season"])
+def test_passing_and_receiving_touchdowns_agree(league: str, block: str):
+    # The rule `TeamStats.touchdowns` rests on: a passing touchdown is a
+    # receiving touchdown, so every team's receiving record repeats its
+    # passing record's count, in its own block and its opponents'.
+    teams: dict[int, TeamStats] = getattr(_stats(league), block)
+    passing = {number: _touchdowns(team.passing) for number, team in teams.items()}
+    receiving = {number: _touchdowns(team.receiving) for number, team in teams.items()}
+    assert passing == receiving
+
+
 def _points(team: TeamStats) -> int:
-    # The scoring stats in team or opponents' season records, as points.
-    returns = (
-        team.rushing,
-        team.receiving,
-        team.interceptions,
-        team.punt_returns,
-        team.kick_returns,
-        team.fumble_recoveries,
-    )
-    touchdowns = sum(stat.touchdowns for stat in returns if stat is not None)
+    # The scoring stats in team or opponents' season records, as points;
+    # `touchdowns` is the property under test.
     extra_points = team.extra_points.made if team.extra_points else 0
     field_goals = (
         sum(item.made for item in team.field_goals.ranges) if team.field_goals else 0
     )
     two_point = team.two_point_conversions.made if team.two_point_conversions else 0
     return (
-        6 * touchdowns
+        6 * team.touchdowns
         + extra_points
         + 3 * field_goals
         + 2 * two_point
@@ -550,121 +574,86 @@ def test_playoffs_leave_season_and_career_unchanged():
     assert playoffs.awards == regular.awards
 
 
-# --- header ---
+# --- the database layer ---
 
 
 def test_header_alone_is_an_empty_stats_file(make_dat):
     assert parse_stats(make_dat()) == StatsFile()
 
 
-def test_shorter_than_the_header_rejected(make_dat):
-    with pytest.raises(InvalidStatsError, match="140-byte header"):
-        parse_stats(make_dat()[:139])
-
-
-@pytest.mark.parametrize("file_end", [138, 140])
-def test_file_end_must_be_the_size_less_one(make_dat, file_end: int):
-    with pytest.raises(InvalidStatsError, match="File end"):
-        parse_stats(make_dat(file_end=file_end))
-
-
-@pytest.mark.parametrize("record_size", [19, 21])
-def test_record_size_must_be_20(make_dat, record_size: int):
-    with pytest.raises(InvalidStatsError, match="Record size"):
-        parse_stats(make_dat(record_size=record_size))
-
-
-def test_slots_end_below_the_header_rejected(make_dat):
-    with pytest.raises(InvalidStatsError, match=r"Slots end .* below"):
-        parse_stats(make_dat(slots_end=138))
-
-
-def _two_slots(make_record) -> list[bytes]:
-    return [make_record(2, 1, [1]), make_record(2, 2, [2])]
-
-
-@pytest.mark.parametrize("slots_end", [139 + 39, 139 + 41])
-def test_slots_end_not_whole_records_rejected(make_dat, make_record, slots_end: int):
-    # The tail keeps 139 + 41 inside the file, so only the slot size is wrong.
-    buffer = make_dat(_two_slots(make_record), slots_end=slots_end, tail=bytes(20))
-    with pytest.raises(InvalidStatsError, match=r"Slots end .* whole"):
-        parse_stats(buffer)
-
-
-def test_slots_end_at_whole_records_accepted(make_dat, make_record):
-    # No tail: the slots end at the file's last byte.
-    buffer = make_dat(_two_slots(make_record), slots_end=139 + 40)
-    assert parse_stats(buffer) == TWO_RUSHERS
-
-
-@pytest.mark.parametrize(
-    "tail",
-    [
-        # File end 198: slots end 199 is one byte past it.
-        pytest.param(bytes(19), id="one byte past"),
-        # File end 179: one whole slot past it.
-        pytest.param(b"", id="one slot past"),
-    ],
-)
-def test_slots_running_past_the_file_end_rejected(make_dat, make_record, tail: bytes):
-    buffer = make_dat(_two_slots(make_record), slots_end=139 + 60, tail=tail)
-    with pytest.raises(InvalidStatsError, match=r"Slots end .* past"):
-        parse_stats(buffer)
-
-
-@pytest.mark.parametrize("tail", [b"\xff" * 20, b"\x00" * 20])
-def test_bytes_after_the_slots_ignored(make_dat, tail: bytes):
-    assert parse_stats(make_dat(tail=tail)) == StatsFile()
-
-
 def _live_deleted_live(make_record, make_deleted) -> list[bytes]:
     return [make_record(2, 1, [1]), make_deleted(), make_record(2, 2, [2])]
 
 
-@pytest.mark.parametrize("records", [3, 1])
-def test_record_count_must_match_live_slots(
-    make_dat, make_record, make_deleted, records: int
+def test_records_either_side_of_a_deleted_slot_decoded(
+    make_dat, make_record, make_deleted
 ):
-    buffer = make_dat(_live_deleted_live(make_record, make_deleted), records=records)
-    with pytest.raises(InvalidStatsError, match="Records"):
-        parse_stats(buffer)
-
-
-def test_record_count_of_live_slots_accepted(make_dat, make_record, make_deleted):
-    buffer = make_dat(_live_deleted_live(make_record, make_deleted), records=2)
+    buffer = make_dat(_live_deleted_live(make_record, make_deleted))
     assert parse_stats(buffer) == TWO_RUSHERS
+
+
+def test_database_error_is_an_invalid_stats_error(make_dat):
+    with pytest.raises(InvalidStatsError) as info:
+        parse_stats(make_dat()[:139], "league.dat")
+    assert str(info.value) == (
+        "league.dat: File is 139 bytes, shorter than the 140-byte header."
+    )
+    assert isinstance(info.value.__cause__, InvalidDataFileError)
+
+
+def test_repeated_record_before_a_bad_type(make_dat, make_record):
+    # Every database check runs before the football ones: the repeat at 0xb4
+    # is reported, not the bad type at 0x8c.
+    slots = [make_record(18, 1, [1]), make_record(2, 1, [1]), make_record(2, 1, [1])]
+    with pytest.raises(InvalidStatsError, match="at 0xb4: Type 2, id 1 repeats"):
+        parse_stats(make_dat(slots))
 
 
 @pytest.mark.parametrize(
     ("overrides", "reason"),
     [
-        pytest.param(
-            {"file_end": 158, "record_size": 21},
-            "File end",
-            id="file end, then record size",
-        ),
-        pytest.param(
-            {"record_size": 21, "slots_end": 138},
-            "Record size",
-            id="record size, then slots end",
-        ),
-        pytest.param({"slots_end": 138}, "Slots end", id="slots end, then the slot"),
-        pytest.param({"records": 2}, "Type 18", id="the slot, then the record count"),
+        pytest.param({"slots_end": 158}, "Used end", id="the header, then the slot"),
+        pytest.param({"records": 2}, "Entries", id="entries, then the slot"),
     ],
 )
 def test_first_problem_in_check_order_reported(
     make_dat, make_record, overrides: dict[str, int], reason: str
 ):
-    # The one slot has an unknown type, so each buffer has two problems.
+    # The one slot has a type that is not a stats type, so each buffer has a
+    # database problem and a football one; a used end of 158 keeps the slot
+    # in the walk, so the football problem is reachable.
     buffer = make_dat([make_record(18, 1, [1])], **overrides)
     with pytest.raises(InvalidStatsError, match=reason):
         parse_stats(buffer)
 
 
-def test_error_names_the_path_first(make_dat):
-    with pytest.raises(InvalidStatsError, match=r"^league\.dat: ") as info:
-        parse_stats(make_dat()[:139], "league.dat")
-    assert info.value.path == Path("league.dat")
+@pytest.mark.parametrize(
+    ("type_", "id_", "reason"),
+    [
+        pytest.param(18, 1, "Type 18 is not a stats type.", id="a type"),
+        pytest.param(15, 0, "Player of the Game id 0 is not 1-99.", id="an honor id"),
+    ],
+)
+def test_error_names_the_file_and_the_slot(
+    make_dat,
+    make_record,
+    make_deleted,
+    tmp_path: Path,
+    type_: int,
+    id_: int,
+    reason: str,
+):
+    # Through `read_stats`, so the path reaches the error; the bad slot
+    # follows a record and a deleted slot, so the offset is the slot's own,
+    # not its place among the records. A database problem's path is pinned
+    # above.
+    path = tmp_path / "league.dat"
+    slots = [make_record(2, 1, [1]), make_deleted(), make_record(type_, id_, [1])]
+    path.write_bytes(make_dat(slots))
+    with pytest.raises(InvalidStatsError) as info:
+        read_stats("league", tmp_path)
+    assert str(info.value) == f"{path}: Record at 0xb4: {reason}"
+    assert info.value.path == path
 
 
 def test_missing_file_raises_oserror_for_built_path(tmp_path: Path):
@@ -674,6 +663,31 @@ def test_missing_file_raises_oserror_for_built_path(tmp_path: Path):
 
 
 # --- records ---
+
+# Slot 0's offset and the slot size (docs/formats/stats.md, section 3).
+HEADER_SIZE = 140
+SLOT = 20
+
+
+def _record(type_: int, id_: int, values: Sequence[int] = ()) -> Record:
+    """A record as the database layer reads it, before `_data` places it:
+    values padded with zeros to eight, each as its signed 16 bits."""
+    assert len(values) <= 8
+    padded = [*values, *[0] * (8 - len(values))]
+    signed = tuple(((value & 0xFFFF) ^ 0x8000) - 0x8000 for value in padded)
+    return Record(0, type_, id_, signed)
+
+
+def _data(*records: Record) -> DataFile:
+    """A data file holding the records in slots 0, 1, ... (offsets 0x8c, 0xa0,
+    ...) in the order given; the header's entries and record size are real,
+    the other fields filler."""
+    placed = tuple(
+        replace(record, offset=HEADER_SIZE + SLOT * slot)
+        for slot, record in enumerate(records)
+    )
+    return DataFile(Header(0, 0, 0, 0, len(placed), 20), placed)
+
 
 # Category, its values, the field it fills and what it decodes to; the same in
 # player and team blocks. Values count up so each one's position shows.
@@ -771,9 +785,9 @@ STANDARD_CATEGORIES = [
     ("category", "values", "field", "expected"), STANDARD_CATEGORIES
 )
 def test_player_category_decoded(
-    make_dat, make_record, category: int, values: list[int], field: str, expected: Any
+    category: int, values: list[int], field: str, expected: Any
 ):
-    stats = parse_stats(make_dat([make_record(32 + category, 9, values)]))
+    stats = stats_of(_data(_record(32 + category, 9, values)))
     assert stats.player_season == {9: PlayerStats(**{field: expected})}
 
 
@@ -781,9 +795,9 @@ def test_player_category_decoded(
     ("category", "values", "field", "expected"), STANDARD_CATEGORIES
 )
 def test_team_category_decoded(
-    make_dat, make_record, category: int, values: list[int], field: str, expected: Any
+    category: int, values: list[int], field: str, expected: Any
 ):
-    stats = parse_stats(make_dat([make_record(130 + category, 9, values)]))
+    stats = stats_of(_data(_record(130 + category, 9, values)))
     assert stats.team_season == {9: TeamStats(**{field: expected})}
 
 
@@ -815,14 +829,12 @@ def test_team_category_decoded(
         ),
     ],
 )
-def test_each_block_fills_its_own_mapping(
-    make_dat, make_record, base: int, expected: StatsFile
-):
-    assert parse_stats(make_dat([make_record(base + 2, 3, [1, 2, 3, 4])])) == expected
+def test_each_block_fills_its_own_mapping(base: int, expected: StatsFile):
+    assert stats_of(_data(_record(base + 2, 3, [1, 2, 3, 4]))) == expected
 
 
-def test_records_of_one_id_group_together(make_dat, make_record):
-    slots = [make_record(34, 9, [1, 2, 3, 4]), make_record(35, 9, [5, 6, 7, 8])]
+def test_records_of_one_id_group_together():
+    records = [_record(34, 9, [1, 2, 3, 4]), _record(35, 9, [5, 6, 7, 8])]
     passing = Passing(
         attempts=5,
         yards=6,
@@ -833,28 +845,17 @@ def test_records_of_one_id_group_together(make_dat, make_record):
         sacked=0,
         sack_yards=0,
     )
-    assert parse_stats(make_dat(slots)).player_season == {
+    assert stats_of(_data(*records)).player_season == {
         9: PlayerStats(rushing=RUSHING, passing=passing)
     }
 
 
 @pytest.mark.parametrize(
-    ("stored", "yards"), [(0xFFFF, -1), (0x8000, -32768), (0x7FFF, 32767)]
-)
-def test_values_are_signed(make_dat, make_record, stored: int, yards: int):
-    stats = parse_stats(make_dat([make_record(34, 1, [1, stored, 3, 4])]))
-    assert stats.player_season[1].rushing == Rushing(
-        attempts=1, yards=yards, long=3, touchdowns=4
-    )
-
-
-@pytest.mark.parametrize(
     ("stored", "made", "attempts"), [(0x00FF, 255, 0), (0xFF00, 0, 255)]
 )
-def test_field_goal_range_bytes_read_unsigned(
-    make_dat, make_record, stored: int, made: int, attempts: int
-):
-    stats = parse_stats(make_dat([make_record(33, 1, [40, stored])]))
+def test_field_goal_range_bytes_read_unsigned(stored: int, made: int, attempts: int):
+    # 0xFF00 reaches the layer as -256: the two bytes are taken back unsigned.
+    stats = stats_of(_data(_record(33, 1, [40, stored])))
     assert stats.player_season[1].field_goals == FieldGoals(
         long=40,
         ranges=[
@@ -867,11 +868,9 @@ def test_field_goal_range_bytes_read_unsigned(
     )
 
 
-def test_values_past_a_category_are_ignored(make_dat, make_record):
-    record = make_record(34, 1, [1, 2, 3, 4, 0x7777, 0x7777, 0x7777, 0x7777])
-    assert parse_stats(make_dat([record])).player_season == {
-        1: PlayerStats(rushing=RUSHING)
-    }
+def test_values_past_a_category_are_ignored():
+    record = _record(34, 1, [1, 2, 3, 4, 0x7777, 0x7777, 0x7777, 0x7777])
+    assert stats_of(_data(record)).player_season == {1: PlayerStats(rushing=RUSHING)}
 
 
 def test_deleted_slot_skipped(make_dat, make_record):
@@ -880,15 +879,9 @@ def test_deleted_slot_skipped(make_dat, make_record):
     assert parse_stats(make_dat([slot])) == StatsFile()
 
 
-@pytest.mark.parametrize("id_", [0, 65535])
-def test_ids_at_both_ends_are_keys(make_dat, make_record, id_: int):
-    stats = parse_stats(make_dat([make_record(34, id_, [1, 2, 3, 4])]))
-    assert stats.player_season == {id_: PlayerStats(rushing=RUSHING)}
-
-
-def test_mappings_are_in_id_order(make_dat, make_record):
-    slots = [make_record(34, id_, [id_]) for id_ in (7, 2, 5)]
-    assert list(parse_stats(make_dat(slots)).player_season) == [2, 5, 7]
+def test_mappings_are_in_id_order():
+    records = [_record(34, id_, [id_]) for id_ in (7, 2, 5)]
+    assert list(stats_of(_data(*records)).player_season) == [2, 5, 7]
 
 
 PLAYER_FIRST = PlayerStats(extra_points=EXTRA_POINTS)
@@ -917,10 +910,10 @@ TEAM_LAST = TeamStats(two_point_conversions=TWO_POINT_CONVERSIONS)
     ],
 )
 def test_stats_types_accepted(
-    make_dat, make_record, type_: int, mapping: str, expected: PlayerStats | TeamStats
+    type_: int, mapping: str, expected: PlayerStats | TeamStats
 ):
     # Categories 0 and 17, each block's ends, both hold attempts then made.
-    stats = parse_stats(make_dat([make_record(type_, 1, [1, 2])]))
+    stats = stats_of(_data(_record(type_, 1, [1, 2])))
     assert getattr(stats, mapping) == {1: expected}
 
 
@@ -928,34 +921,33 @@ def test_stats_types_accepted(
     "type_",
     [18, 31, 48, 50, 63, 82, 95, 114, 129, 148, 163, 182, 197, 216, 0xFFFE],
 )
-def test_other_types_rejected(make_dat, make_record, type_: int):
-    # Type 48, player season category 16, is unused.
+def test_other_types_rejected(type_: int):
+    # Type 48, player season category 16, is unused. Anchored: the default
+    # path is named.
     with pytest.raises(
-        InvalidStatsError, match=rf"at 0x8c: Type {type_} is not a stats type\."
+        InvalidStatsError,
+        match=rf"^<buffer>: Record at 0x8c: Type {type_} is not a stats type\.$",
     ):
-        parse_stats(make_dat([make_record(type_, 1, [1])]))
+        stats_of(_data(_record(type_, 1, [1])))
 
 
-def test_duplicate_record_rejected(make_dat, make_record):
-    slots = [make_record(34, 1, [1]), make_record(34, 1, [2])]
-    with pytest.raises(InvalidStatsError, match="at 0xa0: Type 34, id 1 repeats"):
-        parse_stats(make_dat(slots))
-
-
-def test_same_type_other_id_accepted(make_dat, make_record):
-    slots = [make_record(34, 1, [1]), make_record(34, 2, [2])]
-    assert parse_stats(make_dat(slots)).player_season == {
-        1: PlayerStats(rushing=Rushing(attempts=1, yards=0, long=0, touchdowns=0)),
-        2: PlayerStats(rushing=Rushing(attempts=2, yards=0, long=0, touchdowns=0)),
-    }
-
-
-def test_first_problem_in_slot_order_reported(make_dat, make_record):
-    # A repeat at 0xa0, then an unknown type at 0xb4: the repeat is reported,
-    # though the type check is the first of each slot's checks.
-    slots = [make_record(34, 1, [1]), make_record(34, 1, [1]), make_record(18, 1, [1])]
-    with pytest.raises(InvalidStatsError, match="at 0xa0: Type 34, id 1 repeats"):
-        parse_stats(make_dat(slots))
+@pytest.mark.parametrize(
+    ("slots", "reason"),
+    [
+        pytest.param(
+            [(15, 0), (18, 1)], "Player of the Game id 0", id="an honor id, then a type"
+        ),
+        pytest.param([(18, 1), (15, 0)], "Type 18", id="a type, then an honor id"),
+    ],
+)
+def test_first_problem_in_slot_order_reported(
+    slots: list[tuple[int, int]], reason: str
+):
+    # An honor id that does not decode and a type that is not a stats type,
+    # one at 0x8c and one at 0xa0: the one at 0x8c is reported.
+    data = _data(*(_record(type_, id_, [1]) for type_, id_ in slots))
+    with pytest.raises(InvalidStatsError, match=f"at 0x8c: {reason}"):
+        stats_of(data)
 
 
 # --- categories 14-16 and honors ---
@@ -965,25 +957,21 @@ def test_first_problem_in_slot_order_reported(make_dat, make_record):
     ("type_", "mapping"),
     [(14, "player_last_game"), (46, "player_season"), (78, "player_career")],
 )
-def test_hall_of_fame_points_in_each_player_block(
-    make_dat, make_record, type_: int, mapping: str
-):
-    stats = parse_stats(make_dat([make_record(type_, 5, [1, 2, 3])]))
+def test_hall_of_fame_points_in_each_player_block(type_: int, mapping: str):
+    stats = stats_of(_data(_record(type_, 5, [1, 2, 3])))
     points = HallOfFamePoints(count=1, conference=2, points=3)
     assert getattr(stats, mapping) == {5: PlayerStats(hall_of_fame_points=points)}
 
 
-def test_penalties_in_player_last_game(make_dat, make_record):
-    stats = parse_stats(make_dat([make_record(16, 5, [7])]))
+def test_penalties_in_player_last_game():
+    stats = stats_of(_data(_record(16, 5, [7])))
     assert stats.player_last_game == {5: PlayerStats(penalties=7)}
 
 
 @pytest.mark.parametrize(("stored", "year_elected"), [(0, None), (2047, 2047)])
-def test_hall_of_fame_nominee_in_player_career(
-    make_dat, make_record, stored: int, year_elected: int | None
-):
+def test_hall_of_fame_nominee_in_player_career(stored: int, year_elected: int | None):
     # Value 0 is leftover memory.
-    stats = parse_stats(make_dat([make_record(80, 5, [0x5555, 1, 2040, stored])]))
+    stats = stats_of(_data(_record(80, 5, [0x5555, 1, 2040, stored])))
     nominee = HallOfFameNominee(points=1, year_retired=2040, year_elected=year_elected)
     assert stats.player_career == {5: PlayerStats(hall_of_fame_nominee=nominee)}
 
@@ -1037,9 +1025,7 @@ def test_hall_of_fame_nominee_in_player_career(
         (198, "opponents_season"),
     ],
 )
-def test_team_categories_14_to_16(
-    make_dat,
-    make_record,
+def test_team_categories_14_to_16_in_each_team_block(
     base: int,
     mapping: str,
     category: int,
@@ -1047,7 +1033,7 @@ def test_team_categories_14_to_16(
     field: str,
     expected: Any,
 ):
-    stats = parse_stats(make_dat([make_record(base + category, 5, values)]))
+    stats = stats_of(_data(_record(base + category, 5, values)))
     assert getattr(stats, mapping) == {5: TeamStats(**{field: expected})}
 
 
@@ -1067,45 +1053,44 @@ def _game_details(score: int, opponent_score: int, possession: int) -> GameDetai
     ("stored", "score", "opponent_score"),
     [(0x1E18, 30, 24), (0x00FF, 0, 255), (0xFF00, 255, 0)],
 )
-def test_game_score_split(
-    make_dat, make_record, stored: int, score: int, opponent_score: int
-):
-    stats = parse_stats(make_dat([make_record(146, 5, [3, 0, 0, 1800, stored])]))
+def test_game_score_split(stored: int, score: int, opponent_score: int):
+    stats = stats_of(_data(_record(146, 5, [3, 0, 0, 1800, stored])))
     assert stats.team_season[5].game_details == _game_details(
         score, opponent_score, 1800
     )
 
 
-def test_possession_past_32767_reads_negative(make_dat, make_record):
-    stats = parse_stats(make_dat([make_record(146, 5, [3, 0, 0, 0x8001, 0])]))
+def test_possession_past_32767_reads_negative():
+    # 0x8001 reaches the layer as -32767 and stays so, unlike the score.
+    stats = stats_of(_data(_record(146, 5, [3, 0, 0, 0x8001, 0])))
     assert stats.team_season[5].game_details == _game_details(0, 0, -32767)
 
 
 @pytest.mark.parametrize(("id_", "game"), [(1, 0), (98, 97), (99, None)])
-def test_player_of_the_game(make_dat, make_record, id_: int, game: int | None):
-    stats = parse_stats(make_dat([make_record(15, id_, [25, 1234, 3, 4])]))
+def test_player_of_the_game(id_: int, game: int | None):
+    stats = stats_of(_data(_record(15, id_, [25, 1234, 3, 4])))
     expected = PlayerOfTheGame(game=game, points=25, player=1234, team=3, opponent=4)
     assert stats == StatsFile(players_of_the_game=[expected])
 
 
 @pytest.mark.parametrize("id_", [0, 100])
-def test_player_of_the_game_id_out_of_range_rejected(make_dat, make_record, id_: int):
+def test_player_of_the_game_id_out_of_range_rejected(id_: int):
+    # Anchored: the honor raise names the default path.
     with pytest.raises(
-        InvalidStatsError, match=rf"at 0x8c: Player of the Game id {id_} is not 1-99\."
+        InvalidStatsError,
+        match=rf"^<buffer>: Record at 0x8c: Player of the Game id {id_} is not 1-99\.$",
     ):
-        parse_stats(make_dat([make_record(15, id_, [25, 1234, 3, 4])]))
+        stats_of(_data(_record(15, id_, [25, 1234, 3, 4])))
 
 
 @pytest.mark.parametrize(
     ("id_", "position", "conference", "pick"),
     [(0x0001, 0, 0, 0), (0x04FF, 14, 15, 4)],
 )
-def test_all_pro_pick_decoded(
-    make_dat, make_record, id_: int, position: int, conference: int, pick: int
-):
+def test_all_pro_pick_decoded(id_: int, position: int, conference: int, pick: int):
     # Only value 1 is read; the others are junk.
     values = [0x1111, 6283, 0x2222, 0x3333, 0x4444, 0x5555, 0x6666, 0x7777]
-    stats = parse_stats(make_dat([make_record(47, id_, values)]))
+    stats = stats_of(_data(_record(47, id_, values)))
     expected = AllProPick(
         position=position, conference=conference, pick=pick, player=6283
     )
@@ -1117,19 +1102,21 @@ def test_all_pro_pick_decoded(
     [
         (0x0501, r"pick 5, above 4"),
         (0x0100, r"a position \+ 1 of 0"),
+        # Both problems: the pick is checked first.
+        (0x0500, r"pick 5, above 4"),
         # One past Coach of the Year.
         (4097, r"pick 16, above 4"),
     ],
 )
-def test_all_pro_id_rejected(make_dat, make_record, id_: int, reason: str):
+def test_all_pro_id_rejected(id_: int, reason: str):
     with pytest.raises(
         InvalidStatsError, match=rf"at 0x8c: All-Pro id {id_} has {reason}\."
     ):
-        parse_stats(make_dat([make_record(47, id_, [0, 6283])]))
+        stats_of(_data(_record(47, id_, [0, 6283])))
 
 
-def test_coach_of_the_year_decoded(make_dat, make_record):
-    stats = parse_stats(make_dat([make_record(47, 4096, [0x1111, 7, 0x2222])]))
+def test_coach_of_the_year_decoded():
+    stats = stats_of(_data(_record(47, 4096, [0x1111, 7, 0x2222])))
     assert stats == StatsFile(coach_of_the_year=7)
 
 
@@ -1144,21 +1131,21 @@ def test_coach_of_the_year_decoded(make_dat, make_record):
         (99, AwardKind.ROOKIE_OF_THE_YEAR, None),
     ],
 )
-def test_award_decoded(
-    make_dat, make_record, code: int, kind: AwardKind, conference: int | None
-):
-    stats = parse_stats(make_dat([make_record(79, code + 47 * 256, [0x3333, 6283])]))
+def test_award_decoded(code: int, kind: AwardKind, conference: int | None):
+    stats = stats_of(_data(_record(79, code + 47 * 256, [0x3333, 6283])))
     expected = Award(kind=kind, conference=conference, year=47, player=6283)
     assert stats == StatsFile(awards=[expected])
 
 
 @pytest.mark.parametrize("code", [89, 95, 98, 100])
-def test_award_code_rejected(make_dat, make_record, code: int):
+def test_award_code_rejected(code: int):
     id_ = code + 47 * 256
     with pytest.raises(
-        InvalidStatsError, match=rf"at 0x8c: Award id {id_} has code {code},"
+        InvalidStatsError,
+        match=rf"at 0x8c: Award id {id_} has code {code}, "
+        r"not an award code \(90, 91, 92, 93, 94, 99\)\.$",
     ):
-        parse_stats(make_dat([make_record(79, id_, [0, 6283])]))
+        stats_of(_data(_record(79, id_, [0, 6283])))
 
 
 def test_stats_are_edited_by_assignment():
@@ -1171,15 +1158,15 @@ def test_stats_are_edited_by_assignment():
     assert len(stats.awards) == 1
 
 
-def test_players_of_the_game_in_id_order(make_dat, make_record):
-    slots = [make_record(15, id_, [1, 2, 3, 4]) for id_ in (99, 3, 1)]
-    stats = parse_stats(make_dat(slots))
+def test_players_of_the_game_in_id_order():
+    records = [_record(15, id_, [1, 2, 3, 4]) for id_ in (99, 3, 1)]
+    stats = stats_of(_data(*records))
     assert [honor.game for honor in stats.players_of_the_game] == [0, 2, None]
 
 
-def test_all_pro_in_id_order(make_dat, make_record):
-    slots = [make_record(47, id_, [0, 6283]) for id_ in (0x0102, 0x0001, 0x0011)]
-    stats = parse_stats(make_dat(slots))
+def test_all_pro_in_id_order():
+    records = [_record(47, id_, [0, 6283]) for id_ in (0x0102, 0x0001, 0x0011)]
+    stats = stats_of(_data(*records))
     assert [(pick.pick, pick.conference, pick.position) for pick in stats.all_pro] == [
         (0, 0, 0),
         (0, 1, 0),
@@ -1187,12 +1174,12 @@ def test_all_pro_in_id_order(make_dat, make_record):
     ]
 
 
-def test_awards_in_id_order(make_dat, make_record):
-    slots = [
-        make_record(79, code + year * 256, [0, 6283])
+def test_awards_in_id_order():
+    records = [
+        _record(79, code + year * 256, [0, 6283])
         for code, year in [(91, 47), (99, 46), (90, 47)]
     ]
-    stats = parse_stats(make_dat(slots))
+    stats = stats_of(_data(*records))
     assert [(award.year, award.kind) for award in stats.awards] == [
         (46, AwardKind.ROOKIE_OF_THE_YEAR),
         (47, AwardKind.MVP),

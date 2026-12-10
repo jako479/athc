@@ -141,6 +141,26 @@ def test_division_view() -> None:
     ]
 
 
+def test_game_view_conference_with_fewer_divisions() -> None:
+    """The second block of the first column stands alone, right-stripped,
+    where the other conference has no second division."""
+    lge = _league(
+        [
+            ("", [("East", [("A", ""), ("B", "")]), ("West", [("C", "")])]),
+            ("", [("East", [("D", "")])]),
+        ],
+        [("A", 20, "B", 10)],
+    )
+    assert _render("game", lge) == [
+        "AFC EAST  W  L  T  PF  PA    NFC EAST  W  L  T  PF  PA",
+        "A         1  0  0  20  10    D         0  0  0   0   0",
+        "B         0  1  0  10  20",
+        "",
+        "AFC WEST  W  L  T  PF  PA",
+        "C         0  0  0   0   0",
+    ]
+
+
 def test_game_view_one_conference() -> None:
     """A named conference keeps its name; one conference is one column."""
     lge = _league([("Big", [("North", [("A", "")]), ("South", [("B", "")])])])

@@ -13,13 +13,14 @@ Precedents for the choices: [reference-projects.md](reference-projects.md).
 athc/
   pyproject.toml
   docs/
-    README.md                            # index, one line per doc
+    README.md                            # the folder map
     installer.md                         # the setup.exe
     release.md                           # the release flow
     usage/                               # the end-user docs the installer ships (plain text)
     design/                              # the design docs: architecture, testing, one per tool and library
       TODO/                              # pending designs and plans
     formats/                             # every file-format spec with its patterns
+    specs/                               # the third-party rules athc follows, restated in full
     research/                            # research notes; what the game and the league do
   config/
     dev/                                 # dev config (ATHC_CONFIG_DIR), mirrors release\
@@ -68,7 +69,7 @@ athc/
     scheduler/       config.py  main.py   league_files.py  domain/  schedulers/  writers/
     pdbtoexcel/      config.py  main.py  pdb.py  workbook_creator.py  excel_workbook.py
     autocontinue/    config.py  main.py  images/
-    standings/       records.py  views.py
+    standings/       records.py  touchdowns.py  views.py
 
     # LIBRARIES (importable by tools and by other libs; playpool also has a CLI)
     playpool/                  py.typed  model.py  reader.py  cache.py
@@ -78,8 +79,8 @@ athc/
     fbpro98_play/              py.typed  schema.py  model.py  reader.py  labels.py
     fbpro98_profile/           py.typed  schema.py  model.py  reader.py  writer.py
     fbpro98_pyr/               py.typed  schema.py  model.py  reader.py
-    fbpro98_standings/         py.typed  standings.py  methods.py  steps.py  moves.py  season.py
-    fbpro98_stats/             py.typed  schema.py  model.py  reader.py
+    fbpro98_standings/         py.typed  standings.py  methods.py  steps.py  moves.py  season.py  touchdowns.py
+    fbpro98_stats/             py.typed  ctree/  football/
 ```
 
 ## Tools vs libraries
@@ -104,13 +105,14 @@ CLI wiring is kept separate from tool logic: Click decorators live under `cli/`,
 
 ## Docs
 
-`docs/` holds `release.md` and `installer.md` beside one folder per kind of doc, flat inside, the file name the subject. [README.md](../README.md) indexes every doc, one line each.
+`docs/` holds `release.md` and `installer.md` beside one folder per kind of doc, flat inside, the file name the subject; the folder map is [README.md](../README.md). What each kind of doc contains:
 
-- `docs/usage/`: the end-user docs the installer ships, plain text: `README.txt`, one file per command (`gameplan.txt`, `profile.txt`, ...: what it does, examples, options, settings, lines and exit codes) and `CHANGELOG.txt`, the user-facing changelog.
-- `docs/design/`: the design docs. `architecture.md`, `testing-unit.md`, `testing-integration.md` and `reference-projects.md`, then one doc per tool or library, named after its package (`fbpro98_lge.md`, `check_ppp.md`): for a tool `## How it works`, the layout, the boundaries and the design, its usage being in `docs/usage/`; for a library Features, Setup, Usage, then an API section listing the public functions, classes and exceptions, one short entry each, then `## How it works`. A module's extra docs take its name as a prefix (`scheduler-phase-1-matchups.md`).
-- `docs/design/TODO/`: pending designs and plans, `<topic>-design.md` and `<topic>-plan.md`; a finished pair folds what lasts into the docs and goes (the hand-off rule in `AGENTS.md`), so finished work has no doc of its own beyond the design docs and `CHANGELOG.md`.
-- `docs/formats/`: every file-format spec with its ImHex (`.hexpat`) and Hex Workshop (`.hsl`) patterns, and a README saying what each game file holds. A spec holds only the byte layout, the validity rules and the open questions of the format, never function names or exceptions. A format takes its extension where one format owns it (`lge.md`), the file's content where it does not (`cities.md`, `stats.md`) and its purpose where it is not a game file (`schedule-import.md`); a pattern shares its spec's stem.
-- `docs/research/`: research notes, and what was learned about the game and the league (`fbpro98-game-behavior.md`, `pnfl-history.md`).
+- A usage doc (`docs/usage/`): plain text; `README.txt`, one file per command (`gameplan.txt`, `profile.txt`, ...: what it does, examples, options, settings, lines and exit codes) and `CHANGELOG.txt`, the user-facing changelog.
+- A design doc (`docs/design/`): `architecture.md`, `testing-unit.md`, `testing-integration.md` and `reference-projects.md`, then one doc per tool or library, named after its package (`fbpro98_lge.md`, `check_ppp.md`): for a tool `## How it works`, the layout, the boundaries and the design, its usage being in `docs/usage/`; for a library Features, Setup, Usage, then an API section listing the public functions, classes and exceptions, one short entry each, then `## How it works`. A module's extra docs take its name as a prefix (`scheduler-phase-1-matchups.md`).
+- A pending design and plan (`docs/design/TODO/`): `<topic>-design.md` and `<topic>-plan.md`; a finished pair folds what lasts into the docs and goes (the hand-off rule in `AGENTS.md`), so finished work has no doc of its own beyond the design docs and `CHANGELOG.md`.
+- A format spec (`docs/formats/`): only the byte layout, the validity rules and the open questions of the format, never function names or exceptions, with its ImHex (`.hexpat`) and Hex Workshop (`.hsl`) patterns beside it. A format takes its extension where one format owns it (`lge.md`), the file's content where it does not (`cities.md`, `stats.md`) and its purpose where it is not a game file (`schedule-import.md`); a pattern shares its spec's stem. The folder's README says what each game file holds.
+- A spec (`docs/specs/`): a third-party rule athc follows, restated in full from its source in the source's order and terms, with no reading of athc's: how athc applies the rule, and what it chose where the source is silent, is in the design doc of the library that applies it. The folder's README lists them. athc's own design docs are never called specs.
+- A research note (`docs/research/`): what was learned about the game and the league, or the research behind a design.
 - Everything else is kebab-case.
 
 ## Extension mechanism

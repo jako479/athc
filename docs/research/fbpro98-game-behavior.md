@@ -639,8 +639,10 @@ The League Standings screen sorts tied teams two ways:
 
 The `fbpro98_lge` library and the standings library's `game` method
 ([fbpro98_standings](../design/fbpro98_standings.md#how-it-works)) give the
-season-end order; the game's list beside the NFL's, pnfl.biz's and the
-scheduler's: [standings-tie-breakers.md](standings-tie-breakers.md).
+season-end order; the manual's rules as a reference:
+[fbpro98-tie-breaking.md](../specs/fbpro98-tie-breaking.md); the game's list
+beside the NFL's, pnfl.biz's and the scheduler's:
+[standings-tie-breakers.md](standings-tie-breakers.md).
 
 ## Statistics
 
