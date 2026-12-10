@@ -128,10 +128,10 @@ def no_rules_configured(filename: str) -> str:
 
 def toml_error(text: str) -> str:
     """The reason an athc line gives for the broken TOML `text`:
-    `Not valid TOML: <tomllib's own wording>.`"""
+    `Invalid TOML: <tomllib's own wording>.`"""
     with pytest.raises(tomllib.TOMLDecodeError) as exc:
         tomllib.loads(text)
-    return f"Not valid TOML: {exc.value}."
+    return f"Invalid TOML: {exc.value}."
 
 
 def shipped_files(pattern: str) -> list[Path]:

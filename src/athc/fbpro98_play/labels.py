@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from os import PathLike
 
-from athc.errors import ConfigFileError
+from athc.errors import ConfigFileError, invalid, unknown_key
 from athc.fbpro98_play.model import DefensiveCategory, OffensiveCategory, PlayCategory
 
 StrPath = str | PathLike[str]
@@ -35,15 +35,22 @@ class CategoryLabels:
         path: StrPath | None = None,
     ) -> CategoryLabels:
         """Build from two game-name -> label tables (the `[categories.offense]`
-        and `[categories.defense]` tables of league.toml). ConfigFileError,
-        carrying `path` (the file the tables came from) when given, names the
-        first bad entry: a key that is not a category of that side, a label that
-        is not a non-empty string, repeats within the side, or equals one of the
-        side's category names."""
-        return cls(
-            _validate("offense", offense, list(OffensiveCategory), path),
-            _validate("defense", defense, list(DefensiveCategory), path),
+        and `[categories.defense]` sections of league.toml). ConfigFileError,
+        carrying `path` (the file the tables came from) when given, names every
+        bad entry: first each key that is not a category of its side, then each
+        label that is not a non-empty string, repeats within its side, or equals
+        one of the side's category names."""
+        names: list[str] = []
+        values: list[str] = []
+        offense_labels = _validate(
+            "offense", offense, list(OffensiveCategory), names, values
         )
+        defense_labels = _validate(
+            "defense", defense, list(DefensiveCategory), names, values
+        )
+        if names or values:
+            raise ConfigFileError(names + values, path)
+        return cls(offense_labels, defense_labels)
 
     def label(self, category: PlayCategory) -> str:
         """The league label for `category`, else its game name."""
@@ -63,30 +70,32 @@ class CategoryLabels:
 
 
 def _validate[C: PlayCategory](
-    side: str, table: Mapping[str, object], members: Iterable[C], path: StrPath | None
+    side: str,
+    table: Mapping[str, object],
+    members: Iterable[C],
+    names: list[str],
+    values: list[str],
 ) -> dict[C, str]:
+    """`table`'s labels by category; each unknown key goes to `names`, each bad
+    label to `values`."""
+    section = f"categories.{side}"
     by_name = {m.long: m for m in members}
     result: dict[C, str] = {}
-    used: dict[str, str] = {}  # label -> game name that claimed it
+    used: set[str] = set()
     for name, value in table.items():
-        where = f"[categories.{side}] {name!r}"
         member = by_name.get(name)
         if member is None:
-            raise ConfigFileError(
-                f"{where}: Not a game category name for {side}.", path
-            )
-        if not isinstance(value, str) or not value.strip():
-            raise ConfigFileError(f"{where}: Label must be a non-empty string.", path)
-        if value in by_name:
-            raise ConfigFileError(
-                f"{where}: Label {value!r} is a game category name for {side}.", path
-            )
-        if value in used:
-            raise ConfigFileError(
-                f"{where}: Label {value!r} already used by {used[value]!r}.", path
-            )
-        used[value] = name
-        result[member] = value
+            names.append(unknown_key(name, section))
+        elif (
+            not isinstance(value, str)
+            or not value.strip()
+            or value in by_name
+            or value in used
+        ):
+            values.append(invalid(name, value, section))
+        else:
+            used.add(value)
+            result[member] = value
     return result
 
 

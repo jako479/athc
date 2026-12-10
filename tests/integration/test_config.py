@@ -118,10 +118,10 @@ def test_missing_league_toml_gives_empty_values(make_league: MakeLeague) -> None
 
 
 def test_path_resolves_relative_against_league_dir(make_league: MakeLeague) -> None:
-    folder = make_league(LEAGUE, "[league]\nplay_path = 'plays'\nabs = 'D:/x'\n")
+    folder = make_league(LEAGUE, "[league]\nplay_path = 'plays'\npath = 'D:/x'\n")
     cfg = load_league_config(LEAGUE)
     assert cfg.path("play_path") == folder / "plays"
-    assert cfg.path("abs") == Path("D:/x")
+    assert cfg.path("path") == Path("D:/x")
     assert cfg.path("missing") is None
 
 
@@ -248,7 +248,66 @@ def test_an_athc_toml_that_is_not_utf8_names_the_file(config_dir: Path) -> None:
     toml.write_bytes(b"[athc]\n# caf\xe9\nleague = 'PNFL'\n")
     with pytest.raises(ConfigFileError) as exc:
         load_config()
-    assert str(exc.value) == f"{toml}: Not UTF-8 text. Save it as UTF-8."
+    assert str(exc.value) == f"{toml}: Invalid TOML: Not UTF-8."
+
+
+def test_athc_toml_names_every_unknown_name_in_file_order(
+    write_config: WriteConfig,
+) -> None:
+    toml = write_config(
+        '[athc]\nleague = "x"\nleauge = "y"\n[autocontinu]\n'
+        "[autocontinue]\nhot_cornr = false\n"
+    )
+    with pytest.raises(ConfigFileError) as exc:
+        load_config()
+    assert str(exc.value).splitlines() == [
+        f"{toml}: Unknown key 'leauge' in section 'athc'.",
+        f"{toml}: Unknown section 'autocontinu'.",
+        f"{toml}: Unknown key 'hot_cornr' in section 'autocontinue'.",
+    ]
+
+
+def test_athc_toml_names_a_nested_section_by_its_dotted_name(
+    write_config: WriteConfig,
+) -> None:
+    toml = write_config(
+        "foo = 1\n[convert-pdb.category_order]\nrnu = []\n[convert-pdb.filters]\n"
+    )
+    with pytest.raises(ConfigFileError) as exc:
+        load_config()
+    assert str(exc.value).splitlines() == [
+        f"{toml}: Unknown key 'foo'.",
+        f"{toml}: Unknown key 'rnu' in section 'convert-pdb.category_order'.",
+        f"{toml}: Unknown section 'convert-pdb.filters'.",
+    ]
+
+
+def test_athc_toml_names_are_matched_with_case(write_config: WriteConfig) -> None:
+    toml = write_config("[autocontinue]\nHot_Corner = false\n[AutoContinue]\n")
+    with pytest.raises(ConfigFileError) as exc:
+        load_config()
+    assert str(exc.value).splitlines() == [
+        f"{toml}: Unknown key 'Hot_Corner' in section 'autocontinue'.",
+        f"{toml}: Unknown section 'AutoContinue'.",
+    ]
+
+
+def test_athc_toml_known_name_of_the_wrong_kind_is_left_to_its_reader(
+    write_config: WriteConfig,
+) -> None:
+    """A section written as a value, or a key as a section, is a bad value,
+    reported by the command that reads it, not an unknown name."""
+    write_config("autocontinue = 1\n[athc.league]\n[convert-pdb]\ncategory_order = 1\n")
+    assert load_config() == {
+        "autocontinue": 1,
+        "athc": {"league": {}},
+        "convert-pdb": {"category_order": 1},
+    }
+
+
+def test_athc_toml_unchecked_read_skips_the_check(write_config: WriteConfig) -> None:
+    write_config('[athc]\nleague = "x"\n[autocontinu]\n')
+    assert load_config(check=False)["athc"]["league"] == "x"
 
 
 def test_an_athc_toml_that_cannot_be_opened_fails_in_windows_words(
@@ -279,14 +338,44 @@ def test_league_must_be_a_string(
     toml = write_config("[athc]\nleague = 1\n")
     with pytest.raises(ConfigFileError) as exc:
         resolve_league()
-    assert str(exc.value) == f"{toml}: [athc] league: Expected a string."
+    assert str(exc.value) == f"{toml}: Invalid 'league=1' in section 'athc'."
 
 
 def test_a_section_written_as_a_value_is_an_error(write_config: WriteConfig) -> None:
     toml = write_config("athc = 1\n")
     with pytest.raises(ConfigFileError) as exc:
         resolve_league()
-    assert str(exc.value) == f"{toml}: [athc]: Must be a table."
+    assert str(exc.value) == f"{toml}: Invalid 'athc=1'."
+
+
+def test_league_resolution_names_unknown_names_then_a_bad_league(
+    write_config: WriteConfig,
+) -> None:
+    toml = write_config("[athc]\nleague = 1\nleauge = 'x'\n")
+    with pytest.raises(ConfigFileError) as exc:
+        resolve_league()
+    assert str(exc.value).splitlines() == [
+        f"{toml}: Unknown key 'leauge' in section 'athc'.",
+        f"{toml}: Invalid 'league=1' in section 'athc'.",
+    ]
+
+
+def test_a_named_league_reads_no_athc_toml(
+    write_config: WriteConfig, make_league: MakeLeague
+) -> None:
+    make_league()
+    write_config("[autocontinu]\n")
+    assert resolve_league(LEAGUE) == LEAGUE
+
+
+def test_unchecked_resolution_skips_the_unknown_names(
+    write_config: WriteConfig, make_league: MakeLeague
+) -> None:
+    make_league()
+    write_config(athc_toml() + "[autocontinu]\n")
+    with pytest.raises(ConfigFileError):
+        resolve_league()
+    assert resolve_league(check=False) == LEAGUE
 
 
 def test_percent_in_league_toml_is_literal(make_league: MakeLeague) -> None:
@@ -310,7 +399,7 @@ def test_a_league_toml_that_is_not_utf8_names_the_file(make_league: MakeLeague) 
     toml.write_bytes(b"[league]\n# caf\xe9\nteam = 'Denver'\n")
     with pytest.raises(ConfigFileError) as exc:
         load_league_config(LEAGUE)
-    assert str(exc.value) == f"{toml}: Not UTF-8 text. Save it as UTF-8."
+    assert str(exc.value) == f"{toml}: Invalid TOML: Not UTF-8."
 
 
 def test_bom_in_league_toml_is_skipped(make_league: MakeLeague) -> None:
@@ -350,9 +439,9 @@ def test_resolve_path_absolute_is_unchanged() -> None:
 
 
 def test_no_interpolation_in_league_toml(make_league: MakeLeague) -> None:
-    body = "[league]\nleague_root = 'D:/x'\nplay_path = '%(league_root)s/plays'\n"
+    body = "[league]\npath = 'D:/x'\nplay_path = '%(path)s/plays'\n"
     make_league(LEAGUE, body)
-    assert load_league(LEAGUE)["play_path"] == "%(league_root)s/plays"
+    assert load_league(LEAGUE)["play_path"] == "%(path)s/plays"
 
 
 def test_league_list_is_kept_apart_from_values(make_league: MakeLeague) -> None:
@@ -362,28 +451,89 @@ def test_league_list_is_kept_apart_from_values(make_league: MakeLeague) -> None:
     assert cfg.lists == {"gameplan_rules": ("a.toml",)}
 
 
+def test_league_toml_names_every_problem_in_file_order(
+    make_league: MakeLeague,
+) -> None:
+    folder = make_league(
+        LEAGUE,
+        "[league]\ntaem = 'x'\nteam = 1\n[categorys]\n"
+        "[categories.offense]\n'Run Rgiht' = 'RR'\n",
+    )
+    with pytest.raises(ConfigFileError) as exc:
+        load_league_config(LEAGUE)
+    toml = folder / "league.toml"
+    assert str(exc.value).splitlines() == [
+        f"{toml}: Unknown key 'taem' in section 'league'.",
+        f"{toml}: Unknown section 'categorys'.",
+        f"{toml}: Unknown key 'Run Rgiht' in section 'categories.offense'.",
+        f"{toml}: Invalid 'team=1' in section 'league'.",
+    ]
+
+
+def test_league_toml_knows_the_convert_pdb_sections(make_league: MakeLeague) -> None:
+    """A league lays convert-pdb's sections over athc.toml's; no other tool's."""
+    folder = make_league(
+        LEAGUE,
+        "[convert-pdb]\ncalculate_percentages = false\nbogus = 1\n"
+        "[convert-pdb.category_order]\nrun = []\nrnu = []\n[autocontinue]\n",
+    )
+    with pytest.raises(ConfigFileError) as exc:
+        load_league_config(LEAGUE)
+    toml = folder / "league.toml"
+    assert str(exc.value).splitlines() == [
+        f"{toml}: Unknown key 'bogus' in section 'convert-pdb'.",
+        f"{toml}: Unknown key 'rnu' in section 'convert-pdb.category_order'.",
+        f"{toml}: Unknown section 'autocontinue'.",
+    ]
+
+
+def test_dotted_keys_read_like_section_headers(make_league: MakeLeague) -> None:
+    folder = make_league(LEAGUE, "league.taem = 'x'\n")
+    with pytest.raises(ConfigFileError) as exc:
+        load_league_config(LEAGUE)
+    assert str(exc.value) == (
+        f"{folder / 'league.toml'}: Unknown key 'taem' in section 'league'."
+    )
+
+
+def test_league_toml_unknown_top_level_key(make_league: MakeLeague) -> None:
+    folder = make_league(LEAGUE, "foo = 1\n[league]\n")
+    with pytest.raises(ConfigFileError) as exc:
+        load_league_config(LEAGUE)
+    assert str(exc.value) == f"{folder / 'league.toml'}: Unknown key 'foo'."
+
+
 @pytest.mark.parametrize(
-    "body",
+    ("body", "line"),
     [
-        "[league]\nplay_path = 1\n",
-        "[league]\ngameplan_rules = ['a.toml', 1]\n",
-        "[league]\nplay_path = { x = 1 }\n",
+        ("[league]\nplay_path = 1\n", "Invalid 'play_path=1' in section 'league'."),
+        (
+            "[league]\ngameplan_rules = ['a.toml', 1]\n",
+            "Invalid 'gameplan_rules' in section 'league'.",
+        ),
+        (
+            "[league]\nplay_path = { x = 1 }\n",
+            "Invalid 'play_path' in section 'league'.",
+        ),
     ],
 )
-def test_league_value_wrong_type_errors(make_league: MakeLeague, body: str) -> None:
+def test_league_value_wrong_type_errors(
+    make_league: MakeLeague, body: str, line: str
+) -> None:
     folder = make_league(LEAGUE, body)
     with pytest.raises(ConfigFileError) as exc:
         load_league_config(LEAGUE)
-    assert "Expected a string or an array of strings." in str(exc.value)
-    assert str(folder / "league.toml") in str(exc.value)
+    assert str(exc.value) == f"{folder / 'league.toml'}: {line}"
 
 
 def test_path_rejects_an_array_value(make_league: MakeLeague) -> None:
     folder = make_league(LEAGUE, "[league]\nplay_path = ['D:/p']\n")
     cfg = load_league_config(LEAGUE)
-    with pytest.raises(ConfigFileError, match="play_path: Expected a string") as exc:
+    with pytest.raises(ConfigFileError) as exc:
         cfg.path("play_path")
-    assert str(folder / "league.toml") in str(exc.value)
+    assert str(exc.value) == (
+        f"{folder / 'league.toml'}: Invalid 'play_path' in section 'league'."
+    )
     assert exc.value.path == folder / "league.toml"
 
 
@@ -408,24 +558,26 @@ def test_string_rejects_an_array_value(make_league: MakeLeague) -> None:
     with pytest.raises(ConfigFileError) as exc:
         cfg.string("team")
     assert str(exc.value) == (
-        f"{folder / 'league.toml'}: [league] team: Expected a string, got an array."
+        f"{folder / 'league.toml'}: Invalid 'team' in section 'league'."
     )
 
 
 def test_rule_files_rejects_a_string_value(make_league: MakeLeague) -> None:
     folder = make_league(LEAGUE, "[league]\ngameplan_rules = 'house.toml'\n")
     cfg = load_league_config(LEAGUE)
-    with pytest.raises(
-        ConfigFileError, match="gameplan_rules: Expected an array of strings"
-    ) as exc:
+    with pytest.raises(ConfigFileError) as exc:
         cfg.rule_files("gameplan_rules", "gameplan.toml")
-    assert str(folder / "league.toml") in str(exc.value)
+    assert str(exc.value) == (
+        f"{folder / 'league.toml'}: "
+        "Invalid 'gameplan_rules=house.toml' in section 'league'."
+    )
 
 
 def test_league_section_not_a_table_errors(make_league: MakeLeague) -> None:
-    make_league(LEAGUE, "league = 1\n")
-    with pytest.raises(ConfigFileError, match=r"\[league\]: Must be a table\."):
+    folder = make_league(LEAGUE, "league = 1\n")
+    with pytest.raises(ConfigFileError) as exc:
         load_league_config(LEAGUE)
+    assert str(exc.value) == f"{folder / 'league.toml'}: Invalid 'league=1'."
 
 
 # ── [categories] → CategoryLabels ──
@@ -482,27 +634,43 @@ def test_one_side_only_loads(make_league: MakeLeague) -> None:
 
 
 @pytest.mark.parametrize(
-    ("body", "message"),
+    ("body", "line"),
     [
-        ('[categories.offense]\n"Run Rite" = "RR"\n', "Not a game category name"),
-        ('[categories.offense]\n"Run Right" = ""\n', "non-empty string"),
-        ('[categories.offense]\n"Run Right" = 1\n', "non-empty string"),
+        (
+            '[categories.offense]\n"Run Rite" = "RR"\n',
+            "Unknown key 'Run Rite' in section 'categories.offense'.",
+        ),
+        (
+            '[categories.offense]\n"Run Right" = ""\n',
+            "Invalid 'Run Right=' in section 'categories.offense'.",
+        ),
+        (
+            '[categories.offense]\n"Run Right" = 1\n',
+            "Invalid 'Run Right=1' in section 'categories.offense'.",
+        ),
         (
             '[categories.offense]\n"Run Right" = "RR"\n"Run Left" = "RR"\n',
-            "already used",
+            "Invalid 'Run Left=RR' in section 'categories.offense'.",
         ),
-        ('[categories.defense]\n"Run Right" = "Run Left"\n', "is a game category name"),
-        ("[categories]\noffense = 1\n", r"\[categories.offense\]: Must be a table\."),
-        ("categories = 1\n", r"\[categories\]: Must be a table\."),
+        (
+            '[categories.defense]\n"Run Right" = "Run Left"\n',
+            "Invalid 'Run Right=Run Left' in section 'categories.defense'.",
+        ),
+        (
+            "[categories.special]\n",
+            "Unknown section 'categories.special'.",
+        ),
+        ("[categories]\noffense = 1\n", "Invalid 'offense=1' in section 'categories'."),
+        ("categories = 1\n", "Invalid 'categories=1'."),
     ],
 )
 def test_categories_errors_name_the_file(
-    make_league: MakeLeague, body: str, message: str
+    make_league: MakeLeague, body: str, line: str
 ) -> None:
     folder = make_league(LEAGUE, body)
-    with pytest.raises(ConfigFileError, match=message) as exc:
+    with pytest.raises(ConfigFileError) as exc:
         load_league_config(LEAGUE)
-    assert str(folder / "league.toml") in str(exc.value)
+    assert str(exc.value) == f"{folder / 'league.toml'}: {line}"
     assert exc.value.path == folder / "league.toml"
 
 
@@ -602,6 +770,35 @@ def test_edit_preserves_existing_file(
     result = runner.invoke(edit, [])
     assert result.exit_code == 0
     assert toml.read_text(encoding="utf-8") == athc_toml()
+
+
+@pytest.mark.parametrize(
+    ("command", "args"),
+    [
+        (edit, []),
+        (edit, ["league.toml"]),
+        (path, ["league.toml"]),
+        (reveal, ["league.toml"]),
+    ],
+    ids=["edit", "edit league.toml", "path league.toml", "reveal league.toml"],
+)
+def test_path_edit_and_reveal_skip_the_athc_toml_check(
+    runner,
+    make_league: MakeLeague,
+    write_config: WriteConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    command: click.Command,
+    args: list[str],
+) -> None:
+    """They still work on an athc.toml with a bad name, so it can be fixed."""
+    make_league(LEAGUE, "[league]\n")
+    write_config(athc_toml() + "[autocontinu]\n")
+    launched: list[tuple[object, ...]] = []
+    monkeypatch.setattr("os.startfile", lambda *a, **k: launched.append(a))
+    monkeypatch.setattr("click.launch", lambda *a, **k: launched.append(a))
+    result = runner.invoke(command, args)
+    assert result.exit_code == 0
+    assert result.stderr == ""
 
 
 # Windows' text for error 1155, as Python gives it (without the period).
@@ -992,8 +1189,7 @@ def test_get_array_value_fails(
     result = runner.invoke(get, [key])
     assert result.exit_code == 2
     assert result.stderr == (
-        f"FAIL {folder / 'league.toml'}: [league] {key}: "
-        "Expected a string, got an array.\n"
+        f"FAIL {folder / 'league.toml'}: Invalid '{key}' in section 'league'.\n"
     )
 
 

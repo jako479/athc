@@ -6,7 +6,7 @@ import tomllib
 from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from platformdirs import user_config_path
 
@@ -14,13 +14,17 @@ from athc.errors import (
     DIRECTORY_INVALID,
     FILE_NOT_FOUND,
     PATH_NOT_FOUND,
+    TOML_NOT_UTF8,
     ConfigFileError,
     LeagueError,
     StrPath,
+    dotted,
+    invalid,
     reason_of,
     toml_reason,
+    unknown_names,
 )
-from athc.fbpro98_play import CategoryLabels
+from athc.fbpro98_play import CategoryLabels, DefensiveCategory, OffensiveCategory
 from athc.fileio import atomic_write
 
 CONFIG_FILE = "athc.toml"
@@ -29,6 +33,56 @@ LEAGUE_FILE = "league.toml"
 LEAGUE_SECTION = "league"
 LEAGUE_PATH_KEY = "path"  # [league] path: the folder holding the league's files
 CATEGORIES_SECTION = "categories"
+
+# A settings file's known names: each maps to None for a key, or to the known
+# names of the section it holds.
+type Names = Mapping[str, Names | None]
+
+# convert-pdb's settings, in athc.toml and, laid over them, in a league.toml.
+_CONVERT_PDB_NAMES: Final[Names] = {
+    "calculate_percentages": None,
+    "include_category_worksheets": None,
+    "exclude_sacks_from_pass_attempts": None,
+    "deleted_plays": None,
+    "category_order": dict.fromkeys(("run", "pass", "defense")),
+}
+
+# The names athc.toml may hold.
+ATHC_TOML_NAMES: Final[Names] = {
+    "athc": {"league": None},
+    "autocontinue": dict.fromkeys(
+        (
+            "mouse_move_duration",
+            "continue_pause",
+            "halftime_pause",
+            "hot_corner",
+            "drive_league_pregame",
+            "plans_profiles_pause",
+            "conditions_pause",
+            "venues_pause",
+        )
+    ),
+    "convert-pdb": _CONVERT_PDB_NAMES,
+}
+
+# The keys `[league]` in league.toml may hold.
+LEAGUE_KEYS: Final = frozenset(
+    {"path", "play_path", "team", "ppp_path", "gameplan_rules", "profile_rules"}
+)
+# The keys of `[categories.offense]` / `[categories.defense]`: the game's names.
+_CATEGORY_NAMES: Final[Mapping[str, frozenset[str]]] = {
+    "offense": frozenset(m.long for m in OffensiveCategory),
+    "defense": frozenset(m.long for m in DefensiveCategory),
+}
+# The names league.toml may hold: the league's own sections, and the tool
+# sections it lays over athc.toml's.
+LEAGUE_TOML_NAMES: Final[Names] = {
+    LEAGUE_SECTION: dict.fromkeys(LEAGUE_KEYS),
+    CATEGORIES_SECTION: {
+        side: dict.fromkeys(names) for side, names in _CATEGORY_NAMES.items()
+    },
+    "convert-pdb": _CONVERT_PDB_NAMES,
+}
 
 # The settings a command may find unset: what to call each, and the value
 # word its `athc config set` form takes.
@@ -72,16 +126,29 @@ def resolve_path(value: str | os.PathLike[str]) -> Path:
     return p if p.is_absolute() else config_dir() / p
 
 
-def load_config() -> dict[str, Any]:
+def load_config(*, check: bool = True) -> dict[str, Any]:
     """`athc.toml` as parsed; `{}` when the file is absent. ConfigFileError,
-    naming the file, when it cannot be opened or parsed."""
+    naming the file, when it cannot be opened or parsed or, when `check`, with
+    one line per unknown section or key."""
+    data, names = read_config()
+    if check and names:
+        raise ConfigFileError(names, config_file())
+    return data
+
+
+def read_config() -> tuple[dict[str, Any], list[str]]:
+    """`athc.toml` as `load_config` gives it, and the line for each unknown
+    section and key, unraised: a tool that checks its own section's values
+    reports them after these, in one error. ConfigFileError when the file
+    cannot be opened or parsed."""
     path = config_file()
     if not path.exists():
-        return {}
+        return {}, []
     try:
-        return tomllib.loads(_read_text(path))
+        data = tomllib.loads(_read_text(path))
     except tomllib.TOMLDecodeError as e:
         raise ConfigFileError(toml_reason(e), path) from e
+    return data, _unknown_names(data, ATHC_TOML_NAMES)
 
 
 def _read_text(path: Path) -> str:
@@ -94,21 +161,46 @@ def _read_text(path: Path) -> str:
         raise ConfigFileError(reason_of(e), path) from e
     except UnicodeDecodeError as e:
         # Saved as ANSI by an editor, an accent in a comment is enough.
-        raise ConfigFileError("Not UTF-8 text. Save it as UTF-8.", path) from e
+        raise ConfigFileError(TOML_NOT_UTF8, path) from e
 
 
-def config_table(section: str) -> Mapping[str, Any]:
-    """`[section]` of `athc.toml`; `{}` when the file or the table is absent.
-    ConfigFileError when the file cannot be read or `section` is not a table."""
-    return _table(load_config(), section, config_file())
+def _unknown_names(
+    table: Mapping[str, Any], names: Names, section: str | None = None
+) -> list[str]:
+    """Each name in `table`, a parsed settings file or one of its sections,
+    that `names` lacks, in file order, nested sections included. A known name
+    whose value is of the wrong kind is left to the command that reads it."""
+    problems: list[str] = []
+    for key, value in table.items():
+        if key not in names:
+            problems.extend(unknown_names({key: value}, (), section))
+        elif (inner := names[key]) is not None and isinstance(value, Mapping):
+            problems.extend(_unknown_names(value, inner, dotted(section, key)))
+    return problems
+
+
+def section_of(
+    data: Mapping[str, Any],
+    key: str,
+    problems: list[str],
+    parent: str | None = None,
+) -> Mapping[str, Any]:
+    """`data[key]` as a section; `{}` when absent. A value that is not a
+    section reads as `{}` and its line goes to `problems`; `parent` is the
+    section holding `key`, None at the top of the file."""
+    value = data.get(key, {})
+    if isinstance(value, Mapping):
+        return value
+    problems.append(invalid(key, value, parent))
+    return {}
 
 
 @dataclass(frozen=True, slots=True)
 class LeagueConfig:
-    """One league folder: its name, path and the `[league]` table of its
+    """One league folder: its name, path and the `[league]` section of its
     `league.toml` — string values in `values`, arrays of strings in `lists`
     (missing file -> empty) — plus the league's category labels and the whole
-    parsed file in `tables`, for the tools' own tables."""
+    parsed file in `tables`, for the tools' own sections."""
 
     name: str
     dir: Path
@@ -119,8 +211,12 @@ class LeagueConfig:
 
     def table(self, section: str) -> Mapping[str, Any]:
         """`[section]` of `league.toml`; `{}` when absent. ConfigFileError
-        when it is not a table."""
-        return _table(self.tables, section, self.dir / LEAGUE_FILE)
+        when it is not a section."""
+        problems: list[str] = []
+        table = section_of(self.tables, section, problems)
+        if problems:
+            raise ConfigFileError(problems, self.dir / LEAGUE_FILE)
+        return table
 
     def string(self, key: str) -> str | None:
         """`values[key]` without its outer spaces; None when absent or blank.
@@ -139,9 +235,11 @@ class LeagueConfig:
         return self._resolve(raw)
 
     def _not_an_array(self, key: str) -> None:
+        # Checked here, not when the file is read: a value is checked by the
+        # command that uses it.
         if key in self.lists:
             raise ConfigFileError(
-                f"[{LEAGUE_SECTION}] {key}: Expected a string, got an array.",
+                invalid(key, list(self.lists[key]), LEAGUE_SECTION),
                 self.dir / LEAGUE_FILE,
             )
 
@@ -161,9 +259,7 @@ class LeagueConfig:
         ConfigFileError when the key was written as a single string."""
         if key in self.values:
             raise ConfigFileError(
-                f"[{LEAGUE_SECTION}] {key}: "
-                "Expected an array of strings, got a string.",
-                self.dir / LEAGUE_FILE,
+                invalid(key, self.values[key], LEAGUE_SECTION), self.dir / LEAGUE_FILE
             )
         names = self.lists.get(key)
         if names:
@@ -204,24 +300,27 @@ def league_dir(name: str) -> Path:
     return path
 
 
-def configured_league() -> str | None:
+def configured_league(*, check: bool = True) -> str | None:
     """`[athc] league` from `athc.toml`, or None when absent or blank.
-    ConfigFileError when `athc.toml` cannot be parsed or the value is not a
-    string."""
-    value = config_table("athc").get("league")
-    if value is None:
-        return None
-    if not isinstance(value, str):
-        raise ConfigFileError("[athc] league: Expected a string.", config_file())
-    return value.strip() or None
+    ConfigFileError, a line per problem, when `athc.toml` cannot be parsed,
+    `[athc] league` is not a string or, when `check`, the file holds an
+    unknown name."""
+    data, names = read_config()
+    problems = names if check else []
+    value = section_of(data, "athc", problems).get("league")
+    if value is not None and not isinstance(value, str):
+        problems.append(invalid("league", value, "athc"))
+    if problems:
+        raise ConfigFileError(problems, config_file())
+    return (value or "").strip() or None
 
 
-def resolve_league(league: str | None = None) -> str:
+def resolve_league(league: str | None = None, *, check: bool = True) -> str:
     """The league name to use. Priority: `league` arg -> `[athc] league`; a blank
     arg counts as not given. LeagueError when none is set or the folder is
-    missing."""
+    missing; `check` as for `configured_league`."""
     league = (league or "").strip() or None
-    name = league or configured_league()
+    name = league or configured_league(check=check)
     if not name:
         raise LeagueError(f"{not_set_line('league', '--league')}{_available()}")
     league_dir(name)
@@ -231,7 +330,9 @@ def resolve_league(league: str | None = None) -> str:
 def load_league_config(league: str | None = None) -> LeagueConfig:
     """Resolve the league and read `leagues\\<name>\\league.toml`.
 
-    Set `ATHC_CONFIG_DIR` to override the config dir.
+    ConfigFileError with one line per problem: every unknown section and key,
+    then every `[league]` value of the wrong kind and every bad label, each in
+    file order. Set `ATHC_CONFIG_DIR` to override the config dir.
     """
     name = resolve_league(league)
     folder = league_dir(name)
@@ -242,8 +343,18 @@ def load_league_config(league: str | None = None) -> LeagueConfig:
         data = tomllib.loads(_read_text(path))
     except tomllib.TOMLDecodeError as e:
         raise ConfigFileError(toml_reason(e), path) from e
-    values, lists = _league_values(_table(data, LEAGUE_SECTION, path), path)
-    categories = _category_labels(_table(data, CATEGORIES_SECTION, path), path)
+    names = _unknown_names(data, LEAGUE_TOML_NAMES)
+    bad: list[str] = []
+    values: dict[str, str] = {}
+    lists: dict[str, tuple[str, ...]] = {}
+    categories = CategoryLabels()
+    for key in data:  # file order
+        if key == LEAGUE_SECTION:
+            values, lists = _league_values(section_of(data, key, bad), bad)
+        elif key == CATEGORIES_SECTION:
+            categories = _category_labels(section_of(data, key, bad), bad)
+    if names or bad:
+        raise ConfigFileError(names + bad, path)
     return LeagueConfig(
         name=name,
         dir=folder,
@@ -254,31 +365,98 @@ def load_league_config(league: str | None = None) -> LeagueConfig:
     )
 
 
+def _league_values(
+    table: Mapping[str, Any], problems: list[str]
+) -> tuple[dict[str, str], dict[str, tuple[str, ...]]]:
+    """Split `[league]` into string values and arrays of strings; any other
+    value goes to `problems`. Unknown keys are left out. Whether a key wants a
+    string or an array is checked when a command asks for it."""
+    values: dict[str, str] = {}
+    lists: dict[str, tuple[str, ...]] = {}
+    for key, value in table.items():
+        if key not in LEAGUE_KEYS:
+            continue
+        if isinstance(value, str):
+            values[key] = value
+        elif isinstance(value, list) and all(isinstance(v, str) for v in value):
+            lists[key] = tuple(value)
+        else:
+            problems.append(invalid(key, value, LEAGUE_SECTION))
+    return values, lists
+
+
+def _category_labels(table: Mapping[str, Any], problems: list[str]) -> CategoryLabels:
+    """`[categories.offense]` / `[categories.defense]` as the league's labels;
+    each bad section or label goes to `problems`, in file order. Unknown keys
+    are left out."""
+    offense: Mapping[OffensiveCategory, str] = {}
+    defense: Mapping[DefensiveCategory, str] = {}
+    for side in table:
+        known = _CATEGORY_NAMES.get(side)
+        if known is None:
+            continue
+        value = section_of(table, side, problems, CATEGORIES_SECTION)
+        labels = {name: label for name, label in value.items() if name in known}
+        try:
+            if side == "offense":
+                offense = CategoryLabels.from_tables(labels, {}).offense
+            else:
+                defense = CategoryLabels.from_tables({}, labels).defense
+        except ConfigFileError as e:
+            problems.extend(e.errors)
+    return CategoryLabels(offense, defense)
+
+
 @dataclass(frozen=True, slots=True)
 class Layered:
-    """A tool's settings: its `athc.toml` table with the league's `league.toml`
-    table laid over it, in `values`, and the file that set each key, by key
-    path, in `sources`, so a message names the file its value came from."""
+    """A tool's settings: its `athc.toml` section with the league's
+    `league.toml` section laid over it, in `values`; the file that set each
+    key, by key path, in `sources`, so a message names the file its value came
+    from; and the problems met reading them, a `<file>: <reason>` line each,
+    in `problems`, unraised: the tool reports them before its own bad values,
+    in one error."""
 
+    section: str
     values: Mapping[str, Any]
     sources: Mapping[tuple[str, ...], Path]
+    problems: tuple[str, ...] = ()
 
     def source(self, *keys: str) -> Path:
         """The file that set the key at path `keys`; KeyError when none did."""
         return self.sources[keys]
 
+    def invalid(self, *keys: str) -> str:
+        """The line for the bad value at path `keys`, `<file>: Invalid ...`,
+        naming the file that set it and the section holding it by its dotted
+        name. KeyError when no file set it."""
+        value: Any = self.values
+        for key in keys:
+            value = value[key]
+        section = ".".join((self.section, *keys[:-1]))
+        return f"{self.source(*keys)}: {invalid(keys[-1], value, section)}"
+
 
 def layered_settings(section: str, league: LeagueConfig) -> Layered:
     """`[section]` of `athc.toml` with the league's `[section]` laid over it key
-    by key: a key the league sets replaces the base's, except that two tables
+    by key: a key the league sets replaces the base's, except that two sections
     merge the same way, a key at a time; an array or a scalar replaces whole.
-    Either table may be absent. ConfigFileError, naming its file, when either
-    is not a table."""
+    Either section may be absent. `athc.toml`'s unknown names, and either
+    section written as a plain value (read as absent), go to `problems`.
+    ConfigFileError when `athc.toml` cannot be read."""
+    base_path, league_path = config_file(), league.dir / LEAGUE_FILE
+    data, base_problems = read_config()
+    base_table = section_of(data, section, base_problems)
+    league_problems: list[str] = []
+    over = section_of(league.tables, section, league_problems)
     sources: dict[tuple[str, ...], Path] = {}
-    base = _merge({}, config_table(section), config_file(), (), sources)
-    over = league.table(section)
-    values = _merge(base, over, league.dir / LEAGUE_FILE, (), sources)
-    return Layered(values=values, sources=sources)
+    base = _merge({}, base_table, base_path, (), sources)
+    values = _merge(base, over, league_path, (), sources)
+    # The values come from two files, so each line names its own.
+    problems = (
+        *(f"{base_path}: {reason}" for reason in base_problems),
+        *(f"{league_path}: {reason}" for reason in league_problems),
+    )
+    return Layered(section=section, values=values, sources=sources, problems=problems)
 
 
 def _merge(
@@ -309,44 +487,6 @@ def _merge(
     return merged
 
 
-def _table(
-    data: Mapping[str, Any], key: str, path: Path, name: str | None = None
-) -> Mapping[str, Any]:
-    """`data[key]` as a TOML table (`{}` when absent); ConfigFileError otherwise.
-    `name` is the table's full dotted name for the message."""
-    value = data.get(key, {})
-    if not isinstance(value, Mapping):
-        raise ConfigFileError(f"[{name or key}]: Must be a table.", path)
-    return value
-
-
-def _league_values(
-    table: Mapping[str, Any], path: Path
-) -> tuple[dict[str, str], dict[str, tuple[str, ...]]]:
-    """Split `[league]` into string values and string arrays; anything else is a
-    ConfigFileError."""
-    values: dict[str, str] = {}
-    lists: dict[str, tuple[str, ...]] = {}
-    for key, value in table.items():
-        if isinstance(value, str):
-            values[key] = value
-        elif isinstance(value, list) and all(isinstance(v, str) for v in value):
-            lists[key] = tuple(value)
-        else:
-            raise ConfigFileError(
-                f"[{LEAGUE_SECTION}] {key}: Expected a string or an array of strings.",
-                path,
-            )
-    return values, lists
-
-
-def _category_labels(table: Mapping[str, Any], path: Path) -> CategoryLabels:
-    """`[categories.offense]` / `[categories.defense]` as the league's labels."""
-    offense = _table(table, "offense", path, f"{CATEGORIES_SECTION}.offense")
-    defense = _table(table, "defense", path, f"{CATEGORIES_SECTION}.defense")
-    return CategoryLabels.from_tables(offense, defense, path)
-
-
 def load_league(league: str | None = None) -> dict[str, str]:
     """The `[league]` string values of the resolved league's `league.toml`, for
     callers that only need the raw mapping."""
@@ -355,9 +495,9 @@ def load_league(league: str | None = None) -> dict[str, str]:
 
 def set_config_value(key: str, value: str) -> Path:
     """Write `[athc] key = value` into `athc.toml`, keeping every comment and
-    the file's layout (tomlkit). Creates the file, table or key as needed.
+    the file's layout (tomlkit). Creates the file, section or key as needed.
     Returns the path written; ConfigFileError when the file cannot be read or
-    parsed, or `athc` is not a table."""
+    parsed, or `athc` is not a section. The file's names are not checked."""
     import tomlkit  # only this writer needs it
     from tomlkit.items import AoT, Table
 
@@ -365,7 +505,8 @@ def set_config_value(key: str, value: str) -> Path:
     item = tomlkit.string(value)
     line = f"{tomlkit.key(key).as_string()} = {item.as_string()}\n"
     # Read through load_config, so a file it cannot read fails the same way.
-    exists = "athc" in load_config()
+    data = load_config(check=False)
+    exists = "athc" in data
     old = _read_text(path) if path.exists() else ""
     document = tomlkit.parse(old)
     if not exists and all(isinstance(document[k], Table | AoT) for k in document):
@@ -381,7 +522,7 @@ def set_config_value(key: str, value: str) -> Path:
     else:
         table = document["athc"]
         if not isinstance(table, MutableMapping):
-            raise ConfigFileError("[athc]: Must be a table.", path)
+            raise ConfigFileError(invalid("athc", data["athc"]), path)
         table[key] = item
         text = tomlkit.dumps(document)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -389,10 +530,11 @@ def set_config_value(key: str, value: str) -> Path:
     return path
 
 
-def league_file(league: str | None) -> Path:
+def league_file(league: str | None, *, check: bool = True) -> Path:
     """The resolved league's `league.toml`, whether or not it exists.
-    LeagueError when no league is set or its folder is missing."""
-    return league_dir(resolve_league(league)) / LEAGUE_FILE
+    LeagueError when no league is set or its folder is missing; `check` as
+    for `configured_league`."""
+    return league_dir(resolve_league(league, check=check)) / LEAGUE_FILE
 
 
 def set_league_value(league: str | None, key: str, value: str) -> Path:

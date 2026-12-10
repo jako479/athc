@@ -17,7 +17,8 @@ config  --  show or change athc settings (athc.toml, league.toml)
    `edit` opens it in its default app (a missing athc.toml is created empty
    first; a missing league.toml is a FAIL, and nothing is created);
    `reveal` shows the file in File Explorer (selected), or opens its folder
-   if the file doesn't exist yet.
+   if the file doesn't exist yet. These three never check athc.toml's
+   names, so they still work for fixing it.
 
    `get KEY` prints a setting: league from athc.toml, checked against the
    league folders; path, play_path, team and ppp_path from the league's
@@ -69,7 +70,12 @@ config  --  show or change athc settings (athc.toml, league.toml)
       league.toml missing or without [league] (set, edit):
          FAIL <league.toml>: The system cannot find the file specified., 2
       a malformed athc.toml or league.toml:
-         FAIL <file>: Not valid TOML: ..., 2
+         FAIL <file>: Invalid TOML: ... or Invalid TOML: Not UTF-8., 2
+      an unknown name or a bad value in athc.toml or league.toml (get;
+      set of a league.toml key checks athc.toml's names when no --league
+      is given), a line each:
+         FAIL <file>: Unknown section 'x'., Unknown key 'x' in section
+         'y'. or Invalid 'key=value' in section 'y'., 2
       edit, a file Windows cannot open:
          FAIL <file>: <Windows' text>, 2
       unknown KEY or FILE, a set league name with no folder, any other

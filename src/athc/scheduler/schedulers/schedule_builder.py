@@ -12,13 +12,13 @@ from pathlib import Path
 
 from ortools.sat.python import cp_model
 
-from athc.errors import ConfigFileError
 from athc.scheduler.config import (
     DEFAULT_PHASE2_TIME_LIMIT,
     DEFAULT_SOLVER_WORKERS,
     DEFAULT_WEEKS,
     Phase2Config,
     SolverWorkers,
+    check_streak_caps,
 )
 from athc.scheduler.domain.league import League, RivalryPair, Team
 from athc.scheduler.domain.schedule import Game, Schedule
@@ -53,12 +53,8 @@ class ScheduleBuilder:
         self.rotate_rivalry_home_by_season = rotate_rivalry_home_by_season
         self.season = season
 
-        if league.has_divisions and not self.amounts.require_home_away_streak_caps:
-            raise ConfigFileError(
-                "[phase2] require_home_away_streak_caps: Must be true for a league "
-                "with divisions. The soft objective needs the streak flags.",
-                config_path,
-            )
+        # check_league_fit runs this before phase 1; kept for direct callers.
+        check_streak_caps(league, self.amounts, path=config_path)
         if self.rivalries and rotate_rivalry_home_by_season and season is None:
             raise error_cls("A season is required to rotate rivalry hosting.")
 

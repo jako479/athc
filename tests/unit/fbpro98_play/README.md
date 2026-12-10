@@ -115,7 +115,8 @@ Constructed plays: tackles at x -300 and 300 unless a row says otherwise; margin
 | `*_by_label` per side | label, other side's label, game name | member; None; None | `test_by_label_resolves_within_its_side` | ☑ |
 | Same label both sides | `RR` offense + defense | each side resolves its own | `test_same_label_on_both_sides_is_allowed` | ☑ |
 | Label equals other side's game name | defense `"Pass Short Right"` | accepted | `test_label_may_equal_the_other_sides_game_name` | ☑ |
-| Rejected tables | unknown key; non-string / empty / blank label; own-side game name; duplicate | `ConfigFileError`; the whole message, naming the table and the entry | `test_from_tables_rejects` `[P]` | ☑ |
-| The file in the message | `path` given | `<path>: [categories.offense] …`; `.path` set | `test_from_tables_names_the_file` | ☑ |
+| Rejected tables | unknown key; non-string / empty / blank label; own-side game name; duplicate | `ConfigFileError`: `Unknown key '<name>' in section 'categories.<side>'.` / `Invalid '<name>=<label>' in section 'categories.<side>'.` | `test_from_tables_rejects` `[P]` | ☑ |
+| Every problem at once | unknown keys on both sides, a bad label | unknown names first, then the bad labels | `test_from_tables_names_every_problem_names_first` | ☑ |
+| The file in the message | `path` given | `<path>: Unknown key …`; `.path` set | `test_from_tables_names_the_file` | ☑ |
 
 No `test_schema.py`: the reader tests pin every constant.

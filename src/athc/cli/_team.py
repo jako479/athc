@@ -26,6 +26,7 @@ from athc.errors import (
     AthcError,
     ConfigFileError,
     StrPath,
+    invalid,
 )
 from athc.fbpro98_lg2 import LeagueType, Lg2File, TeamFiles, read_lg2
 from athc.fbpro98_lge import LgeFile, Team, read_lge
@@ -130,8 +131,7 @@ def resolve_team(name: str, lge: LgeFile) -> int:
         return matches[0]
     shown = name.strip()
     if not matches:
-        teams = ", ".join(team.official_name for team in lge.teams)
-        raise AthcError(f"No team named '{shown}'. Teams: {teams}.")
+        raise AthcError(f"No team named '{shown}'.")
     both = _and([lge.teams[number - 1].official_name for number in matches])
     raise AthcError(
         f"'{shown}' matches {both}. Use the nickname, or both names in quotes."
@@ -217,7 +217,7 @@ def setting_team(name: str, files: LeagueFiles, league_file: Path) -> int:
         return resolve_team(name, files.lge)
     except AthcError as error:
         raise ConfigFileError(
-            f"[{LEAGUE_SECTION}] {TEAM_KEY}: {error.reason}", league_file
+            invalid(TEAM_KEY, name, LEAGUE_SECTION), league_file
         ) from error
 
 

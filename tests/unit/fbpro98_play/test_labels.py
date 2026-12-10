@@ -73,45 +73,42 @@ def test_label_may_equal_the_other_sides_game_name() -> None:
         (
             {"Run Rite": "RR"},
             {},
-            "[categories.offense] 'Run Rite': Not a game category name for offense.",
+            "Unknown key 'Run Rite' in section 'categories.offense'.",
         ),
         (
             {},
             {"Pass Short Right": "PSR"},
-            "[categories.defense] 'Pass Short Right': Not a game category name "
-            "for defense.",
+            "Unknown key 'Pass Short Right' in section 'categories.defense'.",
         ),
         (
             {"Run Right": 1},
             {},
-            "[categories.offense] 'Run Right': Label must be a non-empty string.",
+            "Invalid 'Run Right=1' in section 'categories.offense'.",
         ),
         (
             {"Run Right": ""},
             {},
-            "[categories.offense] 'Run Right': Label must be a non-empty string.",
+            "Invalid 'Run Right=' in section 'categories.offense'.",
         ),
         (
             {"Run Right": " "},
             {},
-            "[categories.offense] 'Run Right': Label must be a non-empty string.",
+            "Invalid 'Run Right= ' in section 'categories.offense'.",
         ),
         (
             {"Run Right": "Run Left"},
             {},
-            "[categories.offense] 'Run Right': Label 'Run Left' is a game category "
-            "name for offense.",
+            "Invalid 'Run Right=Run Left' in section 'categories.offense'.",
         ),
         (
             {},
             {"Run Right": "Pass Long"},
-            "[categories.defense] 'Run Right': Label 'Pass Long' is a game category "
-            "name for defense.",
+            "Invalid 'Run Right=Pass Long' in section 'categories.defense'.",
         ),
         (
             {"Run Right": "X", "Run Left": "X"},
             {},
-            "[categories.offense] 'Run Left': Label 'X' already used by 'Run Right'.",
+            "Invalid 'Run Left=X' in section 'categories.offense'.",
         ),
     ],
 )
@@ -123,10 +120,20 @@ def test_from_tables_rejects(
     assert str(exc.value) == message
 
 
+def test_from_tables_names_every_problem_names_first() -> None:
+    with pytest.raises(ConfigFileError) as exc:
+        CategoryLabels.from_tables({"Run Right": "", "Run Rite": "RR"}, {"Nope": "x"})
+    assert exc.value.errors == [
+        "Unknown key 'Run Rite' in section 'categories.offense'.",
+        "Unknown key 'Nope' in section 'categories.defense'.",
+        "Invalid 'Run Right=' in section 'categories.offense'.",
+    ]
+
+
 def test_from_tables_names_the_file() -> None:
     with pytest.raises(ConfigFileError) as exc:
         CategoryLabels.from_tables({"Nope": "x"}, {}, Path("league.toml"))
     assert str(exc.value) == (
-        "league.toml: [categories.offense] 'Nope': Not a game category name for offense."
+        "league.toml: Unknown key 'Nope' in section 'categories.offense'."
     )
     assert exc.value.path == Path("league.toml")

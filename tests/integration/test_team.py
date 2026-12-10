@@ -59,7 +59,6 @@ PATH_NOT_SET = (
     "League files folder is not set. Run 'athc config set path FOLDER' or pass a "
     ".prf file."
 )
-TEAMS = "Denver Broncos, Las Vegas Raiders"
 
 # One run of each command with a key among its operands, and one with plain
 # files only.
@@ -409,8 +408,7 @@ def test_team_matches_no_team(runner, lg2_league: Lg2League, config_dir: Path) -
     result = runner.invoke(check, ["off1"])
     assert result.exit_code == 2
     assert result.stderr == (
-        f"FAIL {league_toml(config_dir)}: [league] team: No team named 'Denvr'. "
-        f"Teams: {TEAMS}.\n"
+        f"FAIL {league_toml(config_dir)}: Invalid 'team=Denvr' in section 'league'.\n"
     )
 
 
@@ -419,7 +417,7 @@ def test_team_option_matches_no_team(runner, lg2_league: Lg2League) -> None:
     result = runner.invoke(check, ["off1", "--team", "Denvr"])
     assert result.exit_code == 2
     assert result.stderr.endswith(
-        f"Error: Invalid value for '--team': no team named 'Denvr'. Teams: {TEAMS}.\n"
+        "Error: Invalid value for '--team': no team named 'Denvr'.\n"
     )
 
 
@@ -432,9 +430,7 @@ def test_team_array(runner, lg2_league: Lg2League, config_dir: Path) -> None:
     )
     result = runner.invoke(check, ["off1"])
     assert result.exit_code == 2
-    assert result.stderr == (
-        f"FAIL {toml}: [league] team: Expected a string, got an array.\n"
-    )
+    assert result.stderr == (f"FAIL {toml}: Invalid 'team' in section 'league'.\n")
 
 
 # ── --team and --league ───────────────────────────────────────────────────────

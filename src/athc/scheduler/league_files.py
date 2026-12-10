@@ -16,7 +16,7 @@ from collections.abc import Callable, Mapping
 from os import PathLike
 from pathlib import Path
 
-from athc.errors import ConfigFileError, sentence
+from athc.errors import ConfigFileError, invalid, sentence
 from athc.fbpro98_lge import LgeFile, Record, parse_lge, ranked
 from athc.fbpro98_lge import Team as LgeTeam
 from athc.scheduler.domain.league import (
@@ -105,21 +105,18 @@ def league_from_files(
     previous_by_name = _by_name(previous_teams, previous_path)
     upcoming_by_name = _by_name(_teams(upcoming), upcoming_path)
     table = f"[renames.{season}]"
-    for old, new in renames.items():
-        if old not in previous_by_name:
-            raise ConfigFileError(
-                f"{table} {old}: Not a team in {previous_path}.", rules_path
-            )
-        if new not in upcoming_by_name:
-            raise ConfigFileError(
-                f"{table} {old}: Not a team in {upcoming_path}.", rules_path
-            )
-        # Another previous-season team keeps that name, unless it is renamed too.
-        if new in previous_by_name and new not in renames:
-            raise ConfigFileError(
-                f"{table} {old}: Another team in {previous_path} is named {new}.",
-                rules_path,
-            )
+    section = f"renames.{season}"
+    # A rename must name a previous-season team and an upcoming-season one, and
+    # not a name another previous-season team keeps (unless it is renamed too).
+    bad = [
+        invalid(old, new, section)
+        for old, new in renames.items()
+        if old not in previous_by_name
+        or new not in upcoming_by_name
+        or (new in previous_by_name and new not in renames)
+    ]
+    if bad:
+        raise ConfigFileError(bad, rules_path)
     # Previous name -> upcoming name, for every previous-season team.
     new_names = {old: renames.get(old, old) for old in previous_by_name}
     missing = [old for old, new in new_names.items() if new not in upcoming_by_name]

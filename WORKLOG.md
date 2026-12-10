@@ -4,6 +4,14 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-10 — **Config messages**: the branch from 2026-10-15 that gives
+  every settings and rules problem one plain form (`Unknown section`,
+  `Unknown key`, `Invalid 'key=value'`, `Invalid TOML`) merged after main
+  moved the settings to `athc.toml` and dropped `pdbtoexcel.toml`. The
+  forms now cover `athc.toml`, `league.toml`, the rules files and
+  `[convert-pdb]`; main's later behavior stands where the two differ: a
+  missing category order is empty, and the profile rules take the league's
+  labels.
 - 2026-12-10 — **Test sources**: an audit of every test file (2026-10-18)
   found tests whose input or expected values came from athc's own code
   (constants, layouts, writers, readers, the ranking it tests), so a bug

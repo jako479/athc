@@ -524,8 +524,8 @@ def test_cli_each_rules_problem_is_a_line(runner, league: Path) -> None:
     result = runner.invoke(check, [str(OFF1)])
     assert result.exit_code == 2
     assert result.stderr == (
-        f"FAIL {rules}: min_categories: Must be >= 0.\n"
-        f"FAIL {rules}: [offense]: Must be a table.\n"
+        f"FAIL {rules}: Invalid 'min_categories=-1'.\n"
+        f"FAIL {rules}: Invalid 'offense=5'.\n"
     )
     assert result.stdout == ""
 

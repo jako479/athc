@@ -153,9 +153,10 @@ check-ppp  --  check profiles against their game plans
         team NAME' or pass --team or --all-teams.
       - No path: FAIL <league.toml>: League files folder is not set. Run
         'athc config set path FOLDER' or pass the folder.
-      - A team name that matches no team, or two, lists the league's teams
-        or the two by both names: a FAIL naming league.toml for team, a
-        usage error for --team.
+      - A team name that matches no team, or two: FAIL <league.toml>:
+        Invalid 'team=<name>' in section 'league'. for team; for --team, a
+        usage error: no team named '<name>'., or the two teams it matches
+        by both names.
       - ppp_path missing or a file: FAIL <ppp_path>: The system cannot find
         the path specified. Run 'athc config set ppp_path FOLDER'. (or The
         directory name is invalid.).

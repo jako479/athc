@@ -51,10 +51,6 @@ FLIPPED = (
 )
 ORDER = "[convert-pdb.category_order]\n"
 ORDER_ONLY = f'{ORDER}run = ["RL"]\npass = ["PSL"]\ndefense = ["RunLeft"]\n'
-VALID_KEYS = (
-    "calculate_percentages, category_order, deleted_plays, "
-    "exclude_sacks_from_pass_attempts, include_category_worksheets"
-)
 
 
 @pytest.fixture
@@ -94,11 +90,11 @@ def _raises(message: str):
     return pytest.raises(ConfigFileError, match=re.escape(message))
 
 
-def _fails(message: str) -> None:
-    """load_config raises ConfigFileError whose whole text is `message`."""
+def _fails(*lines: str, league: str | None = LEAGUE) -> None:
+    """load_config raises ConfigFileError whose lines are `lines`."""
     with pytest.raises(ConfigFileError) as exc:
-        load_config(LEAGUE)
-    assert str(exc.value) == message
+        load_config(league)
+    assert str(exc.value).splitlines() == list(lines)
 
 
 def _options() -> dict[str, bool]:
@@ -181,22 +177,13 @@ def test_unlabeled_category_goes_by_its_game_name(base: WriteBody) -> None:
 
 
 def test_labeled_category_by_game_name_is_unknown(base: WriteBody) -> None:
-    base(ORDER_ONLY.replace('"RL"', '"Run Left"'))
-    with _raises(
-        "[convert-pdb.category_order] run: 'Run Left' is not a run category of "
-        "this league"
-    ):
-        load_config(LEAGUE)
+    toml = base(ORDER_ONLY.replace('"RL"', '"Run Left"'))
+    _fails(f"{toml}: Invalid 'run' in section 'convert-pdb.category_order'.")
 
 
-def test_unknown_name_lists_the_valid_ones(base: WriteBody) -> None:
+def test_unknown_name_is_invalid(base: WriteBody) -> None:
     toml = base(ORDER_ONLY.replace('"RunLeft"', '"Nope"'))
-    _fails(
-        f"{toml}: [convert-pdb.category_order] defense: 'Nope' is not a defense "
-        "category of this league. Valid: GLpass, GLrun, PassDazzle, PassLong, "
-        "PassMedium, PassShort, RunDazzle, RunLeft, RunMiddle, RunRight, "
-        "User Specific."
-    )
+    _fails(f"{toml}: Invalid 'defense' in section 'convert-pdb.category_order'.")
 
 
 def test_empty_list_is_allowed(base: WriteBody) -> None:
@@ -205,51 +192,94 @@ def test_empty_list_is_allowed(base: WriteBody) -> None:
 
 
 @pytest.mark.parametrize(
-    ("key", "name", "message"),
+    ("key", "name"),
     [
-        ("run", "PSL", "[convert-pdb.category_order] run: 'PSL' is a pass category"),
-        ("pass", "RL", "[convert-pdb.category_order] pass: 'RL' is a run category"),
-        (
-            "defense",
-            "RL",
-            "[convert-pdb.category_order] defense: 'RL' is not a defense category",
-        ),
-        # Offense but neither run nor pass: unknown for both keys, not "a pass category".
-        ("run", "User Specific", "'User Specific' is not a run category"),
-        ("pass", "User Specific", "'User Specific' is not a pass category"),
+        ("run", "PSL"),
+        ("pass", "RL"),
+        ("defense", "RL"),
+        # Offense but neither run nor pass: in neither list.
+        ("run", "User Specific"),
+        ("pass", "User Specific"),
     ],
 )
-def test_wrong_side_is_an_error(
-    base: WriteBody, key: str, name: str, message: str
-) -> None:
-    base(ORDER_ONLY.replace(f"{key} = [", f'{key} = ["{name}", '))
-    with _raises(message):
-        load_config(LEAGUE)
+def test_wrong_side_is_an_error(base: WriteBody, key: str, name: str) -> None:
+    toml = base(ORDER_ONLY.replace(f"{key} = [", f'{key} = ["{name}", '))
+    _fails(f"{toml}: Invalid '{key}' in section 'convert-pdb.category_order'.")
 
 
 def test_repeated_name_is_an_error(base: WriteBody) -> None:
-    base(ORDER_ONLY.replace('run = ["RL"]', 'run = ["RL", "RM", "RL"]'))
-    with _raises("[convert-pdb.category_order] run: 'RL' is listed twice."):
-        load_config(LEAGUE)
+    toml = base(ORDER_ONLY.replace('run = ["RL"]', 'run = ["RL", "RM", "RL"]'))
+    _fails(f"{toml}: Invalid 'run' in section 'convert-pdb.category_order'.")
 
 
-@pytest.mark.parametrize("value", ['"RL"', "[1]", '["RL", 2]'])
-def test_list_must_be_an_array_of_strings(base: WriteBody, value: str) -> None:
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [('"RL"', "run=RL"), ("[1]", "run"), ('["RL", 2]', "run")],
+)
+def test_list_must_be_an_array_of_strings(
+    base: WriteBody, value: str, shown: str
+) -> None:
     toml = base(ORDER_ONLY.replace('run = ["RL"]', f"run = {value}"))
-    _fails(f"{toml}: [convert-pdb.category_order] run: Expected an array of strings.")
+    _fails(f"{toml}: Invalid '{shown}' in section 'convert-pdb.category_order'.")
 
 
 def test_unknown_key_is_an_error(base: WriteBody) -> None:
     toml = base(ORDER_ONLY + "special = []\nzap = []\n")
     _fails(
-        f"{toml}: [convert-pdb.category_order]: Unknown key(s): special, zap. "
-        "Valid: defense, pass, run."
+        f"{toml}: Unknown key 'special' in section 'convert-pdb.category_order'.",
+        f"{toml}: Unknown key 'zap' in section 'convert-pdb.category_order'.",
     )
 
 
 def test_unknown_top_level_key_is_an_error(base: WriteBody) -> None:
     toml = base(CONVERT_PDB_TOML + "[convert-pdb.filters]\nx = 1\n[convert-pdb.zap]\n")
-    _fails(f"{toml}: [convert-pdb]: Unknown key(s): filters, zap. Valid: {VALID_KEYS}.")
+    _fails(
+        f"{toml}: Unknown section 'convert-pdb.filters'.",
+        f"{toml}: Unknown section 'convert-pdb.zap'.",
+    )
+
+
+def test_every_problem_names_first_then_values(base: WriteBody) -> None:
+    toml = base(
+        "[convert-pdb]\ncalculate_percentages = 1\nbogus = 1\n"
+        f'{ORDER}run = ["XX"]\nrnu = []\n'
+    )
+    _fails(
+        f"{toml}: Unknown key 'bogus' in section 'convert-pdb'.",
+        f"{toml}: Unknown key 'rnu' in section 'convert-pdb.category_order'.",
+        f"{toml}: Invalid 'calculate_percentages=1' in section 'convert-pdb'.",
+        f"{toml}: Invalid 'run' in section 'convert-pdb.category_order'.",
+    )
+
+
+@pytest.mark.parametrize("name", [LEAGUE, None], ids=["named", "configured"])
+def test_unknown_names_come_with_the_bad_values(
+    base: WriteBody, name: str | None
+) -> None:
+    """Whether --league names the league or athc.toml does, its unknown names
+    and its bad values are one error."""
+    toml = base("[convert-pdb]\ncalculate_percentages = 1\nbogus = 1\n")
+    _fails(
+        f"{toml}: Unknown key 'bogus' in section 'convert-pdb'.",
+        f"{toml}: Invalid 'calculate_percentages=1' in section 'convert-pdb'.",
+        league=name,
+    )
+
+
+def test_every_bad_value_in_file_order(base: WriteBody) -> None:
+    toml = base(
+        '[convert-pdb]\nexclude_sacks_from_pass_attempts = "x"\n'
+        'deleted_plays = "A"\ncalculate_percentages = 1\n'
+        f'{ORDER}pass = "PSL"\nrun = ["PSL"]\n'
+    )
+    _fails(
+        f"{toml}: Invalid 'exclude_sacks_from_pass_attempts=x' in section "
+        "'convert-pdb'.",
+        f"{toml}: Invalid 'deleted_plays=A' in section 'convert-pdb'.",
+        f"{toml}: Invalid 'calculate_percentages=1' in section 'convert-pdb'.",
+        f"{toml}: Invalid 'pass=PSL' in section 'convert-pdb.category_order'.",
+        f"{toml}: Invalid 'run' in section 'convert-pdb.category_order'.",
+    )
 
 
 # ── the base alone ────────────────────────────────────────────────────────────
@@ -428,73 +458,81 @@ def test_overridden_base_option_is_not_checked(
 # ── a value's message names the file it came from ─────────────────────────────
 
 
-@pytest.mark.parametrize("raw", ['"true"', "1", '"maybe"'])
-def test_workbook_option_rejects_non_booleans(base: WriteBody, raw: str) -> None:
+@pytest.mark.parametrize(
+    ("raw", "shown"), [('"true"', "true"), ("1", "1"), ('"maybe"', "maybe")]
+)
+def test_workbook_option_rejects_non_booleans(
+    base: WriteBody, raw: str, shown: str
+) -> None:
     """Only a TOML boolean: a string or a number, even one that reads as
     true, is not."""
     toml = base(f"[convert-pdb]\ncalculate_percentages = {raw}\n")
-    _fails(f"{toml}: [convert-pdb] calculate_percentages: Expected true or false.")
+    _fails(f"{toml}: Invalid 'calculate_percentages={shown}' in section 'convert-pdb'.")
 
 
 def test_bad_option_names_the_base_file(base: WriteBody, override: WriteBody) -> None:
     toml = base('[convert-pdb]\ncalculate_percentages = "true"\n')
     override("[convert-pdb]\ninclude_category_worksheets = true\n")
-    _fails(f"{toml}: [convert-pdb] calculate_percentages: Expected true or false.")
+    _fails(f"{toml}: Invalid 'calculate_percentages=true' in section 'convert-pdb'.")
 
 
 def test_bad_option_names_the_league_file(base: WriteBody, override: WriteBody) -> None:
     base(FLIPPED)
     toml = override('[convert-pdb]\ncalculate_percentages = "true"\n')
-    _fails(f"{toml}: [convert-pdb] calculate_percentages: Expected true or false.")
+    _fails(f"{toml}: Invalid 'calculate_percentages=true' in section 'convert-pdb'.")
+
+
+def test_bad_values_in_both_files_name_each_file(
+    base: WriteBody, override: WriteBody
+) -> None:
+    athc = base('[convert-pdb]\ndeleted_plays = "A"\n' + CONVERT_PDB_TOML)
+    toml = override("[convert-pdb]\ncalculate_percentages = 1\n")
+    _fails(
+        f"{athc}: Invalid 'deleted_plays=A' in section 'convert-pdb'.",
+        f"{toml}: Invalid 'calculate_percentages=1' in section 'convert-pdb'.",
+    )
 
 
 def test_bad_list_names_its_file(league: Path, override: WriteBody) -> None:
     toml = override(f'{ORDER}run = "RL"\n')
-    _fails(f"{toml}: [convert-pdb.category_order] run: Expected an array of strings.")
+    _fails(f"{toml}: Invalid 'run=RL' in section 'convert-pdb.category_order'.")
 
 
 def test_unknown_name_names_its_file(league: Path, override: WriteBody) -> None:
     toml = override(f'{ORDER}pass = ["PSL", "Nope"]\n')
-    with pytest.raises(ConfigFileError) as exc:
-        load_config(LEAGUE)
-    assert str(exc.value).startswith(
-        f"{toml}: [convert-pdb.category_order] pass: 'Nope' is not a pass category "
-        "of this league."
-    )
+    _fails(f"{toml}: Invalid 'pass' in section 'convert-pdb.category_order'.")
 
 
 def test_unknown_key_names_its_file(league: Path, override: WriteBody) -> None:
     toml = override("[convert-pdb]\nzap = 1\n")
-    _fails(f"{toml}: [convert-pdb]: Unknown key(s): zap. Valid: {VALID_KEYS}.")
+    _fails(f"{toml}: Unknown key 'zap' in section 'convert-pdb'.")
 
 
 def test_unknown_order_key_names_its_file(league: Path, override: WriteBody) -> None:
     toml = override(f'{ORDER}special = ["RL"]\n')
-    _fails(
-        f"{toml}: [convert-pdb.category_order]: Unknown key(s): special. "
-        "Valid: defense, pass, run."
-    )
+    _fails(f"{toml}: Unknown key 'special' in section 'convert-pdb.category_order'.")
 
 
 def test_unknown_keys_in_both_files_name_one_file(
     base: WriteBody, override: WriteBody
 ) -> None:
-    """Each line names one file and only its own keys: athc.toml's first."""
-    toml = base(CONVERT_PDB_TOML + "[convert-pdb]\naaa = 1\n")
-    override("[convert-pdb]\nzap = 1\n")
-    _fails(f"{toml}: [convert-pdb]: Unknown key(s): aaa. Valid: {VALID_KEYS}.")
+    """Each line names one file and only its own keys: the league's, read
+    first, stop the run."""
+    base(CONVERT_PDB_TOML + "[convert-pdb]\naaa = 1\n")
+    toml = override("[convert-pdb]\nzap = 1\n")
+    _fails(f"{toml}: Unknown key 'zap' in section 'convert-pdb'.")
 
 
 def test_order_written_as_a_value_names_its_file(
     league: Path, override: WriteBody
 ) -> None:
     toml = override("[convert-pdb]\ncategory_order = 1\n")
-    _fails(f"{toml}: [convert-pdb.category_order]: Must be a table.")
+    _fails(f"{toml}: Invalid 'category_order=1' in section 'convert-pdb'.")
 
 
 def test_order_written_as_a_value_in_the_base(base: WriteBody) -> None:
     toml = base("[convert-pdb]\ncategory_order = 1\n")
-    _fails(f"{toml}: [convert-pdb.category_order]: Must be a table.")
+    _fails(f"{toml}: Invalid 'category_order=1' in section 'convert-pdb'.")
 
 
 def test_section_written_as_a_value_in_the_league_file(
@@ -503,27 +541,32 @@ def test_section_written_as_a_value_in_the_league_file(
     # A top-level key goes above the first table header.
     toml = league / "league.toml"
     toml.write_text("convert-pdb = 1\n" + league_toml(tmp_path), encoding="utf-8")
-    _fails(f"{toml}: [convert-pdb]: Must be a table.")
+    _fails(f"{toml}: Invalid 'convert-pdb=1'.")
 
 
 def test_section_written_as_a_value_in_the_base(
     league: Path, write_config: WriteConfig
 ) -> None:
     toml = write_config("convert-pdb = 1\n" + athc_toml(LEAGUE))
-    _fails(f"{toml}: [convert-pdb]: Must be a table.")
+    _fails(f"{toml}: Invalid 'convert-pdb=1'.")
 
 
-@pytest.mark.parametrize("value", ['"ATF0ELOB"', "[1]"])
-def test_deleted_plays_must_be_an_array_of_strings(base: WriteBody, value: str) -> None:
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [('"ATF0ELOB"', "deleted_plays=ATF0ELOB"), ("[1]", "deleted_plays")],
+)
+def test_deleted_plays_must_be_an_array_of_strings(
+    base: WriteBody, value: str, shown: str
+) -> None:
     toml = base(f"[convert-pdb]\ndeleted_plays = {value}\n")
-    _fails(f"{toml}: [convert-pdb] deleted_plays: Expected an array of strings.")
+    _fails(f"{toml}: Invalid '{shown}' in section 'convert-pdb'.")
 
 
 def test_bad_deleted_plays_names_the_league_file(
     league: Path, override: WriteBody
 ) -> None:
     toml = override('[convert-pdb]\ndeleted_plays = "ATF0ELOB"\n')
-    _fails(f"{toml}: [convert-pdb] deleted_plays: Expected an array of strings.")
+    _fails(f"{toml}: Invalid 'deleted_plays=ATF0ELOB' in section 'convert-pdb'.")
 
 
 def test_deleted_plays_read_as_written(base: WriteBody) -> None:
@@ -543,10 +586,7 @@ def test_deleted_plays_file_is_where_the_list_came_from(
 def test_calculate_total_stats_is_an_unknown_key(base: WriteBody) -> None:
     # Totals are always on; the old key is not a setting.
     toml = base("[convert-pdb]\ncalculate_total_stats = true\n")
-    _fails(
-        f"{toml}: [convert-pdb]: Unknown key(s): calculate_total_stats. "
-        f"Valid: {VALID_KEYS}."
-    )
+    _fails(f"{toml}: Unknown key 'calculate_total_stats' in section 'convert-pdb'.")
 
 
 # ── every shipped league loads ────────────────────────────────────────────────

@@ -14,7 +14,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
-from athc.errors import RulesFileError, reason_of, toml_reason
+from athc.errors import (
+    TOML_NOT_UTF8,
+    RulesFileError,
+    dotted,
+    invalid,
+    invalid_section,
+    reason_of,
+    toml_reason,
+    unknown_names,
+)
 from athc.fbpro98_play import (
     CategoryLabels,
     DefensiveCategory,
@@ -370,20 +379,12 @@ def _read_toml(path: Path) -> Mapping[str, Any]:
         text = path.read_text(encoding="utf-8-sig")
     except OSError as e:
         raise RulesFileError(reason_of(e), path) from e
+    except UnicodeDecodeError as e:
+        raise RulesFileError(TOML_NOT_UTF8, path) from e
     try:
         return tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise RulesFileError(toml_reason(e), path) from e
-
-
-def _attempt(errors: list[str], fn: Callable[[], Any]) -> tuple[Any, bool]:
-    """Run `fn`, collecting any RulesFileError into `errors`. Returns
-    `(value, ok)` so the caller applies the result only on success."""
-    try:
-        return fn(), True
-    except RulesFileError as e:
-        errors.extend(e.errors)
-        return None, False
 
 
 def _merge_file(
@@ -394,427 +395,308 @@ def _merge_file(
     source: Path,
     labels: CategoryLabels,
 ) -> None:
-    """Apply one parsed TOML document onto `merged`, collecting every problem."""
-    _attempt(
-        errors, lambda: _reject_unknown_keys(data, _ALLOWED_TOP_KEYS, source, "(top)")
-    )
-
-    if "audibles_allowed" in data:
-        val, ok = _attempt(
-            errors,
-            lambda: _require_bool(data["audibles_allowed"], source, "audibles_allowed"),
-        )
-        if ok:
-            merged.audibles_allowed = val
-    if "min_categories" in data:
-        val, ok = _attempt(
-            errors,
-            lambda: _require_nonneg_int(
-                data["min_categories"], source, "min_categories"
-            ),
-        )
-        if ok:
-            merged.min_categories = val
-    if "gameplan_compatibility" in data:
-        _merge_gameplan_compatibility(
-            merged, data["gameplan_compatibility"], errors, source=source
-        )
-    if "substitutions" in data:
-        _merge_substitutions(merged, data["substitutions"], errors, source=source)
-    if "allowed_offensive_categories" in data:
-        val, ok = _attempt(
-            errors,
-            lambda: _allowed_codes(
-                data["allowed_offensive_categories"],
-                _codes_by_label(labels.offense, _OFFENSE_CODES),
-                source,
-                "allowed_offensive_categories",
-                "offense",
-            ),
-        )
-        if ok:
-            merged.offense_allowed = val
-    if "allowed_defensive_categories" in data:
-        val, ok = _attempt(
-            errors,
-            lambda: _allowed_codes(
-                data["allowed_defensive_categories"],
-                _codes_by_label(labels.defense, _DEFENSE_CODES),
-                source,
-                "allowed_defensive_categories",
-                "defense",
-            ),
-        )
-        if ok:
-            merged.defense_allowed = val
-
-    for label, section in _side_sections(data, "offense", errors, source).items():
-        val, ok = _attempt(
-            errors,
-            lambda label=label, section=section: _build_situation_rule(
-                label, section, _OFFENSE_CATEGORY_BY_NAME, source, side="offense"
-            ),
-        )
-        if ok:
-            merged.offense_rules[label] = val
-    for label, section in _side_sections(data, "defense", errors, source).items():
-        val, ok = _attempt(
-            errors,
-            lambda label=label, section=section: _build_situation_rule(
-                label, section, _DEFENSE_CATEGORY_BY_NAME, source, side="defense"
-            ),
-        )
-        if ok:
-            merged.defense_rules[label] = val
+    """Apply one parsed TOML document onto `merged`, collecting every problem:
+    each unknown name, then each bad value, each in file order."""
+    names = _unknown_names(data)
+    bad: list[str] = []
+    for key, value in data.items():  # file order
+        match key:
+            case "audibles_allowed":
+                if isinstance(value, bool):
+                    merged.audibles_allowed = value
+                else:
+                    bad.append(invalid(key, value))
+            case "min_categories":
+                count = _count(value)
+                if count is None:
+                    bad.append(invalid(key, value))
+                else:
+                    merged.min_categories = count
+            case "gameplan_compatibility":
+                _merge_gameplan_compatibility(merged, value, bad)
+            case "substitutions":
+                _merge_substitutions(merged, value, bad)
+            case "allowed_offensive_categories":
+                by_label = _codes_by_label(labels.offense, _OFFENSE_CODES)
+                codes = _expand_categories(value, by_label)
+                if codes is None:
+                    bad.append(invalid(key, value))
+                else:
+                    merged.offense_allowed = codes
+            case "allowed_defensive_categories":
+                by_label = _codes_by_label(labels.defense, _DEFENSE_CODES)
+                codes = _expand_categories(value, by_label)
+                if codes is None:
+                    bad.append(invalid(key, value))
+                else:
+                    merged.defense_allowed = codes
+            case "offense":
+                merged.offense_rules.update(
+                    _situation_rules(value, key, _OFFENSE_CATEGORY_BY_NAME, bad)
+                )
+            case "defense":
+                merged.defense_rules.update(
+                    _situation_rules(value, key, _DEFENSE_CATEGORY_BY_NAME, bad)
+                )
+    if names or bad:
+        errors.extend(RulesFileError(names + bad, source).errors)
 
 
-def _side_sections(
-    data: Mapping[str, Any], side: str, errors: list[str], source: Path
-) -> dict[str, Mapping[str, Any]]:
-    """The `[<side>.<label>]` tables of one document, label -> table. A `<side>`
-    value or a section that is not a table is collected in `errors` and left out."""
-    table, ok = _attempt(
-        errors, lambda: _require_table(data.get(side, {}), source, f"[{side}]")
-    )
-    if not ok:
-        return {}
-    out: dict[str, Mapping[str, Any]] = {}
-    for label, section in table.items():
-        value, ok = _attempt(
-            errors,
-            lambda label=label, section=section: _require_table(
-                section, source, f"[{side}.{label}]"
-            ),
-        )
-        if ok:
-            out[label] = value
+def _unknown_names(data: Mapping[str, Any]) -> list[str]:
+    """Each unknown section and key of one rules file, in file order: a known
+    section's own names where the section stands. Situation section names
+    are the file's own, so any name goes."""
+    out: list[str] = []
+    for name, value in data.items():
+        if name not in _ALLOWED_TOP_KEYS:
+            out.extend(unknown_names({name: value}, ()))
+        elif not isinstance(value, Mapping):
+            continue
+        elif name == "gameplan_compatibility":
+            out.extend(unknown_names(value, _ALLOWED_COMPAT_KEYS, name))
+        elif name == "substitutions":
+            for position, group in value.items():
+                if position not in SUBSTITUTION_POSITIONS:
+                    out.extend(unknown_names({position: group}, (), name))
+                elif isinstance(group, Mapping):
+                    where = dotted(name, position)
+                    out.extend(unknown_names(group, _ALLOWED_SUB_KEYS, where))
+        elif name in ("offense", "defense"):
+            for label, section in value.items():
+                if isinstance(section, Mapping):
+                    where = dotted(name, label)
+                    out.extend(unknown_names(section, _ALLOWED_SITUATION_KEYS, where))
     return out
 
 
-def _require_table(value: object, source: Path, where: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping):
-        raise RulesFileError(f"{where}: Must be a table.", source)
-    return value
-
-
-def _build_situation_rule(
-    label: str,
-    section: Mapping[str, Any],
-    category_map: Mapping[str, frozenset[int]],
-    source: Path,
-    *,
+def _situation_rules(
+    value: object,
     side: str,
-) -> SituationRule:
-    where = f"[{side}.{label}]"
-    _reject_unknown_keys(section, _ALLOWED_SITUATION_KEYS, source, where)
-    if not (set(section) & _CONSTRAINT_KEYS):
-        raise RulesFileError(
-            f"{where}: Needs one of allowed, disallowed, mandatory, min_categories.",
-            source,
-        )
+    category_map: Mapping[str, frozenset[int]],
+    problems: list[str],
+) -> dict[str, SituationRule]:
+    """The `[<side>.<label>]` situation rules of one document, by label. A
+    `<side>` value or a label's value that is not a section goes to
+    `problems`, and so does each bad rule."""
+    if not isinstance(value, Mapping):
+        problems.append(invalid(side, value))
+        return {}
+    rules: dict[str, SituationRule] = {}
+    for label, section in value.items():
+        if not isinstance(section, Mapping):
+            problems.append(invalid(label, section, side))
+            continue
+        rule = _situation_rule(section, category_map, dotted(side, label), problems)
+        if rule is not None:
+            rules[label] = rule
+    return rules
 
-    time = _optional_enum(section, "time", _TIME_BY_NAME, source, where)
-    down = _optional_enum(section, "down", _DOWN_BY_NAME, source, where)
-    yards = _optional_enum(section, "yards", _YARDS_BY_NAME, source, where)
-    fields = _optional_fields(section, source, where)
 
-    allowed = _build_allowed(section, category_map, source, where)
-    disallowed = _build_disallowed(section, category_map, source, where)
-    mandatory = _build_mandatory(section, category_map, source, where)
-    min_categories = (
-        _require_nonneg_int(
-            section["min_categories"], source, f"{where}.min_categories"
-        )
-        if "min_categories" in section
-        else None
-    )
-
+def _situation_rule(
+    section: Mapping[str, Any],
+    category_map: Mapping[str, frozenset[int]],
+    name: str,
+    problems: list[str],
+) -> SituationRule | None:
+    """One situation section as a rule. It needs a constraint and takes at
+    most one of `allowed` / `disallowed`, else the section is invalid; each
+    bad value goes to `problems`. None when the section has any problem."""
+    count = len(problems)
+    present = set(section) & _CONSTRAINT_KEYS
+    if not present or {"allowed", "disallowed"} <= present:
+        problems.append(invalid_section(name))
+    parsers: Mapping[str, Callable[[object], object | None]] = {
+        "time": lambda v: _lookup(v, _TIME_BY_NAME),
+        "down": lambda v: _lookup(v, _DOWN_BY_NAME),
+        "yards": lambda v: _lookup(v, _YARDS_BY_NAME),
+        "fields": _fields,
+        "allowed": lambda v: _expand_categories(v, category_map),
+        "disallowed": lambda v: _expand_categories(v, category_map),
+        "mandatory": lambda v: _mandatory(v, category_map),
+        "min_categories": _count,
+    }
+    values: dict[str, Any] = {}
+    for key, value in section.items():  # file order
+        parse = parsers.get(key)
+        if parse is None:
+            continue
+        parsed = parse(value)
+        if parsed is None:
+            problems.append(invalid(key, value, name))
+        else:
+            values[key] = parsed
+    if len(problems) != count:
+        return None
     return SituationRule(
-        time=time,
-        down=down,
-        yards=yards,
-        fields=fields,
-        allowed_categories=allowed,
-        disallowed_categories=disallowed,
-        mandatory_alternatives=mandatory,
-        min_categories=min_categories,
-    )
-
-
-def _build_allowed(
-    section: Mapping[str, Any],
-    category_map: Mapping[str, frozenset[int]],
-    source: Path,
-    where: str,
-) -> frozenset[int] | None:
-    has_allowed = "allowed" in section
-    has_disallowed = "disallowed" in section
-    if has_allowed and has_disallowed:
-        raise RulesFileError(
-            f"{where}: Set at most one of allowed, disallowed.", source
-        )
-    if has_allowed:
-        return _expand_categories(
-            section["allowed"], category_map, source, f"{where}.allowed"
-        )
-    return None
-
-
-def _build_disallowed(
-    section: Mapping[str, Any],
-    category_map: Mapping[str, frozenset[int]],
-    source: Path,
-    where: str,
-) -> frozenset[int]:
-    if "disallowed" in section:
-        return _expand_categories(
-            section["disallowed"], category_map, source, f"{where}.disallowed"
-        )
-    return frozenset()
-
-
-def _build_mandatory(
-    section: Mapping[str, Any],
-    category_map: Mapping[str, frozenset[int]],
-    source: Path,
-    where: str,
-) -> tuple[frozenset[int], ...]:
-    # Flat list: every category listed must be used. One name per entry; a name
-    # that covers several codes (e.g. defensive PassShort) is met by any.
-    mandatory_raw = section.get("mandatory", [])
-    if not isinstance(mandatory_raw, list):
-        raise RulesFileError(f"{where}.mandatory: Must be a list.", source)
-    return tuple(
-        _expand_categories([name], category_map, source, f"{where}.mandatory")
-        for name in mandatory_raw
+        time=values.get("time"),
+        down=values.get("down"),
+        yards=values.get("yards"),
+        fields=values.get("fields"),
+        allowed_categories=values.get("allowed"),
+        disallowed_categories=values.get("disallowed", frozenset()),
+        mandatory_alternatives=values.get("mandatory", ()),
+        min_categories=values.get("min_categories"),
     )
 
 
 def _expand_categories(
-    names: object,
-    category_map: Mapping[str, frozenset[int]],
-    source: Path,
-    where: str,
-) -> frozenset[int]:
+    names: object, category_map: Mapping[str, frozenset[int]]
+) -> frozenset[int] | None:
+    """The codes of a list of category names; None when it is not one."""
     if not isinstance(names, list):
-        raise RulesFileError(f"{where}: Must be a list.", source)
+        return None
     codes: set[int] = set()
     for name in names:
-        if not isinstance(name, str):
-            raise RulesFileError(
-                f"{where}: Entries must be strings (got {type(name).__name__}).", source
-            )
-        if name not in category_map:
-            raise RulesFileError(f"{where}: Unknown category {name!r}.", source)
+        if not isinstance(name, str) or name not in category_map:
+            return None
         codes.update(category_map[name])
     return frozenset(codes)
+
+
+def _mandatory(
+    names: object, category_map: Mapping[str, frozenset[int]]
+) -> tuple[frozenset[int], ...] | None:
+    # Flat list: every category listed must be used. One name per entry; a name
+    # that covers several codes (e.g. defensive PassShort) is met by any.
+    if not isinstance(names, list):
+        return None
+    out: list[frozenset[int]] = []
+    for name in names:
+        codes = _expand_categories([name], category_map)
+        if codes is None:
+            return None
+        out.append(codes)
+    return tuple(out)
 
 
 def _codes_by_label[C: PlayCategory](
     labels: Mapping[C, str], codes: Mapping[C, frozenset[int]]
 ) -> dict[str, frozenset[int]]:
-    """The league's label -> codes, for each labeled category that has codes."""
+    """The league's label -> codes, for each labeled category that has codes.
+    Only league labels count in the top-level allowed lists — never a game
+    name."""
     return {label: codes[c] for c, label in labels.items() if c in codes}
 
 
-def _allowed_codes(
-    value: object,
-    by_label: Mapping[str, frozenset[int]],
-    source: Path,
-    where: str,
-    side: str,
-) -> frozenset[int]:
-    """A list of the league's labels for one side -> the categories' codes.
-    Only league labels count — never a game name."""
-    if not isinstance(value, list):
-        raise RulesFileError(f"{where}: Must be a list.", source)
-    codes: set[int] = set()
-    for label in value:
-        if not isinstance(label, str):
-            raise RulesFileError(f"{where}: Entries must be strings.", source)
-        if label not in by_label:
-            article = "an" if side == "offense" else "a"
-            raise RulesFileError(
-                f"{where}: {label!r} is not {article} {side} category "
-                f"label. Valid: {', '.join(sorted(by_label))}.",
-                source,
-            )
-        codes.update(by_label[label])
-    return frozenset(codes)
-
-
 def _merge_gameplan_compatibility(
-    merged: _MergedData, value: object, errors: list[str], *, source: Path
+    merged: _MergedData, value: object, problems: list[str]
 ) -> None:
-    """Parse `[gameplan_compatibility]`: one boolean per compatibility check."""
-    where = "[gameplan_compatibility]"
+    """Parse `[gameplan_compatibility]`: one boolean per compatibility check;
+    each bad value goes to `problems`."""
+    section = "gameplan_compatibility"
     if not isinstance(value, Mapping):
-        errors.extend(RulesFileError(f"{where}: Must be a table.", source).errors)
+        problems.append(invalid(section, value))
         return
-    _attempt(
-        errors,
-        lambda: _reject_unknown_keys(value, _ALLOWED_COMPAT_KEYS, source, where),
-    )
-    for key in sorted(_ALLOWED_COMPAT_KEYS):
-        if key not in value:
+    for key, flag in value.items():
+        if key not in _ALLOWED_COMPAT_KEYS:
             continue
-        flag, ok = _attempt(
-            errors, lambda key=key: _require_bool(value[key], source, f"{where}.{key}")
-        )
-        if ok:
+        if isinstance(flag, bool):
             setattr(merged, key, flag)
+        else:
+            problems.append(invalid(key, flag, section))
 
 
 def _merge_substitutions(
-    merged: _MergedData, value: object, errors: list[str], *, source: Path
+    merged: _MergedData, value: object, problems: list[str]
 ) -> None:
-    """Parse `[substitutions]`: one position label -> per-side bounds. Each invalid
-    group is reported; a later file's same position replaces it."""
+    """Parse `[substitutions]`: one position label -> per-side bounds. Each
+    problem goes to `problems`; a later file's same position replaces it."""
+    section = "substitutions"
     if not isinstance(value, Mapping):
-        errors.extend(
-            RulesFileError("[substitutions]: Must be a table.", source).errors
-        )
+        problems.append(invalid(section, value))
         return
-    _attempt(
-        errors,
-        lambda: _reject_unknown_keys(
-            value, frozenset(SUBSTITUTION_POSITIONS), source, "[substitutions]"
-        ),
-    )
-    for position in SUBSTITUTION_POSITIONS:
-        if position not in value:
+    for position, group in value.items():
+        if position not in SUBSTITUTION_POSITIONS:
             continue
-        rule, ok = _attempt(
-            errors,
-            lambda position=position: _parse_substitution_rule(
-                value[position], source, position
-            ),
-        )
-        if ok:
+        if not isinstance(group, Mapping):
+            problems.append(invalid(position, group, section))
+            continue
+        rule = _substitution_rule(group, dotted(section, position), problems)
+        if rule is not None:
             merged.substitutions[position] = rule
 
 
-def _parse_substitution_rule(
-    value: object, source: Path, position: str
-) -> SubstitutionRule:
-    where = f"[substitutions].{position}"
-    if not isinstance(value, Mapping):
-        raise RulesFileError(f"{where}: Must be a table.", source)
-    _reject_unknown_keys(value, _ALLOWED_SUB_KEYS, source, where)
-    if not value:
-        keys = ", ".join(_SUB_KEYS)
-        raise RulesFileError(f"{where}: Needs one of {keys}.", source)
-    out = _parse_percent_bound(value, "out", source, where)
-    in_ = _parse_percent_bound(value, "in", source, where)
+def _substitution_rule(
+    group: Mapping[str, Any], name: str, problems: list[str]
+) -> SubstitutionRule | None:
+    """One position group's bounds. A group with no key, an exact value beside
+    a bound on one side, a minimum above its maximum, or an exact out above
+    the exact in makes the section invalid; each bad value goes to
+    `problems`. None when the group has any problem."""
+    count = len(problems)
+    percents: dict[str, int] = {}
+    for key, value in group.items():  # file order
+        if key not in _ALLOWED_SUB_KEYS:
+            continue
+        percent = _percent(value)
+        if percent is None:
+            problems.append(invalid(key, value, name))
+        else:
+            percents[key] = percent
+    out = _percent_bound(percents, "out")
+    in_ = _percent_bound(percents, "in")
     # The game requires out <= in; only the two exact values are compared.
-    if out.exact is not None and in_.exact is not None and out.exact > in_.exact:
-        raise RulesFileError(
-            f"{where}.out_percent: Must be <= in_percent ({in_.exact}), "
-            f"got {out.exact}.",
-            source,
-        )
+    out_above_in = (
+        out is not None
+        and in_ is not None
+        and out.exact is not None
+        and in_.exact is not None
+        and out.exact > in_.exact
+    )
+    if not group or out is None or in_ is None or out_above_in:
+        problems.insert(count, invalid_section(name))
+    if len(problems) != count or out is None or in_ is None:
+        return None
     return SubstitutionRule(out_percent=out, in_percent=in_)
 
 
-def _parse_percent_bound(
-    section: Mapping[str, Any], side: str, source: Path, where: str
-) -> PercentBound:
-    """One side's keys: `<side>_percent` (exact) or `min_/max_<side>_percent`."""
-    exact_key = f"{side}_percent"
-    min_key = f"min_{side}_percent"
-    max_key = f"max_{side}_percent"
-    exact = _optional_percent(section, exact_key, source, where)
-    minimum = _optional_percent(section, min_key, source, where)
-    maximum = _optional_percent(section, max_key, source, where)
+def _percent_bound(percents: Mapping[str, int], side: str) -> PercentBound | None:
+    """One side's keys: `<side>_percent` (exact) or `min_/max_<side>_percent`.
+    None when the exact value comes with a bound, or the minimum is above the
+    maximum."""
+    exact = percents.get(f"{side}_percent")
+    minimum = percents.get(f"min_{side}_percent")
+    maximum = percents.get(f"max_{side}_percent")
     if exact is not None and (minimum is not None or maximum is not None):
-        raise RulesFileError(
-            f"{where}: Set at most one of {exact_key}, {min_key}/{max_key}.",
-            source,
-        )
+        return None
     if minimum is not None and maximum is not None and minimum > maximum:
-        raise RulesFileError(f"{where}.{min_key}: Must be <= {max_key}.", source)
+        return None
     return PercentBound(exact=exact, minimum=minimum, maximum=maximum)
 
 
-def _optional_percent(
-    section: Mapping[str, Any], key: str, source: Path, where: str
-) -> int | None:
-    """A whole number 0-100 inclusive; omitted -> None (unchecked)."""
-    if key not in section:
+def _lookup[T](value: object, name_map: Mapping[str, T]) -> T | None:
+    """A single bucket filter by its name; None when it names none."""
+    return name_map.get(value) if isinstance(value, str) else None
+
+
+def _fields(value: object) -> frozenset[FieldPosition] | None:
+    """`fields` filter: a non-empty list of field-position names."""
+    if not isinstance(value, list) or not value:
         return None
-    n = _require_int(section[key], source, f"{where}.{key}")
-    if not 0 <= n <= 100:
-        raise RulesFileError(f"{where}.{key}: Must be in [0, 100].", source)
-    return n
+    out: set[FieldPosition] = set()
+    for name in value:
+        position = _lookup(name, _FIELD_BY_NAME)
+        if position is None:
+            return None
+        out.add(position)
+    return frozenset(out)
 
 
-def _reject_unknown_keys(
-    section: Mapping[str, Any], allowed: frozenset[str], source: Path, where: str
-) -> None:
-    """Raise if `section` has any key outside `allowed` — catches typos early."""
-    unknown = sorted(set(section) - allowed)
-    if unknown:
-        names, valid = ", ".join(unknown), ", ".join(sorted(allowed))
-        raise RulesFileError(
-            f"{where}: Unknown key(s): {names}. Valid: {valid}.", source
-        )
+def _whole(value: object) -> int | None:
+    # TOML's true and false are not numbers here, though Python's bool is an int.
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def _lookup(name_map: Mapping[str, Any], key: str, source: Path, where: str) -> Any:
-    if key not in name_map:
-        raise RulesFileError(f"{where}: Unknown value {key!r}.", source)
-    return name_map[key]
+def _count(value: object) -> int | None:
+    """A count, 0 or more."""
+    n = _whole(value)
+    return n if n is not None and n >= 0 else None
 
 
-def _optional_enum(
-    section: Mapping[str, Any],
-    key: str,
-    name_map: Mapping[str, Any],
-    source: Path,
-    where: str,
-) -> Any:
-    """A single bucket filter; omitted -> None (matches any value)."""
-    if key not in section:
-        return None
-    value = section[key]
-    if not isinstance(value, str):
-        raise RulesFileError(f"{where}.{key}: Must be a string.", source)
-    return _lookup(name_map, value, source, f"{where}.{key}")
-
-
-def _optional_fields(
-    section: Mapping[str, Any], source: Path, where: str
-) -> frozenset[FieldPosition] | None:
-    """`fields` filter; omitted -> None (matches any field position)."""
-    if "fields" not in section:
-        return None
-    fields = section["fields"]
-    if not isinstance(fields, list) or not fields:
-        raise RulesFileError(f"{where}.fields: Must be a non-empty list.", source)
-    if not all(isinstance(f, str) for f in fields):
-        raise RulesFileError(f"{where}.fields: Entries must be strings.", source)
-    return frozenset(
-        _lookup(_FIELD_BY_NAME, f, source, f"{where}.fields") for f in fields
-    )
-
-
-def _require_bool(value: object, source: Path, where: str) -> bool:
-    if not isinstance(value, bool):
-        raise RulesFileError(f"{where}: Must be a boolean.", source)
-    return value
-
-
-def _require_int(value: object, source: Path, where: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise RulesFileError(f"{where}: Must be an integer.", source)
-    return value
-
-
-def _require_nonneg_int(value: object, source: Path, where: str) -> int:
-    n = _require_int(value, source, where)
-    if n < 0:
-        raise RulesFileError(f"{where}: Must be >= 0.", source)
-    return n
+def _percent(value: object) -> int | None:
+    """A whole-number percent, 0 to 100."""
+    n = _whole(value)
+    return n if n is not None and 0 <= n <= 100 else None
 
 
 def _build_rules(m: _MergedData) -> ProfileRules:

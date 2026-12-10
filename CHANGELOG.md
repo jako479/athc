@@ -7,6 +7,10 @@ high-level change completed alongside it gets its own line.
 
 ## athc
 
+- athc: a TOML file that is not UTF-8 says `Invalid TOML: Not UTF-8.` in every command instead of an unexpected error, and a syntax error says `Invalid TOML: ...`
+- athc: a `--team` name that matches no team no longer lists every team
+- athc: settings and rules files report every unknown section or key and every bad value at once, one plain line each (`Unknown key 'x' in section 'y'.`, `Invalid 'key=value' in section 'y'.`), never a list of valid names
+- generate-schedule: `[rivalries]` without `pairs` means no rivalries
 - athc: `docs/README.md` is a map of the docs folders and their entry points, no longer a list of every doc
 - athc: the NFL's tie-breaking procedures and the game manual's tie-breakers are references of their own in `docs/specs/`; the standings design doc says only how athc applies them
 - standings: tests show every tie-break step of every order deciding a built league where the next step would have reversed it, the league view's golden for each method, and a wrong `--league`

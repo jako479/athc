@@ -1,19 +1,24 @@
 from __future__ import annotations
 
+import math
 import tomllib
-from collections.abc import Collection, Mapping
-from dataclasses import dataclass, field, fields
+from collections.abc import Callable, Mapping
+from dataclasses import Field, dataclass, field, fields
 from os import PathLike
 from pathlib import Path
 from typing import Any, Final, Literal
 
 from athc.config import league_dir
 from athc.errors import (
+    TOML_NOT_UTF8,
     ConfigFileError,
+    dotted,
+    invalid,
+    invalid_section,
     missing_reason,
     reason_of,
-    sentence,
     toml_reason,
+    unknown_names,
 )
 from athc.scheduler.domain.league import (
     TEAMS_PER_CONFERENCE,
@@ -182,8 +187,9 @@ def scheduler_rules_path(league: str) -> Path:
 def load_scheduler_config(path: StrPath, *, required: bool = True) -> SchedulerConfig:
     """Read scheduler tunables from `path`, defaulting any absent key. A missing
     file errors when `required`, else gives every default (the league's rules
-    file is optional). Invalid TOML, a bad value, or an unknown table or key
-    errors."""
+    file is optional). Invalid TOML errors; so do the unknown sections and keys
+    and the bad values, one ConfigFileError with a line each: names first,
+    each in file order."""
     resolved = Path(path)
     if not resolved.is_file():
         if required:
@@ -193,232 +199,198 @@ def load_scheduler_config(path: StrPath, *, required: bool = True) -> SchedulerC
         data = tomllib.loads(resolved.read_text(encoding="utf-8-sig"))
     except OSError as error:
         raise ConfigFileError(reason_of(error), resolved) from error
+    except UnicodeDecodeError as error:
+        raise ConfigFileError(TOML_NOT_UTF8, resolved) from error
     except tomllib.TOMLDecodeError as error:
         raise ConfigFileError(toml_reason(error), resolved) from error
-    # A misspelled or retired table would otherwise leave its settings at the
-    # defaults without a word.
-    _reject_unknown(data, _TABLES, "(top)", resolved)
-    solver = data.get("solver", {})
-    _reject_unknown(
-        solver,
-        {"phase1_time_limit", "phase2_time_limit", "solver_workers"},
-        "[solver]",
-        resolved,
-    )
-    return SchedulerConfig(
-        league=_league(data.get("league", {}), resolved),
-        solver=SolverConfig(
-            phase1_time_limit=_positive_number(
-                solver,
-                "solver",
-                "phase1_time_limit",
-                DEFAULT_PHASE1_TIME_LIMIT,
-                resolved,
-            ),
-            phase2_time_limit=_positive_number(
-                solver,
-                "solver",
-                "phase2_time_limit",
-                DEFAULT_PHASE2_TIME_LIMIT,
-                resolved,
-            ),
-            solver_workers=_workers(solver, "solver_workers", resolved),
-        ),
-        phase1=_phase1(data.get("phase1", {}), resolved),
-        phase2=_phase2(data.get("phase2", {}), resolved),
-        rivalries=_rivalries(data.get("rivalries"), resolved),
-        renames=_renames(data.get("renames"), resolved),
-        source=resolved,
-    )
+    # A misspelled or retired section or key would otherwise leave its settings
+    # at the defaults without a word.
+    names = _unknown_names(data)
+    bad: list[str] = []
+    parts: dict[str, Any] = {}
+    for name, value in data.items():  # file order
+        if name == _RENAMES:
+            parts[name] = _renames(value, bad)
+        elif name in _PARSERS and not isinstance(value, Mapping):
+            bad.append(invalid(name, value))
+        elif name in _PARSERS:
+            parts[name] = _SECTIONS[name](**_section(value, name, bad))
+    if names or bad:
+        raise ConfigFileError(names + bad, resolved)
+    return SchedulerConfig(source=resolved, **parts)
 
 
-def _number(
-    section: Mapping[str, Any], name: str, key: str, default: float, path: Path
-) -> float:
-    if key not in section:
-        return default
-    value = section[key]
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ConfigFileError(f"[{name}] {key}: Must be a number.", path)
-    return float(value)
+def _number(value: object) -> float | None:
+    """A finite number: TOML's nan and inf would reach the solver's rounding
+    and its time limits."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    number = float(value)
+    return number if math.isfinite(number) else None
 
 
-def _positive_number(
-    section: Mapping[str, Any], name: str, key: str, default: float, path: Path
-) -> float:
+def _positive_number(value: object) -> float | None:
     # A solver budget of 0 or less finds nothing; say so before any solve.
-    value = _number(section, name, key, default, path)
-    if value <= 0:
-        raise ConfigFileError(f"[{name}] {key}: Must be a positive number.", path)
-    return value
+    number = _number(value)
+    return number if number is not None and number > 0 else None
 
 
-def _bool(
-    section: Mapping[str, Any], name: str, key: str, default: bool, path: Path
-) -> bool:
-    if key not in section:
-        return default
-    value = section[key]
-    if not isinstance(value, bool):
-        raise ConfigFileError(f"[{name}] {key}: Must be true or false.", path)
-    return value
+def _flag(value: object) -> bool | None:
+    return value if isinstance(value, bool) else None
 
 
-def _int(
-    section: Mapping[str, Any], name: str, key: str, default: int, path: Path
-) -> int:
-    if key not in section:
-        return default
-    value = section[key]
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ConfigFileError(f"[{name}] {key}: Must be an integer.", path)
-    return value
+def _whole(value: object) -> int | None:
+    # TOML's true and false are not numbers here, though Python's bool is an int.
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def _workers(section: Mapping[str, Any], key: str, path: Path) -> SolverWorkers:
-    if key not in section:
-        return DEFAULT_SOLVER_WORKERS
-    value = section[key]
+def _not_negative(value: object) -> int | None:
+    count = _whole(value)
+    return count if count is not None and count >= 0 else None
+
+
+def _workers(value: object) -> SolverWorkers | None:
     if value == AUTO_WORKERS:
         return AUTO_WORKERS
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise ConfigFileError(
-            f'[solver] {key}: Must be a positive integer or "{AUTO_WORKERS}".', path
-        )
-    return value
+    count = _whole(value)
+    return count if count is not None and count >= 1 else None
 
 
-def _phase1(table: Mapping[str, Any], path: Path) -> Phase1Config:
-    _reject_unknown(
-        table, {"difficulty_slope", "random_nonconference"}, "[phase1]", path
-    )
-    return Phase1Config(
-        difficulty_slope=_number(
-            table, "phase1", "difficulty_slope", DEFAULT_DIFFICULTY_SLOPE, path
-        ),
-        random_nonconference=_bool(
-            table, "phase1", "random_nonconference", False, path
-        ),
-    )
+def _weeks(value: object) -> int | None:
+    weeks = _whole(value)
+    return weeks if weeks is not None and weeks > 0 and weeks % 2 == 0 else None
 
 
+def _pairs(value: object) -> tuple[tuple[str, str], ...] | None:
+    """A list of pairs of two different team names, each name stripped."""
+    if not isinstance(value, list):
+        return None
+    pairs: list[tuple[str, str]] = []
+    for entry in value:
+        if not isinstance(entry, list) or len(entry) != 2:
+            return None
+        if not all(isinstance(name, str) and name.strip() for name in entry):
+            return None
+        first, second = (name.strip() for name in entry)
+        if first == second:
+            return None
+        pairs.append((first, second))
+    return tuple(pairs)
+
+
+# 0 turns these off, so they take 0 or more; every other phase-2 count is any
+# whole number.
 _NON_NEGATIVE_PHASE2_KEYS = frozenset(
     {"max_consecutive_conference_home_or_away", "opening_nonconference_weeks"}
 )
 
 
-def _reject_unknown(
-    table: Mapping[str, Any], known: Collection[str], where: str, path: Path
-) -> None:
-    # Only the unknown names, as mainstream tools report them: a list of every
-    # valid name would bury the typo.
-    unknown = sorted(key for key in table if key not in known)
-    if unknown:
-        raise ConfigFileError(f"{where}: Unknown key(s): {', '.join(unknown)}.", path)
+def _phase2_parser(field_: Field[Any]) -> Callable[[object], Any]:
+    if isinstance(field_.default, bool):
+        return _flag
+    return _not_negative if field_.name in _NON_NEGATIVE_PHASE2_KEYS else _whole
 
 
-_TABLES = frozenset({"league", "solver", "phase1", "phase2", "rivalries", "renames"})
+# Each section scheduler.toml may hold: its keys, each with the parser that
+# gives its value (None for a bad one), and the dataclass the values fill; a
+# missing key keeps the dataclass default. `[renames]` holds one
+# `[renames.<season>]` section per season, keyed by team names.
+_PARSERS: Final[Mapping[str, Mapping[str, Callable[[object], Any]]]] = {
+    "league": {"weeks": _weeks},
+    "solver": {
+        "phase1_time_limit": _positive_number,
+        "phase2_time_limit": _positive_number,
+        "solver_workers": _workers,
+    },
+    "phase1": {"difficulty_slope": _number, "random_nonconference": _flag},
+    "phase2": {f.name: _phase2_parser(f) for f in fields(Phase2Config)},
+    # Without `pairs` there are no rivalries.
+    "rivalries": {"pairs": _pairs, "rotate_home_by_season": _flag},
+}
+_SECTIONS: Final[Mapping[str, Callable[..., Any]]] = {
+    "league": LeagueConfig,
+    "solver": SolverConfig,
+    "phase1": Phase1Config,
+    "phase2": Phase2Config,
+    "rivalries": RivalriesConfig,
+}
+_RENAMES = "renames"
 
 
-def _phase2(table: Mapping[str, Any], path: Path) -> Phase2Config:
-    defaults = Phase2Config()
-    _reject_unknown(table, {f.name for f in fields(defaults)}, "[phase2]", path)
-    values = {}
-    for f in fields(defaults):
-        default = getattr(defaults, f.name)
-        parse = _bool if isinstance(default, bool) else _int
-        values[f.name] = parse(table, "phase2", f.name, default, path)
-        if f.name in _NON_NEGATIVE_PHASE2_KEYS and values[f.name] < 0:
-            raise ConfigFileError(
-                f"[phase2] {f.name}: Must be 0 (off) or positive.", path
-            )
-    return Phase2Config(**values)
+def _unknown_names(data: Mapping[str, Any]) -> list[str]:
+    """Each unknown section and key of scheduler.toml, in file order: a known
+    section's own names where the section stands."""
+    out: list[str] = []
+    for name, value in data.items():
+        if name == _RENAMES and isinstance(value, Mapping):
+            for season, table in value.items():
+                if not _is_season(season):
+                    out.extend(unknown_names({season: table}, (), name))
+        elif name in _PARSERS and isinstance(value, Mapping):
+            out.extend(unknown_names(value, _PARSERS[name], name))
+        elif name not in _PARSERS and name != _RENAMES:
+            out.extend(unknown_names({name: value}, ()))
+    return out
 
 
-def _league(table: Mapping[str, Any], path: Path) -> LeagueConfig:
-    _reject_unknown(table, {"weeks"}, "[league]", path)
-    weeks = _int(table, "league", "weeks", DEFAULT_WEEKS, path)
-    if weeks <= 0 or weeks % 2:
-        raise ConfigFileError("[league] weeks: Must be a positive even integer.", path)
-    return LeagueConfig(weeks=weeks)
+def _is_season(key: str) -> bool:
+    # isdecimal, not isdigit: a Unicode digit such as "²" is no year.
+    return key.isdecimal()
 
 
-def _rivalries(table: Mapping[str, Any] | None, path: Path) -> RivalriesConfig:
-    if table is None:
-        return RivalriesConfig()
-    _reject_unknown(table, {"pairs", "rotate_home_by_season"}, "[rivalries]", path)
-    raw = table.get("pairs")
-    if not isinstance(raw, list) or not raw:
-        raise ConfigFileError("[rivalries] pairs: Must be a non-empty list.", path)
-    pairs: list[tuple[str, str]] = []
-    for entry in raw:
-        if (
-            not isinstance(entry, list)
-            or len(entry) != 2
-            or not all(isinstance(name, str) and name.strip() for name in entry)
-        ):
-            raise ConfigFileError(
-                "[rivalries] pairs: Each pair must be two team names, "
-                f"got {_plain(entry)}.",
-                path,
-            )
-        first, second = (name.strip() for name in entry)
-        if first == second:
-            raise ConfigFileError(
-                f"[rivalries] pairs: A pair names the same team twice: {first!r}.",
-                path,
-            )
-        pairs.append((first, second))
-    return RivalriesConfig(
-        pairs=tuple(pairs),
-        rotate_home_by_season=_bool(
-            table, "rivalries", "rotate_home_by_season", True, path
-        ),
-    )
+def _section(table: Mapping[str, Any], name: str, bad: list[str]) -> dict[str, Any]:
+    """One section's values by key, in file order; each bad value goes to
+    `bad` and unknown keys are left out."""
+    parsers = _PARSERS[name]
+    values: dict[str, Any] = {}
+    for key, value in table.items():
+        parse = parsers.get(key)
+        if parse is None:
+            continue
+        parsed = parse(value)
+        if parsed is None:
+            bad.append(invalid(key, value, name))
+        else:
+            values[key] = parsed
+    return values
 
 
-def _renames(value: object, path: Path) -> dict[int, dict[str, str]]:
-    """`[renames.<season>]` tables: each key a previous team name, each value
-    the team's name in that season."""
-    if value is None:
-        return {}
+def _renames(value: object, bad: list[str]) -> dict[int, dict[str, str]]:
+    """`[renames.<season>]` sections: each key a previous team name, each value
+    the team's name in that season. A section with a blank name, a team
+    renamed to itself, a team listed twice or two teams given one name is
+    invalid as a whole; a value that is not a name is invalid itself."""
     if not isinstance(value, Mapping):
-        raise ConfigFileError("[renames]: Must be a table.", path)
+        bad.append(invalid(_RENAMES, value))
+        return {}
     renames: dict[int, dict[str, str]] = {}
-    for key, table in value.items():
-        if not (isinstance(key, str) and key.isdecimal()):
-            raise ConfigFileError(
-                f"[renames] {key}: Must be a season year, e.g. 2048.", path
-            )
-        name = f"renames.{key}"
+    for season, table in value.items():
+        if not _is_season(season):
+            continue  # an unknown section
         if not isinstance(table, Mapping):
-            raise ConfigFileError(f"[{name}]: Must be a table.", path)
+            bad.append(invalid(season, table, _RENAMES))
+            continue
+        name = dotted(_RENAMES, season)
+        start = len(bad)
         entries: dict[str, str] = {}
-        for old, new in table.items():
-            old = str(old).strip()
-            if not old:
-                raise ConfigFileError(f"[{name}]: A team name is blank.", path)
-            if not isinstance(new, str) or not new.strip():
-                raise ConfigFileError(f"[{name}] {old}: Must be a team name.", path)
-            new = new.strip()
-            if new == old:
-                raise ConfigFileError(
-                    f"[{name}] {old}: Renames the team to itself.", path
-                )
-            if old in entries:
-                raise ConfigFileError(f"[{name}] {old}: Listed twice.", path)
-            if new in entries.values():
-                raise ConfigFileError(f"[{name}]: Two teams renamed to {new}.", path)
+        whole = False
+        for key, new_name in table.items():
+            if not isinstance(new_name, str):
+                bad.append(invalid(key, new_name, name))
+                continue
+            old, new = key.strip(), new_name.strip()
+            if (
+                not (old and new)
+                or new == old
+                or old in entries
+                or new in entries.values()
+            ):
+                whole = True
             entries[old] = new
-        renames[int(key)] = entries
+        if whole:
+            bad.insert(start, invalid_section(name))
+        renames[int(season)] = entries
     return renames
-
-
-def _plain(value: object) -> str:
-    """A TOML value as a user wrote it, without Python's brackets and quotes."""
-    if isinstance(value, list):
-        return ", ".join(str(item) for item in value)
-    return str(value)
 
 
 # --- Checks that need both the rules and the league --------------------------
@@ -426,22 +398,49 @@ def _plain(value: object) -> str:
 MAX_NONCONFERENCE_GAMES = TEAMS_PER_CONFERENCE  # each other-conference team once
 
 
+def check_league_fit(
+    league: League, config: SchedulerConfig
+) -> tuple[RivalryPair, ...]:
+    """Every check of the rules that needs the league too: `check_weeks`,
+    `check_opening_weeks`, `check_streak_caps`, then `resolve_rivalries`, whose
+    pairs it returns. One ConfigFileError with a line for each that fails,
+    before any solve."""
+    weeks = config.league.weeks
+    opening = config.phase2.opening_nonconference_weeks
+    problems: list[str] = []
+    rivalries: tuple[RivalryPair, ...] = ()
+    try:
+        check_weeks(league, weeks)
+    except ConfigFileError as error:
+        problems.extend(error.errors)
+    try:
+        check_opening_weeks(league, weeks, opening)
+    except ConfigFileError as error:
+        problems.extend(error.errors)
+    try:
+        check_streak_caps(league, config.phase2)
+    except ConfigFileError as error:
+        problems.extend(error.errors)
+    try:
+        rivalries = resolve_rivalries(league, config.rivalries)
+    except ConfigFileError as error:
+        problems.extend(error.errors)
+    if problems:
+        raise ConfigFileError(problems, config.source)
+    return rivalries
+
+
 def check_weeks(league: League, weeks: int, *, path: Path | None = None) -> None:
     """`weeks` must be even and fit every team: more than its structural games,
     at most those plus one game against each other-conference team."""
-    if weeks <= 0 or weeks % 2:
-        raise ConfigFileError(
-            f"[league] weeks: Must be a positive even integer, got {weeks}.", path
-        )
-    for team in league.teams:
-        structural = league.structural_games(team)
-        if not structural < weeks <= structural + MAX_NONCONFERENCE_GAMES:
-            raise ConfigFileError(
-                f"[league] weeks: Must be {structural + 1}.."
-                f"{structural + MAX_NONCONFERENCE_GAMES}, got {weeks}. "
-                f"{team.metro} plays {structural} structural games.",
-                path,
-            )
+    fits = all(
+        (structural := league.structural_games(team))
+        < weeks
+        <= structural + MAX_NONCONFERENCE_GAMES
+        for team in league.teams
+    )
+    if weeks <= 0 or weeks % 2 or not fits:
+        raise ConfigFileError(invalid("weeks", weeks, "league"), path)
 
 
 def check_opening_weeks(
@@ -455,10 +454,18 @@ def check_opening_weeks(
     per_week = sum(TEAMS_PER_CONFERENCE // 2 for _ in league.conferences)
     if (weeks - opening_weeks) * per_week < same_conference:
         raise ConfigFileError(
-            f"[phase2] opening_nonconference_weeks: Too many, got {opening_weeks}. "
-            f"The other {weeks - opening_weeks} weeks hold at most {per_week} "
-            f"same-conference games each, and the league plays {same_conference}.",
-            path,
+            invalid("opening_nonconference_weeks", opening_weeks, "phase2"), path
+        )
+
+
+def check_streak_caps(
+    league: League, phase2: Phase2Config, *, path: Path | None = None
+) -> None:
+    """A league with divisions needs `require_home_away_streak_caps`: phase 2's
+    soft objective reads the streak flags those caps make."""
+    if league.has_divisions and not phase2.require_home_away_streak_caps:
+        raise ConfigFileError(
+            invalid("require_home_away_streak_caps", False, "phase2"), path
         )
 
 
@@ -469,13 +476,9 @@ def resolve_rivalries(
     exactly one cross-conference pair (each conference strands one team)."""
     if not rivalries.pairs:
         return ()
-    expected = len(league.teams) // 2
-    if len(rivalries.pairs) != expected:
-        raise ConfigFileError(
-            f"[rivalries] pairs: Must list {expected} pairs, "
-            f"got {len(rivalries.pairs)}.",
-            path,
-        )
+    bad = ConfigFileError(invalid("pairs", list(rivalries.pairs), "rivalries"), path)
+    if len(rivalries.pairs) != len(league.teams) // 2:
+        raise bad
     pairs: list[RivalryPair] = []
     seen: list[Team] = []
     for first, second in rivalries.pairs:
@@ -485,23 +488,11 @@ def resolve_rivalries(
                 lookup_team(league.teams, second),
             )
         except ValueError as error:
-            raise ConfigFileError(
-                sentence(f"[rivalries] pairs: {error}"), path
-            ) from error
-        for team in teams:
-            if team in seen:
-                raise ConfigFileError(
-                    "[rivalries] pairs: Must name every team once; "
-                    f"{team.metro} repeats.",
-                    path,
-                )
-            seen.append(team)
+            raise bad from error
+        if any(team in seen for team in teams):
+            raise bad
+        seen.extend(teams)
         pairs.append(teams)
-    cross = sum(1 for a, b in pairs if a.conference != b.conference)
-    if cross != 1:
-        raise ConfigFileError(
-            "[rivalries] pairs: Must have exactly one cross-conference pair, "
-            f"got {cross}.",
-            path,
-        )
+    if sum(1 for a, b in pairs if a.conference != b.conference) != 1:
+        raise bad
     return tuple(pairs)

@@ -102,6 +102,15 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
 
 ### Console, run log and errors
 
+- Config messages (2026-10-15): every settings and rules file reports each
+  unknown section or key and each bad value in one plain form
+  (`Unknown section 'x'.`, `Unknown key 'x' in section 'y'.`,
+  `Invalid 'key=value' in section 'y'.`, `Invalid section 'y'.`): unknown names
+  first, then bad values, each in file order, a `FAIL` line each, then exit 2.
+  No valid-name lists, reasons or ranges: the shipped files' comments say what
+  each key allows. `athc config path` / `edit` / `reveal` skip the check so
+  they can fix the file. Helpers in `athc/errors.py`; `ConfigFileError`
+  carries several lines like `RulesFileError`.
 - File libraries (2026-10-26): the six `fbpro98_*` libraries share one
   shape: mutable models with list and dict fields, edited by assignment; one
   `validate()` on `GamePlan` and `Profile` covering every rule the format
@@ -118,9 +127,8 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
   Windows' words (`The system cannot find the file specified.`), names its
   file once and fits on one line; `athc/errors.py` holds the phrases and
   helpers (`reason_of`, `error_line`, `sentence`); play-list errors name the
-  list and the real line. A key never starts a sentence (it joins the
-  location), unknown keys are one line per table with the valid ones, and a
-  config file athc cannot open fails instead of reading as empty. Rules:
+  list and the real line. A key never starts a sentence, and a config
+  file athc cannot open fails instead of reading as empty. Rules:
   [docs/design/architecture.md](docs/design/architecture.md#console-run-log-and-errors).
 - Done the pdf-converter way (2026-10-08): `athc/console.py` (Rich, one
   instance) prints every line; `athc/log.py` writes the rotating run log under
@@ -674,6 +682,10 @@ Working. Docs: [scheduler.md](docs/design/scheduler.md) ·
 [phase 1](docs/design/scheduler-phase-1-matchups.md) ·
 [phase 2](docs/design/scheduler-phase-2-schedule.md)
 
+- `scheduler.toml` (2026-10-15): every section and key is checked, with the
+  shared lines; the league-needing checks (weeks, opening weeks, rivalries)
+  report together; a bad rename is `Invalid 'old=new' in section
+  'renames.<season>'.`; `[rivalries]` without `pairs` means no rivalries.
 - Phase 1 aims each team at a sum of opponent conference ranks, not an
   average: the slope tilts the league's smallest non-conference count and
   each extra game adds a neutral rank 5, so a 4-team-division team's fifth

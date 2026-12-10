@@ -227,18 +227,24 @@ def test_unmatched_previous_team_names_the_renames_table(tmp_path: Path) -> None
 
 
 @pytest.mark.parametrize(
-    ("renames", "reason"),
+    ("renames", "line"),
     [
-        ({"Nowhere": "Los Angeles"}, "Nowhere: Not a team in {previous}."),
-        ({"Baltimore": "Nowhere"}, "Baltimore: Not a team in {upcoming}."),
+        (
+            {"Nowhere": "Los Angeles"},
+            "Invalid 'Nowhere=Los Angeles' in section 'renames.2048'.",
+        ),
+        (
+            {"Baltimore": "Nowhere"},
+            "Invalid 'Baltimore=Nowhere' in section 'renames.2048'.",
+        ),
         (
             {"Baltimore": "Denver"},
-            "Baltimore: Another team in {previous} is named Denver.",
+            "Invalid 'Baltimore=Denver' in section 'renames.2048'.",
         ),
     ],
 )
 def test_rename_naming_an_unknown_or_taken_team(
-    tmp_path: Path, renames: dict[str, str], reason: str
+    tmp_path: Path, renames: dict[str, str], line: str
 ) -> None:
     previous, upcoming = _files(tmp_path, PREVIOUS_2047, UPCOMING_2048)
     with pytest.raises(ConfigFileError) as exc:
@@ -251,9 +257,25 @@ def test_rename_naming_an_unknown_or_taken_team(
             rules_path=RULES,
             warn=_no_warning,
         )
-    assert str(exc.value) == f"{RULES}: [renames.2048] " + reason.format(
-        previous=previous, upcoming=upcoming
-    )
+    assert str(exc.value) == f"{RULES}: {line}"
+
+
+def test_every_bad_rename_is_named(tmp_path: Path) -> None:
+    previous, upcoming = _files(tmp_path, PREVIOUS_2047, UPCOMING_2048)
+    with pytest.raises(ConfigFileError) as exc:
+        load_league(
+            previous,
+            upcoming,
+            {"Nowhere": "Los Angeles", "Baltimore": "Nowhere"},
+            season=2048,
+            seed=SEED,
+            rules_path=RULES,
+            warn=_no_warning,
+        )
+    assert exc.value.errors == [
+        f"{RULES}: Invalid 'Nowhere=Los Angeles' in section 'renames.2048'.",
+        f"{RULES}: Invalid 'Baltimore=Nowhere' in section 'renames.2048'.",
+    ]
 
 
 def test_a_name_passed_along_a_chain_of_renames_is_accepted(tmp_path: Path) -> None:

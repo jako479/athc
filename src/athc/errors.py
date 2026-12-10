@@ -11,9 +11,10 @@ each, whichever tool is asking.
 from __future__ import annotations
 
 import tomllib
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from os import PathLike, fspath
 from pathlib import Path
+from typing import Any
 
 StrPath = str | PathLike[str]
 
@@ -84,10 +85,67 @@ def reason_of(error: OSError) -> str:
     return sentence(error.strerror or str(error)) or UNSPECIFIED_ERROR
 
 
+# A TOML file must be UTF-8; one saved as ANSI fails before the parser runs.
+TOML_NOT_UTF8 = "Invalid TOML: Not UTF-8."
+
+
 def toml_reason(error: tomllib.TOMLDecodeError) -> str:
     """A TOML parse error as one sentence; tomllib's text already names the
     line and column."""
-    return sentence(f"Not valid TOML: {error}")
+    return sentence(f"Invalid TOML: {error}")
+
+
+def unknown_section(name: str) -> str:
+    return f"Unknown section '{name}'."
+
+
+def unknown_key(key: str, section: str | None = None) -> str:
+    return f"Unknown key '{key}'{_in(section)}."
+
+
+def invalid(key: str, value: object, section: str | None = None) -> str:
+    """A bad value: `key=value` as the user wrote it; a list, a section or a
+    value over several lines shows its key only, since it does not fit on one
+    line."""
+    plain = _plain(value)
+    whole = isinstance(value, list | Mapping) or "\n" in plain
+    shown = key if whole else f"{key}={plain}"
+    return f"Invalid '{shown}'{_in(section)}."
+
+
+def invalid_section(name: str) -> str:
+    return f"Invalid section '{name}'."
+
+
+def unknown_names(
+    table: Mapping[str, Any], known: Iterable[str], section: str | None = None
+) -> list[str]:
+    """Every name in `table` that `known` lacks, in file order: a section
+    (a TOML table value) under its dotted name, else a key."""
+    allowed = set(known)
+    out: list[str] = []
+    for name, value in table.items():
+        if name in allowed:
+            continue
+        if isinstance(value, Mapping):
+            out.append(unknown_section(dotted(section, name)))
+        else:
+            out.append(unknown_key(name, section))
+    return out
+
+
+def dotted(section: str | None, name: str) -> str:
+    """A nested section's name as the user knows it: `offense.RR`."""
+    return name if section is None else f"{section}.{name}"
+
+
+def _in(section: str | None) -> str:
+    return "" if section is None else f" in section '{section}'"
+
+
+def _plain(value: object) -> str:
+    # TOML spells booleans in lower case; everything else prints as written.
+    return str(value).lower() if isinstance(value, bool) else str(value)
 
 
 class AthcError(Exception):
@@ -103,9 +161,25 @@ class AthcError(Exception):
         return _line(self.reason, self.path)
 
 
-class ConfigFileError(AthcError):
+class _LinesError(AthcError):
+    """An error about a file with one or more problems: carries one line per
+    problem (`errors`), each `<path>: <reason>` when raised with a path, so
+    every detected problem is reported together."""
+
+    def __init__(
+        self, errors: str | Iterable[str], path: StrPath | None = None
+    ) -> None:
+        reasons = [errors] if isinstance(errors, str) else list(errors)
+        super().__init__("\n".join(reasons), path)
+        self.errors: list[str] = [_line(reason, path) for reason in reasons]
+
+    def __str__(self) -> str:
+        return "\n".join(self.errors)
+
+
+class ConfigFileError(_LinesError):
     """athc.toml, a league.toml, a tool's TOML file or a league setting cannot
-    be read or is invalid: malformed file, wrong value type, bad label, a
+    be read or is invalid: malformed file, unknown name, bad value, a
     required setting missing."""
 
 
@@ -117,20 +191,8 @@ class FileFormatError(AthcError):
     """A game file athc reads is not in the format it expects."""
 
 
-class RulesFileError(AthcError):
-    """A rules TOML file cannot be parsed or validated. Carries one or more
-    lines (`errors`), each `<path>: <reason>` when raised with a path; every
-    detected problem is reported together."""
-
-    def __init__(
-        self, errors: str | Iterable[str], path: StrPath | None = None
-    ) -> None:
-        reasons = [errors] if isinstance(errors, str) else list(errors)
-        super().__init__("\n".join(reasons), path)
-        self.errors: list[str] = [_line(reason, path) for reason in reasons]
-
-    def __str__(self) -> str:
-        return "\n".join(self.errors)
+class RulesFileError(_LinesError):
+    """A rules TOML file cannot be parsed or validated."""
 
 
 def error_line(error: AthcError | OSError, what: str | None = None) -> str:

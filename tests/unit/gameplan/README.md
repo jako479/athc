@@ -11,43 +11,42 @@ One row per behavior. Input: `tmp` = constructed TOML; `shipped` = every `league
 |---|---|---|---|---|
 | Offense label → full name | tmp | `[offense.RM]` → "Run Middle" | `test_offense_short_label_maps_to_full_name` | ☑ |
 | Defense label → full name | tmp | `[defense.RunDazzle]` → "Razzle Dazzle Run" | `test_defense_short_label_maps_to_full_name` | ☑ |
-| Unknown offense label | tmp | "not an offense category label" | `test_unknown_offense_label` | ☑ |
-| Unknown defense label | tmp | "not a defense category label" | `test_unknown_defense_label` | ☑ |
-| `offense` not a table | tmp | "[offense]: Must be a table." | `test_side_not_a_table_rejected` | ☑ |
-| Section not a table | tmp | "[offense.RM]: Must be a table." | `test_section_not_a_table_rejected` | ☑ |
-| League label without league labels | `CategoryLabels()` + `[offense.RM]` | "not an offense category label" | `test_league_label_section_needs_the_league_labels` | ☑ |
+| Unknown offense label | tmp | "Unknown section 'offense.ZZZ'." | `test_unknown_offense_label` | ☑ |
+| Unknown defense label | tmp | "Unknown section 'defense.Nonsense'." | `test_unknown_defense_label` | ☑ |
+| `offense` not a table | tmp | "Invalid 'offense=RM'." | `test_side_not_a_table_rejected` | ☑ |
+| Section not a table | tmp | "Invalid 'RM=5' in section 'offense'." | `test_section_not_a_table_rejected` | ☑ |
+| Unknown label written as a key | tmp | "Unknown key 'ZZZ' in section 'offense'." | `test_unknown_label_written_as_a_key` | ☑ |
+| League label without league labels | `CategoryLabels()` + `[offense.RM]` | "Unknown section 'offense.RM'." | `test_league_label_section_needs_the_league_labels` | ☑ |
 | Game name without league labels | `CategoryLabels()` + `[offense."Run Middle"]` | loads | `test_game_name_section_loads_without_league_labels` | ☑ |
-| Game name of a labeled category | PNFL + `[offense."Run Middle"]` | "not an offense category label" | `test_game_name_section_rejected_when_league_labels_it` | ☑ |
-| Unknown-label message lists league labels | PNFL + `[defense.Nonsense]` | message contains ", RunDazzle, " | `test_unknown_label_message_lists_the_league_labels` | ☑ |
+| Game name of a labeled category | PNFL + `[offense."Run Middle"]` | "Unknown section 'offense.Run Middle'." | `test_game_name_section_rejected_when_league_labels_it` | ☑ |
 | Game-name labels load | tmp | `[offense."Pass Long Left"]` etc. (3) | `test_offense_game_name_label_loads` `[P]` | ☑ |
 | `User Specific` on both sides | tmp | offense and defense rules both load | `test_user_specific_label_loads_on_each_side` | ☑ |
-| Game-name label on wrong side | tmp | "not a defense category label" | `test_game_name_label_on_wrong_side_is_rejected` | ☑ |
-| Unknown-label message lists game names | tmp | message contains "Pass Long Left" | `test_unknown_label_message_lists_game_name_labels` | ☑ |
+| Game-name label on wrong side | tmp | "Unknown section 'defense.Pass Long Left'." | `test_game_name_label_on_wrong_side_is_rejected` | ☑ |
 | Clock names in `required_special_categories` | tmp | → `{11, 12}` | `test_required_special_accepts_clock_categories` | ☑ |
-| Unknown name in `required_special_categories` | tmp | "unknown name 'Spike'" | `test_required_special_rejects_unknown_name` | ☑ |
+| Unknown name in `required_special_categories` | tmp | "Invalid 'required_special_categories'." | `test_required_special_rejects_unknown_name` | ☑ |
 | All twelve special names | tmp | → `{1..12}` | `test_required_special_accepts_all_twelve_names` | ☑ |
-| `required_special_categories` not a list | tmp | "must be a list" | `test_required_special_must_be_list` | ☑ |
-| `required_special_categories` entry not a string | tmp | "entries must be strings" | `test_required_special_entries_must_be_strings` | ☑ |
+| `required_special_categories` not a list | tmp | "Invalid 'required_special_categories=Punt'." | `test_required_special_must_be_list` | ☑ |
+| `required_special_categories` entry not a string | tmp | "Invalid 'required_special_categories'." | `test_required_special_entries_must_be_strings` | ☑ |
 | `custom_special_play_required` omitted / `true` | tmp | False / True | `test_custom_special_play_required_defaults_false` / `..._parses` | ☑ |
-| `custom_special_play_required` not a bool | tmp | "must be a boolean" | `test_custom_special_play_required_must_be_bool` | ☑ |
+| `custom_special_play_required` not a bool | tmp | "Invalid 'custom_special_play_required=yes'." | `test_custom_special_play_required_must_be_bool` | ☑ |
 
 ### min_count / max_count
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | `required`/`min_count` omitted → default | tmp | False / 0; cap-only rule valid | `test_required_and_min_count_default_when_omitted` | ☑ |
-| Empty section rejected | tmp | "empty rule" | `test_empty_section_rejected` | ☑ |
-| `required` must be bool | tmp | "must be a boolean" | `test_required_must_be_bool` | ☑ |
-| `min_count` must be int | tmp | "must be an integer" | `test_min_count_must_be_int` | ☑ |
+| Empty section rejected | tmp | "Invalid section 'offense.RM'." | `test_empty_section_rejected` | ☑ |
+| `required` must be bool | tmp | "Invalid 'required=1' in section 'offense.RM'." | `test_required_must_be_bool` | ☑ |
+| `min_count` must be int | tmp | "Invalid 'min_count=x' in section 'offense.RM'." | `test_min_count_must_be_int` | ☑ |
 | `max_count` absent → None | tmp | None | `test_max_count_absent_is_none` | ☑ |
-| `max_count` must be int | tmp | "must be an integer" | `test_max_count_must_be_int` | ☑ |
-| A boolean is not a count | tmp, `min_count = true` | "must be an integer" | `test_count_rejects_a_boolean` | ☑ |
+| `max_count` must be int | tmp | "Invalid 'max_count=x' in section 'offense.RM'." | `test_max_count_must_be_int` | ☑ |
+| A boolean is not a count | tmp, `min_count = true` | "Invalid 'min_count=true' in section 'offense.RM'." | `test_count_rejects_a_boolean` | ☑ |
 
 ### caps gating
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Run cap on pass category | tmp | "unknown key" | `test_run_cap_rejected_on_pass` | ☑ |
-| Pass cap on run category | tmp | "[offense.RM]: Unknown key(s): max_rollouts_count." | `test_pass_cap_rejected_on_run` | ☑ |
-| Offense cap on defense category | tmp | "[defense.PassShort]: Unknown key(s): max_qb_runs_count." | `test_offense_cap_rejected_on_defense` | ☑ |
+| Run cap on pass category | tmp | "Unknown key 'max_qb_runs_count' in section 'offense.PSL'." | `test_run_cap_rejected_on_pass` | ☑ |
+| Pass cap on run category | tmp | "Unknown key 'max_rollouts_count' in section 'offense.RM'." | `test_pass_cap_rejected_on_run` | ☑ |
+| Offense cap on defense category | tmp | "Unknown key 'max_qb_runs_count' in section 'defense.PassShort'." | `test_offense_cap_rejected_on_defense` | ☑ |
 
 ### one form per attribute
 Each attribute (`qb_runs`, `rollouts`, `timed`, `two_dl`) takes exactly one of
@@ -55,7 +54,7 @@ Each attribute (`qb_runs`, `rollouts`, `timed`, `two_dl`) takes exactly one of
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Any single form | tmp | that form parsed, the other two None | `test_one_form_of_one_attribute_accepted` `[P]` | ☑ |
-| Two forms of one attribute | tmp | "at most one of" | `test_two_forms_of_one_attribute_rejected` `[P]` | ☑ |
+| Two forms of one attribute | tmp | "Invalid section '<section>'." | `test_two_forms_of_one_attribute_rejected` `[P]` | ☑ |
 | A form for each of two attributes | tmp | rollouts count + timed ratio: the whole rule | `test_two_attributes_take_one_form_each` | ☑ |
 
 ### value ranges
@@ -66,26 +65,26 @@ and `max_count` (the other counts share its validator), `max_timed_ratio`,
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Count at lower limit 0 | tmp | parsed as 0 | `test_count_zero_ok` `[P]` | ☑ |
-| Count below 0 | tmp | ">= 0" | `test_count_negative_rejected` `[P]` | ☑ |
+| Count below 0 | tmp | "Invalid '<key>=-1' in section 'offense.RM'." | `test_count_negative_rejected` `[P]` | ☑ |
 | Ratio at limits 0/1 / 1/1 | tmp | parsed | `test_ratio_in_range_ok` `[P]` | ☑ |
-| Ratio below 0 / above 1 | tmp | "[0, 1]" | `test_ratio_out_of_range_rejected` `[P]` | ☑ |
-| Ratio not a string | tmp | 'must be a string like "1/2"' | `test_ratio_must_be_string` | ☑ |
-| Ratio not n/m | tmp, `"1"` / `"0.5"` | `Invalid fraction '...': Must be n/m, like "1/2".`, the whole line | `test_ratio_must_be_n_over_m` `[P]` | ☑ |
-| Ratio not a fraction | tmp, `"half"` / `"1/0"` | "Invalid fraction '...'" | `test_ratio_not_a_fraction_rejected` `[P]` | ☑ |
+| Ratio below 0 / above 1 | tmp | "Invalid 'max_timed_ratio=<value>' in section 'offense.PSL'." | `test_ratio_out_of_range_rejected` `[P]` | ☑ |
+| Ratio not a string | tmp | "Invalid 'max_timed_ratio=0.5' in section 'offense.PSL'." | `test_ratio_must_be_string` | ☑ |
+| Ratio not n/m | tmp, `"1"` / `"0.5"` | "Invalid 'max_timed_ratio=<value>' in section 'offense.PSL'." | `test_ratio_must_be_n_over_m` `[P]` | ☑ |
+| Ratio not a fraction | tmp, `"half"` / `"1/0"` | "Invalid 'max_timed_ratio=<value>' in section 'offense.PSL'." | `test_ratio_not_a_fraction_rejected` `[P]` | ☑ |
 | Percent at limits 0 / 100 | tmp | parsed | `test_percent_in_range_ok` `[P]` | ☑ |
-| Percent below 0 / above 100 | tmp | "[0, 100]" | `test_percent_out_of_range_rejected` `[P]` | ☑ |
-| Percent not an int | tmp | "must be an integer" | `test_percent_must_be_int` | ☑ |
+| Percent below 0 / above 100 | tmp | "Invalid 'max_timed_percent=<value>' in section 'offense.PSL'." | `test_percent_out_of_range_rejected` `[P]` | ☑ |
+| Percent not an int | tmp | "Invalid 'max_timed_percent=50' in section 'offense.PSL'." | `test_percent_must_be_int` | ☑ |
 
 ### allowed categories
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Labels → game names, both sides | tmp | frozensets of game names | `test_allowed_categories_parse` | ☑ |
-| Game name, even of an unlabeled category | PNFL + `"Pass Long Left"` | "not an offense category label" | `test_allowed_game_name_rejected` | ☑ |
-| League label without league labels | `CategoryLabels()` + `"RM"` | "not an offense category label" | `test_allowed_needs_the_league_names` | ☑ |
-| Unknown offense label | tmp | "not an offense category label" | `test_allowed_unknown_offense_label` | ☑ |
-| Unknown defense label | tmp | "not a defense category label" | `test_allowed_unknown_defense_label` | ☑ |
-| Not a list | tmp | "must be a list" | `test_allowed_must_be_list` | ☑ |
-| Entry not a string | tmp | "entries must be strings" | `test_allowed_entries_must_be_strings` | ☑ |
+| Game name, even of an unlabeled category | PNFL + `"Pass Long Left"` | "Invalid 'allowed_offensive_categories'." | `test_allowed_game_name_rejected` | ☑ |
+| League label without league labels | `CategoryLabels()` + `"RM"` | "Invalid 'allowed_offensive_categories'." | `test_allowed_needs_the_league_names` | ☑ |
+| Unknown offense label | tmp | "Invalid 'allowed_offensive_categories'." | `test_allowed_unknown_offense_label` | ☑ |
+| Unknown defense label | tmp | "Invalid 'allowed_defensive_categories'." | `test_allowed_unknown_defense_label` | ☑ |
+| Not a list | tmp | "Invalid 'allowed_offensive_categories=RM'." | `test_allowed_must_be_list` | ☑ |
+| Entry not a string | tmp | "Invalid 'allowed_offensive_categories'." | `test_allowed_entries_must_be_strings` | ☑ |
 | Absent → empty | tmp | empty frozensets | `test_allowed_absent_is_empty` | ☑ |
 | Explicit `[]` → empty | tmp | empty frozenset | `test_allowed_empty_list_loads_empty` | ☑ |
 
@@ -94,15 +93,17 @@ and `max_count` (the other counts share its validator), `max_timed_ratio`,
 |---|---|---|---|---|
 | Omitted → default | tmp | flag False | `test_profile_compatibility_defaults_when_omitted` | ☑ |
 | Parses | tmp | flag as written | `test_profile_compatibility_parses` | ☑ |
-| Unknown key | tmp | "unknown key" | `test_profile_compatibility_unknown_key` | ☑ |
-| Non-bool | tmp | "must be a boolean" | `test_profile_compatibility_must_be_bool` | ☑ |
-| Not a table | tmp | "Must be a table." | `test_profile_compatibility_must_be_table` | ☑ |
+| Unknown key | tmp | "Unknown key 'bogus' in section 'profile_compatibility'." | `test_profile_compatibility_unknown_key` | ☑ |
+| Non-bool | tmp | "Invalid 'require_all_gameplan_categories_in_profile=x' in section 'profile_compatibility'." | `test_profile_compatibility_must_be_bool` | ☑ |
+| Not a table | tmp | "Invalid 'profile_compatibility=true'." | `test_profile_compatibility_must_be_table` | ☑ |
 | Layering overrides the flag | tmp ×2 | later value wins | `test_layering_overrides_profile_compatibility` | ☑ |
 
 ### top-level keys
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| `schema_version` is an unknown key | tmp | "(top): unknown key" | `test_schema_version_is_an_unknown_key` | ☑ |
+| `schema_version` is an unknown key | tmp | "Unknown key 'schema_version'." | `test_schema_version_is_an_unknown_key` | ☑ |
+| Unknown top-level key and section | `foo = 1`, `[ofense]` | "Unknown key 'foo'.", "Unknown section 'ofense'." | `test_unknown_top_level_key_and_section` | ☑ |
+| Unknown key in a category section | `[offense.RR] max_cont` | "Unknown key 'max_cont' in section 'offense.RR'." | `test_unknown_key_in_a_category_section` | ☑ |
 
 ### layering / paths
 | Case | Input | Expected | Test | Status |
@@ -112,13 +113,16 @@ and `max_count` (the other counts share its validator), `max_timed_ratio`,
 | Later file replaces an allowed list; omitted key keeps it | tmp ×2 | later list wins | `test_layering_replaces_allowed_list` | ☑ |
 | Later file replaces the special keys; omitted key keeps it | tmp ×3 | later value wins | `test_layering_replaces_special_keys` | ☑ |
 | UTF-8 BOM skipped | tmp | loads | `test_bom_is_skipped` | ☑ |
-| Not valid TOML | tmp | "<path>: Not valid TOML: ..." | `test_invalid_toml_rejected` | ☑ |
+| Not valid TOML | tmp | "<path>: Invalid TOML: ..." | `test_invalid_toml_rejected` | ☑ |
+| Not UTF-8 | tmp, saved as ANSI | "Invalid TOML: Not UTF-8." | `test_not_utf8_is_an_error` | ☑ |
 
-### collect-all-errors
+### every problem at once
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Several problems in one file | tmp | all three reported | `test_collects_multiple_errors` | ☑ |
-| A missing file, then a file with a bad value | — + tmp | each under its own path: "The system cannot find the file specified.", then ">= 0" | `test_collects_errors_across_files` | ☑ |
+| Unknown names first, then bad values | tmp | every line, names first | `test_collects_multiple_errors` | ☑ |
+| Bad values in file order | tmp | every line, in file order | `test_bad_values_in_file_order` | ☑ |
+| A side split up | `[offense.PSL]` after `[defense.RunLeft]` | read where `[offense.*]` first stands | `test_a_side_split_up_reads_where_it_first_stands` | ☑ |
+| A missing file, then a file with a bad value | — + tmp | each under its own path: "The system cannot find the file specified.", then "Invalid 'min_count=-1' in section 'offense.RM'." | `test_collects_errors_across_files` | ☑ |
 
 ### shipped rules
 | Case | Input | Expected | Test | Status |

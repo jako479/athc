@@ -11,9 +11,11 @@ from athc.config import LeagueError
 from athc.errors import ConfigFileError
 from athc.scheduler import config
 from athc.scheduler.config import (
+    LeagueConfig,
     Phase2Config,
     RivalriesConfig,
     SchedulerConfig,
+    check_league_fit,
     check_opening_weeks,
     check_weeks,
     load_scheduler_config,
@@ -195,6 +197,11 @@ def test_load_scheduler_config_errors_on_invalid_value(config_dir: Path) -> None
         _load()
 
 
+def test_a_large_finite_number_is_accepted(tmp_path: Path) -> None:
+    path = _write(tmp_path / "s.toml", "[phase1]\ndifficulty_slope = 1e300\n")
+    assert load_scheduler_config(path).phase1.difficulty_slope == 1e300
+
+
 def test_solver_time_limit_must_be_positive(tmp_path: Path) -> None:
     # One validator for phase1_time_limit and phase2_time_limit, tested once.
     path = _write(tmp_path / "s.toml", "[solver]\nphase2_time_limit = 1\n")
@@ -203,7 +210,7 @@ def test_solver_time_limit_must_be_positive(tmp_path: Path) -> None:
     with pytest.raises(ConfigFileError) as exc:
         load_scheduler_config(path)
     assert str(exc.value) == (
-        f"{path}: [solver] phase2_time_limit: Must be a positive number."
+        f"{path}: Invalid 'phase2_time_limit=0' in section 'solver'."
     )
 
 
@@ -313,30 +320,38 @@ def test_soft_objective_defaults() -> None:
 
 
 def test_load_scheduler_config_rejects_unknown_phase2_key(config_dir: Path) -> None:
-    _write_scheduler_toml(config_dir, "[phase2]\nbogus = 1\n")
-    with pytest.raises(ConfigFileError):
+    path = _write_scheduler_toml(config_dir, "[phase2]\nbogus = 1\n")
+    with pytest.raises(ConfigFileError) as exc:
         _load()
+    assert str(exc.value) == f"{path}: Unknown key 'bogus' in section 'phase2'."
 
 
 def test_load_scheduler_config_rejects_unknown_phase1_key(tmp_path: Path) -> None:
     path = _write(tmp_path / "s.toml", "[phase1]\nspread = 2.5\n")
     with pytest.raises(ConfigFileError) as exc:
         load_scheduler_config(path)
-    assert str(exc.value) == f"{path}: [phase1]: Unknown key(s): spread."
+    assert str(exc.value) == f"{path}: Unknown key 'spread' in section 'phase1'."
 
 
 def test_load_scheduler_config_rejects_unknown_solver_key(tmp_path: Path) -> None:
     path = _write(tmp_path / "s.toml", "[solver]\ntime_limit = 600\n")
     with pytest.raises(ConfigFileError) as exc:
         load_scheduler_config(path)
-    assert str(exc.value) == f"{path}: [solver]: Unknown key(s): time_limit."
+    assert str(exc.value) == (f"{path}: Unknown key 'time_limit' in section 'solver'.")
 
 
 def test_load_scheduler_config_rejects_unknown_table(tmp_path: Path) -> None:
     path = _write(tmp_path / "s.toml", "[difficulty]\nspread = 2.5\n")
     with pytest.raises(ConfigFileError) as exc:
         load_scheduler_config(path)
-    assert str(exc.value) == f"{path}: (top): Unknown key(s): difficulty."
+    assert str(exc.value) == f"{path}: Unknown section 'difficulty'."
+
+
+def test_unknown_top_level_key(tmp_path: Path) -> None:
+    path = _write(tmp_path / "s.toml", "foo = 1\n")
+    with pytest.raises(ConfigFileError) as exc:
+        load_scheduler_config(path)
+    assert str(exc.value) == f"{path}: Unknown key 'foo'."
 
 
 def test_load_scheduler_config_errors_on_non_integer_phase2(config_dir: Path) -> None:
@@ -386,7 +401,9 @@ def test_load_scheduler_config_rejects_bad_weeks(config_dir: Path, weeks: str) -
 
 def test_load_scheduler_config_rejects_unknown_league_key(config_dir: Path) -> None:
     _write_scheduler_toml(config_dir, "[league]\nteams = 18\n")
-    with pytest.raises(ConfigFileError, match="\\[league\\]: Unknown key"):
+    with pytest.raises(
+        ConfigFileError, match="Unknown key 'teams' in section 'league'"
+    ):
         _load()
 
 
@@ -403,42 +420,52 @@ def test_load_scheduler_config_explicit_path_must_exist(tmp_path: Path) -> None:
     assert exc.value.path == missing
 
 
-def test_unknown_key_names_the_table_and_the_keys(tmp_path: Path) -> None:
+def test_unknown_key_names_the_section_and_each_key(tmp_path: Path) -> None:
     path = _write(tmp_path / "s.toml", "[league]\nweeks = 12\nbogus = 1\nzap = 2\n")
     with pytest.raises(ConfigFileError) as exc:
         load_scheduler_config(path)
-    assert str(exc.value) == f"{path}: [league]: Unknown key(s): bogus, zap."
+    assert exc.value.errors == [
+        f"{path}: Unknown key 'bogus' in section 'league'.",
+        f"{path}: Unknown key 'zap' in section 'league'.",
+    ]
 
 
-def test_a_bad_rivalry_pair_shows_plain_names(tmp_path: Path) -> None:
+def test_every_problem_names_first_then_values(tmp_path: Path) -> None:
+    path = _write(
+        tmp_path / "s.toml",
+        "foo = 1\n[league]\nweeks = 11\nbogus = 2\n[phas2]\n"
+        "[solver]\nsolver_workers = 0\n",
+    )
+    with pytest.raises(ConfigFileError) as exc:
+        load_scheduler_config(path)
+    assert exc.value.errors == [
+        f"{path}: Unknown key 'foo'.",
+        f"{path}: Unknown key 'bogus' in section 'league'.",
+        f"{path}: Unknown section 'phas2'.",
+        f"{path}: Invalid 'weeks=11' in section 'league'.",
+        f"{path}: Invalid 'solver_workers=0' in section 'solver'.",
+    ]
+
+
+def test_a_bad_rivalry_pair_is_an_invalid_pairs(tmp_path: Path) -> None:
     path = _write(tmp_path / "s.toml", '[rivalries]\npairs = [["A", "B", "C"]]\n')
     with pytest.raises(ConfigFileError) as exc:
         load_scheduler_config(path)
-    assert str(exc.value) == (
-        f"{path}: [rivalries] pairs: Each pair must be two team names, got A, B, C."
-    )
+    assert str(exc.value) == f"{path}: Invalid 'pairs' in section 'rivalries'."
 
 
 def test_cross_checks_name_the_rules_file() -> None:
     rules = Path("scheduler.toml")
     with pytest.raises(ConfigFileError) as exc:
         check_weeks(CONFERENCES_LEAGUE, 8, path=rules)
-    team = CONFERENCES_LEAGUE.teams[0]
-    assert str(exc.value) == (
-        "scheduler.toml: [league] weeks: Must be 9..17, got 8. "
-        f"{team.metro} plays 8 structural games."
-    )
+    assert str(exc.value) == "scheduler.toml: Invalid 'weeks=8' in section 'league'."
     with pytest.raises(ConfigFileError) as exc:
         check_weeks(CONFERENCES_LEAGUE, 11, path=rules)
-    assert str(exc.value) == (
-        "scheduler.toml: [league] weeks: Must be a positive even integer, got 11."
-    )
+    assert str(exc.value) == "scheduler.toml: Invalid 'weeks=11' in section 'league'."
     with pytest.raises(ConfigFileError) as exc:
         check_opening_weeks(CONFERENCES_LEAGUE, 12, 4, path=rules)
     assert str(exc.value) == (
-        "scheduler.toml: [phase2] opening_nonconference_weeks: Too many, got 4. "
-        "The other 8 weeks hold at most 8 same-conference games each, and the "
-        "league plays 72."
+        "scheduler.toml: Invalid 'opening_nonconference_weeks=4' in section 'phase2'."
     )
     with pytest.raises(ConfigFileError) as exc:
         resolve_rivalries(
@@ -446,58 +473,117 @@ def test_cross_checks_name_the_rules_file() -> None:
             RivalriesConfig(pairs=CONFERENCES_RIVALRIES[:8]),
             path=rules,
         )
-    assert (
-        str(exc.value) == "scheduler.toml: [rivalries] pairs: Must list 9 pairs, got 8."
+    assert str(exc.value) == "scheduler.toml: Invalid 'pairs' in section 'rivalries'."
+
+
+def test_league_fit_names_every_problem() -> None:
+    rules = SchedulerConfig(
+        league=LeagueConfig(weeks=8),
+        rivalries=RivalriesConfig(pairs=CONFERENCES_RIVALRIES[:8]),
+        source=Path("scheduler.toml"),
     )
+    with pytest.raises(ConfigFileError) as exc:
+        check_league_fit(CONFERENCES_LEAGUE, rules)
+    assert exc.value.errors == [
+        "scheduler.toml: Invalid 'weeks=8' in section 'league'.",
+        "scheduler.toml: Invalid 'pairs' in section 'rivalries'.",
+    ]
 
 
-def test_unknown_team_lists_plain_names() -> None:
+def test_league_fit_needs_streak_caps_with_divisions() -> None:
+    """Checked before phase 1, so a run never solves the matchups first."""
+    rules = SchedulerConfig(
+        phase2=Phase2Config(require_home_away_streak_caps=False),
+        source=Path("scheduler.toml"),
+    )
+    with pytest.raises(ConfigFileError) as exc:
+        check_league_fit(ONE_PLAYOFF_TEAM_FROM_4_TEAM_DIVISION, rules)
+    assert exc.value.errors == [
+        "scheduler.toml: Invalid 'require_home_away_streak_caps=false' "
+        "in section 'phase2'."
+    ]
+
+
+def test_league_fit_allows_streak_caps_off_without_divisions() -> None:
+    rules = SchedulerConfig(
+        phase2=Phase2Config(require_home_away_streak_caps=False),
+        rivalries=RivalriesConfig(pairs=CONFERENCES_RIVALRIES),
+    )
+    assert check_league_fit(CONFERENCES_LEAGUE, rules)
+
+
+def test_league_fit_gives_the_rivalry_pairs() -> None:
+    rules = SchedulerConfig(rivalries=RivalriesConfig(pairs=CONFERENCES_RIVALRIES))
+    pairs = check_league_fit(CONFERENCES_LEAGUE, rules)
+    assert [(a.metro, b.metro) for a, b in pairs] == list(CONFERENCES_RIVALRIES)
+
+
+def test_unknown_team_names_no_list() -> None:
     with pytest.raises(ValueError) as exc:
         lookup_team(CONFERENCES_LEAGUE.teams, "Nowhere")
-    message = str(exc.value)
-    assert message.startswith("Unknown team: 'Nowhere'. Valid: ")
-    assert "[" not in message and "'Michigan'" not in message
+    assert str(exc.value) == "Unknown team: 'Nowhere'."
 
 
 def test_load_scheduler_config_bad_toml_names_the_file(tmp_path: Path) -> None:
     path = _write(tmp_path / "bad.toml", "[league\n")
     with pytest.raises(ConfigFileError) as exc:
         load_scheduler_config(path)
-    assert str(exc.value).startswith(f"{path}: Not valid TOML: ")
+    assert str(exc.value).startswith(f"{path}: Invalid TOML: ")
+
+
+def test_load_scheduler_config_not_utf8_names_the_file(tmp_path: Path) -> None:
+    path = tmp_path / "bad.toml"
+    path.write_bytes(b"# Montr\xe9al\n")
+    with pytest.raises(ConfigFileError) as exc:
+        load_scheduler_config(path)
+    assert str(exc.value) == f"{path}: Invalid TOML: Not UTF-8."
 
 
 def test_load_scheduler_config_bad_value_names_the_file(tmp_path: Path) -> None:
     path = _write(tmp_path / "bad.toml", "[phase1]\ndifficulty_slope = 'x'\n")
     with pytest.raises(ConfigFileError) as exc:
         load_scheduler_config(path)
-    assert str(exc.value) == f"{path}: [phase1] difficulty_slope: Must be a number."
+    assert str(exc.value) == (
+        f"{path}: Invalid 'difficulty_slope=x' in section 'phase1'."
+    )
 
 
 @pytest.mark.parametrize(
     ("body", "reason"),
     [
-        ("[league]\nweeks = '12'\n", "[league] weeks: Must be an integer."),
-        ("[league]\nweeks = 11\n", "[league] weeks: Must be a positive even integer."),
+        ("[league]\nweeks = '12'\n", "Invalid 'weeks=12' in section 'league'."),
+        ("[league]\nweeks = 11\n", "Invalid 'weeks=11' in section 'league'."),
         (
             "[solver]\nsolver_workers = 0\n",
-            '[solver] solver_workers: Must be a positive integer or "auto".',
+            "Invalid 'solver_workers=0' in section 'solver'.",
         ),
         (
             "[phase2]\nrequire_home_away_streak_caps = 1\n",
-            "[phase2] require_home_away_streak_caps: Must be true or false.",
+            "Invalid 'require_home_away_streak_caps=1' in section 'phase2'.",
         ),
         (
             "[phase2]\nopening_nonconference_weeks = -1\n",
-            "[phase2] opening_nonconference_weeks: Must be 0 (off) or positive.",
+            "Invalid 'opening_nonconference_weeks=-1' in section 'phase2'.",
         ),
-        ("[rivalries]\npairs = []\n", "[rivalries] pairs: Must be a non-empty list."),
         (
             '[rivalries]\npairs = [["A", "A"]]\n',
-            "[rivalries] pairs: A pair names the same team twice: 'A'.",
+            "Invalid 'pairs' in section 'rivalries'.",
+        ),
+        (
+            '[rivalries]\npairs = "A, B"\n',
+            "Invalid 'pairs=A, B' in section 'rivalries'.",
+        ),
+        (
+            "[phase1]\ndifficulty_slope = nan\n",
+            "Invalid 'difficulty_slope=nan' in section 'phase1'.",
+        ),
+        (
+            "[solver]\nphase1_time_limit = inf\n",
+            "Invalid 'phase1_time_limit=inf' in section 'solver'.",
         ),
     ],
 )
-def test_a_bad_value_names_its_table_and_key_first(
+def test_a_bad_value_names_its_key_and_section(
     tmp_path: Path, body: str, reason: str
 ) -> None:
     path = _write(tmp_path / "s.toml", body)
@@ -593,8 +679,18 @@ def test_rivalries_default_to_none() -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        pytest.param("[rivalries]\nrotate_home_by_season = true\n", id="no-pairs"),
+        pytest.param("[rivalries]\nrotate_home_by_season = false\n", id="no-pairs"),
         pytest.param("[rivalries]\npairs = []\n", id="empty"),
+    ],
+)
+def test_rivalries_without_pairs_are_none(config_dir: Path, body: str) -> None:
+    _write_scheduler_toml(config_dir, body)
+    assert _load().rivalries.pairs == ()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
         pytest.param('[rivalries]\npairs = [["A"]]\n', id="one-name"),
         pytest.param('[rivalries]\npairs = [["A", "B", "C"]]\n', id="three-names"),
         pytest.param('[rivalries]\npairs = [["A", "A"]]\n', id="same-team"),
@@ -643,29 +739,22 @@ def test_renames_default_to_none() -> None:
 @pytest.mark.parametrize(
     ("body", "reason"),
     [
-        ("renames = 1\n", "[renames]: Must be a table."),
-        ("[renames]\nabc = 1\n", "[renames] abc: Must be a season year, e.g. 2048."),
-        (
-            '[renames.abc]\nA = "B"\n',
-            "[renames] abc: Must be a season year, e.g. 2048.",
-        ),
-        ('[renames]\n2048 = "x"\n', "[renames.2048]: Must be a table."),
-        ("[renames.2048]\nA = 1\n", "[renames.2048] A: Must be a team name."),
-        ('[renames.2048]\nA = " "\n', "[renames.2048] A: Must be a team name."),
-        ('[renames.2048]\n" " = "B"\n', "[renames.2048]: A team name is blank."),
-        ('[renames.2048]\nA = "A"\n', "[renames.2048] A: Renames the team to itself."),
-        ('[renames.2048]\n"A " = "B"\nA = "C"\n', "[renames.2048] A: Listed twice."),
+        ("renames = 1\n", "Invalid 'renames=1'."),
+        ("[renames]\nabc = 1\n", "Unknown key 'abc' in section 'renames'."),
+        ('[renames.abc]\nA = "B"\n', "Unknown section 'renames.abc'."),
+        ('[renames.20x8]\nA = "B"\n', "Unknown section 'renames.20x8'."),
+        ('[renames]\n2048 = "x"\n', "Invalid '2048=x' in section 'renames'."),
+        ("[renames.2048]\nA = 1\n", "Invalid 'A=1' in section 'renames.2048'."),
+        ('[renames.2048]\nA = " "\n', "Invalid section 'renames.2048'."),
+        ('[renames.2048]\n" " = "B"\n', "Invalid section 'renames.2048'."),
+        ('[renames.2048]\nA = "A"\n', "Invalid section 'renames.2048'."),
+        ('[renames.2048]\n"A " = "B"\nA = "C"\n', "Invalid section 'renames.2048'."),
         # A Unicode digit passes str.isdigit but is no year.
-        ('[renames."²"]\nA = "B"\n', "[renames] ²: Must be a season year, e.g. 2048."),
-        (
-            '[renames.2048]\nA = "C"\nB = "C"\n',
-            "[renames.2048]: Two teams renamed to C.",
-        ),
+        ('[renames."²"]\nA = "B"\n', "Unknown section 'renames.²'."),
+        ('[renames.2048]\nA = "C"\nB = "C"\n', "Invalid section 'renames.2048'."),
     ],
 )
-def test_bad_renames_name_the_table_and_key(
-    tmp_path: Path, body: str, reason: str
-) -> None:
+def test_bad_renames_name_the_section(tmp_path: Path, body: str, reason: str) -> None:
     path = _write(tmp_path / "s.toml", body)
     with pytest.raises(ConfigFileError) as exc:
         load_scheduler_config(path)
@@ -722,27 +811,15 @@ def test_resolve_rivalries_with_no_pairs_is_empty() -> None:
 
 
 @pytest.mark.parametrize(
-    ("pairs", "message"),
+    "pairs",
     [
+        pytest.param(CONFERENCES_RIVALRIES[:8], id="eight-pairs"),
+        pytest.param((*CONFERENCES_RIVALRIES, ("Michigan", "USC")), id="ten-pairs"),
         pytest.param(
-            CONFERENCES_RIVALRIES[:8],
-            r"^\[rivalries\] pairs: Must list 9 pairs, got 8\.$",
-            id="eight-pairs",
+            (*CONFERENCES_RIVALRIES[:8], ("Penn State", "Michigan")), id="team-twice"
         ),
         pytest.param(
-            (*CONFERENCES_RIVALRIES, ("Michigan", "USC")),
-            r"^\[rivalries\] pairs: Must list 9 pairs, got 10\.$",
-            id="ten-pairs",
-        ),
-        pytest.param(
-            (*CONFERENCES_RIVALRIES[:8], ("Penn State", "Michigan")),
-            r"^\[rivalries\] pairs: Must name every team once; \w[\w ]* repeats\.$",
-            id="team-twice",
-        ),
-        pytest.param(
-            (*CONFERENCES_RIVALRIES[:8], ("Penn State", "Nowhere")),
-            r"^\[rivalries\] pairs: Unknown team: 'Nowhere'\. Valid: .+\.$",
-            id="unknown",
+            (*CONFERENCES_RIVALRIES[:8], ("Penn State", "Nowhere")), id="unknown"
         ),
         pytest.param(
             (
@@ -756,15 +833,14 @@ def test_resolve_rivalries_with_no_pairs_is_empty() -> None:
                 ("Georgia", "Clemson"),
                 ("Miami", "Penn State"),
             ),
-            r"^\[rivalries\] pairs: Must have exactly one cross-conference pair, "
-            r"got 3\.$",
             id="three-cross",
         ),
     ],
 )
-def test_resolve_rivalries_rejects(pairs, message: str) -> None:
-    with pytest.raises(ConfigFileError, match=message):
+def test_resolve_rivalries_rejects(pairs) -> None:
+    with pytest.raises(ConfigFileError) as exc:
         resolve_rivalries(CONFERENCES_LEAGUE, RivalriesConfig(pairs=pairs))
+    assert str(exc.value) == "Invalid 'pairs' in section 'rivalries'."
 
 
 # ---------------------------------------------------------------------------

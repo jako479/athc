@@ -16,10 +16,15 @@ from athc.errors import (
     LeagueError,
     RulesFileError,
     error_line,
+    invalid,
+    invalid_section,
     missing_reason,
     reason_of,
     sentence,
     toml_reason,
+    unknown_key,
+    unknown_names,
+    unknown_section,
 )
 from athc.fbpro98_gameplan import InvalidGamePlanError
 from athc.fbpro98_lg2 import InvalidLg2Error
@@ -285,7 +290,7 @@ def test_athc_error_takes_any_path_like() -> None:
 def test_toml_reason() -> None:
     with pytest.raises(tomllib.TOMLDecodeError) as exc:
         tomllib.loads("x = \n")
-    assert toml_reason(exc.value) == f"Not valid TOML: {exc.value}."
+    assert toml_reason(exc.value) == f"Invalid TOML: {exc.value}."
 
 
 def test_rules_file_error_is_shared() -> None:
@@ -304,5 +309,61 @@ def test_the_two_config_errors_are_gone() -> None:
 
 
 def test_category_labels_raise_config_file_error() -> None:
-    with pytest.raises(ConfigFileError, match="Not a game category name"):
+    with pytest.raises(ConfigFileError, match="Unknown key 'Nope'"):
         CategoryLabels.from_tables({"Nope": "x"}, {})
+
+
+def test_unknown_section() -> None:
+    assert unknown_section("autocontinu") == "Unknown section 'autocontinu'."
+
+
+def test_unknown_key_in_and_outside_a_section() -> None:
+    assert unknown_key("foo", "phase2") == "Unknown key 'foo' in section 'phase2'."
+    assert unknown_key("foo") == "Unknown key 'foo'."
+
+
+def test_invalid_shows_a_plain_value() -> None:
+    assert invalid("spread", 5, "difficulty") == (
+        "Invalid 'spread=5' in section 'difficulty'."
+    )
+    assert invalid("hot_corner", True) == "Invalid 'hot_corner=true'."
+    assert invalid("team", "abc", "league") == "Invalid 'team=abc' in section 'league'."
+
+
+def test_invalid_list_or_section_value_shows_the_key_only() -> None:
+    assert invalid("pairs", [["A"]], "rivalries") == (
+        "Invalid 'pairs' in section 'rivalries'."
+    )
+    assert invalid("renames", {"x": 1}) == "Invalid 'renames'."
+
+
+def test_invalid_value_over_several_lines_shows_the_key_only() -> None:
+    # One problem stays one line: a TOML multi-line string would otherwise
+    # split it.
+    assert invalid("league", "a\nb", "athc") == "Invalid 'league' in section 'athc'."
+
+
+def test_invalid_section() -> None:
+    assert invalid_section("offense.RR") == "Invalid section 'offense.RR'."
+
+
+def test_unknown_names_in_file_order() -> None:
+    table = {"zeta": 1, "weeks": 2, "phas2": {}, "alpha": 3}
+    assert unknown_names(table, {"weeks"}) == [
+        "Unknown key 'zeta'.",
+        "Unknown section 'phas2'.",
+        "Unknown key 'alpha'.",
+    ]
+
+
+def test_unknown_names_in_a_section_use_the_dotted_name() -> None:
+    assert unknown_names({"x": {}, "y": 1}, set(), "offense") == [
+        "Unknown section 'offense.x'.",
+        "Unknown key 'y' in section 'offense'.",
+    ]
+
+
+def test_config_file_error_carries_several_lines(tmp_path: Path) -> None:
+    path = tmp_path / "athc.toml"
+    error = ConfigFileError(["Unknown section 'a'.", "Unknown section 'b'."], path)
+    assert str(error) == f"{path}: Unknown section 'a'.\n{path}: Unknown section 'b'."

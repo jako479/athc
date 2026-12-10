@@ -1,18 +1,20 @@
 """`layered_settings`: a tool's `athc.toml` table with the league's
 `league.toml` table laid over it key by key, and the file that set each key.
 
-Shown on a throwaway `[tool]` table; convert-pdb's own keys are tested in
-tests/unit/pdbtoexcel/test_config.py. Integration tier: both files are read
-from the config dir.
+Shown on a throwaway `[tool]` table, known to both files for these tests;
+convert-pdb's own keys are tested in tests/unit/pdbtoexcel/test_config.py.
+Integration tier: both files are read from the config dir.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from athc import config
 from athc.config import (
     ConfigFileError,
     LeagueConfig,
@@ -23,6 +25,30 @@ from tests.conftest import LEAGUE
 
 WriteConfig = Callable[..., Path]
 MakeLeague = Callable[..., Path]
+
+
+class _AnyName(Mapping[str, Any]):
+    """Known names that take every name, a section's at every depth too."""
+
+    def __getitem__(self, key: str) -> _AnyName:
+        return self
+
+    def __contains__(self, key: object) -> bool:
+        return True
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(())
+
+    def __len__(self) -> int:
+        return 0
+
+
+@pytest.fixture(autouse=True)
+def tool_is_known(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`[tool]` is a known section of both files, open to any name, so the
+    merge is shown apart from any real tool's names."""
+    monkeypatch.setitem(config.ATHC_TOML_NAMES, "tool", _AnyName())
+    monkeypatch.setitem(config.LEAGUE_TOML_NAMES, "tool", _AnyName())
 
 
 @pytest.fixture
@@ -203,27 +229,89 @@ def test_the_files_are_left_as_read(write_config: WriteConfig, league_file) -> N
     assert league.table("tool") == {"t": {"x": 3}}
 
 
-# ── a table written as a value names its file ──
+# ── problems: unraised, a line each naming its file ──
 
 
-def test_league_table_written_as_a_value_is_an_error(
+def test_league_table_written_as_a_value_is_a_problem(
     write_config: WriteConfig, league_file
 ) -> None:
-    write_config("[tool]\na = 1\n")
+    base = write_config("[tool]\na = 1\n")
     toml = league_file("tool = 1\n")
-    with pytest.raises(ConfigFileError) as exc:
-        layered_settings("tool", _league())
-    assert str(exc.value) == f"{toml}: [tool]: Must be a table."
+    settings = layered_settings("tool", _league())
+    assert settings.problems == (f"{toml}: Invalid 'tool=1'.",)
+    assert settings.values == {"a": 1}  # the league's value read as absent
+    assert settings.source("a") == base
 
 
-def test_base_table_written_as_a_value_is_an_error(
+def test_base_table_written_as_a_value_is_a_problem(
     write_config: WriteConfig, league_file
 ) -> None:
     base = write_config("tool = 1\n")
-    league_file("[tool]\na = 1\n")
+    toml = league_file("[tool]\na = 1\n")
+    settings = layered_settings("tool", _league())
+    assert settings.problems == (f"{base}: Invalid 'tool=1'.",)
+    assert settings.values == {"a": 1}
+    assert settings.source("a") == toml
+
+
+def test_athc_toml_unknown_names_are_problems(
+    write_config: WriteConfig, league_file
+) -> None:
+    """Named before the section's own problem, in file order; the league's
+    unknown names stop `load_league_config` before this."""
+    base = write_config("tool = 1\n[athc]\nleauge = 'x'\n[autocontinu]\n")
+    league_file()
+    assert layered_settings("tool", _league()).problems == (
+        f"{base}: Unknown key 'leauge' in section 'athc'.",
+        f"{base}: Unknown section 'autocontinu'.",
+        f"{base}: Invalid 'tool=1'.",
+    )
+
+
+def test_no_problems(write_config: WriteConfig, league_file) -> None:
+    write_config("[tool]\na = 1\n")
+    league_file("[tool]\nb = 2\n")
+    assert layered_settings("tool", _league()).problems == ()
+
+
+def test_a_broken_athc_toml_is_an_error(write_config: WriteConfig, league_file) -> None:
+    base = write_config("[tool\n")
+    league_file()
     with pytest.raises(ConfigFileError) as exc:
         layered_settings("tool", _league())
-    assert str(exc.value) == f"{base}: [tool]: Must be a table."
+    assert exc.value.path == base
+
+
+# ── invalid: the line for a bad value names the file that set it ──
+
+
+def test_invalid_names_the_league_file_for_a_league_key(
+    write_config: WriteConfig, league_file
+) -> None:
+    write_config("[tool]\na = 1\n")
+    toml = league_file("[tool]\na = 2\n")
+    assert layered_settings("tool", _league()).invalid("a") == (
+        f"{toml}: Invalid 'a=2' in section 'tool'."
+    )
+
+
+def test_invalid_names_the_base_file_and_the_dotted_section(
+    write_config: WriteConfig, league_file
+) -> None:
+    base = write_config("[tool.t]\nx = ['p']\ny = 'q'\n")
+    league_file("[tool.t]\nz = 1\n")
+    settings = layered_settings("tool", _league())
+    assert settings.invalid("t", "x") == f"{base}: Invalid 'x' in section 'tool.t'."
+    assert settings.invalid("t", "y") == f"{base}: Invalid 'y=q' in section 'tool.t'."
+
+
+def test_invalid_of_an_unset_key_is_key_error(
+    write_config: WriteConfig, league_file
+) -> None:
+    write_config("[tool]\na = 1\n")
+    league_file()
+    with pytest.raises(KeyError):
+        layered_settings("tool", _league()).invalid("b")
 
 
 # ── LeagueConfig.tables / table ──

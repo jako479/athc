@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from fractions import Fraction
 from functools import partial
 from pathlib import Path
@@ -38,6 +37,16 @@ def write(tmp_path: Path, text: str) -> Path:
     return p
 
 
+def problems(
+    tmp_path: Path, text: str, labels: CategoryLabels = PNFL_LABELS
+) -> list[str]:
+    """The lines loading `text` reports, without the file's path."""
+    path = write(tmp_path, text)
+    with pytest.raises(RulesFileError) as exc:
+        _load_rules([path], labels=labels)
+    return [line.removeprefix(f"{path}: ") for line in exc.value.errors]
+
+
 # ── short-name labels ─────────────────────────────────────────────────────────
 
 
@@ -55,31 +64,33 @@ def test_defense_short_label_maps_to_full_name(tmp_path: Path) -> None:
 
 def test_unknown_offense_label(tmp_path: Path) -> None:
     text = "[offense.ZZZ]\nrequired = true\nmin_count = 1\n"
-    with pytest.raises(RulesFileError, match="Not an offense category label"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Unknown section 'offense.ZZZ'."]
 
 
 def test_unknown_defense_label(tmp_path: Path) -> None:
     text = "[defense.Nonsense]\nrequired = true\nmin_count = 1\n"
-    with pytest.raises(RulesFileError, match="Not a defense category label"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Unknown section 'defense.Nonsense'."]
 
 
 def test_side_not_a_table_rejected(tmp_path: Path) -> None:
     text = 'offense = "RM"\n'
-    with pytest.raises(RulesFileError, match=r"\[offense\]: Must be a table"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid 'offense=RM'."]
 
 
 def test_section_not_a_table_rejected(tmp_path: Path) -> None:
     text = "[offense]\nRM = 5\n"
-    with pytest.raises(RulesFileError, match=r"\[offense.RM\]: Must be a table"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid 'RM=5' in section 'offense'."]
+
+
+def test_unknown_label_written_as_a_key(tmp_path: Path) -> None:
+    text = "[offense]\nZZZ = 5\n"
+    assert problems(tmp_path, text) == ["Unknown key 'ZZZ' in section 'offense'."]
 
 
 def test_league_label_section_needs_the_league_labels(tmp_path: Path) -> None:
-    with pytest.raises(RulesFileError, match="Not an offense category label"):
-        _load_rules([write(tmp_path, OFF_SECTION)], labels=CategoryLabels())
+    assert problems(tmp_path, OFF_SECTION, CategoryLabels()) == [
+        "Unknown section 'offense.RM'."
+    ]
 
 
 def test_game_name_section_loads_without_league_labels(tmp_path: Path) -> None:
@@ -90,19 +101,7 @@ def test_game_name_section_loads_without_league_labels(tmp_path: Path) -> None:
 
 def test_game_name_section_rejected_when_league_labels_it(tmp_path: Path) -> None:
     text = '[offense."Run Middle"]\nrequired = true\n'
-    with pytest.raises(RulesFileError, match="Not an offense category label") as exc:
-        load_rules([write(tmp_path, text)])
-    # The message lists the valid labels, plainly: the league's `RM`, not the
-    # game name.
-    valid = str(exc.value).split("Valid: ", 1)[1]
-    assert ", RM, " in valid
-    assert "Run Middle" not in valid
-
-
-def test_unknown_label_message_lists_the_league_labels(tmp_path: Path) -> None:
-    text = "[defense.Nonsense]\nrequired = true\n"
-    with pytest.raises(RulesFileError, match=", RunDazzle, "):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Unknown section 'offense.Run Middle'."]
 
 
 @pytest.mark.parametrize(
@@ -127,14 +126,7 @@ def test_user_specific_label_loads_on_each_side(tmp_path: Path) -> None:
 
 def test_game_name_label_on_wrong_side_is_rejected(tmp_path: Path) -> None:
     text = '[defense."Pass Long Left"]\nmax_count = 0\n'
-    with pytest.raises(RulesFileError, match="Not a defense category label"):
-        load_rules([write(tmp_path, text)])
-
-
-def test_unknown_label_message_lists_game_name_labels(tmp_path: Path) -> None:
-    text = "[offense.ZZZ]\nmax_count = 0\n"
-    with pytest.raises(RulesFileError, match="Pass Long Left"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Unknown section 'defense.Pass Long Left'."]
 
 
 def test_required_special_accepts_clock_categories(tmp_path: Path) -> None:
@@ -146,8 +138,7 @@ def test_required_special_accepts_clock_categories(tmp_path: Path) -> None:
 def test_required_special_rejects_unknown_name(tmp_path: Path) -> None:
     """A name no special category has."""
     text = 'required_special_categories = ["Spike"]\n'
-    with pytest.raises(RulesFileError, match="Unknown name 'Spike'"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid 'required_special_categories'."]
 
 
 def test_required_special_accepts_all_twelve_names(tmp_path: Path) -> None:
@@ -164,18 +155,12 @@ def test_required_special_accepts_all_twelve_names(tmp_path: Path) -> None:
 
 def test_required_special_must_be_list(tmp_path: Path) -> None:
     text = 'required_special_categories = "Punt"\n'
-    with pytest.raises(
-        RulesFileError, match="required_special_categories: Must be a list"
-    ):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid 'required_special_categories=Punt'."]
 
 
 def test_required_special_entries_must_be_strings(tmp_path: Path) -> None:
     text = "required_special_categories = [3]\n"
-    with pytest.raises(
-        RulesFileError, match="required_special_categories: Entries must be strings"
-    ):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid 'required_special_categories'."]
 
 
 def test_custom_special_play_required_defaults_false(tmp_path: Path) -> None:
@@ -189,10 +174,7 @@ def test_custom_special_play_required_parses(tmp_path: Path) -> None:
 
 def test_custom_special_play_required_must_be_bool(tmp_path: Path) -> None:
     text = 'custom_special_play_required = "yes"\n'
-    with pytest.raises(
-        RulesFileError, match="custom_special_play_required: Must be a boolean"
-    ):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid 'custom_special_play_required=yes'."]
 
 
 # ── min_count / max_count ─────────────────────────────────────────────────────
@@ -210,8 +192,7 @@ def test_required_and_min_count_default_when_omitted(tmp_path: Path) -> None:
 
 def test_empty_section_rejected(tmp_path: Path) -> None:
     text = "[offense.RM]\n"
-    with pytest.raises(RulesFileError, match="Empty rule"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid section 'offense.RM'."]
 
 
 def test_max_count_absent_is_none(tmp_path: Path) -> None:
@@ -221,27 +202,29 @@ def test_max_count_absent_is_none(tmp_path: Path) -> None:
 
 def test_max_count_must_be_int(tmp_path: Path) -> None:
     text = '[offense.RM]\nrequired = true\nmin_count = 4\nmax_count = "x"\n'
-    with pytest.raises(RulesFileError, match="Must be an integer"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        "Invalid 'max_count=x' in section 'offense.RM'."
+    ]
 
 
 def test_required_must_be_bool(tmp_path: Path) -> None:
     text = "[offense.RM]\nrequired = 1\nmin_count = 4\n"
-    with pytest.raises(RulesFileError, match="Must be a boolean"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid 'required=1' in section 'offense.RM'."]
 
 
 def test_min_count_must_be_int(tmp_path: Path) -> None:
     text = '[offense.RM]\nmin_count = "x"\n'
-    with pytest.raises(RulesFileError, match="Must be an integer"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        "Invalid 'min_count=x' in section 'offense.RM'."
+    ]
 
 
 def test_count_rejects_a_boolean(tmp_path: Path) -> None:
     """TOML's `true` is not a count, though Python counts it as an int."""
     text = "[offense.RM]\nmin_count = true\n"
-    with pytest.raises(RulesFileError, match="min_count: Must be an integer"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        "Invalid 'min_count=true' in section 'offense.RM'."
+    ]
 
 
 # ── run/pass cap gating still applies ─────────────────────────────────────────
@@ -249,26 +232,23 @@ def test_count_rejects_a_boolean(tmp_path: Path) -> None:
 
 def test_run_cap_rejected_on_pass(tmp_path: Path) -> None:
     text = "[offense.PSL]\nrequired = true\nmin_count = 5\nmax_qb_runs_count = 1\n"
-    with pytest.raises(RulesFileError, match="Unknown key"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        "Unknown key 'max_qb_runs_count' in section 'offense.PSL'."
+    ]
 
 
 def test_pass_cap_rejected_on_run(tmp_path: Path) -> None:
     text = "[offense.RM]\nmax_rollouts_count = 1\n"
-    with pytest.raises(
-        RulesFileError,
-        match=re.escape("[offense.RM]: Unknown key(s): max_rollouts_count."),
-    ):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        "Unknown key 'max_rollouts_count' in section 'offense.RM'."
+    ]
 
 
 def test_offense_cap_rejected_on_defense(tmp_path: Path) -> None:
     text = "[defense.PassShort]\nmax_qb_runs_count = 1\n"
-    with pytest.raises(
-        RulesFileError,
-        match=re.escape("[defense.PassShort]: Unknown key(s): max_qb_runs_count."),
-    ):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        "Unknown key 'max_qb_runs_count' in section 'defense.PassShort'."
+    ]
 
 
 def test_two_attributes_take_one_form_each(tmp_path: Path) -> None:
@@ -317,8 +297,7 @@ def test_two_forms_of_one_attribute_rejected(
     tmp_path: Path, section: str, attr: str
 ) -> None:
     text = f'{section}\n{attr}_count = 2\n{attr}_ratio = "1/2"\n'
-    with pytest.raises(RulesFileError, match="Set at most one of"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [f"Invalid section '{section.strip('[]')}'."]
 
 
 @pytest.mark.parametrize("section,attr", ATTRIBUTES)
@@ -355,8 +334,10 @@ def test_count_zero_ok(tmp_path: Path, section: str, key: str) -> None:
 
 @pytest.mark.parametrize("section,key", COUNT_SETTINGS)
 def test_count_negative_rejected(tmp_path: Path, section: str, key: str) -> None:
-    with pytest.raises(RulesFileError, match=">= 0"):  # -1 = one below 0
-        load_rules([write(tmp_path, f"{section}\n{key} = -1\n")])
+    text = f"{section}\n{key} = -1\n"  # -1 = one below 0
+    assert problems(tmp_path, text) == [
+        f"Invalid '{key}=-1' in section '{section.strip('[]')}'."
+    ]
 
 
 # ── ratio ranges (fraction in [0, 1]) ─────────────────────────────────────────
@@ -373,25 +354,24 @@ def test_ratio_in_range_ok(tmp_path: Path, val: str) -> None:
 @pytest.mark.parametrize("val", ["-1/100", "101/100"])  # just below 0 / just above 1
 def test_ratio_out_of_range_rejected(tmp_path: Path, val: str) -> None:
     text = f'[offense.PSL]\nmax_timed_ratio = "{val}"\n'
-    with pytest.raises(RulesFileError, match=r"\[0, 1\]"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        f"Invalid 'max_timed_ratio={val}' in section 'offense.PSL'."
+    ]
 
 
 def test_ratio_must_be_string(tmp_path: Path) -> None:
     text = "[offense.PSL]\nmax_timed_ratio = 0.5\n"
-    with pytest.raises(RulesFileError, match='Must be a string like "1/2"'):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        "Invalid 'max_timed_ratio=0.5' in section 'offense.PSL'."
+    ]
 
 
 @pytest.mark.parametrize("val", ["1", "0.5"], ids=["whole number", "decimal"])
 def test_ratio_must_be_n_over_m(tmp_path: Path, val: str) -> None:
     """A ratio is written n/m; a whole number or a decimal is not one."""
-    path = write(tmp_path, f'[offense.PSL]\nmax_timed_ratio = "{val}"\n')
-    with pytest.raises(RulesFileError) as exc:
-        load_rules([path])
-    assert exc.value.errors == [
-        f"{path}: [offense.PSL].max_timed_ratio: "
-        f"Invalid fraction '{val}': Must be n/m, like \"1/2\"."
+    text = f'[offense.PSL]\nmax_timed_ratio = "{val}"\n'
+    assert problems(tmp_path, text) == [
+        f"Invalid 'max_timed_ratio={val}' in section 'offense.PSL'."
     ]
 
 
@@ -400,11 +380,9 @@ def test_ratio_must_be_n_over_m(tmp_path: Path, val: str) -> None:
 )
 def test_ratio_not_a_fraction_rejected(tmp_path: Path, val: str) -> None:
     text = f'[offense.PSL]\nmax_timed_ratio = "{val}"\n'
-    with pytest.raises(
-        RulesFileError,
-        match=re.escape(f"[offense.PSL].max_timed_ratio: Invalid fraction '{val}': "),
-    ):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        f"Invalid 'max_timed_ratio={val}' in section 'offense.PSL'."
+    ]
 
 
 # ── percent ranges (whole number 0-100) ───────────────────────────────────────
@@ -421,14 +399,16 @@ def test_percent_in_range_ok(tmp_path: Path, val: int) -> None:
 @pytest.mark.parametrize("val", [-1, 101])  # just below 0 / just above 100
 def test_percent_out_of_range_rejected(tmp_path: Path, val: int) -> None:
     text = f"[offense.PSL]\nmax_timed_percent = {val}\n"
-    with pytest.raises(RulesFileError, match=r"\[0, 100\]"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        f"Invalid 'max_timed_percent={val}' in section 'offense.PSL'."
+    ]
 
 
 def test_percent_must_be_int(tmp_path: Path) -> None:
     text = '[offense.PSL]\nmax_timed_percent = "50"\n'
-    with pytest.raises(RulesFileError, match="Must be an integer"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        "Invalid 'max_timed_percent=50' in section 'offense.PSL'."
+    ]
 
 
 # ── allowed categories ────────────────────────────────────────────────────────
@@ -450,43 +430,38 @@ def test_allowed_categories_parse(tmp_path: Path) -> None:
 def test_allowed_game_name_rejected(tmp_path: Path) -> None:
     """Only league names count, even for a category the league has no name for."""
     text = 'allowed_offensive_categories = ["Pass Long Left"]\n'
-    with pytest.raises(RulesFileError, match="is not an offense category label"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid 'allowed_offensive_categories'."]
 
 
 def test_allowed_needs_the_league_names(tmp_path: Path) -> None:
     text = 'allowed_offensive_categories = ["RM"]\n'
-    with pytest.raises(RulesFileError, match="is not an offense category label"):
-        _load_rules([write(tmp_path, text)], labels=CategoryLabels())
+    assert problems(tmp_path, text, CategoryLabels()) == [
+        "Invalid 'allowed_offensive_categories'."
+    ]
 
 
 def test_allowed_unknown_offense_label(tmp_path: Path) -> None:
     text = 'allowed_offensive_categories = ["Bogus"]\n'
     with pytest.raises(RulesFileError) as exc:
         load_rules([write(tmp_path, text)])
-    assert str(exc.value).startswith(
-        f"{tmp_path / 'rules.toml'}: allowed_offensive_categories: "
-        "'Bogus' is not an offense category label. Valid: "
+    assert str(exc.value) == (
+        f"{tmp_path / 'rules.toml'}: Invalid 'allowed_offensive_categories'."
     )
-    assert str(exc.value).endswith(".")
 
 
 def test_allowed_unknown_defense_label(tmp_path: Path) -> None:
     text = 'allowed_defensive_categories = ["Bogus"]\n'
-    with pytest.raises(RulesFileError, match="is not a defense category label"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid 'allowed_defensive_categories'."]
 
 
 def test_allowed_must_be_list(tmp_path: Path) -> None:
     text = 'allowed_offensive_categories = "RM"\n'
-    with pytest.raises(RulesFileError, match="Must be a list"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid 'allowed_offensive_categories=RM'."]
 
 
 def test_allowed_entries_must_be_strings(tmp_path: Path) -> None:
     text = "allowed_offensive_categories = [1]\n"
-    with pytest.raises(RulesFileError, match="Entries must be strings"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid 'allowed_offensive_categories'."]
 
 
 def test_allowed_absent_is_empty(tmp_path: Path) -> None:
@@ -521,24 +496,22 @@ def test_profile_compatibility_parses(tmp_path: Path) -> None:
 
 def test_profile_compatibility_unknown_key(tmp_path: Path) -> None:
     text = "[profile_compatibility]\nbogus = true\n"
-    message = (
-        "[profile_compatibility]: Unknown key(s): bogus. "
-        "Valid: require_all_gameplan_categories_in_profile."
-    )
-    with pytest.raises(RulesFileError, match=re.escape(message)):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        "Unknown key 'bogus' in section 'profile_compatibility'."
+    ]
 
 
 def test_profile_compatibility_must_be_bool(tmp_path: Path) -> None:
     text = '[profile_compatibility]\nrequire_all_gameplan_categories_in_profile = "x"\n'
-    with pytest.raises(RulesFileError, match="Must be a boolean"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == [
+        "Invalid 'require_all_gameplan_categories_in_profile=x' "
+        "in section 'profile_compatibility'."
+    ]
 
 
 def test_profile_compatibility_must_be_table(tmp_path: Path) -> None:
     text = "profile_compatibility = true\n"
-    with pytest.raises(RulesFileError, match="Must be a table"):
-        load_rules([write(tmp_path, text)])
+    assert problems(tmp_path, text) == ["Invalid 'profile_compatibility=true'."]
 
 
 def test_layering_overrides_profile_compatibility(tmp_path: Path) -> None:
@@ -559,8 +532,23 @@ def test_layering_overrides_profile_compatibility(tmp_path: Path) -> None:
 
 
 def test_schema_version_is_an_unknown_key(tmp_path: Path) -> None:
-    with pytest.raises(RulesFileError, match=r"\(top\): Unknown key"):
-        load_rules([write(tmp_path, "schema_version = 1\n")])
+    assert problems(tmp_path, "schema_version = 1\n") == [
+        "Unknown key 'schema_version'."
+    ]
+
+
+def test_unknown_top_level_key_and_section(tmp_path: Path) -> None:
+    assert problems(tmp_path, "foo = 1\n[ofense]\n") == [
+        "Unknown key 'foo'.",
+        "Unknown section 'ofense'.",
+    ]
+
+
+def test_unknown_key_in_a_category_section(tmp_path: Path) -> None:
+    text = "[offense.RR]\nmax_cont = 3\n"
+    assert problems(tmp_path, text) == [
+        "Unknown key 'max_cont' in section 'offense.RR'."
+    ]
 
 
 # ── layering / paths ──────────────────────────────────────────────────────────
@@ -645,6 +633,14 @@ def test_invalid_toml_rejected(tmp_path: Path) -> None:
     assert exc.value.errors == [f"{path}: {toml_error(text)}"]
 
 
+def test_not_utf8_is_an_error(tmp_path: Path) -> None:
+    p = tmp_path / "rules.toml"
+    p.write_bytes(b"# Montr\xe9al\n")
+    with pytest.raises(RulesFileError) as exc:
+        load_rules([p])
+    assert str(exc.value) == f"{p}: Invalid TOML: Not UTF-8."
+
+
 # ── every shipped league's rules load ─────────────────────────────────────────
 
 
@@ -663,13 +659,41 @@ def test_collects_multiple_errors(tmp_path: Path) -> None:
         "[offense.RM]\nmin_count = -1\n"
         "[offense.ZZZ]\nrequired = true\n"
     )
-    with pytest.raises(RulesFileError) as exc:
-        load_rules([write(tmp_path, text)])
-    assert len(exc.value.errors) == 3
-    joined = "\n".join(exc.value.errors)
-    assert "Unknown key" in joined
-    assert ">= 0" in joined
-    assert "Not an offense category label" in joined
+    assert problems(tmp_path, text) == [
+        "Unknown key 'bogus_top_key'.",
+        "Unknown section 'offense.ZZZ'.",
+        "Invalid 'min_count=-1' in section 'offense.RM'.",
+    ]
+
+
+def test_bad_values_in_file_order(tmp_path: Path) -> None:
+    text = (
+        'allowed_defensive_categories = ["XX"]\n'
+        '[offense.RM]\nmin_count = -1\nmax_count = "x"\n'
+        "[offense.PSL]\n"
+        "[defense.RunLeft]\nrequired = 1\n"
+    )
+    assert problems(tmp_path, text) == [
+        "Invalid 'allowed_defensive_categories'.",
+        "Invalid 'min_count=-1' in section 'offense.RM'.",
+        "Invalid 'max_count=x' in section 'offense.RM'.",
+        "Invalid section 'offense.PSL'.",
+        "Invalid 'required=1' in section 'defense.RunLeft'.",
+    ]
+
+
+def test_a_side_split_up_reads_where_it_first_stands(tmp_path: Path) -> None:
+    # TOML gathers [offense.PSL] under the [offense.*] sections above it.
+    text = (
+        '[offense.RM]\nmax_count = "x"\n'
+        "[defense.RunLeft]\nrequired = 1\n"
+        "[offense.PSL]\n"
+    )
+    assert problems(tmp_path, text) == [
+        "Invalid 'max_count=x' in section 'offense.RM'.",
+        "Invalid section 'offense.PSL'.",
+        "Invalid 'required=1' in section 'defense.RunLeft'.",
+    ]
 
 
 def test_collects_errors_across_files(tmp_path: Path) -> None:
@@ -682,5 +706,5 @@ def test_collects_errors_across_files(tmp_path: Path) -> None:
         load_rules([gone, b])
     assert exc.value.errors == [
         f"{gone}: {FILE_NOT_FOUND}",
-        f"{b}: [offense.RM].min_count: Must be >= 0.",
+        f"{b}: Invalid 'min_count=-1' in section 'offense.RM'.",
     ]

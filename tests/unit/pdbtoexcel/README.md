@@ -30,13 +30,16 @@ One row per behavior. `[P]` = parametrized. Input: `real` = `2045-2047.pdb`, its
 | Missing `play_path` | league without it | "Play pool folder is not set" naming `league.toml` | `test_missing_play_path_is_an_error` | ☑ |
 | Category order in file order | the PNFL order in athc.toml | run/pass/defense enum members as listed | `test_category_order_in_file_order` | ☑ |
 | Unlabeled category by game name | `"Razzle Dazzle Run"` | resolves | `test_unlabeled_category_goes_by_its_game_name` | ☑ |
-| Labeled category by game name | `"Run Left"` with RL labeled | `ConfigFileError` "not a run category" | `test_labeled_category_by_game_name_is_unknown` | ☑ |
-| Unknown name lists the valid ones | `"Nope"` | the whole line, sorted valid names, naming athc.toml | `test_unknown_name_lists_the_valid_ones` | ☑ |
+| Labeled category by game name | `"Run Left"` with RL labeled | `Invalid 'run' in section 'convert-pdb.category_order'.` | `test_labeled_category_by_game_name_is_unknown` | ☑ |
+| Unknown name | `"Nope"` | `Invalid 'defense' in section 'convert-pdb.category_order'.` naming athc.toml, no list of valid names | `test_unknown_name_is_invalid` | ☑ |
 | Empty list allowed | `run = []` | `()` | `test_empty_list_is_allowed` | ☑ |
-| Wrong side | pass label under run / run under pass / offense under defense | error says which | `test_wrong_side_is_an_error` `[P]` | ☑ |
-| Repeated name | `RL` twice | "listed twice" | `test_repeated_name_is_an_error` | ☑ |
-| Not an array of strings | string, `[1]`, mixed | `[convert-pdb.category_order] run: Expected an array of strings.` | `test_list_must_be_an_array_of_strings` `[P]` | ☑ |
-| Unknown key in the order / in `[convert-pdb]` | `special`, `zap`; `[convert-pdb.filters]`, `[convert-pdb.zap]` | `Unknown key(s): ... Valid: ...` naming athc.toml | `test_unknown_key_is_an_error` / `test_unknown_top_level_key_is_an_error` | ☑ |
+| Wrong side | pass label under run / run under pass / offense under defense | `Invalid '<key>' in section 'convert-pdb.category_order'.` | `test_wrong_side_is_an_error` `[P]` | ☑ |
+| Repeated name | `RL` twice | `Invalid 'run' in section 'convert-pdb.category_order'.` | `test_repeated_name_is_an_error` | ☑ |
+| Not an array of strings | string, `[1]`, mixed | `Invalid 'run=RL' in section 'convert-pdb.category_order'.` / `Invalid 'run' ...` | `test_list_must_be_an_array_of_strings` `[P]` | ☑ |
+| Unknown key in the order / in `[convert-pdb]` | `special`, `zap`; `[convert-pdb.filters]`, `[convert-pdb.zap]` | a line each: `Unknown key 'special' in section 'convert-pdb.category_order'.`, `Unknown section 'convert-pdb.filters'.` | `test_unknown_key_is_an_error` / `test_unknown_top_level_key_is_an_error` | ☑ |
+| Names first, then values | `bogus`, `rnu`, `calculate_percentages = 1`, `run = ["XX"]` | the two unknown names, then the two bad values | `test_every_problem_names_first_then_values` | ☑ |
+| Unknown name and bad value together | `bogus`, `calculate_percentages = 1`; league named or configured | the unknown key, then the bad value, in one error | `test_unknown_names_come_with_the_bad_values` `[P]` | ☑ |
+| Several bad values | three options, two lists | a line each, in file order | `test_every_bad_value_in_file_order` | ☑ |
 | Every key from the base | options flipped, lists, `deleted_plays` in athc.toml only | all read; `deleted_plays_file` athc.toml | `test_every_key_from_the_base` | ☑ |
 | No order anywhere / one list missing | no `category_order`; no `run` | every list `()`; that list `()` | `test_missing_lists_default_to_empty` / `test_a_missing_list_is_empty` | ☑ |
 | No `deleted_plays` | none | empty; `deleted_plays_file` the athc.toml the test wrote | `test_missing_deleted_plays_is_empty` | ☑ |
@@ -50,17 +53,18 @@ One row per behavior. `[P]` = parametrized. Input: `real` = `2045-2047.pdb`, its
 | League option, base lists | one option in league.toml | both apply | `test_league_options_and_base_lists` | ☑ |
 | Empty league tables | `[convert-pdb]`, `[convert-pdb.category_order]`, both | the base unchanged | `test_empty_league_table_keeps_the_base` `[P]` | ☑ |
 | Overridden base value not checked | bad base list / option, league replaces it | loads with the league's | `test_overridden_base_list_is_not_checked` / `test_overridden_base_option_is_not_checked` | ☑ |
-| Not a TOML boolean | `"true"`, `1`, `"maybe"` | `[convert-pdb] calculate_percentages: Expected true or false.` naming athc.toml | `test_workbook_option_rejects_non_booleans` `[P]` | ☑ |
+| Not a TOML boolean | `"true"`, `1`, `"maybe"` | `Invalid 'calculate_percentages=true' in section 'convert-pdb'.` naming athc.toml | `test_workbook_option_rejects_non_booleans` `[P]` | ☑ |
 | Bad option names its file | `"true"` in athc.toml / league.toml | the line names that file | `test_bad_option_names_the_base_file` / `test_bad_option_names_the_league_file` | ☑ |
-| Bad list / unknown name names its file | `run = "RL"`; `"Nope"` in league.toml | the line names league.toml | `test_bad_list_names_its_file` / `test_unknown_name_names_its_file` | ☑ |
-| Unknown key names its file | `zap` in `[convert-pdb]`; `special` in the order, league.toml | the line names league.toml | `test_unknown_key_names_its_file` / `test_unknown_order_key_names_its_file` | ☑ |
-| Unknown keys in both files | `aaa` in athc.toml, `zap` in league.toml | one line: athc.toml and `aaa` only | `test_unknown_keys_in_both_files_name_one_file` | ☑ |
-| Order written as a value | `category_order = 1` in league.toml / athc.toml | `[convert-pdb.category_order]: Must be a table.` naming that file | `test_order_written_as_a_value_names_its_file` / `test_order_written_as_a_value_in_the_base` | ☑ |
-| `[convert-pdb]` written as a value | `convert-pdb = 1` in league.toml / athc.toml | `[convert-pdb]: Must be a table.` naming that file | `test_section_written_as_a_value_in_the_league_file` / `test_section_written_as_a_value_in_the_base` | ☑ |
+| Bad values in both files | `deleted_plays = "A"` in athc.toml, `calculate_percentages = 1` in league.toml | a line each, each naming its file | `test_bad_values_in_both_files_name_each_file` | ☑ |
+| Bad list / unknown name names its file | `run = "RL"`; `"Nope"` in league.toml | `Invalid 'run=RL' ...` / `Invalid 'pass' ...` naming league.toml | `test_bad_list_names_its_file` / `test_unknown_name_names_its_file` | ☑ |
+| Unknown key names its file | `zap` in `[convert-pdb]`; `special` in the order, league.toml | `Unknown key 'zap' in section 'convert-pdb'.` / `Unknown key 'special' in section 'convert-pdb.category_order'.` naming league.toml | `test_unknown_key_names_its_file` / `test_unknown_order_key_names_its_file` | ☑ |
+| Unknown keys in both files | `aaa` in athc.toml, `zap` in league.toml | one line: league.toml, read first, and `zap` only | `test_unknown_keys_in_both_files_name_one_file` | ☑ |
+| Order written as a value | `category_order = 1` in league.toml / athc.toml | `Invalid 'category_order=1' in section 'convert-pdb'.` naming that file | `test_order_written_as_a_value_names_its_file` / `test_order_written_as_a_value_in_the_base` | ☑ |
+| `[convert-pdb]` written as a value | `convert-pdb = 1` in league.toml / athc.toml | `Invalid 'convert-pdb=1'.` naming that file | `test_section_written_as_a_value_in_the_league_file` / `test_section_written_as_a_value_in_the_base` | ☑ |
 | Deleted plays | `deleted_plays = ["atf0elob", "XY"]` | names as written | `test_deleted_plays_read_as_written` | ☑ |
-| Deleted plays wrong type | string, `[1]`; a string in league.toml | `[convert-pdb] deleted_plays: Expected an array of strings.` naming its file | `test_deleted_plays_must_be_an_array_of_strings` `[P]` / `test_bad_deleted_plays_names_the_league_file` | ☑ |
+| Deleted plays wrong type | string, `[1]`; a string in league.toml | `Invalid 'deleted_plays=ATF0ELOB' in section 'convert-pdb'.` / `Invalid 'deleted_plays' ...` naming its file | `test_deleted_plays_must_be_an_array_of_strings` `[P]` / `test_bad_deleted_plays_names_the_league_file` | ☑ |
 | Deleted plays' file | from athc.toml, then from league.toml | `deleted_plays_file` is that file | `test_deleted_plays_file_is_where_the_list_came_from` | ☑ |
-| `calculate_total_stats` | the old key | unknown key | `test_calculate_total_stats_is_an_unknown_key` | ☑ |
+| `calculate_total_stats` | the old key | `Unknown key 'calculate_total_stats' in section 'convert-pdb'.` | `test_calculate_total_stats_is_an_unknown_key` | ☑ |
 | Every shipped league loads | `config/{dev,release}` × PNFL/PCFL | 4/9/10 categories; ATF0ELOB deleted; from athc.toml | `test_shipped_league_loads` `[P]` | ☑ |
 
 ## workbook_creator + excel_workbook (read back with openpyxl)

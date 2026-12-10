@@ -41,10 +41,10 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | Layering: same side and name replaces the rule in place; other names accumulate; offense and defense apart | tmp ×2 | whole result | `test_layering_replaces_situation_rule_by_label` | ☑ |
 | `[gameplan_compatibility]` omitted → default | tmp | flag False | `test_gameplan_compatibility_defaults_when_omitted` | ☑ |
 | `[gameplan_compatibility]` parses | tmp | flag as written | `test_gameplan_compatibility_parses` | ☑ |
-| `[gameplan_compatibility]` unknown key | tmp | "unknown key" | `test_gameplan_compatibility_unknown_key` | ☑ |
-| `[gameplan_compatibility]` rejects the gameplan rules' flag | tmp | "unknown key" | `test_gameplan_compatibility_rejects_the_gameplan_rules_flag` | ☑ |
-| `[gameplan_compatibility]` non-bool | tmp | "must be a boolean" | `test_gameplan_compatibility_must_be_bool` | ☑ |
-| `gameplan_compatibility` not a table | tmp | "Must be a table." | `test_gameplan_compatibility_must_be_table` | ☑ |
+| `[gameplan_compatibility]` unknown key | tmp | "Unknown key 'bogus' in section 'gameplan_compatibility'." | `test_gameplan_compatibility_unknown_key` | ☑ |
+| `[gameplan_compatibility]` rejects the gameplan rules' flag | tmp | "Unknown key 'require_all_gameplan_categories_in_profile' in section 'gameplan_compatibility'." | `test_gameplan_compatibility_rejects_the_gameplan_rules_flag` | ☑ |
+| `[gameplan_compatibility]` non-bool | tmp | "Invalid 'require_all_profile_categories_in_gameplan=x' in section 'gameplan_compatibility'." | `test_gameplan_compatibility_must_be_bool` | ☑ |
+| `gameplan_compatibility` not a table | tmp | "Invalid 'gameplan_compatibility=true'." | `test_gameplan_compatibility_must_be_table` | ☑ |
 | Layering overrides a compat flag | tmp ×2 | later value wins | `test_layering_overrides_gameplan_compatibility` | ☑ |
 | Every shipped league's rules load | `config/dev/` + `config/release/` `leagues/<league>/profile.toml`, with the labels of the `league.toml` beside it | loads | `test_shipped_rules_load` `[P]` | ☑ |
 | Shipped allowed lists ban the old categories | same | offense RDR, PLL, PLM + the four randoms; defense none | `test_shipped_rules_ban_the_old_categories` `[P]` | ☑ |
@@ -55,49 +55,54 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 |---|---|---|---|---|
 | Empty path list | — | "at least one" | `test_empty_paths` | ☑ |
 | Missing file | — | "<path>: The system cannot find the file specified." | `test_missing_file` | ☑ |
-| TOML parse error | tmp | "Not valid TOML" | `test_toml_parse_error` | ☑ |
-| Negative `min_categories` | tmp | ">= 0" | `test_negative_min_categories_rejected` | ☑ |
-| Negative rule `min_categories` | tmp | ">= 0" | `test_negative_rule_min_categories_rejected` | ☑ |
-| Multiple problems collected (one file) | tmp | all 3 in `.errors` | `test_collects_multiple_errors` | ☑ |
-| Multiple problems collected (across files) | tmp | both in `.errors` | `test_collects_errors_across_files` | ☑ |
-| Unknown top-level key | tmp | "unknown key" | `test_unknown_top_key` | ☑ |
-| `schema_version` is an unknown top-level key | tmp | "unknown key" | `test_schema_version_is_an_unknown_key` | ☑ |
+| TOML parse error | tmp | "Invalid TOML" | `test_toml_parse_error` | ☑ |
+| Not UTF-8 | tmp, saved as ANSI | "Invalid TOML: Not UTF-8." | `test_not_utf8_is_an_error` | ☑ |
+| Negative `min_categories` | tmp | "Invalid 'min_categories=-1'." | `test_negative_min_categories_rejected` | ☑ |
+| Negative rule `min_categories` | tmp | "Invalid 'min_categories=-1' in section 'offense.x'." | `test_negative_rule_min_categories_rejected` | ☑ |
+| Multiple problems collected (one file) | tmp | all 3 lines, in file order | `test_collects_multiple_errors` | ☑ |
+| Unknown names first, then bad values | tmp | every line, names first | `test_names_first_then_values` | ☑ |
+| Multiple problems collected (across files) | tmp ×2 | each file's line under its path | `test_collects_errors_across_files` | ☑ |
+| Unknown top-level key | tmp | "Unknown key 'bogus'." | `test_unknown_top_key` | ☑ |
+| Misspelled top-level key | `audibles_allowd` | "Unknown key 'audibles_allowd'." | `test_misspelled_top_key` | ☑ |
+| `schema_version` is an unknown top-level key | tmp | "Unknown key 'schema_version'." | `test_schema_version_is_an_unknown_key` | ☑ |
 | Section not a table, rest still checked | tmp | that error and the next section's | `test_section_not_a_table_keeps_the_others` | ☑ |
-| `audibles_allowed` not a boolean | tmp | "audibles_allowed: Must be a boolean." | `test_audibles_allowed_must_be_bool` | ☑ |
+| `audibles_allowed` not a boolean | tmp | "Invalid 'audibles_allowed=1'." | `test_audibles_allowed_must_be_bool` | ☑ |
 | Unreadable file, the next still read | missing + tmp | "<file>: The system cannot find the file specified." and the next file's error | `test_unreadable_file_still_checks_the_others` | ☑ |
-| Unknown situation key | tmp | "[offense.x]: Unknown key(s): bogus. Valid: …" (every section key) | `test_unknown_situation_key` | ☑ |
-| Situation has no constraint | tmp | "needs one of" | `test_situation_needs_constraint` | ☑ |
-| Bad `time` value | tmp | "unknown value" | `test_bad_time` | ☑ |
-| Filter not a string | tmp | "[offense.x].time: Must be a string." | `test_filter_must_be_a_string` | ☑ |
-| `allowed` + `disallowed` | tmp | "Set at most one of allowed, disallowed." | `test_allowed_and_disallowed_exclusive` | ☑ |
-| Unknown category | tmp | "unknown category" | `test_unknown_category` | ☑ |
-| Category entry not a string | tmp | "[offense.x].allowed: Entries must be strings (got int)." | `test_category_entries_must_be_strings` | ☑ |
-| `mandatory` not a list | tmp | "[offense.x].mandatory: Must be a list." | `test_mandatory_must_be_list` | ☑ |
-| `disallowed` not a list | tmp | "[offense.x].disallowed: Must be a list." | `test_disallowed_must_be_list` | ☑ |
-| `allowed` not a list | tmp | "[offense.x].allowed: Must be a list." | `test_allowed_must_be_list` | ☑ |
-| The other side's label in a section | tmp | "[offense.x].allowed: Unknown category 'PassShort'." | `test_situation_rejects_the_other_sides_label` `[P]` | ☑ |
-| `fields` empty | tmp | "[offense.x].fields: Must be a non-empty list." | `test_fields_must_be_a_non_empty_list` | ☑ |
-| `mandatory` unknown category | tmp | "unknown category" | `test_mandatory_unknown_category` | ☑ |
-| Allowed list: game name rejected | tmp | "'Razzle Dazzle Run' is not an offense category label. Valid: …" | `test_allowed_categories_reject_game_name` | ☑ |
-| Allowed list: other side's label rejected | tmp | "'RL' is not a defense category label. Valid: …" | `test_allowed_categories_reject_unknown_defense_label` | ☑ |
-| Allowed list: User Specific label rejected | tmp | "'US' is not an offense category label." | `test_allowed_categories_reject_user_specific_label` | ☑ |
-| Allowed list: league with no labels | tmp | "… Valid: ." | `test_allowed_categories_without_league_labels` | ☑ |
-| Allowed list not a list / non-string entry | tmp | "Must be a list." / "Entries must be strings." | `test_allowed_categories_must_be_list` / `_entries_must_be_strings` | ☑ |
-| Unknown field name | tmp | "unknown value" | `test_unknown_field_name` | ☑ |
-| Field entry not a string | tmp | "[offense.x].fields: Entries must be strings." | `test_field_entries_must_be_strings` | ☑ |
-| `offense` / `defense` not a table | tmp | "[offense]: Must be a table." and "[defense]: Must be a table.", both collected | `test_side_must_be_a_table` `[P]` | ☑ |
-| Section not a table | tmp | "[offense.x]: Must be a table." only | `test_situation_must_be_a_table` `[P]` | ☑ |
-| Sub percent below 0 / above 100, every key | tmp | "<key>: must be in [0, 100]" | `test_substitutions_percent_out_of_range` `[P]` | ☑ |
-| Sub exact + min/max on one side | tmp | "Set at most one of …" | `test_substitutions_exact_with_bound_same_side_rejected` `[P]` | ☑ |
-| Sub min > max, either side | tmp | "`.min_…: Must be <= max_…`" | `test_substitutions_min_above_max_rejected` `[P]` | ☑ |
-| Sub exact out one above in | tmp | "[substitutions].QB.out_percent: Must be <= in_percent (80), got 81." | `test_substitutions_out_above_in_rejected` | ☑ |
-| Sub group with no key | tmp | "needs one of" | `test_substitutions_empty_group_rejected` | ☑ |
-| Sub unknown position | tmp | "[substitutions]: Unknown key(s): zz. Valid: …" (every group) | `test_substitutions_unknown_position` | ☑ |
-| Sub unknown group key | tmp | "[substitutions].QB: Unknown key(s): foo. Valid: …" (every bound key) | `test_substitutions_unknown_group_key` | ☑ |
-| `[substitutions]` not a table | tmp | "Must be a table." | `test_substitutions_not_a_table` | ☑ |
-| Sub position not a table | tmp | "Must be a table." | `test_substitutions_position_not_a_table` | ☑ |
-| Sub non-integer, every key | tmp | "<key>: must be an integer" | `test_substitutions_non_integer` `[P]` | ☑ |
-| Sub float / bool | tmp | "must be an integer" | `test_substitutions_float_or_bool_rejected` `[P]` | ☑ |
+| Unknown situation key | tmp | "Unknown key 'bogus' in section 'offense.x'." | `test_unknown_situation_key` | ☑ |
+| Misspelled situation key | `tme` | "Unknown key 'tme' in section 'offense.goal_line'." | `test_misspelled_situation_key` | ☑ |
+| Situation has no constraint | tmp | "Invalid section 'offense.empty'." | `test_situation_needs_constraint` | ☑ |
+| Bad `time` value | tmp | "Invalid 'time=halftime' in section 'offense.x'." | `test_bad_time` | ☑ |
+| Filter not a string | tmp | "Invalid 'time=5' in section 'offense.x'." | `test_filter_must_be_a_string` | ☑ |
+| `allowed` + `disallowed` | tmp | "Invalid section 'offense.x'." | `test_allowed_and_disallowed_exclusive` | ☑ |
+| Unknown category | tmp | "Invalid 'allowed' in section 'offense.x'." | `test_unknown_category` | ☑ |
+| Category entry not a string | tmp | "Invalid 'allowed' in section 'offense.x'." | `test_category_entries_must_be_strings` | ☑ |
+| `mandatory` not a list | tmp | "Invalid 'mandatory=RL' in section 'offense.x'." | `test_mandatory_must_be_list` | ☑ |
+| `disallowed` not a list | tmp | "Invalid 'disallowed=PRD' in section 'offense.x'." | `test_disallowed_must_be_list` | ☑ |
+| `allowed` not a list | tmp | "Invalid 'allowed=RL' in section 'offense.x'." | `test_allowed_must_be_list` | ☑ |
+| The other side's label in a section | tmp | "Invalid 'allowed' in section 'offense.x'." | `test_situation_rejects_the_other_sides_label` `[P]` | ☑ |
+| `fields` empty | tmp | "Invalid 'fields' in section 'offense.x'." | `test_fields_must_be_a_non_empty_list` | ☑ |
+| `mandatory` unknown category | tmp | "Invalid 'mandatory' in section 'offense.x'." | `test_mandatory_unknown_category` | ☑ |
+| Allowed list: game name rejected | tmp | "Invalid 'allowed_offensive_categories'." | `test_allowed_categories_reject_game_name` | ☑ |
+| Allowed list: other side's label rejected | tmp | "Invalid 'allowed_defensive_categories'." | `test_allowed_categories_reject_unknown_defense_label` | ☑ |
+| Allowed list: User Specific label rejected | tmp | "Invalid 'allowed_offensive_categories'." | `test_allowed_categories_reject_user_specific_label` | ☑ |
+| Allowed list: league with no labels | tmp | "Invalid 'allowed_offensive_categories'." | `test_allowed_categories_without_league_labels` | ☑ |
+| Allowed list not a list / non-string entry | tmp | "Invalid 'allowed_offensive_categories=RL'." / "Invalid 'allowed_offensive_categories'." | `test_allowed_categories_must_be_list` / `_entries_must_be_strings` | ☑ |
+| Unknown field name | tmp | "Invalid 'fields' in section 'offense.x'." | `test_unknown_field_name` | ☑ |
+| Field entry not a string | tmp | "Invalid 'fields' in section 'offense.x'." | `test_field_entries_must_be_strings` | ☑ |
+| `offense` / `defense` not a table | tmp | "Invalid 'offense=5'." and "Invalid 'defense=5'." (a list: its key only), both collected | `test_side_must_be_a_table` `[P]` | ☑ |
+| Section not a table | tmp | "Invalid 'x=5' in section 'offense'." only | `test_situation_must_be_a_table` `[P]` | ☑ |
+| Sub percent below 0 / above 100, every key | tmp | "Invalid '<key>=<value>' in section 'substitutions.QB'." | `test_substitutions_percent_out_of_range` `[P]` | ☑ |
+| Sub percent in a `[substitutions.QB]` section | `in_percent = 200` | "Invalid 'in_percent=200' in section 'substitutions.QB'." | `test_substitutions_dotted_section` | ☑ |
+| Sub exact + min/max on one side | tmp | "Invalid section 'substitutions.QB'." | `test_substitutions_exact_with_bound_same_side_rejected` `[P]` | ☑ |
+| Sub min > max, either side | tmp | "Invalid section 'substitutions.QB'." | `test_substitutions_min_above_max_rejected` `[P]` | ☑ |
+| Sub exact out one above in | tmp | "Invalid section 'substitutions.QB'." | `test_substitutions_out_above_in_rejected` | ☑ |
+| Sub group with no key | tmp | "Invalid section 'substitutions.QB'." | `test_substitutions_empty_group_rejected` | ☑ |
+| Sub unknown position | tmp | "Unknown section 'substitutions.zz'." | `test_substitutions_unknown_position` | ☑ |
+| Sub unknown group key | tmp | "Unknown key 'foo' in section 'substitutions.QB'." | `test_substitutions_unknown_group_key` | ☑ |
+| `[substitutions]` not a table | tmp | "Invalid 'substitutions=5'." | `test_substitutions_not_a_table` | ☑ |
+| Sub position not a table | tmp | "Invalid 'QB=5' in section 'substitutions'." | `test_substitutions_position_not_a_table` | ☑ |
+| Sub non-integer, every key | tmp | "Invalid '<key>=x' in section 'substitutions.QB'." | `test_substitutions_non_integer` `[P]` | ☑ |
+| Sub float / bool | tmp | "Invalid 'min_out_percent=<value>' in section 'substitutions.QB'." | `test_substitutions_float_or_bool_rejected` `[P]` | ☑ |
 
 ## validators.py — `validate_profile`
 | Case | Input | Expected | Test | Status |

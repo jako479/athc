@@ -498,17 +498,6 @@ def report(folder: Path, names: Sequence[str], outcomes: list[str]) -> str:
     )
 
 
-# Every team of PNFL.lge by both names, in file order, as the no-match lines
-# list them (the teams of PNFL_TREE in tests/unit/fbpro98_lge/test_reader.py).
-LGE_NAMES = (
-    "Jacksonville Jaguars, San Diego Chargers, New England Patriots, "
-    "Miami Dolphins, Denver Broncos, Las Vegas Raiders, Cincinnati Bengals, "
-    "Baltimore Ravens, Pittsburgh Steelers, Atlanta Falcons, New York Giants, "
-    "Philadelphia Eagles, Washington Redskins, Green Bay Packers, "
-    "Chicago Cardinals, Detroit Lions, Minnesota Vikings, San Francisco 49ers"
-)
-
-
 @pytest.fixture
 def denver(pnfl_league: Path) -> Path:
     """The PNFL league files and plans, with `team` set to Denver."""
@@ -675,8 +664,8 @@ def test_team_matches_no_team(runner, pnfl_league: Path) -> None:
     result = run(runner, KNOWN_NORMAL)
     assert result.exit_code == 2
     assert result.stderr == (
-        f"FAIL {pnfl_league / 'league.toml'}: [league] team: No team named "
-        f"'Denvr'. Teams: {LGE_NAMES}.\n"
+        f"FAIL {pnfl_league / 'league.toml'}: "
+        "Invalid 'team=Denvr' in section 'league'.\n"
     )
     assert result.stdout == ""
 
@@ -685,8 +674,7 @@ def test_team_option_matches_no_team(runner, pnfl_league: Path) -> None:
     result = run(runner, KNOWN_NORMAL, "--team", "Denvr")
     assert result.exit_code == 2
     assert result.stderr.endswith(
-        "Error: Invalid value for '--team': no team named 'Denvr'. Teams: "
-        f"{LGE_NAMES}.\n"
+        "Error: Invalid value for '--team': no team named 'Denvr'.\n"
     )
     assert result.stdout == ""
 
@@ -699,9 +687,8 @@ def test_team_matches_two_teams(runner, lg2_league, config_dir: Path) -> None:
     result = run(runner, KNOWN_NORMAL)
     assert result.exit_code == 2
     assert result.stderr == (
-        f"FAIL {config_dir / 'leagues' / LEAGUE / 'league.toml'}: [league] team: "
-        "'New York' matches New York Giants and New York Jets. Use the nickname, "
-        "or both names in quotes.\n"
+        f"FAIL {config_dir / 'leagues' / LEAGUE / 'league.toml'}: "
+        "Invalid 'team=New York' in section 'league'.\n"
     )
 
 
@@ -721,9 +708,7 @@ def test_team_array(runner, pnfl_league: Path) -> None:
     )
     result = run(runner, KNOWN_NORMAL)
     assert result.exit_code == 2
-    assert result.stderr == (
-        f"FAIL {toml}: [league] team: Expected a string, got an array.\n"
-    )
+    assert result.stderr == (f"FAIL {toml}: Invalid 'team' in section 'league'.\n")
 
 
 def test_team_option_beats_team(runner, denver: Path, tmp_path: Path) -> None:

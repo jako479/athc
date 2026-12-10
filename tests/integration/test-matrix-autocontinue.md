@@ -7,16 +7,20 @@ Config is `athc.toml [autocontinue]`, every key optional; the `config_dir` fixtu
 ### Config and change detection
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| No file / no section | config_dir; `[other]` only | the defaults, `Config(0.0, 1.0, 8.0, True, False, 1.5, 2.5, 1.5)` | `test_load_config_defaults_when_no_config` / `test_load_config_defaults_when_section_missing` | ☑ |
-| Timing not a number | `mouse_move_duration = "fast"` | `ConfigFileError`: `... mouse_move_duration: Must be a number, 0 or more, got 'fast'.` | `test_load_config_errors_on_invalid_value` | ☑ |
-| Timing a string, a boolean, a date, below 0, NaN, infinity | `"1.0"`, `true`, `1979-05-27`, `-1.0`, `nan`, `inf` | `ConfigFileError`: `... continue_pause: Must be a number, 0 or more, got <the value as TOML spells it>.` | `test_timing_must_be_a_number_zero_or_more` `[P]` | ☑ |
+| No file / no section | config_dir; `[athc]` only | the defaults, `Config(0.0, 1.0, 8.0, True, False, 1.5, 2.5, 1.5)` | `test_load_config_defaults_when_no_config` / `test_load_config_defaults_when_section_missing` | ☑ |
+| Timing not a number | `mouse_move_duration = "fast"` | `ConfigFileError`: `<athc.toml>: Invalid 'mouse_move_duration=fast' in section 'autocontinue'.` | `test_load_config_errors_on_invalid_value` | ☑ |
+| Unknown names, then bad values | `continue_pause = -1`, `hot_cornr = false` | one `ConfigFileError`, a line each: `Unknown key 'hot_cornr' in section 'autocontinue'.`, then `Invalid 'continue_pause=-1' in section 'autocontinue'.` | `test_load_config_names_unknown_names_then_bad_values` | ☑ |
+| Unknown names anywhere in athc.toml | a misspelled key in `[athc]`, `[autocontinu]`, a key and a section under `[convert-pdb]` | a line each, in file order; a nested section by its dotted name | `test_load_config_names_unknown_names_anywhere_in_the_file` | ☑ |
+| Every bad value, in file order | `hot_corner = "maybe"`, `continue_pause = -1` | a line each, in file order | `test_load_config_names_every_bad_value_in_file_order` | ☑ |
+| The section written as a value | `autocontinue = 1` | `ConfigFileError`: `<athc.toml>: Invalid 'autocontinue=1'.` | `test_load_config_section_written_as_a_value` | ☑ |
+| Timing a string, a boolean, a date, below 0, NaN, infinity | `"1.0"`, `true`, `1979-05-27`, `-1.0`, `nan`, `inf` | `ConfigFileError`: `<athc.toml>: Invalid 'continue_pause=<the value>' in section 'autocontinue'.`, a string without its quotes | `test_timing_must_be_a_number_zero_or_more` `[P]` | ☑ |
 | Timing an integer | `continue_pause = 2` | `2.0` | `test_integers_are_numbers` | ☑ |
 | `hot_corner` a TOML boolean | `true`, `false` | parsed | `test_hot_corner_parses_boolean` `[P]` | ☑ |
-| `hot_corner` not a boolean | `"maybe"`, `1`, `"true"` | `ConfigFileError`: `... hot_corner: Must be true or false, got <the value>.` | `test_hot_corner_must_be_a_toml_boolean` `[P]` | ☑ |
+| `hot_corner` not a boolean | `"maybe"`, `1`, `"true"` | `ConfigFileError`: `<athc.toml>: Invalid 'hot_corner=<the value>' in section 'autocontinue'.` | `test_hot_corner_must_be_a_toml_boolean` `[P]` | ☑ |
 | Signature: missing / tuple / stable / changes | tmp | None; `(path, mtime_ns, size)`; the same twice; different after a rewrite | `test_signature_none_when_file_missing` / `test_signature_returns_tuple_for_existing_file` / `test_signature_stable_when_unchanged` / `test_signature_changes_when_rewritten` | ☑ |
 
 ### A test per setting
-Each setting missing from athc.toml (its default, the code's), at `-1` and at `0` (`false` for `hot_corner` and `drive_league_pregame`), through the command on the stand-in desktop. `-1`: exit 2, `FAIL <athc.toml>: [autocontinue] <key>: Must be a number, 0 or more, got -1.` (`Must be true or false` for `hot_corner` and `drive_league_pregame`), nothing watched. The default and `0` / `false`: the value read (`load_config`, and the key's start line) and its effect in a run.
+Each setting missing from athc.toml (its default, the code's), at `-1` and at `0` (`false` for `hot_corner` and `drive_league_pregame`), through the command on the stand-in desktop. `-1`: exit 2, `FAIL <athc.toml>: Invalid '<key>=-1' in section 'autocontinue'.`, nothing watched. The default and `0` / `false`: the value read (`load_config`, and the key's start line) and its effect in a run.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
@@ -78,7 +82,7 @@ Each setting missing from athc.toml (its default, the code's), at `-1` and at `0
 | A button moved before the click | Continue, or Return at halftime, found 6 pixels off a 10-pixel stand-in button at the re-check | `Continue button moved; not clicked.` / `Return button moved; not clicked.`; no click | `test_loop_a_button_moved_before_the_click_is_not_clicked` `[P]` | ☑ |
 | A button moved but still under the spot | Continue found 5 pixels off at the re-check | the click, on the spot the scan found | `test_loop_a_button_still_under_the_old_spot_is_clicked` | ☑ |
 | Focus lost just before the click | the game inactive at the last check | no click; `Waiting for the game window.` | `test_loop_focus_lost_just_before_the_click_means_no_click` | ☑ |
-| A reload that fails mid-run | athc.toml rewritten as ANSI with an accent | `WARN <athc.toml>: Not UTF-8 text. Save it as UTF-8. Keeping the previous settings.`; the old delay; the click | `test_loop_a_reload_that_fails_warns_and_keeps_the_settings` | ☑ |
+| A reload that fails mid-run | athc.toml rewritten as ANSI with an accent | `WARN <athc.toml>: Invalid TOML: Not UTF-8. Keeping the previous settings.`; the old delay; the click | `test_loop_a_reload_that_fails_warns_and_keeps_the_settings` | ☑ |
 | Unexpected errors in passes | the screenshot raises `RuntimeError("driver hiccup")` twice, then `ValueError("bad pixels")` | the first of each kind through `warn_traced`, naming the run log; the repeat one `WARN` line; 5 s waits; then the next pass clicks | `test_loop_an_unexpected_error_is_traced_once_and_retried` | ☑ |
 | The traceback reaches the run log | the stub calls `warn_traced` inside an `except` | stderr: one `WARN` line; the run log: the line, then `Traceback (most recent call last):` | `test_cli_an_unexpected_error_puts_its_traceback_in_the_run_log` | ☑ |
 | Screen hidden before the click | Continue, then a hidden screen at the re-check | the locked-screen `WARN` and 60 s back-off; no line about the button; no click | `test_loop_a_hidden_screen_before_the_click_means_no_click` | ☑ |

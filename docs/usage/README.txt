@@ -183,6 +183,13 @@ Every play "is not in the play pool"
    The file at the start of the line is not there. For off1, def1, off2
    and def2, check path, team and ppp_path in league.toml.
 
+"Unknown section ...", "Unknown key ..." or "Invalid ..."
+   The file at the start of the line holds a name athc does not know
+   (often a typo) or a value it does not take. Every problem in the file
+   is listed. Fix each in that file (athc config edit opens athc.toml;
+   athc config edit league.toml the league's file); the comments in the
+   shipped files say what each key takes.
+
 "Unexpected error"
    Something went wrong inside athc. See GETTING HELP.
 

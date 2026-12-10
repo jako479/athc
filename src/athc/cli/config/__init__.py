@@ -75,14 +75,16 @@ def settings_file(file: str | None, league: str | None) -> Path:
     """The file `path`, `edit` and `reveal` act on: FILE, else `league.toml`
     when `--league` names a league, else `athc.toml`. A named league must exist
     even with `athc.toml`; a blank `--league` counts as not given, as in
-    `resolve_league`."""
+    `resolve_league`. `athc.toml`'s names are not checked, so these still work
+    for fixing it."""
     named = bool((league or "").strip())
     if file is None:
         file = "league.toml" if named else "athc.toml"
     if file == "league.toml":
-        return league_file(league)
+        return league_file(league, check=False)
     if named:
-        resolve_league(league)  # checked only: athc.toml has nothing per league
+        # Checked only: athc.toml has nothing per league.
+        resolve_league(league, check=False)
     return config_file()
 
 

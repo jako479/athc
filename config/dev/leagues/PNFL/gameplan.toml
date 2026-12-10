@@ -55,7 +55,8 @@ allowed_defensive_categories = [
 # Cross-check between a gameplan and a profile, applied by `check-ppp`.
 # Omitted = not enforced.
 [profile_compatibility]
-require_all_gameplan_categories_in_profile = false  # every category the gameplan has must be used
+# true or false: every category the gameplan has must be used
+require_all_gameplan_categories_in_profile = false
 
 # ── Offense ───────────────────────────────────────────────────────────────────
 

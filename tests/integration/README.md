@@ -52,10 +52,10 @@ The "league" input is a selected league folder whose `profile.toml` is the test 
 | `--league` picks the folder | two leagues | exit 1 | `test_cli_league_flag_picks_folder` | ☑ |
 | `profile_rules` list | relative to the league folder | exit 1 | `test_cli_profile_rules_list_relative_to_league_folder` | ☑ |
 | `profile_rules` layering | base + overlay with `min_categories = 4` | exit 1; the overlay read last: the report `check_file` gives with both files in order | `test_cli_rules_layering` | ☑ |
-| Bad rules TOML | league `profile.toml` bad | exit 2; stderr: `FAIL <file>: Not valid TOML: ...` | `test_cli_bad_rules_toml` | ☑ |
+| Bad rules TOML | league `profile.toml` bad | exit 2; stderr: `FAIL <file>: Invalid TOML: ...` | `test_cli_bad_rules_toml` | ☑ |
 | Several rules problems | `min_categories = -1`, `offense = 5` | exit 2; stderr: one `FAIL <file>: ...` line each; stdout empty | `test_cli_each_rules_problem_is_a_line` | ☑ |
 | Missing listed rules file | `profile_rules` → absent file | exit 2; stderr: `FAIL` naming the path | `test_cli_missing_rules` | ☑ |
-| Malformed `athc.toml` | bad TOML | exit 2; stderr: `FAIL <athc.toml>: Not valid TOML: ...` | `test_cli_malformed_toml` | ☑ |
+| Malformed `athc.toml` | bad TOML | exit 2; stderr: `FAIL <athc.toml>: Invalid TOML: ...` | `test_cli_malformed_toml` | ☑ |
 
 ## `athc profile check` — Packaging check (real subprocess)
 | Case | Input | Expected | Test | Status |
@@ -105,7 +105,7 @@ The "league" input is a selected league folder holding the test pool (`play_path
 | `--league NOPE` | a missing path too | exit 2; stderr: `FAIL League 'NOPE' not found ...` only | `test_cli_league_that_does_not_exist_fails_first` | ☑ |
 | League folder without rules | `--league` + folder | exit 2; stderr: `FAIL No rules configured ...` | `test_cli_no_rules_in_league_folder` | ☑ |
 | Rules file with two problems | league `gameplan.toml` with two errors | exit 2; stderr: two `FAIL <gameplan.toml>: ...` lines, each a sentence; both logged | `test_cli_rules_file_with_two_problems_is_two_fail_lines` | ☑ |
-| Bad rules TOML | league `gameplan.toml` bad | exit 2; stderr: `FAIL <file>: Not valid TOML: ...` | `test_cli_bad_rules_toml` | ☑ |
+| Bad rules TOML | league `gameplan.toml` bad | exit 2; stderr: `FAIL <file>: Invalid TOML: ...` | `test_cli_bad_rules_toml` | ☑ |
 | No league resolvable | no config | exit 2; stderr: `FAIL League is not set ...` | `test_cli_no_league` | ☑ |
 | Resolves from the league folder | `[athc] league` + `leagues/<NAME>/` | exit 1 | `test_cli_resolves_from_league_folder` | ☑ |
 | `gameplan_rules` list | base + overlay allowing `RL` only | exit 1; the overlay read last: the report `check_file` gives with both files in order | `test_cli_gameplan_rules_list_layers_in_order` | ☑ |
@@ -262,9 +262,11 @@ In [test_gameplan_find_play.py](test_gameplan_find_play.py). Pure helpers (`find
 | Two keys, one shared game plan | `--path off1` / `off2`, `--team "Las Vegas"` | both `RAIDEROFF.pln` | `test_two_keys_one_shared_game_plan` | ☑ |
 | Four keys only | `--path def2` / `off3` | `DEN-DGP2.pln` / exit 2, `FAIL off3: The system cannot find the file specified.` | `test_four_keys_only` `[P]` | ☑ |
 | Folder / file named `off1` | in the cwd | the folder searched, with the tally / exit 2, `FAIL off1: Not a .pln file.` | `test_folder_named_like_a_key_is_searched` / `test_file_named_like_a_key_is_that_file` | ☑ |
-| `team` / `--team` matches no team | `Denvr` | exit 2; stderr: `FAIL <league.toml>: [league] team: No team named 'Denvr'. Teams: ...` / `Error: Invalid value for '--team': no team named 'Denvr'. Teams: ...` | `test_team_matches_no_team` / `test_team_option_matches_no_team` | ☑ |
-| `team` matches two teams | `New York` (built `.lge`) | exit 2; stderr: `FAIL <league.toml>: [league] team: 'New York' matches New York Giants and New York Jets. Use the nickname, or both names in quotes.` | `test_team_matches_two_teams` | ☑ |
-| `team` blank / an array | `'  '` / `['Denver']` | exit 2; `Team is not set. ... or pass --team or --path.` / `[league] team: Expected a string, got an array.` | `test_team_blank_is_not_set` / `test_team_array` | ☑ |
+| Team by name, nickname, both, any case | `team` or `--team`: `Denver`, `Broncos`, `Denver Broncos`, `dENVER bRONCOS` | Denver's two offense hits | `test_team_by_name_nickname_or_both` `[P]` | ☑ |
+| `team` / `--team` matches no team | `Denvr` | exit 2; stderr: `FAIL <league.toml>: Invalid 'team=Denvr' in section 'league'.` / `Error: Invalid value for '--team': no team named 'Denvr'.` | `test_team_matches_no_team` / `test_team_option_matches_no_team` | ☑ |
+| `team` matches two teams | `New York` (built `.lge`) | exit 2; stderr: `FAIL <league.toml>: Invalid 'team=New York' in section 'league'.` | `test_team_matches_two_teams` | ☑ |
+| `--team` match count: one / none / two | `Giants` / `Raiders` / `New York` | accepted / `Error: Invalid value for '--team': ...` | `test_team_option_match_count` `[P]` | ☑ |
+| `team` blank / an array | `'  '` / `['Denver']` | exit 2; `Team is not set. ... or pass --team or --path.` / `Invalid 'team' in section 'league'.` | `test_team_blank_is_not_set` / `test_team_array` | ☑ |
 | `--team` beats `team` | `team = Denver`, `--team "Las Vegas"` | Las Vegas's game plans | `test_team_option_beats_team` | ☑ |
 | `ppp_path` is for your team | `ppp_path` set; `--team Broncos` / `--team "Las Vegas"` | from `ppp_path` / at the league location | `test_ppp_path_is_for_your_team` `[P]` | ☑ |
 | `--team` without your team | `team` unset / `Denvr`; `ppp_path` set | `--team Denver` at the league location; no `FAIL` | `test_team_option_without_your_team` `[P]` | ☑ |
@@ -474,7 +476,7 @@ In [test_gameplan_replace_play.py](test_gameplan_replace_play.py). `pick_replace
 | A key is one file | `--path off2` / `DEF1` | the `OK` line / `<file>: 'OR45RL01' not found`, exit 1; no tally; off1 untouched | `test_cli_key_is_one_file` `[P]` | ☑ |
 | League location: one missing | `OFF2.pln` removed | exit 2; `FAIL <folder>\OFF2.pln: ...`; tally `1 failed` | `test_cli_league_location_missing_game_plan_counts_as_failed` | ☑ |
 | `ppp_path` with none of the four | empty `ppp_path` | exit 1; the scope `WARN`; zero tally | `test_cli_ppp_path_with_no_game_plans` | ☑ |
-| `--team` typo before the pool | `--team Denvr` | exit 2; no pool `WARN`; `Error: Invalid value for '--team': no team named 'Denvr'. ...` | `test_cli_team_typo_shows_before_the_pool` | ☑ |
+| `--team` typo before the pool | `--team Denvr` | exit 2; no pool `WARN`; `Error: Invalid value for '--team': no team named 'Denvr'.` | `test_cli_team_typo_shows_before_the_pool` | ☑ |
 | `--team` with a path | `--path <pln> --team Denver` | exit 2; stderr ends `Error: --team requires --path to be a game plan key (off1, def1, off2 or def2) or left out.` | `test_cli_team_with_a_path_is_a_usage_error` | ☑ |
 
 ---
@@ -620,9 +622,9 @@ In [test_team.py](test_team.py). `build_teams` in [conftest.py](conftest.py) bui
 | `path` not set | a key run of check / diff / copy | `FAIL <league.toml>: League files folder is not set. Run 'athc config set path FOLDER' or pass a .prf file.` | `test_path_not_set` `[P]` | ☑ |
 | `.lge` missing | a key run of check / diff / copy | `FAIL <lge>: The system cannot find the file specified.` | `test_lge_missing` `[P]` | ☑ |
 | Stock `.lg2` | a key run of check / diff / copy | `FAIL <lg2>: Stock league not supported.` | `test_stock_lg2` `[P]` | ☑ |
-| `team` matches no team | `Denvr` | `FAIL <league.toml>: [league] team: No team named 'Denvr'. Teams: ...` | `test_team_matches_no_team` | ☑ |
-| `--team` matches no team | `--team Denvr` | `Error: Invalid value for '--team': no team named 'Denvr'. Teams: ...` | `test_team_option_matches_no_team` | ☑ |
-| `team` an array | `['Denver']` | `FAIL <league.toml>: [league] team: Expected a string, got an array.` | `test_team_array` | ☑ |
+| `team` matches no team | `Denvr` | `FAIL <league.toml>: Invalid 'team=Denvr' in section 'league'.` | `test_team_matches_no_team` | ☑ |
+| `--team` matches no team | `--team Denvr` | `Error: Invalid value for '--team': no team named 'Denvr'.` | `test_team_option_matches_no_team` | ☑ |
+| `team` an array | `['Denver']` | `FAIL <league.toml>: Invalid 'team' in section 'league'.` | `test_team_array` | ☑ |
 
 ## --team and --league
 | Case | Input | Expected | Test | Status |
@@ -689,11 +691,11 @@ Argument errors check nothing, since both files are required.
 | Rules error stops before the files | no profile rules; OFF1 + defense.pln | exit 2; stderr: `FAIL No rules configured ...` only, no mismatch line; stdout empty | `test_cli_rules_error_stops_before_the_files` | ☑ |
 | Config error stops before the files | no league; OFF1 + broken.pln | exit 2; stderr: `FAIL League is not set ...` only; stdout empty | `test_cli_config_error_stops_before_the_files` / `test_cli_first_config_error_stops_the_run` | ☑ |
 | No `play_path` / not a directory | league folder | exit 2; stderr: `FAIL`; no `--play-path` hint | `test_cli_no_play_path` / `test_cli_play_path_not_a_directory` | ☑ |
-| Bad rules TOML | profile / gameplan | exit 2; stderr: `FAIL <file>: Not valid TOML: ...`; neither file checked | `test_cli_bad_rules_toml` `[P]` | ☑ |
+| Bad rules TOML | profile / gameplan | exit 2; stderr: `FAIL <file>: Invalid TOML: ...`; neither file checked | `test_cli_bad_rules_toml` `[P]` | ☑ |
 | Profile allowed lists read with the league's labels | every PNFL offense label but GLP + league.toml labels | exit 1; the banned-category lines of the 42 situations that weight GLP, written by hand | `test_cli_profile_allowed_lists_use_the_league_labels` | ☑ |
 | Rule lists in `league.toml` | `profile_rules` + `gameplan_rules` arrays | exit 1 | `test_cli_rule_lists_in_league_toml` | ☑ |
 | Listed rules file missing | `*_rules` → absent file | exit 2; stderr: `FAIL` naming the path | `test_cli_missing_listed_rules_file` `[P]` | ☑ |
-| Malformed `athc.toml` | bad TOML | exit 2; stderr: `FAIL <athc.toml>: Not valid TOML: ...` | `test_cli_malformed_toml` | ☑ |
+| Malformed `athc.toml` | bad TOML | exit 2; stderr: `FAIL <athc.toml>: Invalid TOML: ...` | `test_cli_malformed_toml` | ☑ |
 | Two files need no `path` | `full_league` (none set) | every two-file case above | — | ☑ |
 
 ## a directory: the league file's pairs
@@ -760,12 +762,12 @@ Every case passes `--all-teams` unless it says otherwise; the tally adds `missin
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Name, nickname, both, any case | `team` / `--team` | Denver's 8 files at the league location | `test_team_by_name_nickname_or_both` `[P]` | ☑ |
-| `team` matches no team | `Denvr` | `FAIL <league.toml>: [league] team: No team named 'Denvr'. Teams: <every team>.` | `test_team_matches_no_team` | ☑ |
-| `--team` matches no team | `Denvr` | `Error: Invalid value for '--team': no team named 'Denvr'. Teams: ...` | `test_team_option_matches_no_team` | ☑ |
-| `team` matches two teams | built `.lge`, two New York teams | `FAIL <league.toml>: [league] team: 'New York' matches New York Giants and New York Jets. Use the nickname, or both names in quotes.` | `test_team_matches_two_teams` | ☑ |
+| `team` matches no team | `Denvr` | `FAIL <league.toml>: Invalid 'team=Denvr' in section 'league'.` | `test_team_matches_no_team` | ☑ |
+| `--team` matches no team | `Denvr` | `Error: Invalid value for '--team': no team named 'Denvr'.` | `test_team_option_matches_no_team` | ☑ |
+| `team` matches two teams | built `.lge`, two New York teams | `FAIL <league.toml>: Invalid 'team=New York' in section 'league'.` | `test_team_matches_two_teams` | ☑ |
 | Match count | `--team` Giants / Raiders / New York | one match accepted; none and two rejected (usage errors) | `test_team_option_match_count` `[P]` | ☑ |
 | Blank `team` | `'  '` | the "Team is not set" line | `test_team_blank_is_not_set` | ☑ |
-| `team` an array | `['Denver']` | `FAIL <league.toml>: [league] team: Expected a string, got an array.` | `test_team_array` | ☑ |
+| `team` an array | `['Denver']` | `FAIL <league.toml>: Invalid 'team' in section 'league'.` | `test_team_array` | ☑ |
 | `--team` beats `team` | `team = 'Denver'`, `--team "Las Vegas"` | Las Vegas's files | `test_team_option_beats_team` | ☑ |
 | `--team` without your team | `team` unset / matching no team | `--team Denver` checks Denver at the league location | `test_team_option_without_your_team` `[P]` | ☑ |
 
@@ -927,7 +929,7 @@ In [test_convert_pdb.py](test_convert_pdb.py). Input: a real week's `.pdb` (`48W
 | `ppp_path` not a folder | missing; a file | exit 2; `FAIL <ppp_path>: <phrase> Run 'athc config set ppp_path FOLDER'.` | `test_ppp_path_must_be_a_folder` `[P]` | ☑ |
 | `--team` beats `team` | `team = 'Las Vegas'`, `--team Denver` | Denver's lines | `test_team_option_beats_team` | ☑ |
 | `--team` without `team` | `DEN-OGP2.pln` gone | its `WARN` has no hint (not your team) | `test_team_option_without_team` | ☑ |
-| `team` matches no team | `team = 'Denvr'` | exit 2; `FAIL <league.toml>: [league] team: No team named 'Denvr'. Teams: Denver Broncos.` | `test_team_matches_no_team` | ☑ |
+| `team` matches no team | `team = 'Denvr'` | exit 2; `FAIL <league.toml>: Invalid 'team=Denvr' in section 'league'.` | `test_team_matches_no_team` | ☑ |
 | `--team` matches two teams | two New York teams | exit 2; usage error naming both; no `WARN` | `test_team_option_matches_two_teams` | ☑ |
 | No team, nothing asked | no `team`, no flag | exit 0; no plan line; Slot columns hidden | `test_no_team_and_nothing_asked_for_is_silent` | ☑ |
 | `--path` with no team | no `team` | exit 2; `FAIL <league.toml>: Team is not set. Run 'athc config set team NAME' or pass --team.` | `test_path_without_a_team_fails` | ☑ |
@@ -967,23 +969,35 @@ In [test_config.py](test_config.py). Direct tests of `load_league_config()` / `l
 | `resolve_league()` returns the name | arg / key; none; unknown | name; `LeagueError` | `test_resolve_league_returns_the_explicit_name` / `test_resolve_league_falls_back_to_configured` / `test_resolve_league_errors_*` | ☑ |
 | Blank `--league` arg | `"   "` + `[athc] league` | configured league used | `test_resolve_league_blank_arg_is_no_arg` | ☑ |
 | Malformed `athc.toml` / `league.toml` | bad TOML | `ConfigFileError` names the file | `test_malformed_athc_toml_errors` / `test_malformed_league_toml_errors` | ☑ |
-| `athc.toml` that is not UTF-8 | saved as ANSI with an accent | `<athc.toml>: Not UTF-8 text. Save it as UTF-8.`, not a crash | `test_an_athc_toml_that_is_not_utf8_names_the_file` | ☑ |
+| `athc.toml` that is not UTF-8 | saved as ANSI with an accent | `<athc.toml>: Invalid TOML: Not UTF-8.`, not a crash | `test_an_athc_toml_that_is_not_utf8_names_the_file` | ☑ |
 | `athc.toml` that cannot be opened | a folder named `athc.toml` | `<athc.toml>: Access is denied.`, never read as empty | `test_an_athc_toml_that_cannot_be_opened_fails_in_windows_words` | ☑ |
+| `athc.toml` unknown names | `leauge`, `[autocontinu]`, `hot_cornr` | a line each, in file order: `Unknown key 'leauge' in section 'athc'.`, `Unknown section 'autocontinu'.`, ... | `test_athc_toml_names_every_unknown_name_in_file_order` | ☑ |
+| `athc.toml` nested section | `foo = 1`, `[convert-pdb.category_order] rnu`, `[convert-pdb.filters]` | `Unknown key 'foo'.`, `Unknown key 'rnu' in section 'convert-pdb.category_order'.`, `Unknown section 'convert-pdb.filters'.` | `test_athc_toml_names_a_nested_section_by_its_dotted_name` | ☑ |
+| `athc.toml` case | `Hot_Corner`, `[AutoContinue]` | both unknown: names are matched with case | `test_athc_toml_names_are_matched_with_case` | ☑ |
+| Known name of the wrong kind | `autocontinue = 1`, `[athc.league]`, `category_order = 1` | loaded as written; left to the command that reads it | `test_athc_toml_known_name_of_the_wrong_kind_is_left_to_its_reader` | ☑ |
+| Unchecked read | `load_config(check=False)` with `[autocontinu]` | read, no error | `test_athc_toml_unchecked_read_skips_the_check` | ☑ |
 | UTF-8 BOM in `athc.toml` | BOM-prefixed file (Notepad) | skipped; the league read | `test_an_athc_toml_with_a_bom_loads` | ☑ |
-| `[athc] league` not a string | `league = 1` | `<athc.toml>: [athc] league: Expected a string.`, not a crash | `test_league_must_be_a_string` | ☑ |
-| `[athc]` written as a value | `athc = 1` | `<athc.toml>: [athc]: Must be a table.` | `test_a_section_written_as_a_value_is_an_error` | ☑ |
+| `[athc] league` not a string | `league = 1` | `<athc.toml>: Invalid 'league=1' in section 'athc'.`, not a crash | `test_league_must_be_a_string` | ☑ |
+| `[athc]` written as a value | `athc = 1` | `<athc.toml>: Invalid 'athc=1'.` | `test_a_section_written_as_a_value_is_an_error` | ☑ |
+| League resolution: unknown names, then a bad league | `league = 1`, `leauge` | `Unknown key 'leauge' in section 'athc'.`, then `Invalid 'league=1' in section 'athc'.` | `test_league_resolution_names_unknown_names_then_a_bad_league` | ☑ |
+| A named league reads no `athc.toml` | `[autocontinu]`; `--league` given | the league; no error | `test_a_named_league_reads_no_athc_toml` | ☑ |
+| Unchecked resolution | `[autocontinu]`; `check=False` | the league | `test_unchecked_resolution_skips_the_unknown_names` | ☑ |
 | UTF-8 BOM in `league.toml` | BOM-prefixed file | skipped; values read | `test_bom_in_league_toml_is_skipped` | ☑ |
-| `league.toml` that is not UTF-8 | saved as ANSI with an accent | `<league.toml>: Not UTF-8 text. Save it as UTF-8.`, not a crash | `test_a_league_toml_that_is_not_utf8_names_the_file` | ☑ |
+| `league.toml` that is not UTF-8 | saved as ANSI with an accent | `<league.toml>: Invalid TOML: Not UTF-8.`, not a crash | `test_a_league_toml_that_is_not_utf8_names_the_file` | ☑ |
 | `%` in `league.toml` | `'%LOCALAPPDATA%\plays'` | loads literally (no interpolation) | `test_percent_in_league_toml_is_literal` / `test_no_interpolation_in_league_toml` | ☑ |
 | `[league]` strings vs arrays | string + array | `values` / `lists` | `test_league_list_is_kept_apart_from_values` | ☑ |
-| `[league]` wrong value type | int, array with int, inline table | `ConfigFileError` "expected a string or an array of strings", names the file | `test_league_value_wrong_type_errors` `[P]` | ☑ |
-| `[league]` not a table | `league = 1` | `ConfigFileError` "[league]: Must be a table." | `test_league_section_not_a_table_errors` | ☑ |
-| Known key in the wrong shape | `play_path = ['x']`; `gameplan_rules = 'x'` | `path()` / `rule_files()` raise `ConfigFileError` naming the file | `test_path_rejects_an_array_value` / `test_rule_files_rejects_a_string_value` | ☑ |
+| `[league]` wrong value type | int, array with int, inline table | `Invalid 'play_path=1' in section 'league'.` / `Invalid '<key>' in section 'league'.`, naming the file | `test_league_value_wrong_type_errors` `[P]` | ☑ |
+| `[league]` not a table | `league = 1` | `Invalid 'league=1'.` | `test_league_section_not_a_table_errors` | ☑ |
+| Known key in the wrong shape | `play_path = ['x']`; `gameplan_rules = 'x'` | `path()` / `rule_files()` raise `Invalid 'play_path' in section 'league'.` / `Invalid 'gameplan_rules=x' in section 'league'.`, naming the file; the file itself still loads | `test_path_rejects_an_array_value` / `test_rule_files_rejects_a_string_value` | ☑ |
+| Unknown names, then bad values | `taem`, `[categorys]`, a misspelled category, `team = 1` | a line each: names first, then values, each in file order | `test_league_toml_names_every_problem_in_file_order` | ☑ |
+| `[convert-pdb]` sections in `league.toml` | `bogus`, `rnu` under `[convert-pdb.category_order]`, `[autocontinue]` | `Unknown key 'bogus' in section 'convert-pdb'.`, `Unknown key 'rnu' in section 'convert-pdb.category_order'.`, `Unknown section 'autocontinue'.`: a league overrides only convert-pdb | `test_league_toml_knows_the_convert_pdb_sections` | ☑ |
+| Dotted keys | `league.taem = 'x'` | the same line as a `[league]` header | `test_dotted_keys_read_like_section_headers` | ☑ |
+| Unknown top-level key | `foo = 1` | `Unknown key 'foo'.` | `test_league_toml_unknown_top_level_key` | ☑ |
 | `string()` | a value, spaces around it, blank, absent | the value without its spaces; `None` for blank and absent | `test_string_value` `[P]` | ☑ |
-| `string()` of an array | `team = ['x']` | `ConfigFileError` `[league] team: Expected a string, got an array.` naming the file | `test_string_rejects_an_array_value` | ☑ |
+| `string()` of an array | `team = ['x']` | `ConfigFileError` `Invalid 'team' in section 'league'.` naming the file | `test_string_rejects_an_array_value` | ☑ |
 | `[categories]` load | PNFL tables | `cfg.categories` equals the PNFL tables written by hand as categories | `test_categories_load` | ☑ |
 | `[categories]` absent / one side | none; defense only | `CategoryLabels()`; offense empty | `test_categories_absent_is_no_labels` / `test_one_side_only_loads` | ☑ |
-| `[categories]` errors | unknown key, empty / non-string label, duplicate, game-name label, non-table | `ConfigFileError` names the file | `test_categories_errors_name_the_file` `[P]` | ☑ |
+| `[categories]` errors | unknown key or section, empty / non-string label, duplicate, game-name label, non-table | `Unknown key 'Run Rite' in section 'categories.offense'.`, `Invalid 'Run Right=' in section 'categories.offense'.` and the like, naming the file | `test_categories_errors_name_the_file` `[P]` | ☑ |
 | `play_dir()` of a folder | folder | the folder | `test_play_dir_is_the_folder` | ☑ |
 | `play_dir()` missing / a file | no such folder; a file | `ConfigFileError` `<path>: <Windows' phrase> Run 'athc config set play_path FOLDER'.` | `test_play_dir_missing` / `test_play_dir_is_a_file` | ☑ |
 
@@ -1007,7 +1021,12 @@ In [test_layered_settings.py](test_layered_settings.py). `layered_settings(secti
 | Unset key | `source("b")` | `KeyError` | `test_source_of_an_unset_key_is_key_error` | ☑ |
 | TOML types | bool, int, float, string, array | the same types back | `test_values_are_the_toml_types` | ☑ |
 | Inputs untouched | read twice | the same values; the league's table as read | `test_the_files_are_left_as_read` | ☑ |
-| Table written as a value | `tool = 1` in `league.toml` / `athc.toml` | `ConfigFileError` `<that file>: [tool]: Must be a table.` | `test_league_table_written_as_a_value_is_an_error` / `test_base_table_written_as_a_value_is_an_error` | ☑ |
+| Table written as a value | `tool = 1` in `league.toml` / `athc.toml` | a problem, `<that file>: Invalid 'tool=1'.`; that file's table read as absent | `test_league_table_written_as_a_value_is_a_problem` / `test_base_table_written_as_a_value_is_a_problem` | ☑ |
+| `athc.toml` unknown names | `leauge`, `[autocontinu]`, `tool = 1` | problems in file order: the unknown names, then `Invalid 'tool=1'.` | `test_athc_toml_unknown_names_are_problems` | ☑ |
+| No problems | both files fine | `problems == ()` | `test_no_problems` | ☑ |
+| Broken `athc.toml` | `[tool` | `ConfigFileError` naming the file | `test_a_broken_athc_toml_is_an_error` | ☑ |
+| `invalid()` names the file that set the key | `a = 2` in `league.toml`; `x = ['p']`, `y = 'q'` in `athc.toml` `[tool.t]` | `<league.toml>: Invalid 'a=2' in section 'tool'.`; `<athc.toml>: Invalid 'x' in section 'tool.t'.` / `Invalid 'y=q' in section 'tool.t'.` | `test_invalid_names_the_league_file_for_a_league_key` / `test_invalid_names_the_base_file_and_the_dotted_section` | ☑ |
+| `invalid()` of an unset key | `invalid("b")` | `KeyError` | `test_invalid_of_an_unset_key_is_key_error` | ☑ |
 | `LeagueConfig.tables` / `table()` | a file with two tables; no file | the whole file, one table, `{}` when absent; `{}` without a file | `test_league_tables_hold_the_whole_file` / `test_league_tables_empty_without_a_file` | ☑ |
 
 ## `--league` (per command)
@@ -1061,11 +1080,12 @@ In [test_config_set.py](test_config_set.py). `set_config_value` rewrites `athc.t
 | Empty file | `athc.toml` with nothing in it | `[athc]` and the key, nothing else | `test_set_fills_an_empty_file` | ☑ |
 | Key above the first table, no `[athc]` | `league = "PCFL"` above `[autocontinue]`; a top-level inline table | the file kept as written, `[athc]` added at the end | `test_set_leaves_top_level_keys_where_they_are` `[P]` | ☑ |
 | Inline `athc` table | `athc = { league = "x" }` | the value changed in it | `test_set_keeps_an_inline_athc_table` | ☑ |
-| `athc` not a table | `athc = 1` | `ConfigFileError` `[athc]: Must be a table.`; file left as written | `test_set_refuses_an_athc_value_that_is_not_a_table` | ☑ |
+| `athc` not a table | `athc = 1` | `ConfigFileError` `<athc.toml>: Invalid 'athc=1'.`; file left as written | `test_set_refuses_an_athc_value_that_is_not_a_table` | ☑ |
+| `set league` with a bad name in `athc.toml` | `[autocontinu]` | the league written; the bad name left as is | `test_set_league_skips_the_name_check` | ☑ |
 | CLI sets league | folder exists | exit 0; stdout: `OK   <athc.toml>: league = <NAME>` | `test_cli_sets_league` | ☑ |
 | CLI unknown league | no folder | usage error on stderr, exit 2; "not found"; file untouched | `test_cli_rejects_unknown_league` | ☑ |
 | CLI blank league | `""` | exit 2; stderr ends `Error: Invalid value for 'VALUE': league '' not found. Available: <NAME>.`; file untouched | `test_cli_rejects_blank_league` | ☑ |
-| CLI malformed `athc.toml` | `[athc` broken | exit 2; stderr: `FAIL <athc.toml>: Not valid TOML: ...`, no traceback; stdout empty; file left as written | `test_cli_malformed_toml_is_clean_error` | ☑ |
+| CLI malformed `athc.toml` | `[athc` broken | exit 2; stderr: `FAIL <athc.toml>: Invalid TOML: ...`, no traceback; stdout empty; file left as written | `test_cli_malformed_toml_is_clean_error` | ☑ |
 | CLI unknown key | `colour` | exit 2; stderr: `Error: Invalid value for 'KEY': 'colour' is not one of 'league', 'path', 'play_path', 'team', 'ppp_path'.`; file untouched | `test_cli_rejects_unknown_key` | ☑ |
 | CLI key in any case | `League <NAME>` | exit 0; `league = <NAME>` written once; stdout: `OK   <athc.toml>: league = <NAME>` | `test_cli_sets_league_in_its_canonical_spelling` | ☑ |
 | CLI league without VALUE | `league` | exit 2; stderr: `Error: Missing argument 'VALUE'.`; file untouched | `test_cli_league_needs_a_value` | ☑ |
@@ -1082,8 +1102,8 @@ In [test_config_set.py](test_config_set.py). `set_config_value` rewrites `athc.t
 | CLI league key, no league set | no athc.toml | exit 2; stderr: `FAIL League is not set ...`; file unchanged | `test_cli_league_key_with_no_league_set` | ☑ |
 | CLI league key, `--league NOPE` | no such folder | exit 2; stderr: `FAIL League 'NOPE' not found ...` | `test_cli_league_key_with_an_unknown_league` | ☑ |
 | CLI `league.toml` missing / no `[league]` | folder only; other tables only | exit 2; stderr: `FAIL <league.toml>: The system cannot find the file specified.`; nothing created or changed | `test_cli_league_key_with_no_league_toml` / `test_cli_league_key_with_no_league_section` | ☑ |
-| CLI malformed `league.toml` | `[league` broken | exit 2; stderr: `FAIL <league.toml>: Not valid TOML: ...`; file unchanged | `test_cli_league_key_with_a_malformed_league_toml` | ☑ |
-| CLI `league.toml` not UTF-8 | saved as ANSI with an accent | exit 2; stderr: `FAIL <league.toml>: Not UTF-8 text. Save it as UTF-8.`; file unchanged | `test_cli_league_key_with_a_league_toml_that_is_not_utf8` | ☑ |
+| CLI malformed `league.toml` | `[league` broken | exit 2; stderr: `FAIL <league.toml>: Invalid TOML: ...`; file unchanged | `test_cli_league_key_with_a_malformed_league_toml` | ☑ |
+| CLI `league.toml` not UTF-8 | saved as ANSI with an accent | exit 2; stderr: `FAIL <league.toml>: Invalid TOML: Not UTF-8.`; file unchanged | `test_cli_league_key_with_a_league_toml_that_is_not_utf8` | ☑ |
 | Help screen | `config set --help` | stdout: the agreed screen, 78 wide; KEY lists the five keys; `--league NAME` | `test_help_screen` | ☑ |
 
 ## shipped `config/release/`
@@ -1119,6 +1139,7 @@ In [test_config.py](test_config.py) (alongside the resolver tests above). Thin c
 | `edit` opens the default app | config_dir | file created; `os.startfile(<athc.toml>)` | `test_edit_opens_associated_app` | ☑ |
 | `edit` ignores `$VISUAL`/`$EDITOR` | both set | `os.startfile(<athc.toml>)`; no `edit` | `test_edit_ignores_editor_env` | ☑ |
 | `edit` keeps existing file | existing `athc.toml` | content unchanged | `test_edit_preserves_existing_file` | ☑ |
+| `path`, `edit`, `reveal` with a bad `athc.toml` | `[autocontinu]` in `athc.toml` | exit 0, no line: `athc.toml`'s names are not checked | `test_path_edit_and_reveal_skip_the_athc_toml_check` `[P]` | ☑ |
 | `edit`, no app for the file | `os.startfile` raises winerror 1155 | exit 2; stderr: `FAIL <athc.toml>: No application is associated with the specified file for this operation.` | `test_edit_reports_a_file_windows_cannot_open` | ☑ |
 | `edit league.toml`, file missing | league folder only | exit 2; stderr: `FAIL <league.toml>: The system cannot find the file specified.`; nothing created or opened | `test_edit_league_toml_missing_fails` | ☑ |
 | `edit league.toml` | file present | exit 0; `os.startfile(<league.toml>)`; content kept | `test_edit_league_toml_opens_it` | ☑ |
@@ -1132,7 +1153,7 @@ In [test_config.py](test_config.py) (alongside the resolver tests above). Thin c
 | `league.toml`, no league set | empty config | exit 2; stderr: `FAIL League is not set ...` | `test_league_toml_with_no_league_set` | ☑ |
 | `--league NOPE` | no such folder | exit 2; stderr: `FAIL League 'NOPE' not found ...` | `test_unknown_named_league` | ☑ |
 | `--league` without a name | `--league` | exit 2; stderr: `Error: Option '--league' requires an argument.` | `test_league_without_a_name` | ☑ |
-| `league.toml`, malformed `athc.toml` | `[athc` broken | exit 2; stderr: `FAIL <athc.toml>: Not valid TOML: ...` | `test_league_toml_with_a_malformed_athc_toml` | ☑ |
+| `league.toml`, malformed `athc.toml` | `[athc` broken | exit 2; stderr: `FAIL <athc.toml>: Invalid TOML: ...` | `test_league_toml_with_a_malformed_athc_toml` | ☑ |
 | Help screens | `--help` on `config`, `path`, `edit`, `reveal`, `get` | stdout: the agreed screen, 78 wide; the group lists `get`; `--league NAME` on every verb, FILE on `path`, `edit`, `reveal` | `test_help_screen` `[P]` | ☑ |
 
 ## `athc config get`
@@ -1146,7 +1167,7 @@ In [test_config.py](test_config.py). `league` through `resolve_league()`; the ot
 | `get league`, unset, empty or blank | no key / `league = ""` / `league = "  "` | exit 2; stderr: `FAIL League is not set ...`, the folders listed; stdout empty | `test_get_league_not_set` `[P]` | ☑ |
 | `get league`, folder gone | key names a missing folder | exit 2; stderr: `FAIL League '<NAME>' not found ...` | `test_get_league_folder_gone` | ☑ |
 | `get league --league NOPE` | no such folder | exit 2; stderr: `FAIL League 'NOPE' not found ...` | `test_get_league_named_unknown` | ☑ |
-| `get league`, malformed `athc.toml` | `[athc` broken | exit 2; stderr: `FAIL <athc.toml>: Not valid TOML: ...` | `test_get_league_malformed_athc_toml` | ☑ |
+| `get league`, malformed `athc.toml` | `[athc` broken | exit 2; stderr: `FAIL <athc.toml>: Invalid TOML: ...` | `test_get_league_malformed_athc_toml` | ☑ |
 | Unknown KEY | `colour` | exit 2; stderr: `Error: Invalid value for 'KEY': 'colour' is not one of 'league', 'path', 'play_path', 'team', 'ppp_path'.` | `test_get_rejects_an_unknown_key` | ☑ |
 | No KEY | nothing | exit 2; stderr: `Error: Missing argument 'KEY'.` | `test_get_needs_a_key` | ☑ |
 | `get path` / `play_path` | absolute folder | stdout: as written | `test_get_absolute_folder_as_written` `[P]` | ☑ |
@@ -1154,7 +1175,7 @@ In [test_config.py](test_config.py). `league` through `resolve_league()`; the ot
 | `get team` | `team = 'Las Vegas'` | stdout: as written | `test_get_team_as_written` | ☑ |
 | `get path` / `play_path` / `team`, not set | no value; no `league.toml` | exit 2; stderr: `FAIL <league.toml>: <what> is not set. Run 'athc config set <key> ...'.`; stdout empty | `test_get_required_key_not_set` `[P]` | ☑ |
 | `get ppp_path`, not set | no value; no `league.toml` | exit 0; stdout empty; stderr: `WARN <league.toml>: Game plan and profile folder is not set. The folders the league file names are used.` | `test_get_ppp_path_not_set_is_a_warning` `[P]` | ☑ |
-| Key written as an array | `play_path` / `team` = `['x']` | exit 2; stderr: `FAIL <league.toml>: [league] <key>: Expected a string, got an array.` | `test_get_array_value_fails` `[P]` | ☑ |
+| Key written as an array | `play_path` / `team` = `['x']` | exit 2; stderr: `FAIL <league.toml>: Invalid '<key>' in section 'league'.` | `test_get_array_value_fails` `[P]` | ☑ |
 | `--league NAME` | two leagues | stdout: that league's value | `test_get_reads_the_named_league` | ☑ |
 | League key, no league set | no athc.toml | exit 2; stderr: `FAIL League is not set ...`; stdout empty | `test_get_league_key_with_no_league_set` | ☑ |
 

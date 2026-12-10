@@ -13,8 +13,8 @@ play_path = 'C:\SIERRA\FBPRO98\PNFL'
 # Optional: where you keep your profiles and game plans, when it is not where
 # the league file puts them. A relative path is under this league folder.
 # ppp_path = 'D:\PNFL\Denver'
-# Optional: ordered rule files replacing the fixed gameplan.toml / profile.toml;
-# later files layer over earlier ones.
+# Optional: lists of rule files, in order, replacing the fixed gameplan.toml /
+# profile.toml; later files layer over earlier ones.
 # gameplan_rules = ['gameplan.toml']
 # profile_rules = ['profile.toml']
 # Optional: convert-pdb settings that differ from athc.toml's, a key at a time.
@@ -23,8 +23,9 @@ play_path = 'C:\SIERRA\FBPRO98\PNFL'
 # [convert-pdb.category_order]
 # run = ['RL', 'RM', 'RR', 'GLR']
 
-# The league's short names for the game's play categories. A category with no
-# league name is commented out and goes by its game name.
+# The league's short names for the game's play categories, game name = short
+# name. A short name is used once per side and is not a game category name. A
+# category with no league name is commented out and goes by its game name.
 [categories.offense]
 "Run Right" = "RR"
 "Pass Short Right" = "PSR"

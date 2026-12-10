@@ -60,8 +60,9 @@ autocontinue  --  auto-click the FbPro '98 'Continue' button between plays
       The file is found through the settings folder (see README.txt); there
       is no --config flag. Every key is optional: a missing file, section or
       key means the default, the value the shipped athc.toml has, except
-      drive_league_pregame, which the shipped file turns on. A key that is
-      present but wrong is an error.
+      drive_league_pregame, which the shipped file turns on. A bad value,
+      or an unknown section or key anywhere in athc.toml, is an error: a
+      line each, then exit 2.
 
       mouse_move_duration   0.0    seconds to move the mouse to the button,
                                    0 or more (0.0 = instant)
@@ -160,12 +161,15 @@ autocontinue  --  auto-click the FbPro '98 'Continue' button between plays
          Hot corner hit., then Stopped.
       stop at the end of the game (exit 0):
          Stopped. (the Results lines say why)
-      a bad timing at start (exit 2):
-         FAIL <athc.toml>: [autocontinue] continue_pause: Must be a number,
-         0 or more, got -1.0.
-      a bad hot_corner at start (exit 2):
-         FAIL <athc.toml>: [autocontinue] hot_corner: Must be true or false,
-         got 'maybe'.
+      a bad value at start, a line each (exit 2):
+         FAIL <athc.toml>: Invalid 'continue_pause=-1.0' in section
+         'autocontinue'. or
+         FAIL <athc.toml>: Invalid 'hot_corner=maybe' in section
+         'autocontinue'.
+      an unknown name in athc.toml at start, a line each (exit 2):
+         FAIL <athc.toml>: Unknown section 'autocontinu'. or
+         FAIL <athc.toml>: Unknown key 'hot_cornr' in section
+         'autocontinue'.
       pyautogui missing (exit 2):
          FAIL Missing pyautogui. Reinstall athc.
       an image missing or unreadable (exit 2):

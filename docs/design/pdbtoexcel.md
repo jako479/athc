@@ -98,14 +98,18 @@ src/athc/cli/_team.py         # shared team layer: league files, team, file loca
   category names for that side — a labeled category by its label, an unlabeled
   one by its game name, like the gameplan rule files. A missing list is empty
   (nothing of that type exported, like an empty array); a name that is not a
-  category of that side (a pass category under `run` says so), a repeat, or a
-  wrong type is a `ConfigFileError`. A list the league replaces is never
+  category of that side, a repeat, or a wrong type is `Invalid '<key>' in
+  section 'convert-pdb.category_order'.` A list the league replaces is never
   checked.
 - `deleted_plays`: optional array of play names, matched case-insensitively;
   `Config.deleted_plays_file` is the file it came from, for the stale-entry
   warning.
-- An unknown key in `[convert-pdb]` or its `category_order` is a
-  `ConfigFileError` naming the file that has it.
+- An unknown section or key in either file is found by the file's reader
+  (`Unknown key 'bogus' in section 'convert-pdb'.`); a bad value by
+  `load_config` (`Invalid 'calculate_percentages=1' in section
+  'convert-pdb'.`). Each line names the file that has it; athc.toml's unknown
+  names, then every bad value in file order, are one `ConfigFileError`. The
+  league's file is read first, so its unknown names stop the run on their own.
 
 `Config.category_order` holds the resolved enum members per PDB play type;
 `Config.categories` the league's `CategoryLabels`; `Config.deleted_plays` the
@@ -114,8 +118,8 @@ is always resolved; no command-line option
 replaces its play pool. `play_path` must resolve to a real directory
 at runtime. The workbook options (`calculate_percentages`,
 `exclude_sacks_from_pass_attempts`) are TOML
-booleans; a missing key takes the `Config` default, any other value is a
-`ConfigFileError`.
+booleans; a missing key takes the `Config` default, any other value is an
+`Invalid` line.
 
 The command loads the config: `load_config(league)` and `play_dir` run before
 the team, so a bad `play_path` or `[convert-pdb]` setting shows first; `convert_pdb()`

@@ -1212,8 +1212,7 @@ def test_cli_team_typo_shows_before_the_pool(
     assert result.exit_code == 2
     assert "WARN " not in result.stderr
     assert result.stderr.endswith(
-        "Error: Invalid value for '--team': no team named 'Denvr'. Teams: "
-        "Denver Broncos.\n"
+        "Error: Invalid value for '--team': no team named 'Denvr'.\n"
     )
 
 

@@ -120,8 +120,17 @@ def test_set_refuses_an_athc_value_that_is_not_a_table(
     toml = write_config("athc = 1\n")
     with pytest.raises(ConfigFileError) as exc:
         set_config_value("league", LEAGUE)
-    assert str(exc.value) == f"{toml}: [athc]: Must be a table."
+    assert str(exc.value) == f"{toml}: Invalid 'athc=1'."
     assert toml.read_text(encoding="utf-8") == "athc = 1\n"  # left as written
+
+
+def test_set_league_skips_the_name_check(write_config: WriteConfig) -> None:
+    """`set league` still works on an athc.toml with a bad name."""
+    toml = write_config('[athc]\nleague = "x"\n[autocontinu]\n')
+    set_config_value("league", LEAGUE)
+    assert toml.read_text(encoding="utf-8") == (
+        f'[athc]\nleague = "{LEAGUE}"\n[autocontinu]\n'
+    )
 
 
 # ── athc config set (CLI) ──
@@ -477,7 +486,7 @@ def test_cli_league_key_with_a_league_toml_that_is_not_utf8(
     write_config(athc_toml())
     result = runner.invoke(set_, ["team", "Miami"])
     assert result.exit_code == 2
-    assert result.stderr == f"FAIL {toml}: Not UTF-8 text. Save it as UTF-8.\n"
+    assert result.stderr == f"FAIL {toml}: Invalid TOML: Not UTF-8.\n"
     assert toml.read_bytes() == body  # unchanged
 
 

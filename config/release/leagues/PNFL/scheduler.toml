@@ -6,13 +6,14 @@
 # Time limits for the two solves, in CP-SAT deterministic time: the solver's
 # own measure of work, not wall-clock seconds, so a fast and a slow machine
 # stop at the same point. Both solves run multithreaded.
+# Each is a number above 0.
 phase1_time_limit = 180.0  # picking the matchups
 phase2_time_limit = 300.0  # placing the games into weeks
 # Parallel search width for both phases: a number, or "auto" = this machine's
 # fast threads (P-cores on Intel hybrid CPUs) minus 2. The same seed gives the
 # same matchups and schedule ONLY at the same count; the report shows the count
 # used, so set that number to reproduce a schedule on another machine.
-solver_workers = "auto"
+solver_workers = "auto"  # a whole number 1 or more, or "auto"
 
 [phase1]
 # Picking the non-conference games. Each division place first plays the same
@@ -27,9 +28,12 @@ solver_workers = "auto"
 #   1.5: 14 over 4 games (average 3.5), 19 over 5 (average 3.8)
 #   2.5 = default: 10 over 4 games (ranks 1-4), 15 over 5 (ranks 1-5)
 # These are targets, not guarantees: actual sums land close, rarely exact.
-difficulty_slope = 2.5
+difficulty_slope = 2.5  # a number
 
 [phase2]
+# Each amount below is a whole number (0 or more where 0 turns it off);
+# each require_* is true or false (require_home_away_streak_caps stays true in a
+# league with divisions).
 # Week-placement rule amounts and toggles (defaults shown). The rules
 # themselves and league/conference sizes are fixed.
 #

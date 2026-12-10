@@ -1439,8 +1439,8 @@ def test_team_matches_no_team(
     result = run(runner, PDB, tmp_path / "w.xlsx")
     assert result.exit_code == 2
     assert result.stderr == (
-        f"FAIL {config_dir / 'leagues' / LEAGUE / 'league.toml'}: [league] team: "
-        "No team named 'Denvr'. Teams: Denver Broncos.\n"
+        f"FAIL {config_dir / 'leagues' / LEAGUE / 'league.toml'}: "
+        "Invalid 'team=Denvr' in section 'league'.\n"
     )
 
 

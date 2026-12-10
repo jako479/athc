@@ -14,12 +14,12 @@ Usage, what each verb does, lines and exit codes: [usage/config.txt](../usage/co
 ## How it works
 
 - KEY (`league`, `path`, `play_path`, `team`, `ppp_path`) and FILE (`athc.toml`, `league.toml`) are matched without case by Click callbacks; a bad word gets Click's `Choice` wording.
-- `settings_file(file, league)` picks the file for `path`, `edit` and `reveal`: `config_file()` or `league_file(league)`; a named league is checked even for `athc.toml`.
+- `settings_file(file, league)` picks the file for `path`, `edit` and `reveal`: `config_file()` or `league_file(league, check=False)`; a named league is checked even for `athc.toml`, and `athc.toml`'s names never are, so these three still work for fixing it.
 - `path` → `console.print` of the path.
 - `edit` → create a missing `athc.toml`, fail on a missing `league.toml`, then `os.startfile(path)`; its `OSError` reaches `main` as a `FAIL` line.
 - `reveal` → `click.launch(<file>, locate=True)`, or `click.launch(<folder>)` when the file is missing.
-- `get` → `league` through `resolve_league()`; the other keys through `load_league_config()` and `LeagueConfig.path()` or `string()`.
-- `set` → `league` through `set_config_value()` (tomlkit; a missing `[athc]` table leads the file, or ends it when a key sits above the first table), after the folder check; the other keys through `set_league_value()` (tomlkit too; a new key goes on the line after its commented example, else after `[league]`'s last key); both write through `atomic_write`, so a failed write leaves the old file whole; then the `OK` line.
+- `get` → `league` through `resolve_league()`; the other keys through `load_league_config()` and `LeagueConfig.path()` or `string()`; both check the names of each file they read and report every problem, a line each.
+- `set` → `league` through `set_config_value()`, which does not check `athc.toml`'s names (tomlkit; a missing `[athc]` table leads the file, or ends it when a key sits above the first table), after the folder check; the other keys through `set_league_value()` (tomlkit too; a new key goes on the line after its commented example, else after `[league]`'s last key); both write through `atomic_write`, so a failed write leaves the old file whole; then the `OK` line.
 
 ### Layout
 
@@ -41,7 +41,7 @@ src/athc/config.py  # config_file(), league_file(), resolve_league(), the reader
 |---|---|
 | `0` | **OK** — path or value printed, file opened or revealed, value written; an unset `ppp_path` is a `WARN` only. |
 | `2` | **Usage** — unknown subcommand, KEY or FILE, or bad arguments. |
-| `2` | **FAIL** — no league set or no folder for it; a malformed `athc.toml` or `league.toml`; `get` of an unset `path`, `play_path` or `team`; a missing `league.toml` (`edit`, `set`); a file Windows cannot open (`edit`). |
+| `2` | **FAIL** — no league set or no folder for it; a malformed `athc.toml` or `league.toml`, or one with an unknown name or a bad value; `get` of an unset `path`, `play_path` or `team`; a missing `league.toml` (`edit`, `set`); a file Windows cannot open (`edit`). |
 
 ### Boundaries
 

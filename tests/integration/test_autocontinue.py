@@ -263,7 +263,7 @@ def test_load_config_defaults_when_no_config() -> None:
 
 
 def test_load_config_defaults_when_section_missing(write_config: WriteConfig) -> None:
-    write_config("[other]\nfoo = 1\n")
+    write_config('[athc]\nleague = "PNFL"\n')
     assert config.load_config() == DEFAULTS
 
 
@@ -272,9 +272,57 @@ def test_load_config_errors_on_invalid_value(valid: Callable[..., Path]) -> None
     with pytest.raises(ConfigFileError) as exc:
         config.load_config()
     assert str(exc.value) == (
-        f"{toml}: [autocontinue] mouse_move_duration: Must be a number, 0 or more, "
-        "got 'fast'."
+        f"{toml}: Invalid 'mouse_move_duration=fast' in section 'autocontinue'."
     )
+
+
+def test_load_config_names_unknown_names_then_bad_values(
+    write_config: WriteConfig,
+) -> None:
+    toml = write_config("[autocontinue]\ncontinue_pause = -1\nhot_cornr = false\n")
+    with pytest.raises(ConfigFileError) as exc:
+        config.load_config()
+    assert str(exc.value).splitlines() == [
+        f"{toml}: Unknown key 'hot_cornr' in section 'autocontinue'.",
+        f"{toml}: Invalid 'continue_pause=-1' in section 'autocontinue'.",
+    ]
+
+
+def test_load_config_names_unknown_names_anywhere_in_the_file(
+    write_config: WriteConfig,
+) -> None:
+    """Names are checked across the whole file, other tools' sections too."""
+    toml = write_config(
+        '[athc]\nleage = "PNFL"\n[autocontinu]\n'
+        "[convert-pdb]\nbogus = 1\n[convert-pdb.category_ordr]\n"
+    )
+    with pytest.raises(ConfigFileError) as exc:
+        config.load_config()
+    assert str(exc.value).splitlines() == [
+        f"{toml}: Unknown key 'leage' in section 'athc'.",
+        f"{toml}: Unknown section 'autocontinu'.",
+        f"{toml}: Unknown key 'bogus' in section 'convert-pdb'.",
+        f"{toml}: Unknown section 'convert-pdb.category_ordr'.",
+    ]
+
+
+def test_load_config_names_every_bad_value_in_file_order(
+    write_config: WriteConfig,
+) -> None:
+    toml = write_config('[autocontinue]\nhot_corner = "maybe"\ncontinue_pause = -1\n')
+    with pytest.raises(ConfigFileError) as exc:
+        config.load_config()
+    assert str(exc.value).splitlines() == [
+        f"{toml}: Invalid 'hot_corner=maybe' in section 'autocontinue'.",
+        f"{toml}: Invalid 'continue_pause=-1' in section 'autocontinue'.",
+    ]
+
+
+def test_load_config_section_written_as_a_value(write_config: WriteConfig) -> None:
+    toml = write_config("autocontinue = 1\n")
+    with pytest.raises(ConfigFileError) as exc:
+        config.load_config()
+    assert str(exc.value) == f"{toml}: Invalid 'autocontinue=1'."
 
 
 # ── the timings: one validator for every timing key, 0 or more ────────────────
@@ -283,7 +331,7 @@ def test_load_config_errors_on_invalid_value(valid: Callable[..., Path]) -> None
 @pytest.mark.parametrize(
     ("raw", "shown"),
     [
-        ('"1.0"', "'1.0'"),
+        ('"1.0"', "1.0"),
         ("true", "true"),
         ("1979-05-27", "1979-05-27"),
         ("-1.0", "-1.0"),
@@ -296,13 +344,12 @@ def test_timing_must_be_a_number_zero_or_more(
 ) -> None:
     """A string, a boolean or a date is not a number, even one that reads as
     one; below zero, NaN and infinity are not 0 or more. The value is shown as
-    TOML spells it."""
+    written, a string without its quotes."""
     toml = write_config(f"[autocontinue]\ncontinue_pause = {raw}\n")
     with pytest.raises(ConfigFileError) as exc:
         config.load_config()
     assert str(exc.value) == (
-        f"{toml}: [autocontinue] continue_pause: Must be a number, 0 or more, "
-        f"got {shown}."
+        f"{toml}: Invalid 'continue_pause={shown}' in section 'autocontinue'."
     )
 
 
@@ -327,7 +374,7 @@ def test_hot_corner_parses_boolean(
 
 
 @pytest.mark.parametrize(
-    ("raw", "shown"), [('"maybe"', "'maybe'"), ("1", "1"), ('"true"', "'true'")]
+    ("raw", "shown"), [('"maybe"', "maybe"), ("1", "1"), ('"true"', "true")]
 )
 def test_hot_corner_must_be_a_toml_boolean(
     write_config: WriteConfig, raw: str, shown: str
@@ -337,15 +384,12 @@ def test_hot_corner_must_be_a_toml_boolean(
     with pytest.raises(ConfigFileError) as exc:
         config.load_config()
     assert str(exc.value) == (
-        f"{toml}: [autocontinue] hot_corner: Must be true or false, got {shown}."
+        f"{toml}: Invalid 'hot_corner={shown}' in section 'autocontinue'."
     )
 
 
 # ── a test per setting: missing (its default), -1 and 0 ───────────────────────
 
-# Why -1 fails at start, by kind of setting.
-TIMING = "Must be a number, 0 or more"
-BOOLEAN = "Must be true or false"
 # Each setting test's cases: the key missing, -1 and 0 (false for an on/off
 # setting, which takes no number).
 SETTING_IDS = ["default", "-1", "0"]
@@ -363,12 +407,12 @@ def _run_with(
     return runner.invoke(autocontinue, []), toml
 
 
-def _fails_at_start(
-    result: Result, desktop: Desktop, toml: Path, key: str, why: str
-) -> None:
+def _fails_at_start(result: Result, desktop: Desktop, toml: Path, key: str) -> None:
     """Exit 2 with the FAIL line naming the key, before any watching."""
     assert result.exit_code == 2
-    assert result.stderr == f"FAIL {toml}: [autocontinue] {key}: {why}, got -1.\n"
+    assert result.stderr == (
+        f"FAIL {toml}: Invalid '{key}=-1' in section 'autocontinue'.\n"
+    )
     assert desktop.slept == [] and desktop.moves == [] and desktop.clicks == []
 
 
@@ -386,7 +430,7 @@ def test_setting_mouse_move_duration(
     desktop.screens = [CONTINUE, CONTINUE]
     result, toml = _run_with(runner, write_config, "mouse_move_duration", value)
     if seconds is None:
-        _fails_at_start(result, desktop, toml, "mouse_move_duration", TIMING)
+        _fails_at_start(result, desktop, toml, "mouse_move_duration")
         return
     assert result.exit_code == 0
     assert config.load_config() == replace(DEFAULTS, mouse_move_duration=seconds)
@@ -408,7 +452,7 @@ def test_setting_continue_pause(
     desktop.screens = [CONTINUE, CONTINUE]
     result, toml = _run_with(runner, write_config, "continue_pause", value)
     if seconds is None:
-        _fails_at_start(result, desktop, toml, "continue_pause", TIMING)
+        _fails_at_start(result, desktop, toml, "continue_pause")
         return
     assert result.exit_code == 0
     assert config.load_config() == replace(DEFAULTS, continue_pause=seconds)
@@ -440,7 +484,7 @@ def test_setting_halftime_pause(
     desktop.screens = [HALFTIME, HALFTIME]
     result, toml = _run_with(runner, write_config, "halftime_pause", value)
     if seconds is None:
-        _fails_at_start(result, desktop, toml, "halftime_pause", TIMING)
+        _fails_at_start(result, desktop, toml, "halftime_pause")
         return
     assert result.exit_code == 0
     assert config.load_config() == replace(DEFAULTS, halftime_pause=seconds)
@@ -464,7 +508,7 @@ def test_setting_hot_corner(
     desktop.focus = [False]
     result, toml = _run_with(runner, write_config, "hot_corner", value)
     if on is None:
-        _fails_at_start(result, desktop, toml, "hot_corner", BOOLEAN)
+        _fails_at_start(result, desktop, toml, "hot_corner")
         return
     assert result.exit_code == 0
     assert config.load_config() == replace(DEFAULTS, hot_corner=on)
@@ -482,7 +526,7 @@ def test_setting_drive_league_pregame(
     desktop.screens = [LEAGUE_PLAY]
     result, toml = _run_with(runner, write_config, "drive_league_pregame", value)
     if value == "-1":
-        _fails_at_start(result, desktop, toml, "drive_league_pregame", BOOLEAN)
+        _fails_at_start(result, desktop, toml, "drive_league_pregame")
         return
     assert result.exit_code == 0
     assert config.load_config() == replace(DEFAULTS, drive_league_pregame=False)
@@ -515,7 +559,7 @@ def _pregame_pause(
         runner, write_config, key, value, base="drive_league_pregame = true\n"
     )
     if seconds is None:
-        _fails_at_start(result, desktop, toml, key, TIMING)
+        _fails_at_start(result, desktop, toml, key)
         return
     assert result.exit_code == 0
     expected = replace(DEFAULTS, drive_league_pregame=True, **{key: seconds})
@@ -1348,7 +1392,7 @@ def test_loop_a_reload_that_fails_warns_and_keeps_the_settings(
     desktop.screens = [CONTINUE, CONTINUE]
     desktop.run()
     assert desktop.warned == [
-        f"{toml}: Not UTF-8 text. Save it as UTF-8. Keeping the previous settings."
+        f"{toml}: Invalid TOML: Not UTF-8. Keeping the previous settings."
     ]
     assert desktop.slept == [2.0, 2.5, 4.0] and desktop.clicks == [BUTTON_AT]
 

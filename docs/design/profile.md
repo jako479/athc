@@ -63,10 +63,18 @@ The min-categories exemption is built into `validators.py`, not the rules file: 
 situation using only kick/punt (plus run-clock on offense; never fakes) is never
 flagged for too few categories.
 
-Loading reports every problem at once (`RulesFileError.errors`); any error aborts
-`check` with each logged (exit 2). The league comes from `--league` /
-`[athc] league` (config found via `ATHC_CONFIG_DIR` / the default config dir;
-no `--config` flag); `check` has no rules override.
+Loading reports every problem at once (`RulesFileError.errors`): per file, the
+unknown names first (`Unknown key 'audibles_allowd'.`, `Unknown key 'tme' in
+section 'offense.goal_line'.`; situation section names are the file's own),
+then the bad values (`Invalid 'in_percent=200' in section 'substitutions.QB'.`,
+`Invalid 'allowed_offensive_categories'.`), each in file order. A situation
+section with no constraint, or with both `allowed` and `disallowed`, and a
+substitution group with no key, an exact value beside a bound on one side, a
+minimum above its maximum or an exact out above the exact in, is `Invalid
+section '<name>'.` Any error aborts `check` with each logged (exit 2). The
+league comes from `--league` / `[athc] league` (config found via
+`ATHC_CONFIG_DIR` / the default config dir; no `--config` flag); `check` has no
+rules override.
 
 ### Profile keys
 

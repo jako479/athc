@@ -10,13 +10,14 @@ weeks = 12               # regular-season weeks (even): 8 conference + 4 non-con
 # Time limits for the two solves, in CP-SAT deterministic time: the solver's
 # own measure of work, not wall-clock seconds, so a fast and a slow machine
 # stop at the same point. Both solves run multithreaded.
+# Each is a number above 0.
 phase1_time_limit = 180.0  # picking the matchups
 phase2_time_limit = 300.0  # placing the games into weeks
 # Parallel search width for both phases: a number, or "auto" = this machine's
 # fast threads (P-cores on Intel hybrid CPUs) minus 2. The same seed gives the
 # same matchups and schedule ONLY at the same count; the report shows the count
 # used, so set that number to reproduce a schedule on another machine.
-solver_workers = "auto"
+solver_workers = "auto"  # a whole number 1 or more, or "auto"
 
 [phase1]
 # Picking the 4 non-conference games. The cross-conference rivalry (see
@@ -28,12 +29,15 @@ solver_workers = "auto"
 #   0.0 = flat: every team's opponents add up near 20 (average rank 5)
 #   2.5: #1's add up near 10 (ranks 1-4), #9's near 30 (ranks 6-9)
 # These are targets, not guarantees: actual sums land close, rarely exact.
-difficulty_slope = 0.0
+difficulty_slope = 0.0  # a number
 # true = pick the non-conference games at random from the run's seed instead:
 # the rivalry stays fixed and difficulty_slope is ignored.
 random_nonconference = false
 
 [phase2]
+# Each amount below is a whole number (0 or more where 0 turns it off);
+# each require_* is true or false (require_home_away_streak_caps stays true in a
+# league with divisions).
 # Fixed policy rules (always enforced, no setting):
 # - Every conference team once: 4 home / 4 away.
 # - Non-conference: 2 home / 2 away.
@@ -53,6 +57,8 @@ require_mixed_home_away_at_season_ends = false
 [rivalries]
 # The final week is rivalry week: every team plays its rival. Eight pairs are
 # within a conference; one crosses (each conference's leftover team).
+# pairs: [first, second] team names, every team once; without pairs there
+# are no rivalries. rotate_home_by_season: true or false.
 rotate_home_by_season = true   # first-listed hosts in even seasons, second in odd
 pairs = [
     ["Michigan", "Ohio State"],

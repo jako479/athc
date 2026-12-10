@@ -16,12 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from athc.scheduler.config import (
-    SchedulerConfig,
-    check_opening_weeks,
-    check_weeks,
-    resolve_rivalries,
-)
+from athc.scheduler.config import SchedulerConfig, check_league_fit
 from athc.scheduler.domain.league import League
 from athc.scheduler.schedulers.errors import SchedulerError
 from athc.scheduler.schedulers.matchup_builder import MatchupBuilder
@@ -43,11 +38,7 @@ def generate_schedule(
     say = progress or (lambda _: None)
     config = scheduler_config or SchedulerConfig()
     weeks = config.league.weeks
-    check_weeks(league, weeks, path=config.source)
-    check_opening_weeks(
-        league, weeks, config.phase2.opening_nonconference_weeks, path=config.source
-    )
-    rivalries = resolve_rivalries(league, config.rivalries, path=config.source)
+    rivalries = check_league_fit(league, config)
     # "auto" becomes one count up front, so both phases run the same width and
     # the report can show it.
     workers = resolve_workers(config.solver.solver_workers)

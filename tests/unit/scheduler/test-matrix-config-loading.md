@@ -11,16 +11,24 @@ In `test_config.py`, `test_league_files.py` and `test_cli.py`. The test league i
 | No file | every default, written out by hand | `test_load_scheduler_config_defaults_when_no_file` | ☑ |
 | Missing keys | per-key defaults, written out by hand | `test_load_scheduler_config_defaults_when_keys_missing` | ☑ |
 | UTF-8 BOM | skipped; values read | `test_load_scheduler_config_skips_bom` | ☑ |
+| Not UTF-8 | `Invalid TOML: Not UTF-8.` names the file | `test_load_scheduler_config_not_utf8_names_the_file` | ☑ |
 | Bad value / TOML / unknown key | `ConfigFileError` | `test_load_scheduler_config_errors_*`, `test_load_scheduler_config_rejects_*` | ☑ |
 | `solver_workers` | default and `"auto"` → `"auto"`; 1 accepted; 0 and other text rejected | `test_solver_workers_*` | ☑ |
-| `[solver] phase1_time_limit` / `phase2_time_limit` (one validator) | 1 accepted; 0 → `[solver] phase2_time_limit: Must be a positive number.` | `test_solver_time_limit_must_be_positive` | ☑ |
-| `[phase1]` | `difficulty_slope` and `random_nonconference` read; defaults 2.5 and false; an unknown key → `[phase1]: Unknown key(s): <key>.` | `test_load_scheduler_config_reads_values`, `test_load_scheduler_config_defaults_when_no_file`, `test_load_scheduler_config_rejects_unknown_phase1_key` | ☑ |
-| Unknown table / `[solver]` key | `(top): Unknown key(s): <table>.` / `[solver]: Unknown key(s): <key>.`; no list of valid names | `test_load_scheduler_config_rejects_unknown_table`, `test_load_scheduler_config_rejects_unknown_solver_key` | ☑ |
+| `[solver] phase1_time_limit` / `phase2_time_limit` (one validator) | 1 accepted; 0 → `Invalid 'phase2_time_limit=0' in section 'solver'.` | `test_solver_time_limit_must_be_positive` | ☑ |
+| `[phase1]` | `difficulty_slope` and `random_nonconference` read; defaults 2.5 and false; an unknown key → `Unknown key '<key>' in section 'phase1'.` | `test_load_scheduler_config_reads_values`, `test_load_scheduler_config_defaults_when_no_file`, `test_load_scheduler_config_rejects_unknown_phase1_key` | ☑ |
+| Unknown section / top-level key / `[solver]` key | `Unknown section '<name>'.` / `Unknown key '<key>'.` / `Unknown key '<key>' in section 'solver'.`; no list of valid names | `test_load_scheduler_config_rejects_unknown_table`, `test_unknown_top_level_key`, `test_load_scheduler_config_rejects_unknown_solver_key` | ☑ |
+| Bad values | `Invalid '<key>=<value>' in section '<section>'.`; a list shows its key only (a rivalry pair of three names: `Invalid 'pairs' in section 'rivalries'.`) | `test_a_bad_value_names_its_key_and_section` `[P]`, `test_a_bad_rivalry_pair_is_an_invalid_pairs` | ☑ |
+| Every problem at once | unknown names first, then bad values, each in file order | `test_unknown_key_names_the_section_and_each_key`, `test_every_problem_names_first_then_values` | ☑ |
 | `[phase2]`, `[league]`, `[rivalries]` | parsed; defaults; 0 off, -1 error; bad shapes error | `test_load_scheduler_config_reads_*`, `test_zero_is_off_and_negative_is_rejected` | ☑ |
+| `[rivalries]` without `pairs`, or with none | no rivalries | `test_rivalries_without_pairs_are_none` `[P]` | ☑ |
 | `[renames.<season>]` | parsed per season, names stripped; default `{}` | `test_load_scheduler_config_reads_renames`, `test_renames_default_to_none` | ☑ |
-| Bad `[renames]` | not a table; key not a year; season not a table; value not a name; blank name; renamed to itself; two teams to one name | `test_bad_renames_name_the_table_and_key` `[P]` | ☑ |
+| Bad `[renames]` | not a section → `Invalid 'renames=1'.`; key or section not a year → unknown; season not a section or value not a name → `Invalid`; blank name, renamed to itself, listed twice, two teams to one name → `Invalid section 'renames.<season>'.` | `test_bad_renames_name_the_section` `[P]` | ☑ |
 | Explicit path missing | `ConfigFileError`; `required=False` → every default, written out by hand; present → read | `test_load_scheduler_config_explicit_path_must_exist`, `test_load_scheduler_config_optional_path_*` | ☑ |
-| `check_weeks` / `check_opening_weeks` / `resolve_rivalries` | both sides of each limit | `test_check_weeks_*`, `test_check_opening_weeks_*`, `test_resolve_rivalries_*` | ☑ |
+| `check_weeks` / `check_opening_weeks` / `resolve_rivalries` | both sides of each limit; `Invalid 'weeks=<n>' in section 'league'.` / `Invalid 'opening_nonconference_weeks=<n>' in section 'phase2'.` / `Invalid 'pairs' in section 'rivalries'.` | `test_check_weeks_*`, `test_check_opening_weeks_*`, `test_resolve_rivalries_*`, `test_cross_checks_name_the_rules_file` | ☑ |
+| `check_league_fit` | every failing check's line at once; the rivalry pairs when all pass | `test_league_fit_names_every_problem`, `test_league_fit_gives_the_rivalry_pairs` | ☑ |
+| Unknown team in a pair (`lookup_team`) | `Unknown team: 'Nowhere'.`, no list of teams | `test_unknown_team_names_no_list` | ☑ |
+| Streak caps off | with divisions: `Invalid 'require_home_away_streak_caps=false' in section 'phase2'.` before phase 1; without divisions: allowed | `test_league_fit_needs_streak_caps_with_divisions`, `test_league_fit_allows_streak_caps_off_without_divisions` | ☑ |
+| Numbers not finite | `nan` / `inf` → `Invalid`; `1e300` accepted | `test_a_bad_value_names_its_key_and_section` `[P]`, `test_a_large_finite_number_is_accepted` | ☑ |
 | Rules path | `leagues/<league>/scheduler.toml`; `LeagueError` without the league folder | `test_scheduler_rules_path_*` | ☑ |
 
 ### League files — `load_league` / `league_from_files`
@@ -30,7 +38,8 @@ In `test_config.py`, `test_league_files.py` and `test_cli.py`. The test league i
 | Real 2046 -> 2047 | golden | a realignment and four renames: divisions from the upcoming file; the league's published 2047 order and division finishes (the order's two misnamed renamed teams put right) | `test_2047_league_follows_realignment_and_renames` | ☑ |
 | Previous season not finished | golden (an opening-week file) | `warn` hears `<file>: Season not finished. 142 game(s) not played.`; the League is built | `test_unfinished_season_is_a_warning` | ☑ |
 | Renamed team not listed | golden, no renames | `Team(s) not in <upcoming>: Baltimore. List renamed teams under [renames.2048] in <rules>.` | `test_unmatched_previous_team_names_the_renames_table` | ☑ |
-| Rename names an unknown or taken team | golden | `ConfigFileError` naming the rules file, table and key | `test_rename_naming_an_unknown_or_taken_team` `[P]` | ☑ |
+| Rename names an unknown or taken team | golden | `<rules>: Invalid '<old>=<new>' in section 'renames.<season>'.` | `test_rename_naming_an_unknown_or_taken_team` `[P]` | ☑ |
+| Several bad renames | golden | a line each | `test_every_bad_rename_is_named` | ☑ |
 | One division per conference | built | a league without divisions; the coin toss's order with no game | `test_one_division_per_conference_is_a_league_without_divisions` | ☑ |
 | Three conferences / a conference of eight / a repeated name / a team only in the upcoming file | built | `SchedulerError` naming the file | `test_three_conferences_rejected`, `test_conference_of_eight_rejected`, `test_team_name_repeated_in_a_file_rejected`, `test_team_only_in_the_upcoming_file_is_reported` | ☑ |
 | Overall order | built | playoff finish over record; champion, runner-up, then by round; a bye counts nothing; then strength of schedule; then point differential; then the coin toss | `test_playoff_finish_outranks_record`, `test_champion_then_runner_up_then_losers_by_round_and_record`, `test_bye_team_ranks_by_the_round_it_went_out`, `test_same_record_and_finish_ranked_by_strength_of_schedule`, `test_same_strength_ranked_by_point_differential`, `test_level_teams_go_by_the_coin_toss` | ☑ |

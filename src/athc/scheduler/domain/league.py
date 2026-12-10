@@ -95,8 +95,7 @@ def team_by_metro(teams: Sequence[Team]) -> dict[str, Team]:
 def lookup_team(teams: Sequence[Team], metro: str) -> Team:
     by_metro = team_by_metro(teams)
     if metro not in by_metro:
-        valid = ", ".join(sorted(by_metro))
-        raise ValueError(f"Unknown team: {metro!r}. Valid: {valid}")
+        raise ValueError(f"Unknown team: {metro!r}.")
     return by_metro[metro]
 
 

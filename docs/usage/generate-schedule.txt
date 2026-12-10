@@ -135,7 +135,7 @@ CONFIG FILES (in %LOCALAPPDATA%\athc\leagues\<NAME>\)
       Baltimore = "Los Angeles"      previous name = "new name"
 
    Every other key defaults if absent; edit only to change a default.
-   phase1_time_limit and phase2_time_limit must be positive numbers. See the
-   comments in the shipped PNFL and PCFL files. Find the folder with
-   athc config path.
+   phase1_time_limit and phase2_time_limit must be positive numbers; a
+   [rivalries] section without pairs means no rivalries. See the comments in
+   the shipped PNFL and PCFL files. Find the folder with athc config path.
 
