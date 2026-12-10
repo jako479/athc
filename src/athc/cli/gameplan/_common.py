@@ -10,6 +10,7 @@ from typing import Any
 
 import click
 
+from athc.cache import cache_dir
 from athc.cli._files import Collected, collect_files, is_glob, named_file
 from athc.cli._team import (
     LEAGUE_PATH_KEY,
@@ -433,10 +434,11 @@ def load_rules_or_raise(rule_files: Iterable[Path], labels: CategoryLabels) -> R
 
 def build_pool(play_path: Path, labels: CategoryLabels) -> PlayPool:
     """Build a PlayPool from `play_path` (each play classified from its file) with
-    the league's category `labels` naming its folders. Every pool issue is a
-    `WARN` line. ConfigFileError, naming `play_path`, when it is not a folder."""
+    the league's category `labels` naming its folders, through athc's cache.
+    Every pool issue is a `WARN` line. ConfigFileError, naming `play_path`,
+    when it is not a folder."""
     play_dir(play_path)
-    pool = read_play_pool(play_path, labels=labels)
+    pool = read_play_pool(play_path, labels=labels, cache_dir=cache_dir())
     for issue in pool.issues:
         console.warn(issue)
     return pool

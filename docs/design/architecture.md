@@ -36,6 +36,7 @@ athc/
     fileio.py                            # atomic_write: a temp file beside the target, swapped in
     console.py                           # the one console: prints every line, logs each status line
     log.py                               # the athc logger and the rotating run log
+    cache.py                             # cache_dir(): where athc keeps its caches
 
     # CLI WIRING (Click decorators; no tool logic)
     cli/
@@ -70,7 +71,7 @@ athc/
     standings/       records.py  views.py
 
     # LIBRARIES (importable by tools and by other libs; playpool also has a CLI)
-    playpool/                  py.typed  model.py  reader.py
+    playpool/                  py.typed  model.py  reader.py  cache.py
     fbpro98_gameplan/          py.typed  schema.py  model.py  reader.py  writer.py
     fbpro98_lg2/               py.typed  schema.py  model.py  reader.py
     fbpro98_lge/               py.typed  schema.py  model.py  reader.py  _standings.py
@@ -127,7 +128,7 @@ Extension packages can also extend athc libraries (e.g., a separate package impo
 
 ## Running from source
 
-Source runs read a per-machine **dev config** instead of the installed one: `ATHC_CONFIG_DIR`, if set, replaces the whole config dir (resolution: [`athc.config.config_dir()`](../../src/athc/config.py)); else the default `%LOCALAPPDATA%\athc` wins. The dev config is a full `athc.toml` plus league folders in `config/dev/` (mirrors `config/release/`). `ATHC_LOG_DIR` does the same for the run log folder ([Console, run log and errors](#console-run-log-and-errors)); the test suite sets both, so no test touches the real config or log. End users never set either. Where to set them for VS Code and one-off runs: [README.md](../../README.md#development).
+Source runs read a per-machine **dev config** instead of the installed one: `ATHC_CONFIG_DIR`, if set, replaces the whole config dir (resolution: [`athc.config.config_dir()`](../../src/athc/config.py)); else the default `%LOCALAPPDATA%\athc` wins. The dev config is a full `athc.toml` plus league folders in `config/dev/` (mirrors `config/release/`). `ATHC_LOG_DIR` does the same for the run log folder ([Console, run log and errors](#console-run-log-and-errors)), and `ATHC_CACHE_DIR` for the cache folder (`%LOCALAPPDATA%\athc\Cache`, [`athc.cache.cache_dir()`](../../src/athc/cache.py); the play pool's cache: [playpool.md](playpool.md#the-cache)); the test suite sets all three, so no test touches the real config, log or cache. End users never set any of them. Where to set them for VS Code and one-off runs: [README.md](../../README.md#development).
 
 ## Windows version support
 

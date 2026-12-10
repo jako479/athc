@@ -15,6 +15,7 @@ from athc.errors import ACCESS_DENIED, FILE_NOT_FOUND, PATH_NOT_FOUND
 from athc.fbpro98_gameplan import InvalidGamePlanError
 from athc.gameplan import Rules, load_rules
 from athc.playpool import PlayPool, read_play_pool
+from athc.playpool.cache import cache_file
 from tests.conftest import (
     CATEGORIES_TOML,
     LEAGUE,
@@ -162,6 +163,12 @@ def test_cli_violations_exit_1(runner) -> None:
     result = runner.invoke(check, [str(GP_OFFENSE)])
     assert result.exit_code == 1
     assert "violation(s)" in result.stdout and "1 file(s) checked" in result.stdout
+
+
+@pytest.mark.usefixtures("league")
+def test_cli_reads_the_pool_through_the_cache(runner, cache_dir: Path) -> None:
+    runner.invoke(check, [str(GP_OFFENSE)])
+    assert cache_file(cache_dir, PLAYS).is_file()
 
 
 @pytest.mark.usefixtures("league")

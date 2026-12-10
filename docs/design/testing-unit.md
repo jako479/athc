@@ -8,7 +8,7 @@ How athc's **unit** tests are structured — components in isolation. Integratio
 
 ## Config
 
-Unit tests use **no config** — components are called directly with constructed or committed inputs, never reading `athc.toml`. An autouse `config_dir` fixture (root `tests/conftest.py`) still points `ATHC_CONFIG_DIR` at an empty temp dir so nothing leaks to the real machine config; the few tests that load config use the shared `write_config` helper to write `athc.toml` there. A test needing the platformdirs default must `monkeypatch.delenv("ATHC_CONFIG_DIR", raising=False)`.
+Unit tests use **no config** — components are called directly with constructed or committed inputs, never reading `athc.toml`. An autouse `config_dir` fixture (root `tests/conftest.py`) still points `ATHC_CONFIG_DIR` at an empty temp dir so nothing leaks to the real machine config; the few tests that load config use the shared `write_config` helper to write `athc.toml` there. A test needing the platformdirs default must `monkeypatch.delenv("ATHC_CONFIG_DIR", raising=False)`. An autouse `cache_dir` fixture does the same for `ATHC_CACHE_DIR`, so no test writes the real cache.
 
 Tests never name a real league. A test of shipped league files runs once per league folder found in `config/dev/` and `config/release/` (`shipped_files` in root `tests/conftest.py`).
 
@@ -18,7 +18,7 @@ Split by test type; `unit/` **mirrors** `src/athc/` so a file's tests are findab
 
 ```
 tests/
-  conftest.py                  # shared fixtures: config_dir (autouse) + write_config
+  conftest.py                  # shared fixtures: config_dir, cache_dir (autouse) + write_config
   unit/                        # isolated, fast; no IO (or only tmp_path); mirrors src/athc/
     fbpro98_play/
       conftest.py              # make_ply() byte-builder fixture

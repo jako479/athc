@@ -160,6 +160,9 @@ That folder will contain:
       profile.toml
       scheduler.toml       the scheduler's settings and renamed teams
    leagues\PCFL\        the PCFL league, same layout
+   Cache\               athc's saved reading of your play files, so
+                        commands that read the play pool start fast;
+                        safe to delete
 
 To open this folder, run 'athc config reveal' (or paste
 %LOCALAPPDATA%\athc into File Explorer's address bar).

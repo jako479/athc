@@ -2,6 +2,8 @@
 
 ## 1.0.0
 
+- [ ] playpool: decide whether the cache needs commands to show or clear it, or other upkeep
+- [x] playpool: cache the play files so a run reads only the new or changed ones
 - [ ] autocontinue: add a static image test with the game full screen
 - [ ] For each subpackage: run a code review specifically on the tests to find: gaps, non-ideal source data and goldens, and non-ideal test patterns.
   - [ ] autocontinue
