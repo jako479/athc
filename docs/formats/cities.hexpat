@@ -23,7 +23,8 @@ fn text_format(ref auto t) {
     return s;
 };
 
-// An inclusive percentage range; 0 0 is an outcome that never happens.
+// An inclusive percentage range of a 1-100 roll; 0 0 is an outcome that never
+// happens.
 struct Range {
     u8 low;
     u8 high;
@@ -35,41 +36,77 @@ fn range_format(ref auto r) {
     return std::format("{}-{}", r.low, r.high);
 };
 
-// ---- Header tables; their meaning is not mapped ----
+// ---- Header tables ----
 
-struct RangeRow {
-    Range pairs[5];
+// Odds of the five temperature bands for one level.
+struct TempLevel {
+    Range veryCold;
+    Range cold;
+    Range ideal;
+    Range hot;
+    Range veryHot;
 };
 
+// CTL: temperature odds, level A (hottest) to G (coldest).
 struct CTL {
     char tag[4];
     u32 size;
-    RangeRow rows[7];
+    TempLevel levelA;
+    TempLevel levelB;
+    TempLevel levelC;
+    TempLevel levelD;
+    TempLevel levelE;
+    TempLevel levelF;
+    TempLevel levelG;
     std::assert(tag == "CTL:", "CTL chunk expected");
 };
 
+// The game picks a degree from low to high - 1.
+struct Degrees {
+    u8 low;
+    u8 high;
+} [[format("degrees_format")]];
+
+fn degrees_format(ref auto d) {
+    return std::format("{}-{} F", d.low, d.high - 1);
+};
+
+// CTR: degrees Fahrenheit of each temperature band.
 struct CTR {
     char tag[4];
     u32 size;
-    Range pairs[5];
+    Degrees veryCold;
+    Degrees cold;
+    Degrees ideal;
+    Degrees hot;
+    Degrees veryHot;
     std::assert(tag == "CTR:", "CTR chunk expected");
 };
 
+// Degrees to add at 70-74, 75-79, 80-84, 85-89, 90-94 and 95 F and up.
+struct HeatRow {
+    s8 values[6];
+};
+
+// CHI: heat index, unused by the game. Row n is humidity from 10 x n percent.
 struct CHI {
     char tag[4];
     u32 size;
-    s8 values[66];
+    HeatRow rows[11];
     std::assert(tag == "CHI:", "CHI chunk expected");
 };
 
-struct ValueRow {
+// Degrees to subtract at 51-55 F, then every 5 degrees down to 10 F and below.
+struct ChillRow {
     u8 values[10];
 };
 
+// CWC: wind chill, unused by the game. Rows: under 10 mph, 10-14, 15-19,
+// 20-24, 25-29, 30-34, 35 mph and up.
 struct CWC {
     char tag[4];
     u32 size;
-    ValueRow rows[7];
+    ChillRow rows[7];
     std::assert(tag == "CWC:", "CWC chunk expected");
 };
 
@@ -80,15 +117,56 @@ struct Weather {
     Range clear;
     Range partlyCloudy;
     Range cloudy;
-    Range rainSnow;
-    u8 unknown8;
-    u8 unknown9;
+    Range rainSnow [[comment("Never read: any other roll is rain or snow")]];
+    char tempLevel [[comment("A-G: the CTL level to roll the temperature on")]];
+    u8 humidity [[comment("Base humidity percent")]];
+};
+
+// Index into the game's built-in list of stadium art.
+fn stadium_id_format(u8 v) {
+    match (v) {
+        (0): return "0 (arrowhd)";
+        (1): return "1 (vetrans)";
+        (2): return "2 (astrdme)";
+        (3): return "3 (cinergy)";
+        (4): return "4 (ericsson)";
+        (5): return "5 (foxboro)";
+        (6): return "6 (genericc)";
+        (7): return "7 (georgia)";
+        (8): return "8 (giants)";
+        (9): return "9 (jkmrph)";
+        (10): return "10 (jksnvl)";
+        (11): return "11 (kingdome)";
+        (12): return "12 (lambeau)";
+        (13): return "13 (memorl)";
+        (14): return "14 (metrodme)";
+        (15): return "15 (milehigh)";
+        (16): return "16 (oakland)";
+        (17): return "17 (pontiac)";
+        (18): return "18 (proplay)";
+        (19): return "19 (rca)";
+        (20): return "20 (jckntck)";
+        (21): return "21 (rich)";
+        (22): return "22 (soldier)";
+        (23): return "23 (sundev)";
+        (24): return "24 (superdme)";
+        (25): return "25 (tampa)";
+        (26): return "26 (texas)";
+        (27): return "27 (3rivers)";
+        (28): return "28 (trnswrld)";
+        (29): return "29 (3com)";
+        (30): return "30 (generico)";
+        (31): return "31 (liberty)";
+        (32): return "32 (aloha)";
+        (33): return "33 (jets)";
+        (_): return std::format("{}", v);
+    }
 };
 
 fn stadium_type_format(u8 v) {
     match (v) {
         (0): return "0 (outdoor/grass)";
-        (1): return "1 (other outdoor)";
+        (1): return "1 (outdoor/turf)";
         (2): return "2 (dome)";
         (_): return std::format("{}", v);
     }
@@ -99,13 +177,13 @@ struct City {
     u32 size;
     u8 id [[comment("The value a .lge team chunk stores")]];
     Text<16> name;
-    u8 unknown11;
+    u8 wind [[comment("Base wind speed in mph")]];
     Weather augSept;
     Weather october;
     Weather november;
     Weather december;
     Weather january;
-    u8 unknown44;
+    u8 stadiumId [[format("stadium_id_format")]];
     u8 stadiumType [[format("stadium_type_format")]];
     Text<32> stadium;
     std::assert(tag == "CTY:", "CTY chunk expected");

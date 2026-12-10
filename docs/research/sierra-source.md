@@ -737,13 +737,15 @@ Applied to [stats.md](../formats/stats.md) and `stats.hexpat` on 2026-10-20; tic
 
 ### cities.md
 
-- 0x11: base wind in mph, rolled ±8 each game.
-- Weather byte 8: temperature level A-G. Byte 9: base humidity (100 in rain).
-- The header tables: temperature odds, degree ranges, heat index and wind chill (the last two unused).
-- Rain beyond the first three odds; snow never.
-- Stadium type 0 outdoor grass, 1 outdoor turf, 2 indoor turf.
-- The city picker skips id 1.
-- Open questions updated.
+Applied to [cities.md](../formats/cities.md) and `cities.hexpat` on 2026-11-28; ticked items are done.
+
+- [x] 0x11: base wind in mph, rolled ±8 each game.
+- [x] Weather byte 8: temperature level A-G. Byte 9: base humidity (100 in rain).
+- [x] The header tables: temperature odds, degree ranges, heat index and wind chill (the last two unused).
+- [x] Rain beyond the first three odds; snow never.
+- [x] Stadium type 0 outdoor grass, 1 outdoor turf, 2 indoor turf.
+- [x] The city picker skips id 1.
+- [x] Open questions updated.
 
 ### formats/README.md
 

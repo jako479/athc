@@ -107,7 +107,7 @@ fn stadium_type_format(ref auto v) {
     u8 x = mu8_value(v);
     match (x) {
         (0): return "0 (outdoor/grass)";
-        (1): return "1 (other outdoor)";
+        (1): return "1 (outdoor/turf)";
         (2): return "2 (dome)";
         (_): return std::format("{}", x);
     }

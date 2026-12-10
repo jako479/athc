@@ -106,7 +106,7 @@ Byte 0 is the team number, in clear. Bytes 1-170 are masked (section 8); offsets
 |   0x01 |    1 | u8        | Division        | Division index within conference                                                |
 |   0x02 |    1 | u8        | Slot            | Position in the division's team list                                            |
 |   0x03 |    1 | u8        | City id         | `CITIES.DAT` city id (below)<br>"City" on the Team Settings screen              |
-|   0x04 |    1 | u8        | Stadium type    | `0` outdoor/grass, `1` other outdoor, `2` dome (below)                          |
+|   0x04 |    1 | u8        | Stadium type    | `0` outdoor/grass, `1` outdoor/turf, `2` dome (below)                           |
 |   0x05 |    1 | u8        | Ownership       | `0` Computer, `1` Human                                                         |
 |   0x06 |    1 | u8        | Playcall mode   | `0` Basic, `1` Standard, `2` Advanced                                           |
 |   0x07 |    1 | u8        | Action mode     | `0` Basic, `1` Standard, `2` Advanced                                           |
@@ -123,7 +123,7 @@ Byte 0 is the team number, in clear. Bytes 1-170 are masked (section 8); offsets
 |   0x92 |   15 | u8[15]    | Zero            |                                                                                 |
 |   0xA1 |    9 | char[9]   | Draft profile   | Draft Profile Name, e.g. `"DEFAULT4"`: the game folder's `DEFAULT4.DP`          |
 
-The city id names a city in `CITIES.DAT` ([cities.md](cities.md)). The stadium type appears to come from that city's stadium type, set when the game saves the team; third-party tools may set other values.
+The city id names a city in `CITIES.DAT` ([cities.md](cities.md)). The stadium type appears to come from that city's stadium type, set when the game saves the team; third-party tools may set other values. `1` plays on artificial turf, with snow still possible below 33°F in precipitation; `2` plays on turf with the temperature fixed at 70°F whatever the weather settings say; any other value plays as `2`.
 
 Color slots:
 
@@ -267,5 +267,5 @@ T03 and R03 data is XORed byte by byte with (0x69 × team + i) mod 256, team the
 - L03 bytes 0x00, 0x02-0x07, 0x0C-0x0E and the 7-byte tail
 - C03 byte 0x03
 - T03 bytes 0x7F-0x91
-- Whether the game shows the T03 stadium name: Denver's weather screen says `Mile High Stadium`, the chunk `Empire Field`
+- Whether the game shows the T03 stadium name anywhere: the weather screen and the game logs take the stadium name from `CITIES.DAT` ([cities.md](cities.md)), so Denver shows `Mile High Stadium`, never the chunk's `Empire Field`
 - What the R03 permutation and the 60-byte table mean

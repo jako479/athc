@@ -263,7 +263,7 @@ fn box_list_format(ref auto l) {
 
 bitfield Role {
     snapper : 1 [[comment("Offense and kicking: snaps the ball. Defense: Preferred Player")]];
-    snapReceiver : 1 [[comment("The default snap receiver, slot 0")]];
+    snapReceiver : 1 [[comment("The default snap receiver, whichever slot holds the bit")]];
     kicker : 1;
     unknown : 5;
 };

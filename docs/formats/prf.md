@@ -45,7 +45,7 @@ Data layout: substitutions → category weights → FG range → PAT category we
 
 ### 2.2 Substitution Settings (32 bytes, data offset 0x00)
 
-8 position groups × paired out percent / in percent. All 32 bytes physically present in both offense and defense profiles. Within a group: 0 ≤ out ≤ in ≤ 100.
+8 position groups × paired out percent / in percent. All 32 bytes physically present in both offense and defense profiles. Within a group: 0 ≤ out ≤ in ≤ 100. Both are percentages of the player's full energy: he comes out when his energy falls to the out %, and goes back in once it recovers to the in %.
 
 | Offset | Size | Type | Name                    | Description        | Editable in |
 | -----: | ---: | :--- | :---------------------- | :----------------- | :---------- |

@@ -33,7 +33,7 @@ P95  play
 | 0x0020 |      1 | User category    | Category code (bits 5–0) chosen by the coach; bits 7–6 shared with 0x001E  | 3       |
 | 0x0021 | varies | Players          | 11 variable-length player records                                          | 2       |
 
-The first offset is `0x0019` in every sampled file, so the player records start at 0x0021, directly after the category bytes.
+The first offset is `0x0019` in every sampled file, so the player records start at 0x0021, directly after the category bytes. A first offset of `0x0018` means the play has no user-category byte.
 
 ---
 
@@ -298,7 +298,7 @@ Each code is one bit for the position group plus a number within the group. The 
 | Bit(s) | Mask | Field         | Description                                                    |
 | -----: | ---: | :------------ | :------------------------------------------------------------- |
 |      0 | 0x01 | snapper       | Offense and kicking: snaps the ball. Defense: Preferred Player |
-|      1 | 0x02 | snap receiver | The default snap receiver, slot 0                              |
+|      1 | 0x02 | snap receiver | The default snap receiver, whichever slot holds the bit        |
 |      2 | 0x04 | kicker        | Kicks                                                          |
 
 Typical values: QB `2`, C `1`, kickoff kicker `4`, punter `6` (takes the snap and kicks). A defender marked Preferred Player has `1`: the play wants that depth chart player, not a backup.
