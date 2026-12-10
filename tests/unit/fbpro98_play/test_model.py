@@ -82,7 +82,6 @@ def test_is_special():
 
 # (code, name) written out by hand from docs/formats/ply.md sections 3.1-3.3,
 # so the names are checked against the spec, not against the enum itself.
-# Special 0x01 is spelled out as Field Goal/PAT where ply.md abbreviates it.
 OFFENSIVE_NAMES = [
     (0x01, "Run Right"),
     (0x03, "Pass Short Right"),

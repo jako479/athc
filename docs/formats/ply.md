@@ -9,7 +9,7 @@ A `.ply` holds one play: its categories and, for each of the 11 players, a posit
 
 ## 1. File Layout
 
-A `.ply` is a single P95 block: an 8-byte header (ID + size) followed by size bytes of data. Total file length = 8 + size.
+A `.ply` is a single P95 block: an 8-byte header (ID + size) followed by size bytes of data. Total file length = 8 + size. The game reads size as 4 bytes but sizes its buffer from the low 16 bits taken as signed, so the data must be at most 32,767 bytes.
 
 ```
 P95  play
@@ -210,7 +210,7 @@ Special category: `0x00` = normal play; otherwise:
 
 | Value  | Offense Name   | Defense Name           |
 | :----- | :------------- | :--------------------- |
-| `0x01` | FG/PAT         | FG/PAT Defense         |
+| `0x01` | Field Goal/PAT | Field Goal/PAT Defense |
 | `0x02` | Kickoff        | Kick Return            |
 | `0x03` | Punt           | Punt Return            |
 | `0x04` | Onside Kick    | Onside Return          |

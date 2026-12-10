@@ -90,7 +90,7 @@ fn defense_category_name(u8 code) {
 fn special_name(u8 special, bool offense) {
     if (offense) {
         match (special) {
-            (0x01): return "FG/PAT";
+            (0x01): return "Field Goal/PAT";
             (0x02): return "Kickoff";
             (0x03): return "Punt";
             (0x04): return "Onside Kick";
@@ -106,7 +106,7 @@ fn special_name(u8 special, bool offense) {
         }
     }
     match (special) {
-        (0x01): return "FG/PAT Defense";
+        (0x01): return "Field Goal/PAT Defense";
         (0x02): return "Kick Return";
         (0x03): return "Punt Return";
         (0x04): return "Onside Return";

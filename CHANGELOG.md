@@ -7,6 +7,7 @@ high-level change completed alongside it gets its own line.
 
 ## athc
 
+- docs: the format specs call special 0x01 Field Goal/PAT as the game does, and say what each game plan count counts, that situations are numbered from 1, and how big a play can be
 - autocontinue: the hot corner and `--hot-corner/--no-hot-corner` are gone; Ctrl+C stops it
 - athc: runs on Windows only
 - playpool: a play whose name or folder the game cannot store is skipped with a warning; a play pool folder whose name the game cannot store is a config error

@@ -4,6 +4,13 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-10 — **Format specs**: the test-sources audit (2026-10-18) found
+  specs that disagreed with the real files. Checked against the game:
+  its Play Editor names special 0x01 "Field Goal/PAT", so the specs do
+  too; every repo `.pln` shows the J95 counts are custom plays in normal
+  slots, stock plays in normal slots and custom plays in special slots;
+  the play-call screen shows a situation's number plus 1; and the game
+  sizes a play's buffer from the low 16 bits of its size, taken as signed.
 - 2026-12-10 — **Config messages**: the branch from 2026-10-15 that gives
   every settings and rules problem one plain form (`Unknown section`,
   `Unknown key`, `Invalid 'key=value'`, `Invalid TOML`) merged after main

@@ -112,7 +112,7 @@ Categories `0x01`–`0x0A` get two slots each, non-stock then stock; categories 
 
 | Offsets | Special category | Category Name  | Version          |
 | :------ | :--------------- | :------------- | :--------------- |
-| 64–65   | `0x01`           | FG/PAT         | non-stock, stock |
+| 64–65   | `0x01`           | Field Goal/PAT | non-stock, stock |
 | 66–67   | `0x02`           | Kickoff        | non-stock, stock |
 | 68–69   | `0x03`           | Punt           | non-stock, stock |
 | 70–71   | `0x04`           | Onside Kick    | non-stock, stock |
@@ -136,7 +136,7 @@ There are no defensive clock plays, so offsets 84 and 85 are always `0x0000`. Ca
 
 | Offsets | Special category | Category Name          | Version          |
 | :------ | :--------------- | :--------------------- | :--------------- |
-| 64–65   | `0x01`           | FG/PAT Defense         | non-stock, stock |
+| 64–65   | `0x01`           | Field Goal/PAT Defense | non-stock, stock |
 | 66–67   | `0x02`           | Kick Return            | non-stock, stock |
 | 68–69   | `0x03`           | Punt Return            | non-stock, stock |
 | 70–71   | `0x04`           | Onside Return          | non-stock, stock |
@@ -166,12 +166,12 @@ Starts at 8 + G95 size.
 
 Starts at 16 + G95 size.
 
-| Offset | Size | Type | Name          | Description                       |
-| -----: | ---: | :--- | :------------ | :-------------------------------- |
-|     +0 |    1 | u8   | Profile type  | `0` = defense, `1` = offense      |
-|     +1 |    2 | u16  | Custom plays  | Count of custom (non-stock) plays |
-|     +3 |    2 | u16  | Stock plays   | Count of stock plays              |
-|     +5 |    2 | u16  | Special plays | Count of special plays            |
+| Offset | Size | Type | Name          | Description                            |
+| -----: | ---: | :--- | :------------ | :------------------------------------- |
+|     +0 |    1 | u8   | Profile type  | `0` = defense, `1` = offense           |
+|     +1 |    2 | u16  | Custom plays  | Count of custom plays in normal slots  |
+|     +3 |    2 | u16  | Stock plays   | Count of stock plays in normal slots   |
+|     +5 |    2 | u16  | Special plays | Count of custom plays in special slots |
 
 These counts must be recomputed from the G95 play records when writing.
 

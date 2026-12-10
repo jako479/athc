@@ -70,7 +70,7 @@ The UI exposes only the offense groups (OL, QB, RB, WR, K) when editing an offen
 
 ### 2.3 Category Weights (15120 bytes, data offset 0x20)
 
-2520 records × 6 bytes. Indexed by the game's internal situation number; each record holds the play-calling rule for that situation.
+2520 records × 6 bytes. Indexed by the game's internal situation number; each record holds the play-calling rule for that situation. The game's play-call screen shows that number plus 1, so situations are numbered 1–2520, as in athc's messages.
 
 #### 2.3.1 Category Weights Record (6 bytes)
 
@@ -165,7 +165,7 @@ Stop Clock is bit 7 of weight 1 on disk (section 2.3.3).
 
 ### 2.5 PAT Category Weights (360 bytes, data offset 0x3B31)
 
-60 records using the section 2.3.1 layout. Indexed by the game's internal PAT situation number.
+60 records using the section 2.3.1 layout. Indexed by the game's internal PAT situation number, shown plus 1 like the others: 1–60.
 
 PAT records do **not** carry a Stop Clock bit — weight 1 is a plain weight in `0`–`10`, identical in semantics to weight 2 and weight 3. A PAT record whose weight 1 falls outside `0`–`10` is invalid (no bit-7 masking).
 
