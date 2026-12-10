@@ -436,7 +436,7 @@ def test_cli_resolves_from_league_folder(
 
 
 def test_cli_gameplan_rules_list_layers_in_order(
-    runner, make_league: MakeLeague, pool: PlayPool
+    runner, make_league: MakeLeague
 ) -> None:
     """A gameplan_rules list replaces the fixed file and the overlay is read
     last: its one allowed category beats the base's thirteen."""
@@ -447,13 +447,44 @@ def test_cli_gameplan_rules_list_layers_in_order(
     )
     overlay = folder / "overlay.toml"
     overlay.write_text('allowed_offensive_categories = ["RL"]\n', encoding="utf-8")
-    layered = load_rules([str(GP_RULES), str(overlay)], labels=PNFL_LABELS)
-    _, report = check_file(GP_OFFENSE, layered, pool)
-    assert "not allowed" in report  # the overlay's list is in force
     result = runner.invoke(check, [str(GP_OFFENSE), "--league", LEAGUE])
     assert result.exit_code == 1
+    # offense.pln's three base-rule violations (expected/offense.report.txt),
+    # then each category but Run Left, which the overlay's list bans, by name:
+    # its plays counted from the game plan's bytes and each play file's user
+    # category (docs/formats/pln.md, docs/formats/ply.md section 3.1).
     assert result.stdout == (
-        f"{report}\n\n1 file(s) checked, 1 with violations, 0 failed\n"
+        f"{GP_OFFENSE}: 14 violation(s) (offense, 64 normal)\n"
+        "  [Pass Short Right] Offensive category 'Pass Short Right' has 3 of 5 "
+        "timed passes; allows at most 1/2.\n"
+        "  [Razzle Dazzle Pass] Offensive category 'Razzle Dazzle Pass' has 3 "
+        "plays; requires at least 4.\n"
+        "  [Goal Line Pass] Offensive category 'Goal Line Pass' has 2 of 3 timed "
+        "passes; allows at most 1/2.\n"
+        "  [Goal Line Pass] Offensive category 'Goal Line Pass' is not allowed; "
+        "has 3 play(s).\n"
+        "  [Pass Long Right] Offensive category 'Pass Long Right' is not allowed; "
+        "has 4 play(s).\n"
+        "  [Pass Medium Left] Offensive category 'Pass Medium Left' is not "
+        "allowed; has 7 play(s).\n"
+        "  [Pass Medium Middle] Offensive category 'Pass Medium Middle' is not "
+        "allowed; has 6 play(s).\n"
+        "  [Pass Medium Right] Offensive category 'Pass Medium Right' is not "
+        "allowed; has 5 play(s).\n"
+        "  [Pass Short Left] Offensive category 'Pass Short Left' is not allowed; "
+        "has 7 play(s).\n"
+        "  [Pass Short Middle] Offensive category 'Pass Short Middle' is not "
+        "allowed; has 6 play(s).\n"
+        "  [Pass Short Right] Offensive category 'Pass Short Right' is not "
+        "allowed; has 5 play(s).\n"
+        "  [Razzle Dazzle Pass] Offensive category 'Razzle Dazzle Pass' is not "
+        "allowed; has 3 play(s).\n"
+        "  [Run Middle] Offensive category 'Run Middle' is not allowed; has 10 "
+        "play(s).\n"
+        "  [Run Right] Offensive category 'Run Right' is not allowed; has 4 "
+        "play(s).\n"
+        "\n"
+        "1 file(s) checked, 1 with violations, 0 failed\n"
     )
 
 

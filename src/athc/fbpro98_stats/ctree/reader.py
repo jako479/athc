@@ -119,7 +119,7 @@ def _check_header(header: Header, size: int, path: Path) -> None:
         )
 
 
-def _records(buffer: bytes, used_end: int, path: Path) -> tuple[Record, ...]:
+def _records(buffer: bytes, used_end: int, path: Path) -> list[Record]:
     records: list[Record] = []
     # Where each (type, id) was seen.
     seen: dict[tuple[int, int], int] = {}
@@ -134,5 +134,5 @@ def _records(buffer: bytes, used_end: int, path: Path) -> tuple[Record, ...]:
                 path,
             )
         seen[type_, id_] = offset
-        records.append(Record(offset, type_, id_, tuple(values)))
-    return tuple(records)
+        records.append(Record(offset, type_, id_, values))
+    return records

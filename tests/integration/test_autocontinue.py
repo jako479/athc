@@ -1317,6 +1317,30 @@ def test_loop_a_reload_that_fails_warns_and_keeps_the_settings(
     assert desktop.slept == [2.0, 2.5, 4.0] and desktop.clicks == [BUTTON_AT]
 
 
+def test_loop_a_reload_with_two_problems_says_each_keeps_the_settings(
+    desktop: Desktop, config_dir: Path, valid: Callable[..., Path]
+) -> None:
+    """Each problem is its own WARN line, and each says the old settings stay."""
+    toml = valid(mouse="0.0", pause="2.5")
+
+    def edit(seconds: float) -> None:
+        if seconds == 2.0:  # once, while the game window is away
+            toml.write_text(
+                "[autocontinu]\n[autocontinue]\ncontinue_pause = -1\n", encoding="utf-8"
+            )
+
+    desktop.on_sleep = edit
+    desktop.focus = [False, *CLICKING_PASS]
+    desktop.screens = [CONTINUE, CONTINUE]
+    desktop.run()
+    assert desktop.warned == [
+        f"{toml}: Unknown section 'autocontinu'. Keeping the previous settings.\n"
+        f"{toml}: Invalid 'continue_pause=-1' in section 'autocontinue'. "
+        "Keeping the previous settings."
+    ]
+    assert desktop.slept == [2.0, 2.5, 4.0] and desktop.clicks == [BUTTON_AT]
+
+
 def test_loop_a_hidden_screen_before_the_click_means_no_click(
     desktop: Desktop,
 ) -> None:

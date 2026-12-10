@@ -7,6 +7,7 @@ high-level change completed alongside it gets its own line.
 
 ## athc
 
+- autocontinue: a settings reload with several problems says on every line that the previous settings are kept
 - docs: the format specs call special 0x01 Field Goal/PAT as the game does, and say what each game plan count counts, that situations are numbered from 1, and how big a play can be
 - autocontinue: the hot corner and `--hot-corner/--no-hot-corner` are gone; Ctrl+C stops it
 - athc: runs on Windows only
@@ -33,8 +34,8 @@ high-level change completed alongside it gets its own line.
 - fbpro98_pyr: reads a league's .pyr player file: every player by id with names, position, group, years, injury, height, weight and both rating sets
 - athc: the six game-file libraries read a file into an object edited by assignment and written back; one `validate()` per written file class checks every rule the format imposes before a write
 - athc: game plans, profiles and the settings files are written whole or not at all: the bytes go to a temp file beside the target and are swapped in
-- fbpro98_gameplan: a stock play name over 8 characters, an unrecognized category, a non-ASCII filename, other audible bytes or a plan too big for its offsets table is refused before a write instead of cut, miswritten or a crash
-- fbpro98_gameplan: a game plan with a byte outside ASCII in a play filename or stock name, or a NUL inside a stock name, is invalid on read; it could be read but never written back
+- fbpro98_gameplan: a stock play name over 8 characters, an unrecognized category, a filename the Windows ANSI code page cannot store, other audible bytes or a plan too big for its offsets table is refused before a write instead of cut, miswritten or a crash
+- fbpro98_gameplan: a game plan with a byte outside the Windows ANSI code page in a play filename or stock name, or a NUL inside a stock name, is invalid on read; it could be read but never written back
 - fbpro98_profile: a bad substitution or weight in a file is reported by its group or situation number
 - fbpro98_lge: the tie-breaker module is marked internal (`_standings.py`)
 - athc: a blank or path-like league name no longer says the leagues folder is missing

@@ -27,7 +27,8 @@ One row per behavior. `[P]` = parametrized over variants. Input: `make_chunks()`
 | Text after the NUL ignored | make_chunks | `"AFC"`, `"West"`, `"Denver"`, `"Broncos"` | `test_names_read_up_to_nul` | ☑ |
 | Name filling its field (25 / 17 characters, no NUL) | make_chunks | whole field, not the next field | `test_names_filling_their_field_read_whole` | ☑ |
 | Mask keyed by the chunk's team number 0, 1, 30, 255 | make_chunks | names read | `test_team_number_in_chunk_keys_the_mask` `[P]` | ☑ |
-| Non-ASCII byte | make_chunks | decoded as U+FFFD | `test_non_ascii_byte_decodes_as_replacement` | ☑ |
+| Accented names | make_chunks, conference, division and team names in the code page | read as written | `test_accented_names_read` | ☑ |
+| Byte outside the code page | team name byte `0xe9`, the codec set to ASCII | `InvalidLgeError`: "T03 chunk at <offset>: team name byte 0xe9 is not in the Windows ANSI code page." | `test_byte_outside_the_code_page_rejected` | ☑ |
 
 ### Limits → `InvalidLgeError`
 | Case | Input | Expected | Test | Status |

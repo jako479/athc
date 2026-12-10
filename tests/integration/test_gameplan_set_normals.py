@@ -314,7 +314,29 @@ def test_slot_listing_reads_back_to_the_same_slots(
     def names(path: Path) -> list[str | None]:
         return [s.name if s else None for s in read_gameplan(str(path)).normal_plays]
 
-    assert names(target) == names(GP_EMPTY_SLOTS)
+    # GP_EMPTY_SLOTS's normal slots 1-1 to 16-4, a row of four each: every
+    # record's play file name without folder or extension, read from the file's
+    # bytes where docs/formats/pln.md puts them (sections 2.2, 2.3 and 3); None
+    # is an empty slot.
+    rows = [
+        ("AF32rl03", "MNRL312", "JJ31rlRZ", "NY31rlNS"),
+        ("TT31rlB5", "WR32RL1M", "AF33rlc1", None),
+        ("LV42rm01", "LAC42RMx", "DV32RMx1", "ATF3rmz1"),
+        ("NY32rmG1", "SF43RM1C", "Oak33RM1", None),
+        ("SF33RR3C", "SF41RR2S", "SF43RR4C", "SF43RR0S"),
+        ("DB33RR01", "SF41RR4C", None, None),
+        ("AF32psM4", "SF32PS6D", "LV32PSzo", "MN22PSZ1"),
+        (None, "SF31PS2S", "SSps350F", None),
+        ("PS42PMbz", "PS31pm2r", "DC43PM02", None),
+        ("DC4PM01", "NY2pm326", "AZPM32MZ", None),
+        ("NE21pl4H", "GB34PLb2", "KC20plS3", "MN22PLy"),
+        ("LV22pl22", "AF31plM4", "ATF3plz1", None),
+        ("MN31PD14", "SF42PD2C", "SF22PD7E", "SF30PD4C"),
+        (None, None, "SF60RDZL", "GP4RD01"),
+        ("LAC33RDp", "MN33RDRC", None, None),
+        ("LAC43GRp", "SF62GRun", "LACGR34D", None),
+    ]
+    assert names(target) == [name for row in rows for name in row]
 
 
 # ── quiet / console input ─────────────────────────────────────────────────────

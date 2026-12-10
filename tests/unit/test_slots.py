@@ -14,6 +14,7 @@ FILE_LIBRARIES = (
     "athc.fbpro98_play.model",
     "athc.fbpro98_profile.model",
     "athc.fbpro98_pyr.model",
+    "athc.fbpro98_stats.ctree.model",
     "athc.fbpro98_stats.football.model",
 )
 

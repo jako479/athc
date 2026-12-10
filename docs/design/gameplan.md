@@ -162,7 +162,7 @@ skipped replacement prints `SKIP <file>: 'NEW' already in the game plan`, or
 ### Exit codes
 
 Each command's lines and codes: [usage/gameplan.txt](../usage/gameplan.txt). Two classes (see
-[architecture.md](architecture.md#exit-codes)): `check`, `find-play`
+[architecture.md](architecture.md#console-run-log-and-errors)): `check`, `find-play`
 and `replace-play` bear a **findings** tier; `list-normals`, `list-specials`,
 `set-normals` and `set-specials` are utilities (a failed file is exit 2).
 

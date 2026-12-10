@@ -4,6 +4,15 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-10 — **Review of the nine merges**: the stats file's database
+  layer kept frozen tuples from before the mutable-model rule, so it is a
+  mutable model with lists now and the slots test covers it; an
+  autocontinue reload with several problems said the old settings were
+  kept on its last line only; `LeagueConfig.table()` lost its last caller
+  and went; test matrices, the CHANGELOG, STATUS and a few links still
+  described the code before the merges; the finished code page spec and
+  plan went; tests that still took expected values from athc's own code
+  write them out by hand.
 - 2026-12-10 — **Format specs**: the test-sources audit (2026-10-18) found
   specs that disagreed with the real files. Checked against the game:
   its Play Editor names special 0x01 "Field Goal/PAT", so the specs do

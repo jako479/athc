@@ -37,7 +37,7 @@
 - [x] athc: reorganize the docs folders and set the rule for design docs and plans
 - [x] athc: go through the CLI and help text for each command
 - [ ] athc: go through all messages, warnings and errors for each command — messages name the file and line number, then say the problem in plain words; see [docs/design/TODO/logging-updates.md](docs/design/TODO/logging-updates.md)
-- [ ] athc: update the release README with each command's warnings and errors, from the per-tool docs ([gameplan](docs/gameplan.md), [profile](docs/profile.md), [check-ppp](docs/check_ppp.md), [playpool](docs/playpool.md), [convert-pdb](docs/pdbtoexcel.md), [generate-schedule](docs/scheduler.md), [autocontinue](docs/autocontinue.md), [config](docs/config.md))
+- [ ] athc: update the release README with each command's warnings and errors, from the per-tool docs ([gameplan](docs/design/gameplan.md), [profile](docs/design/profile.md), [check-ppp](docs/design/check_ppp.md), [playpool](docs/design/playpool.md), [convert-pdb](docs/design/pdbtoexcel.md), [generate-schedule](docs/design/scheduler.md), [autocontinue](docs/design/autocontinue.md), [config](docs/design/config.md))
 - [ ] athc: create a fancy project README for GitHub
 - [ ] athc: make an HTML user guide for the release
 - [ ] athc: go through and clean up the project README, TODO, STATUS, CHANGELOG and WORKLOG

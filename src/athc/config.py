@@ -209,15 +209,6 @@ class LeagueConfig:
     categories: CategoryLabels = field(default_factory=CategoryLabels)
     tables: Mapping[str, Any] = field(default_factory=dict)
 
-    def table(self, section: str) -> Mapping[str, Any]:
-        """`[section]` of `league.toml`; `{}` when absent. ConfigFileError
-        when it is not a section."""
-        problems: list[str] = []
-        table = section_of(self.tables, section, problems)
-        if problems:
-            raise ConfigFileError(problems, self.dir / LEAGUE_FILE)
-        return table
-
     def string(self, key: str) -> str | None:
         """`values[key]` without its outer spaces; None when absent or blank.
         ConfigFileError when the key was written as an array."""

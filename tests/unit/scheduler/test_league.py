@@ -6,8 +6,6 @@ from __future__ import annotations
 import pytest
 
 from athc.scheduler.domain.league import (
-    CONFERENCES_PER_LEAGUE,
-    TEAMS_PER_CONFERENCE,
     Conference,
     Division,
     Team,
@@ -180,18 +178,14 @@ def test_divisional_league_rejects_one_conference() -> None:
     standings = _divisional_standings()
     standings["AFC_NORTH"] = standings.pop("NFC_EAST")
     standings["AFC_SOUTH"] = standings.pop("NFC_WEST")
-    with pytest.raises(
-        ValueError, match=f"exactly {CONFERENCES_PER_LEAGUE} conferences, got 1"
-    ):
+    with pytest.raises(ValueError, match="exactly 2 conferences, got 1"):
         _divisional(standings)
 
 
 def test_divisional_league_rejects_three_conferences() -> None:
     standings = _divisional_standings()
     standings["XFC_WEST"] = standings.pop("NFC_WEST")
-    with pytest.raises(
-        ValueError, match=f"exactly {CONFERENCES_PER_LEAGUE} conferences, got 3"
-    ):
+    with pytest.raises(ValueError, match="exactly 2 conferences, got 3"):
         _divisional(standings)
 
 
@@ -201,7 +195,7 @@ def test_divisional_league_rejects_wrong_conference_sizes() -> None:
     moved = standings["AFC_WEST"][-1]
     standings["AFC_WEST"] = standings["AFC_WEST"][:-1]
     standings["NFC_WEST"] = (*standings["NFC_WEST"], moved)
-    with pytest.raises(ValueError, match=f"exactly {TEAMS_PER_CONFERENCE} teams"):
+    with pytest.raises(ValueError, match="exactly 9 teams"):
         _divisional(standings)
 
 

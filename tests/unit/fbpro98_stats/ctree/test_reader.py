@@ -94,7 +94,7 @@ def test_records_are_the_live_slots_in_slot_order(league: str, count: int, last:
 def test_first_record_of_week_16():
     # Slot 0 at 0x8c: type 73, id 1272, then the eight values at 0x90.
     assert _data(WEEK16).records[0] == Record(
-        140, 73, 1272, (1, 67, 10784, 30100, 2473, 67, 10784, 30100)
+        140, 73, 1272, [1, 67, 10784, 30100, 2473, 67, 10784, 30100]
     )
 
 
@@ -140,10 +140,10 @@ def _two_slots(make_record) -> list[bytes]:
 
 
 # The two slots `_two_slots` builds, read.
-TWO_RECORDS = (
-    Record(140, 2, 1, (1, 0, 0, 0, 0, 0, 0, 0)),
-    Record(160, 2, 2, (2, 0, 0, 0, 0, 0, 0, 0)),
-)
+TWO_RECORDS = [
+    Record(140, 2, 1, [1, 0, 0, 0, 0, 0, 0, 0]),
+    Record(160, 2, 2, [2, 0, 0, 0, 0, 0, 0, 0]),
+]
 
 
 @pytest.mark.parametrize("used_end", [139 + 39, 139 + 41])
@@ -197,10 +197,10 @@ def test_deleted_slot_skipped(make_dat, make_record, make_deleted):
     assert parse_data_file(buffer) == DataFile(
         # The deleted slot at 160 tops the delete stack.
         Header(199, 160, 199, 2, 2, 20),
-        (
-            Record(140, 2, 1, (1, 0, 0, 0, 0, 0, 0, 0)),
-            Record(180, 2, 2, (2, 0, 0, 0, 0, 0, 0, 0)),
-        ),
+        [
+            Record(140, 2, 1, [1, 0, 0, 0, 0, 0, 0, 0]),
+            Record(180, 2, 2, [2, 0, 0, 0, 0, 0, 0, 0]),
+        ],
     )
 
 
@@ -231,10 +231,10 @@ def test_other_id_or_other_type_is_another_record(
 ):
     # The key is the type and the id together.
     slots = [make_record(2, 1, [1]), make_record(type_, id_, [2])]
-    assert parse_data_file(make_dat(slots)).records == (
+    assert parse_data_file(make_dat(slots)).records == [
         TWO_RECORDS[0],
-        Record(160, type_, id_, (2, 0, 0, 0, 0, 0, 0, 0)),
-    )
+        Record(160, type_, id_, [2, 0, 0, 0, 0, 0, 0, 0]),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -242,18 +242,18 @@ def test_other_id_or_other_type_is_another_record(
 )
 def test_values_are_signed(make_dat, make_record, stored: int, value: int):
     data = parse_data_file(make_dat([make_record(2, 1, [stored])]))
-    assert data.records[0].values == (value, 0, 0, 0, 0, 0, 0, 0)
+    assert data.records[0].values == [value, 0, 0, 0, 0, 0, 0, 0]
 
 
 def test_all_eight_values_read_in_order(make_dat, make_record):
     data = parse_data_file(make_dat([make_record(2, 1, [1, 2, 3, 4, 5, 6, 7, 8])]))
-    assert data.records[0].values == (1, 2, 3, 4, 5, 6, 7, 8)
+    assert data.records[0].values == [1, 2, 3, 4, 5, 6, 7, 8]
 
 
 @pytest.mark.parametrize("id_", [0, 65535])
 def test_ids_at_both_ends_are_read(make_dat, make_record, id_: int):
     data = parse_data_file(make_dat([make_record(2, id_, [1])]))
-    assert data.records == (Record(140, 2, id_, (1, 0, 0, 0, 0, 0, 0, 0)),)
+    assert data.records == [Record(140, 2, id_, [1, 0, 0, 0, 0, 0, 0, 0])]
 
 
 @pytest.mark.parametrize("type_", [0, 65534])
@@ -261,7 +261,7 @@ def test_any_type_is_read(make_dat, make_record, type_: int):
     # The database layer knows no stats types. A type whose low byte is 0xFF
     # reads as a deleted slot, so 65534 is the highest type a slot can hold.
     data = parse_data_file(make_dat([make_record(type_, 1, [1])]))
-    assert data.records == (Record(140, type_, 1, (1, 0, 0, 0, 0, 0, 0, 0)),)
+    assert data.records == [Record(140, type_, 1, [1, 0, 0, 0, 0, 0, 0, 0])]
 
 
 # --- order and path ---

@@ -5,10 +5,10 @@ layer's business.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class Header:
     """The header fields the reader keeps and checks, by c-tree's names
     (docs/formats/stats.md, section 2)."""
@@ -31,7 +31,7 @@ class Header:
     record_size: int
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class Record:
     """One live record: where its slot is, its key and its eight values."""
 
@@ -40,13 +40,13 @@ class Record:
 
     type: int
     id: int
-    values: tuple[int, ...]
+    values: list[int]
     """The eight values, signed."""
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class DataFile:
     """A whole .dat: the header and the live records in slot order."""
 
     header: Header
-    records: tuple[Record, ...] = ()
+    records: list[Record] = field(default_factory=list)

@@ -7,7 +7,7 @@ type and id. `parse_stats` and `read_stats` run the two layers in turn.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from os import PathLike
 from pathlib import Path
@@ -88,7 +88,7 @@ from athc.fbpro98_stats.football.schema import (
 StrPath = str | PathLike[str]
 
 # A record's eight values, signed.
-_Values = tuple[int, ...]
+_Values = Sequence[int]
 _Decoder = Callable[[_Values], object]
 
 

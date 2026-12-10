@@ -674,7 +674,7 @@ def _record(type_: int, id_: int, values: Sequence[int] = ()) -> Record:
     values padded with zeros to eight, each as its signed 16 bits."""
     assert len(values) <= 8
     padded = [*values, *[0] * (8 - len(values))]
-    signed = tuple(((value & 0xFFFF) ^ 0x8000) - 0x8000 for value in padded)
+    signed = [((value & 0xFFFF) ^ 0x8000) - 0x8000 for value in padded]
     return Record(0, type_, id_, signed)
 
 
@@ -682,10 +682,10 @@ def _data(*records: Record) -> DataFile:
     """A data file holding the records in slots 0, 1, ... (offsets 0x8c, 0xa0,
     ...) in the order given; the header's entries and record size are real,
     the other fields filler."""
-    placed = tuple(
+    placed = [
         replace(record, offset=HEADER_SIZE + SLOT * slot)
         for slot, record in enumerate(records)
-    )
+    ]
     return DataFile(Header(0, 0, 0, 0, len(placed), 20), placed)
 
 

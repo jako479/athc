@@ -171,7 +171,7 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
   [docs/design/testing-unit.md](docs/design/testing-unit.md#expected-results).
 - `docs/` is one folder per kind of doc, flat inside: one doc per module (its
   README and ARCHITECTURE merged), `formats/` (every file spec with its
-  patterns), `research/` and `proposals/` (pending designs and plans; a
+  patterns), `research/` and `design/TODO/` (pending designs and plans; a
   finished pair folds into the docs and goes, the rule in AGENTS.md). Map:
   [docs/README.md](docs/README.md).
 - Python 3.13 is the floor: `pyproject.toml`, ruff and pyright all target it.

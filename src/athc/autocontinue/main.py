@@ -584,9 +584,10 @@ def _waiting(seconds: float) -> str:
 
 
 def _reload_failed(error: ConfigFileError) -> str:
-    """The warning for a config file that no longer reads: the error, which
-    names the file, then what happens next."""
-    return f"{error} Keeping the previous settings."
+    """The warning for a config file that no longer reads: each of the error's
+    lines, which name the file, then what happens next, so every WARN line
+    says it."""
+    return "\n".join(f"{line} Keeping the previous settings." for line in error.errors)
 
 
 def _resolve_continue_pause(config: Config, override: float | None) -> float:

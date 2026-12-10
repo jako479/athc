@@ -23,7 +23,7 @@ from athc.scheduler.config import (
     resolve_rivalries,
 )
 from athc.scheduler.domain.league import League, Team
-from athc.scheduler.domain.schedule import GAMES_PER_WEEK, Schedule
+from athc.scheduler.domain.schedule import Schedule
 from athc.scheduler.schedulers import matchup_builder, scheduler
 from athc.scheduler.schedulers.matchup_builder import MatchupBuilder, difficulty_target
 from athc.scheduler.schedulers.types import (
@@ -55,7 +55,8 @@ THREE = "three-playoff-teams-from-4-team-division"
 CONFERENCES = "conferences-even-season"
 
 # The expectations here and each case's `expected` (non-conference games per
-# team) are worked out by hand from the tables in conftest.
+# team) are worked out by hand from the tables in conftest. A week holds 9
+# games (docs/design/scheduler-phase-2-schedule.md).
 
 # Each case's two conference orders, best first: conference ranks 1-9.
 CONFERENCE_ORDERS = {
@@ -182,7 +183,7 @@ def _opponent_rank_sum(team: Team, matchups: Matchups, league: League) -> int:
 
 def test_inventory_totals(plan: MatchupPlan, matchup_case: LeagueCase) -> None:
     weeks = _weeks(matchup_case)
-    assert len(plan.matchups) == weeks * GAMES_PER_WEEK
+    assert len(plan.matchups) == weeks * 9
     counts = _team_counts(plan.matchups)
     assert all(counts[team] == weeks for team in matchup_case.league.teams)
 
@@ -274,7 +275,7 @@ def test_solve_defaults_to_the_pinned_worker_count(
     MatchupBuilder(
         MATCHUP_CASES[0].league, difficulty_slope=FAST_SLOPE
     ).build_matchup_plan()
-    assert [workers for _, _, workers in calls] == [DEFAULT_SOLVER_WORKERS]
+    assert [workers for _, _, workers in calls] == ["auto"]
 
 
 class _StopAfterPhase1(Exception):
@@ -363,7 +364,7 @@ def test_fewer_weeks_give_fewer_nonconference_games(case: LeagueCase) -> None:
     # the inventory shrinks with the weeks.
     weeks = _weeks(case) - 2
     plan = _builder(case, weeks=weeks).build_matchup_plan()
-    assert len(plan.matchups) == weeks * GAMES_PER_WEEK
+    assert len(plan.matchups) == weeks * 9
     # 10 weeks less the 8 conference games.
     expected = dict.fromkeys(case.expected.nonconference_games, 2)
     assert _nonconference_degree(case.league, plan.matchups) == expected
@@ -503,7 +504,7 @@ def test_extreme_slopes_still_build_a_full_inventory(
     # A target past every team's reach is still a valid model: the solve gets
     # as close as it can.
     plan = _builder(matchup_case, slope=slope).build_matchup_plan()
-    assert len(plan.matchups) == _weeks(matchup_case) * GAMES_PER_WEEK
+    assert len(plan.matchups) == _weeks(matchup_case) * 9
 
 
 def test_orders_difficulty_by_conference_rank(
@@ -577,7 +578,7 @@ def test_random_nonconference_keeps_the_inventory_and_fixed_pairs(
     matchup_case: LeagueCase,
 ) -> None:
     plan = _random_plan(matchup_case, seed=11)
-    assert len(plan.matchups) == _weeks(matchup_case) * GAMES_PER_WEEK
+    assert len(plan.matchups) == _weeks(matchup_case) * 9
     fixed = _metro_pairs(plan.fixed_nonconference_pairs)
     assert fixed == FIXED_PAIRS[matchup_case.id]
     assert plan.fixed_nonconference_pairs <= set(plan.matchups)

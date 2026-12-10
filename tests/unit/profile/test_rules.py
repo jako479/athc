@@ -17,33 +17,6 @@ from athc.profile import (
     SubstitutionRule,
 )
 from athc.profile import load_rules as _load_rules
-from athc.profile.rules import (
-    DEFENSE_LIST_SCOPE,
-    GOAL_LINE_PASS,
-    GOAL_LINE_RUN,
-    OFFENSE_LIST_SCOPE,
-    PASS_LONG_ANY,
-    PASS_LONG_LEFT,
-    PASS_LONG_MIDDLE,
-    PASS_LONG_RANDOM,
-    PASS_LONG_RIGHT,
-    PASS_MEDIUM_ANY,
-    PASS_MEDIUM_LEFT,
-    PASS_MEDIUM_MIDDLE,
-    PASS_MEDIUM_RANDOM,
-    PASS_MEDIUM_RIGHT,
-    PASS_SHORT_ANY,
-    PASS_SHORT_LEFT,
-    PASS_SHORT_MIDDLE,
-    PASS_SHORT_RANDOM,
-    PASS_SHORT_RIGHT,
-    RAZZLE_DAZZLE_PASS,
-    RAZZLE_DAZZLE_RUN,
-    RUN_LEFT,
-    RUN_MIDDLE,
-    RUN_RANDOM,
-    RUN_RIGHT,
-)
 from tests.conftest import (
     FILE_NOT_FOUND,
     PNFL_DEFENSE,
@@ -62,6 +35,9 @@ from tests.unit.profile.conftest import (
 
 # Every test loads with the PNFL labels unless it says otherwise.
 load_rules = partial(_load_rules, labels=PNFL_LABELS)
+
+# Expected category codes are written out from docs/formats/prf.md section
+# 2.3.2, the profile's play category codes table.
 
 MINIMAL = "audibles_allowed = false\nmin_categories = 2\n"
 
@@ -137,9 +113,9 @@ def test_load_valid_full() -> None:
         "DB": ranged,
     }
     assert rules.offense_allowed_categories == frozenset(range(0x00, 0x10)) - {
-        RAZZLE_DAZZLE_RUN,
-        PASS_LONG_LEFT,
-        PASS_LONG_MIDDLE,
+        0x01,  # Razzle Dazzle Run
+        0x07,  # Pass Long Left
+        0x08,  # Pass Long Middle
     }
     assert rules.defense_allowed_categories == frozenset(range(0x00, 0x10))
     assert (len(rules.offense_situations), len(rules.defense_situations)) == (15, 4)
@@ -148,14 +124,14 @@ def test_load_valid_full() -> None:
 def test_disallowed_parsed() -> None:
     rules = load_rules([DATA / "profile_rules.toml"])
     rule = find(rules.offense_situations, down=Down.THIRD, yards=YardsToGo.ZERO_TO_ONE)
-    assert rule.disallowed_categories == frozenset({RAZZLE_DAZZLE_PASS})
+    assert rule.disallowed_categories == frozenset({0x06})  # Razzle Dazzle Pass
     assert rule.allowed_categories is None
 
 
 def test_mandatory_parsed() -> None:
     rules = load_rules([DATA / "profile_rules.toml"])
     rule = find(rules.offense_situations, down=Down.THIRD, yards=YardsToGo.OVER_TEN)
-    assert rule.mandatory_alternatives == (frozenset({PASS_LONG_RIGHT}),)
+    assert rule.mandatory_alternatives == (frozenset({0x09}),)  # Pass Long Right
 
 
 def test_mandatory_multiple_categories(tmp_path: Path) -> None:
@@ -163,8 +139,8 @@ def test_mandatory_multiple_categories(tmp_path: Path) -> None:
     text = MINIMAL + SECTION + 'mandatory = ["RL", "RM"]\n'
     rules = load_rules([write(tmp_path, text)])
     assert rules.offense_situations[0].mandatory_alternatives == (
-        frozenset({RUN_LEFT}),
-        frozenset({RUN_MIDDLE}),
+        frozenset({0x02}),  # Run Left
+        frozenset({0x03}),  # Run Middle
     )
 
 
@@ -221,29 +197,29 @@ def test_filter_value_selects_its_bucket(
 @pytest.mark.parametrize(
     ("side", "name", "expected"),
     [
-        ("offense", "GLR", {GOAL_LINE_RUN}),
-        ("offense", "RL", {RUN_LEFT}),
-        ("offense", "RM", {RUN_MIDDLE}),
-        ("offense", "RR", {RUN_RIGHT}),
-        ("offense", "GLP", {GOAL_LINE_PASS}),
-        ("offense", "PRD", {RAZZLE_DAZZLE_PASS}),
-        ("offense", "PLR", {PASS_LONG_RIGHT}),
-        ("offense", "PML", {PASS_MEDIUM_LEFT}),
-        ("offense", "PMM", {PASS_MEDIUM_MIDDLE}),
-        ("offense", "PMR", {PASS_MEDIUM_RIGHT}),
-        ("offense", "PSL", {PASS_SHORT_LEFT}),
-        ("offense", "PSM", {PASS_SHORT_MIDDLE}),
-        ("offense", "PSR", {PASS_SHORT_RIGHT}),
-        ("defense", "GLrun", {GOAL_LINE_RUN}),
-        ("defense", "RunDazzle", {RAZZLE_DAZZLE_RUN}),
-        ("defense", "RunLeft", {RUN_LEFT}),
-        ("defense", "RunMiddle", {RUN_MIDDLE}),
-        ("defense", "RunRight", {RUN_RIGHT}),
-        ("defense", "GLpass", {GOAL_LINE_PASS}),
-        ("defense", "PassDazzle", {RAZZLE_DAZZLE_PASS}),
-        ("defense", "PassLong", PASS_LONG_ANY),
-        ("defense", "PassMedium", PASS_MEDIUM_ANY),
-        ("defense", "PassShort", PASS_SHORT_ANY),
+        ("offense", "GLR", {0x00}),
+        ("offense", "RL", {0x02}),
+        ("offense", "RM", {0x03}),
+        ("offense", "RR", {0x04}),
+        ("offense", "GLP", {0x05}),
+        ("offense", "PRD", {0x06}),
+        ("offense", "PLR", {0x09}),
+        ("offense", "PML", {0x0A}),
+        ("offense", "PMM", {0x0B}),
+        ("offense", "PMR", {0x0C}),
+        ("offense", "PSL", {0x0D}),
+        ("offense", "PSM", {0x0E}),
+        ("offense", "PSR", {0x0F}),
+        ("defense", "GLrun", {0x00}),
+        ("defense", "RunDazzle", {0x01}),
+        ("defense", "RunLeft", {0x02}),
+        ("defense", "RunMiddle", {0x03}),
+        ("defense", "RunRight", {0x04}),
+        ("defense", "GLpass", {0x05}),
+        ("defense", "PassDazzle", {0x06}),
+        ("defense", "PassLong", {0x07, 0x08, 0x09}),
+        ("defense", "PassMedium", {0x0A, 0x0B, 0x0C}),
+        ("defense", "PassShort", {0x0D, 0x0E, 0x0F}),
     ],
 )
 def test_situation_category_name_selects_its_codes(
@@ -293,8 +269,8 @@ def test_allowed_categories_parse(tmp_path: Path) -> None:
         'allowed_defensive_categories = ["PassShort"]\n'
     )
     rules = load_rules([write(tmp_path, text)])
-    assert rules.offense_allowed_categories == frozenset({RUN_LEFT, PASS_SHORT_RIGHT})
-    assert rules.defense_allowed_categories == PASS_SHORT_ANY
+    assert rules.offense_allowed_categories == frozenset({0x02, 0x0F})  # RL, PSR
+    assert rules.defense_allowed_categories == frozenset({0x0D, 0x0E, 0x0F})
 
 
 @pytest.mark.parametrize(
@@ -390,7 +366,7 @@ def test_layering_replaces_allowed_list(tmp_path: Path) -> None:
     b = tmp_path / "b.toml"
     b.write_text('allowed_offensive_categories = ["PSL"]\n', encoding="utf-8")
     assert load_rules([a, b]) == ProfileRules(
-        offense_allowed_categories=frozenset({PASS_SHORT_LEFT})
+        offense_allowed_categories=frozenset({0x0D})  # PSL
     )
 
 
@@ -420,8 +396,8 @@ def test_layering_omitted_keeps_allowed(tmp_path: Path) -> None:
     b.write_text("min_categories = 2\n", encoding="utf-8")
     assert load_rules([a, b]) == ProfileRules(
         min_categories=2,
-        offense_allowed_categories=frozenset({RUN_LEFT}),
-        defense_allowed_categories=PASS_SHORT_ANY,
+        offense_allowed_categories=frozenset({0x02}),  # RL
+        defense_allowed_categories=frozenset({0x0D, 0x0E, 0x0F}),  # PassShort
     )
 
 
@@ -1046,15 +1022,19 @@ def test_shipped_rules_ban_the_old_categories(path: Path) -> None:
     """With its league's labels, each file's allowed lists ban exactly what the
     old disallowed lists did."""
     rules = _load_rules([path], labels=league_labels(path))
-    assert OFFENSE_LIST_SCOPE - rules.offense_allowed_categories == frozenset(
+    # The lists cover every category but the special ones (docs/design/profile.md):
+    # offense 0x00-0x0F and the randoms 0x17-0x1A, defense 0x00-0x0F.
+    offense_scope = frozenset(range(0x00, 0x10)) | {0x17, 0x18, 0x19, 0x1A}
+    defense_scope = frozenset(range(0x00, 0x10))
+    assert offense_scope - rules.offense_allowed_categories == frozenset(
         {
-            RAZZLE_DAZZLE_RUN,
-            PASS_LONG_LEFT,
-            PASS_LONG_MIDDLE,
-            RUN_RANDOM,
-            PASS_LONG_RANDOM,
-            PASS_MEDIUM_RANDOM,
-            PASS_SHORT_RANDOM,
+            0x01,  # Razzle Dazzle Run
+            0x07,  # Pass Long Left
+            0x08,  # Pass Long Middle
+            0x17,  # Run Random
+            0x18,  # Pass Long Random
+            0x19,  # Pass Medium Random
+            0x1A,  # Pass Short Random
         }
     )
-    assert DEFENSE_LIST_SCOPE - rules.defense_allowed_categories == frozenset()
+    assert defense_scope - rules.defense_allowed_categories == frozenset()

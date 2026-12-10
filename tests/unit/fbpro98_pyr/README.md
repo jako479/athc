@@ -36,7 +36,8 @@ One row per behavior. `[P]` = parametrized over variants. Input: `make_pyr()` = 
 | Key 0, `0xFFFF` | make_pyr | read as is | `test_header_key_takes_any_value` `[P]` | ☑ |
 | Header unknown bytes zeros, `00 ff ff 00 00 00`, `ff ff 00 00 00 00`, `01 02 03 04 05 06` | make_pyr | kept as read | `test_header_unknown_bytes_kept_as_read` `[P]` | ☑ |
 | Player name filling its field (13, no NUL) | make_pyr | 13 characters, the next field untouched | `test_player_name_filling_its_field_read_whole` | ☑ |
-| Non-ASCII byte | make_pyr | decoded as U+FFFD | `test_non_ascii_byte_decodes_as_replacement` | ☑ |
+| Accented byte | make_pyr, `José` in the code page | read as `José` | `test_accented_byte_reads` | ☑ |
+| Byte outside the code page | a first name / the header name with byte `0xe9`, the codec set to ASCII | "Record 0 at 0x3c: first_name: Byte 0xe9 is not in the Windows ANSI code page." / "Header: name: Byte 0xe9 ..." | `test_byte_outside_the_code_page_in_a_name_rejected` / `test_byte_outside_the_code_page_in_the_header_name_rejected` | ☑ |
 
 ### Size → `InvalidPyrError`
 | Case | Input | Expected | Test | Status |
@@ -85,7 +86,9 @@ Each rule at its limit and one past it; `model` = a `PyrFile` built in Python.
 | Plain or disk value 256 / −1; two plain values on one disk byte | "coding_table key: Must be 0-255" / "coding_table[0x00]: Must be 0-255" / "coding_table: Plain 0x01 and 0x02 are both written as 0x3f" | `test_coding_table_rejected` `[P]` | ☑ |
 | Keys not 100, 101, ... in order | "players: Must be keyed 100, 101, ... in order, got N at index i" | `test_players_not_keyed_from_100_in_order_rejected` `[P]` | ☑ |
 | Key not its player's id | "players[100]: Holds player 101" | `test_player_key_not_its_id_rejected` | ☑ |
-| Names 13 / 14 | pass / "player 100: first_name: Must be at most 13 characters" | `test_name_limits` `[P]` | ☑ |
+| Names 13 / 14 bytes | pass / "player 100: first_name: Must be at most 13 bytes, got 14" | `test_name_limits` `[P]` | ☑ |
+| Accented names 13 / 14 bytes | pass / "player 100: first_name: Must be at most 13 bytes, got 14" | `test_accented_name_limits` `[P]` | ☑ |
+| Name outside the code page | an emoji | "player 100: first_name: Must be in the Windows ANSI code page" | `test_name_outside_the_code_page_rejected` | ☑ |
 | Ratings 0, 99 / 100, −1, both sets | pass / "player 100: potential.acceleration: Must be 0-99" | `test_rating_at_its_limit_accepted` `[P]`, `test_rating_past_its_limit_rejected` `[P]` | ☑ |
 | Position as member or code 0, 14 / 15, −1 | pass / "player 100: position: Must be 0-14" | `test_position_as_member_or_code_accepted` `[P]`, `test_position_outside_the_codes_rejected` `[P]` | ☑ |
 | Every group of the spec's table / 1, 9, 11, 12, 20, −1 | pass / "player 100: group: Must be one of ..." | `test_every_group_of_the_spec_table_accepted` `[P]`, `test_group_outside_the_spec_table_rejected` `[P]` | ☑ |

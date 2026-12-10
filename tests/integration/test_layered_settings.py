@@ -226,7 +226,7 @@ def test_the_files_are_left_as_read(write_config: WriteConfig, league_file) -> N
     league = _league()
     first = layered_settings("tool", league)
     assert layered_settings("tool", league).values == first.values
-    assert league.table("tool") == {"t": {"x": 3}}
+    assert league.tables["tool"] == {"t": {"x": 3}}
 
 
 # ── problems: unraised, a line each naming its file ──
@@ -314,15 +314,13 @@ def test_invalid_of_an_unset_key_is_key_error(
         layered_settings("tool", _league()).invalid("b")
 
 
-# ── LeagueConfig.tables / table ──
+# ── LeagueConfig.tables ──
 
 
 def test_league_tables_hold_the_whole_file(league_file) -> None:
     league_file("[league]\nteam = 'Denver'\n[tool]\na = 1\n")
     league = _league()
     assert league.tables == {"league": {"team": "Denver"}, "tool": {"a": 1}}
-    assert league.table("tool") == {"a": 1}
-    assert league.table("absent") == {}
 
 
 def test_league_tables_empty_without_a_file(league_file) -> None:

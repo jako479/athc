@@ -108,7 +108,7 @@ The "league" input is a selected league folder holding the test pool (`play_path
 | Bad rules TOML | league `gameplan.toml` bad | exit 2; stderr: `FAIL <file>: Invalid TOML: ...` | `test_cli_bad_rules_toml` | ☑ |
 | No league resolvable | no config | exit 2; stderr: `FAIL League is not set ...` | `test_cli_no_league` | ☑ |
 | Resolves from the league folder | `[athc] league` + `leagues/<NAME>/` | exit 1 | `test_cli_resolves_from_league_folder` | ☑ |
-| `gameplan_rules` list | base + overlay allowing `RL` only | exit 1; the overlay read last: the report `check_file` gives with both files in order | `test_cli_gameplan_rules_list_layers_in_order` | ☑ |
+| `gameplan_rules` list | base + overlay allowing `RL` only | exit 1; the overlay read last: offense.pln's three base-rule violations, then every category but Run Left as not allowed, with its play count, written by hand | `test_cli_gameplan_rules_list_layers_in_order` | ☑ |
 | Listed rules file missing | `gameplan_rules` → absent file | exit 2; stderr: `FAIL` naming the path | `test_cli_missing_listed_rules_file_is_reported` | ☑ |
 | Attribute caps apply (attributes from the play files) | league | exit 1; stdout: "timed passes" | `test_cli_attribute_caps_apply` | ☑ |
 
@@ -1027,7 +1027,7 @@ In [test_layered_settings.py](test_layered_settings.py). `layered_settings(secti
 | Broken `athc.toml` | `[tool` | `ConfigFileError` naming the file | `test_a_broken_athc_toml_is_an_error` | ☑ |
 | `invalid()` names the file that set the key | `a = 2` in `league.toml`; `x = ['p']`, `y = 'q'` in `athc.toml` `[tool.t]` | `<league.toml>: Invalid 'a=2' in section 'tool'.`; `<athc.toml>: Invalid 'x' in section 'tool.t'.` / `Invalid 'y=q' in section 'tool.t'.` | `test_invalid_names_the_league_file_for_a_league_key` / `test_invalid_names_the_base_file_and_the_dotted_section` | ☑ |
 | `invalid()` of an unset key | `invalid("b")` | `KeyError` | `test_invalid_of_an_unset_key_is_key_error` | ☑ |
-| `LeagueConfig.tables` / `table()` | a file with two tables; no file | the whole file, one table, `{}` when absent; `{}` without a file | `test_league_tables_hold_the_whole_file` / `test_league_tables_empty_without_a_file` | ☑ |
+| `LeagueConfig.tables` | a file with two tables; no file | the whole file; `{}` without a file | `test_league_tables_hold_the_whole_file` / `test_league_tables_empty_without_a_file` | ☑ |
 
 ## `--league` (per command)
 

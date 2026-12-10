@@ -2,14 +2,14 @@
 
 Cases covered for the `.lg2` league file library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-One row per behavior. `[P]` = parametrized over variants. Input: `make_team()` = constructed bytes, sized by the tests' own copy of the lg2.md layout, `golden` = real `.lg2` in `data/` (`PNFL.lg2` custom, `NFLPI97.LG2` modern stock, `08_TEAMS.LG2` old stock; `../fbpro98_lge/data/PNFL.lge` gives the team order). Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_lg2` → 41 passing.
+One row per behavior. `[P]` = parametrized over variants. Input: `make_team()` = constructed bytes, sized by the tests' own copy of the lg2.md layout, `golden` = real `.lg2` in `data/` (`PNFL.lg2` custom, `NFLPI97.LG2` modern stock, `08_TEAMS.LG2` old stock; the expected team order is written by hand from `../fbpro98_lge/data/PNFL.lge`'s bytes). Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_lg2` → 41 passing.
 
 ## reader.py — `parse_lg2` / `read_lg2`
 
 ### Normal
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Custom league teams in the `.lge` order | golden + `.lge` | 18 folders named after the `.lge` teams, in order | `test_custom_league_teams_follow_the_lge_order` | ☑ |
+| Custom league teams in the `.lge` order | golden | 18 folders named after the teams, in the order `../fbpro98_lge/data/PNFL.lge` holds them, written by hand from its bytes | `test_custom_league_teams_follow_the_lge_order` | ☑ |
 | Custom league files, incl. leftover text and a shared game plan | golden | teams 0, 5, 17 exact | `test_custom_league_team_files` `[P]` | ☑ |
 | `read` returns `Lg2File`; `parse` and `read` each give the known values | golden | `CUSTOM`, 18 teams, teams 0, 5, 17 exact | `test_read_returns_lg2_file_and_matches_parse` | ☑ |
 | `read` accepts a `str` folder | golden | `CUSTOM`, 18 teams, teams 0, 5, 17 exact | `test_read_accepts_str_league_dir` | ☑ |
@@ -52,7 +52,8 @@ One row per behavior. `[P]` = parametrized over variants. Input: `make_team()` =
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Later team with no files (all zeros) | make_team | "Empty filename at 0x1166" | `test_team_with_no_files_rejected` | ☑ |
-| Non-ASCII byte | make_team | decoded as U+FFFD | `test_non_ascii_byte_decodes_as_replacement` | ☑ |
+| Accented byte | make_team, `José` in the code page | read as `José` | `test_accented_byte_reads` | ☑ |
+| Byte outside the code page | folder / filename byte `0xe9`, the codec set to ASCII | `InvalidLg2Error`: "Byte 0xe9 at <offset> in <field> field is not in the Windows ANSI code page." | `test_byte_outside_the_code_page_rejected` `[P]` | ☑ |
 | Error names the path first | make_team | "league.lg2: ..." and `.path` | `test_error_names_the_path_first` | ☑ |
 | No path given | bytes | "<buffer>: ..." and `.path` | `test_error_names_buffer_when_no_path_given` | ☑ |
 | Missing file | league + tmp folder | `OSError` naming `<league_dir>/<league>.lg2` | `test_missing_file_raises_oserror_for_built_path` | ☑ |

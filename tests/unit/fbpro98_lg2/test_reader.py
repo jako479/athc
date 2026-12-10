@@ -21,7 +21,6 @@ from athc.fbpro98_lg2 import (
     parse_lg2,
     read_lg2,
 )
-from athc.fbpro98_lge import read_lge
 from tests.unit.fbpro98_lg2.conftest import (
     FILENAME_SIZE,
     FOLDER_SIZE,
@@ -29,8 +28,6 @@ from tests.unit.fbpro98_lg2.conftest import (
 )
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "data"
-# The same league's .lge, for the team order.
-LGE_DIR = FIXTURE_DIR.parents[1] / "fbpro98_lge" / "data"
 LEAGUE = "PNFL"
 CUSTOM = FIXTURE_DIR / "PNFL.lg2"
 MODERN_STOCK = FIXTURE_DIR / "NFLPI97.LG2"
@@ -115,8 +112,30 @@ def test_custom_league_teams_follow_the_lge_order():
         PureWindowsPath(team.first_half.offense.profile).parent.name
         for team in read_lg2(LEAGUE, FIXTURE_DIR).teams
     ]
-    names = [team.name for team in read_lge(LEAGUE, LGE_DIR).teams]
-    assert [folder.split(" (")[0] for folder in folders] == names
+    # The team names in the order the same league's .lge
+    # (tests/unit/fbpro98_lge/data/PNFL.lge) holds them, read from its bytes:
+    # each T03 chunk's team name (docs/formats/lge.md sections 5 and 8).
+    names = (
+        "Jacksonville",
+        "San Diego",
+        "New England",
+        "Miami",
+        "Denver",
+        "Las Vegas",
+        "Cincinnati",
+        "Baltimore",
+        "Pittsburgh",
+        "Atlanta",
+        "New York",
+        "Philadelphia",
+        "Washington",
+        "Green Bay",
+        "Chicago",
+        "Detroit",
+        "Minnesota",
+        "San Francisco",
+    )
+    assert tuple(folder.split(" (")[0] for folder in folders) == names
 
 
 @pytest.mark.parametrize(("index", "expected"), list(CUSTOM_TEAMS.items()))
