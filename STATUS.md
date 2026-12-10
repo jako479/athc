@@ -51,6 +51,20 @@ athc standings                  DONE
 
 Umbrella concerns: CLI, config, logging, docs, project tooling, install.
 
+### Release docs
+
+- `docs/usage/` (2026-12-10): README.txt (install, setup with `athc config
+  set`, getting started, the four status words, exit codes, settings,
+  upgrade, uninstall, troubleshooting, getting help), one file per command
+  (what it does, examples, options, settings, lines and exit codes) and a
+  user-facing CHANGELOG.txt. Patterned on the pdf-converter release docs,
+  Keep a Changelog and clig.dev.
+- No per-message reference in the README: every message names its file and
+  says the problem itself (clig.dev), so it explains only OK, SKIP, WARN and
+  FAIL.
+- CHANGELOG.md is the repo's own record and no longer ships;
+  USAGE_ORIGINAL.txt is gone (help from a version never released).
+
 ### CLI and help (1.0.0)
 
 - `athc.cli` exports (2026-10-26): `resolve_team`, `team_not_set` and

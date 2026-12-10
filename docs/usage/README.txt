@@ -1,24 +1,16 @@
-athc
-====
+athc - Assistant to the Head Coach
+==================================
 
-Assistant to the Head Coach -- umbrella CLI for Front Page
-Sports Football Pro '98 league management.
-
-Provides the 'athc' command and its tools. Run 'athc --help'
-to list them.
-
-
-WHAT'S NEW IN v0.1.0
---------------------
-
-- Initial release: install/build pipeline plus the core athc
-  commands (run 'athc --help').
+Tools for Front Page Sports Football Pro '98 coaches and league managers:
+check and edit game plans and profiles, check the play pool, turn
+WinLogStats PDBs into Excel workbooks, show the standings, and click the
+game's Continue button for you.
 
 
-REQUIREMENTS
-------------
+WHAT YOU NEED
+-------------
 
-64-bit Windows. Nothing else: athc carries its own Python, and installing
+64-bit Windows. Nothing else: athc brings its own Python, and installing
 needs no internet and no admin rights.
 
    Windows 8.1 or newer:   check-ppp, config, convert-pdb, gameplan,
@@ -26,190 +18,180 @@ needs no internet and no admin rights.
    Windows 10 or newer:    autocontinue, generate-schedule
 
 
-INSTALLATION
-------------
+INSTALLING
+----------
 
 1. Run athc-<version>-setup.exe.
-2. Open a new Command Prompt or PowerShell window and run 'athc'.
+2. Open a new Command Prompt or PowerShell window and run:  athc --help
 
-The program installs to:
+athc installs to %LOCALAPPDATA%\Programs\Assistant to the Head Coach,
+with these files beside it:
 
-   %LOCALAPPDATA%\Programs\Assistant to the Head Coach\
+   README.txt               this file
+   <command>.txt            one file per command: what it does, examples,
+                            options, settings, messages and exit codes
+                            (autocontinue, check-ppp, config, convert-pdb,
+                            gameplan, playpool, profile, standings, and
+                            generate-schedule for the league commissioner)
+   CHANGELOG.txt            what changed in each version
+   LICENSE.txt              the license
 
-with this README, one file per command (autocontinue.txt, check-ppp.txt,
-config.txt, convert-pdb.txt, gameplan.txt, generate-schedule.txt,
-playpool.txt, profile.txt, standings.txt), USAGE_ORIGINAL.txt, CHANGELOG.txt
-and LICENSE.txt beside it. The Start menu has a shortcut to this README.
-
-To upgrade, run the new version's setup.exe. Your settings are kept.
-An older version's setup.exe will not install over a newer one; uninstall
-first to go back.
+The Start menu has a shortcut to this README.
 
 
 FIRST-TIME SETUP
 ----------------
 
-athc ships configured for PNFL out of the box. The one thing you must
-set is your play pool folder: run athc config edit league.toml and set
-play_path to your FbPro98 league play pool folder, for example:
+athc comes set up for the PNFL, with the game in C:\SIERRA\FBPRO98. Tell
+it where your game is and which team is yours:
 
-   [league]
-   play_path = 'D:\SIERRA\FBPRO98\PNFL\plays'
+   athc config set path D:\SIERRA\FBPRO98
+   athc config set play_path D:\SIERRA\FBPRO98\PNFL
+   athc config set team Denver
 
-To work on your team's profiles and game plans (check-ppp, gameplan,
-profile, convert-pdb), to generate a schedule, or to show the standings,
-also set path to the folder that holds the league's files (like PNFL.lg2
-and PNFL.lge), and team to your team's name or nickname, for example:
+   path        the folder with the league's files (PNFL.lge, PNFL.lg2, ...)
+   play_path   the folder with the league's plays (.ply files)
+   team        your team's name or nickname
 
-   path = 'D:\SIERRA\FBPRO98'
-   team = 'Denver'
+Skip path and play_path if the game is in C:\SIERRA\FBPRO98.
+athc config get play_path shows a setting.
 
-athc config set does the same from the command line, for example
-athc config set team Denver.
-
-Each league is a folder under leagues\ with its league.toml and rule files
-(*.toml). athc ships two: PNFL and PCFL. To switch league, run:
+athc also comes with the PCFL. To switch league, run the line below, then
+set the PCFL's path, play_path and team the same way:
 
    athc config set league PCFL
 
-To add another league, copy a league folder and rename it.
+To add a league, copy a league folder (see SETTINGS) and rename it.
 
 
-USING THE TOOLS
+GETTING STARTED
 ---------------
 
-Once installed, the 'athc' command is available from any terminal
-(Command Prompt or PowerShell):
+   athc --help                  list the commands
+   athc <command> --help        help for one command, with examples
+   athc --version               show the installed version
 
-   athc --help                        list top-level commands
-   athc <group> --help                list subcommands in a group
-   athc <group> <subcommand> --help   show help for one subcommand
+A few to try:
 
-For what each tool does, with examples, see its file in the install folder
-(see INSTALLATION above): autocontinue.txt, check-ppp.txt, config.txt,
-convert-pdb.txt, gameplan.txt, generate-schedule.txt (Commissioner only),
-playpool.txt, profile.txt and standings.txt. USAGE_ORIGINAL.txt keeps each
-command's help as it was before 1.0, for reference; run --help for the
-current help.
+   athc check-ppp               check your team's profiles and game plans
+   athc gameplan check off1     check your 1st-half offense game plan
+   athc convert-pdb 49W6.pdb    make an Excel workbook from a PDB
+   athc standings               show the league's standings
 
-Settings live in athc.toml (the file documents every option inline). Each
-league is a folder under leagues\ next to it: league.toml (path, play_path,
-team, ppp_path, category names, and any convert-pdb settings that differ
-from athc.toml's) and rule files (gameplan.toml, profile.toml,
-scheduler.toml). League-aware tools use the league named by [athc] league
-unless the command is given --league NAME.
+off1, def1, off2 and def2 stand for your team's 1st-half offense,
+1st-half defense, 2nd-half offense and 2nd-half defense file.
 
-Game plan and profile keys: off1, def1, off2 and def2 name your team's
-1st-half offense, 1st-half defense, 2nd-half offense and 2nd-half defense
-file, found in ppp_path in league.toml, else where the league file puts
-them. team in league.toml is your team; --team NAME picks another team for
-one run. A file or folder that exists by that name wins over the key.
+Each command's file (gameplan.txt, profile.txt, ...) describes it in full.
+
+set-normals, set-specials, replace-play and profile copy change your files
+in place and make no backup. Copy your game plans and profiles first if
+you may want them back.
+
+
+WHAT THE MESSAGES MEAN
+----------------------
+
+A status line starts with one of four words:
+
+   OK     done
+   SKIP   left alone on purpose
+   WARN   done, but worth a look
+   FAIL   not done; the line says what went wrong
+
+A line about a file starts with that file, then says what happened.
 
 
 EXIT CODES
 ----------
 
-   The same numbers in every command, so a script can treat 2 as "athc
-   could not do it" everywhere:
-      0    done -- clean, or with warnings only
-      1    findings -- ran fine and reported problems in valid input
-           (violations, play pool issues, differences, a play found
-           nowhere, nothing replaced, no valid replacement); only gameplan
-           check, find-play, replace-play, profile check, profile diff,
-           check-ppp and playpool check use it
-      2    error -- could not do the job: bad arguments, a config, league
-           or rules problem, a missing or bad file, a file that failed
-           inside a batch, a missing dependency, or a bug
-      130  stopped with Ctrl-C (autocontinue stops that way on purpose, so
-           there it is 0)
+Every command ends with the same codes, for scripts:
 
-   A batch (a folder or a list of files) processes every file, then exits
-   with the worst outcome: error beats findings beats clean. Warnings never
-   change the code.
+   0     done (warnings never change it)
+   1     a check found problems, profile diff found differences, find-play
+         found nothing, or replace-play replaced nothing
+   2     athc could not do it: a bad option, setting or file, or a bug
+   130   stopped with Ctrl+C (autocontinue stops that way on purpose: 0)
 
-   A status line starts with a label: OK (done), SKIP (left alone on
-   purpose), WARN (noted, nothing failed), FAIL (that item, or the run,
-   failed). Results, OK and SKIP go to standard output; progress, WARN and
-   FAIL to standard error, so  > out.txt  keeps the results and  2> err.txt
-   the problems. Every status line is also in the run log,
-   %LOCALAPPDATA%\athc\Logs\athc.log.
+A folder or list of files is done in full, then the code is the worst
+outcome: 2, then 1, then 0.
+
+Results, OK and SKIP lines go to stdout; progress, WARN and FAIL lines go
+to stderr. So > out.txt keeps the results, 2> err.txt keeps the problems,
+and > nul hides all but the problems.
 
 
-SETTINGS FOLDER
----------------
+SETTINGS
+--------
 
-After install, your settings live at:
+Your settings live in %LOCALAPPDATA%\athc (athc config reveal opens it):
 
-   %LOCALAPPDATA%\athc\
+   athc.toml              the league in use, and the autocontinue and
+                          convert-pdb settings
+   leagues\PNFL\          the PNFL:
+      league.toml           path, play_path, team, ppp_path (where you
+                            keep your profiles and game plans, if not in
+                            the game) and the league's category names
+      gameplan.toml         the league's game plan rules
+      profile.toml          the league's profile rules
+      scheduler.toml        the schedule builder's settings
+   leagues\PCFL\          the PCFL, same files
+   Logs\athc.log          the run log
+   Cache\                 athc's saved reading of your play files, so
+                          commands that read the play pool start fast;
+                          safe to delete
 
-That folder will contain:
+Each file explains its settings in comments. athc config edit opens
+athc.toml; athc config edit league.toml opens the league's league.toml.
 
-   athc.toml            your settings, convert-pdb's category order and
-                        deleted plays included (edit to customize; the file
-                        documents every setting inline)
-   leagues\PNFL\        the PNFL league:
-      league.toml          your play pool folder (play_path), league files
-                           folder (path), your team (team, for
-                           check-ppp, gameplan, profile and
-                           convert-pdb), your profiles and game plans
-                           folder (ppp_path, optional) and the
-                           league's category names; a league that
-                           differs can override athc.toml's
-                           convert-pdb settings here
-      gameplan.toml        league rules, one file per tool
-      profile.toml
-      scheduler.toml       the scheduler's settings and renamed teams
-   leagues\PCFL\        the PCFL league, same layout
-   Cache\               athc's saved reading of your play files, so
-                        commands that read the play pool start fast;
-                        safe to delete
 
-To open this folder, run 'athc config reveal' (or paste
-%LOCALAPPDATA%\athc into File Explorer's address bar).
+UPGRADING
+---------
 
-Upgrading or reinstalling never overwrites a file in this folder: your
-edits to athc.toml, league.toml and the rule files are kept.
-It only adds files that are missing, so to get a fresh copy of a shipped
-file, delete it and run the setup.exe again.
+Run the new version's setup.exe. Your settings are kept: setup only adds
+settings files that are missing. To get a fresh copy of a shipped file,
+delete it and run setup again.
 
-When a new version adds a tool with new settings:
-   The new tool runs with sensible defaults out of the box -- you do
-   not have to edit anything. To customize it, add its table to your
-   athc.toml.
+A setup.exe older than the installed version will not install; uninstall
+first to go back.
 
 
 UNINSTALLING
 ------------
 
-Uninstall "Assistant to the Head Coach" from Settings > Apps. This
-removes the program and the whole %LOCALAPPDATA%\athc\ folder,
-including your settings and league rule files. Copy anything you want
-to keep first.
+Uninstall "Assistant to the Head Coach" from Windows Settings > Apps.
+
+This also deletes %LOCALAPPDATA%\athc: your settings, league rules and
+run log. Copy anything you want to keep first.
 
 
 TROUBLESHOOTING
 ---------------
 
-"athc is not recognized":
-    Open a new Command Prompt or PowerShell window; one opened before
-    the install does not see it. If it still fails, run the setup.exe
-    again.
+"athc is not recognized"
+   Open a new Command Prompt or PowerShell window; one opened before the
+   install does not see athc. If it still fails, run setup again.
 
-Settings changes aren't picking up:
-    Close and reopen the terminal, then re-run the command.
+A setting seems ignored
+   athc reads the league set with athc config set league; athc config get
+   league shows it, and athc config path league.toml shows its file.
 
-An error with no detail (or filing a bug report):
-    The run log holds the full technical detail, every traceback included:
-    %LOCALAPPDATA%\athc\Logs\athc.log. Attach it to the report.
+Every play "is not in the play pool"
+   play_path is not your league's play folder. Check it with
+   athc config get play_path; fix it with athc config set play_path.
 
-convert-pdb says "is not in the play pool" for every play, and
-the play sheets are empty:
-    play_path in leagues\<NAME>\league.toml is not your play pool folder.
-    Run athc config get play_path to see it, and athc config edit
-    league.toml to fix it.
+"The system cannot find the file specified."
+   The file at the start of the line is not there. For off1, def1, off2
+   and def2, check path, team and ppp_path in league.toml.
 
-convert-pdb says "The system cannot find the file specified." for a game
-plan:
-    Fix the path after -o / -o2 / -d / -d2, or leave that option out.
-    With no -o / -o2 / -d / -d2, the game plans are your team's: fix path,
-    team or ppp_path in league.toml.
+"Unexpected error"
+   Something went wrong inside athc. See GETTING HELP.
+
+
+GETTING HELP
+------------
+
+Send these:
+
+   - the command you ran and what it printed (a screenshot is fine)
+   - what athc --version prints
+   - the run log, %LOCALAPPDATA%\athc\Logs\athc.log

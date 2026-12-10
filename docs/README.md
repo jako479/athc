@@ -9,7 +9,7 @@
 
 The end-user docs the installer ships, plain text, one file per command.
 
-- [README.txt](usage/README.txt) — install, first-time setup, the settings folder, exit codes, troubleshooting
+- [README.txt](usage/README.txt) — install, first-time setup, getting started, the status words, exit codes, settings, troubleshooting, getting help
 - [autocontinue.txt](usage/autocontinue.txt) — `athc autocontinue`
 - [check-ppp.txt](usage/check-ppp.txt) — `athc check-ppp`
 - [config.txt](usage/config.txt) — `athc config`
@@ -19,7 +19,7 @@ The end-user docs the installer ships, plain text, one file per command.
 - [playpool.txt](usage/playpool.txt) — `athc playpool check`
 - [profile.txt](usage/profile.txt) — `athc profile`, every subcommand
 - [standings.txt](usage/standings.txt) — `athc standings`
-- [USAGE_ORIGINAL.txt](usage/USAGE_ORIGINAL.txt) — each command's help as it was before 1.0
+- [CHANGELOG.txt](usage/CHANGELOG.txt) — what changed in each version, for users
 
 ## Design
 

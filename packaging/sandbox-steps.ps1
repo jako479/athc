@@ -62,7 +62,7 @@ function Short([string]$text, [string[]]$paths) {
 # --- install -----------------------------------------------------------
 Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$out\install1.log" -Wait
 Check 'install: athc.exe present' (Test-Path $exe)
-foreach ($doc in 'README.txt', 'USAGE_ORIGINAL.txt', 'autocontinue.txt', 'check-ppp.txt', 'config.txt',
+foreach ($doc in 'README.txt', 'autocontinue.txt', 'check-ppp.txt', 'config.txt',
                  'convert-pdb.txt', 'gameplan.txt', 'generate-schedule.txt', 'playpool.txt', 'profile.txt',
                  'standings.txt', 'CHANGELOG.txt', 'LICENSE.txt') {
     Check "install: $doc in the install folder" (Test-Path (Join-Path $app $doc))

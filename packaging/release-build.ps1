@@ -98,7 +98,6 @@ Write-Host "  Compiling installer with Inno Setup..."
     "/DStagingDir=$staging" `
     "/DConfigDir=$release" `
     "/DDocsDir=$(Join-Path $projectRoot 'docs\usage')" `
-    "/DChangelogFile=$(Join-Path $projectRoot 'CHANGELOG.md')" `
     "/DLicenseFile=$(Join-Path $projectRoot 'LICENSE')" `
     "/DOutputDir=$distDir" `
     "/DOutputBaseName=athc-$version-setup" `

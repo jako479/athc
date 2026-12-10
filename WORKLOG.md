@@ -4,6 +4,18 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-10 — **athc**: release docs (written 2026-10-18) reviewed against
+  the pdf-converter release (README, CHANGELOG.txt, the installer), Keep a
+  Changelog, makeareadme and clig.dev, and every command's help. The README
+  was long and detailed; it is now short, with setup through `athc config
+  set`, a getting-started list, the four status words, the exit codes and a
+  getting-help section. The shipped CHANGELOG was the repo's dev changelog
+  renamed; a user-facing CHANGELOG.txt in `docs/usage/` replaces it, as in
+  pdf-converter. A per-message reference like pdf-converter's was left out
+  because athc's messages name the file and the problem. USAGE_ORIGINAL.txt,
+  the help of a never-released version, went. Merged after the docs regroup,
+  so the per-command files in `docs/usage/` replace the short COMMANDS.txt
+  and SCHEDULER-COMMANDS.txt this work had written.
 - 2026-12-10 — **Sandbox test: newer than what is installed.** The
   newer-version check faked one patch above athc's own version. A setup.exe
   passed with `-SetupExe` can carry a higher version, so the fake came out

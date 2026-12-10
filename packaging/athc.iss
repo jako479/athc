@@ -1,8 +1,8 @@
 ; Inno Setup script for the athc installer.
 ;
 ; Compiled by packaging\release-build.ps1, which passes AppVersion, StagingDir,
-; ConfigDir, DocsDir, ChangelogFile, LicenseFile, OutputDir and OutputBaseName
-; with /D. Running ISCC on this file directly fails on the #error checks below.
+; ConfigDir, DocsDir, LicenseFile, OutputDir and OutputBaseName with /D.
+; Running ISCC on this file directly fails on the #error checks below.
 
 #ifndef AppVersion
   #error AppVersion must be passed with /DAppVersion=...
@@ -15,9 +15,6 @@
 #endif
 #ifndef DocsDir
   #error DocsDir must be passed with /DDocsDir=...
-#endif
-#ifndef ChangelogFile
-  #error ChangelogFile must be passed with /DChangelogFile=...
 #endif
 #ifndef LicenseFile
   #error LicenseFile must be passed with /DLicenseFile=...
@@ -67,8 +64,6 @@ Source: "{#StagingDir}\*"; DestDir: "{app}"; \
 Source: "{#DocsDir}\*.txt"; DestDir: "{app}"; Flags: ignoreversion
 ; Renamed to .txt so double-clicking opens Notepad instead of prompting for an
 ; app.
-Source: "{#ChangelogFile}"; DestDir: "{app}"; DestName: "CHANGELOG.txt"; \
-    Flags: ignoreversion
 Source: "{#LicenseFile}"; DestDir: "{app}"; DestName: "LICENSE.txt"; \
     Flags: ignoreversion
 ; User-owned config, in the folder athc reads it from: each file seeded only if

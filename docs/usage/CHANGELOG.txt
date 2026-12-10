@@ -1,0 +1,14 @@
+athc - CHANGES
+==============
+
+What changed in each version, newest first.
+
+
+0.1.0 - Unreleased
+------------------
+
+First release.
+
+   - For coaches: autocontinue, check-ppp, config, convert-pdb, gameplan,
+     playpool, profile and standings.
+   - For the league commissioner: generate-schedule.

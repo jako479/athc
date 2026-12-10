@@ -84,18 +84,19 @@ The build makes `dist\athc-<ver>-setup.exe`, with the version from
   PyInstaller renames internals between builds.
 - Adds the install folder to the user's PATH.
 - Installs the release docs into the install folder, refreshed on every
-  install: every `.txt` in `docs/usage/` (`README.txt`, one file per command,
-  `USAGE_ORIGINAL.txt`), `CHANGELOG.txt` and `LICENSE.txt`. Adds a Start-menu
-  shortcut to the README and opens it after install.
+  install: every `.txt` in `docs/usage/` (`README.txt`, one file per command
+  and `CHANGELOG.txt`, the user-facing changelog) and `LICENSE.txt`. Adds a
+  Start-menu shortcut to the README and opens it after install.
 - Seeds every file in `%LOCALAPPDATA%\athc` only if it is missing: `athc.toml`,
   and each league's `league.toml` and rule TOMLs.
 - Uninstall removes the program, its PATH entry, the Start-menu shortcut and
   the whole `%LOCALAPPDATA%\athc` folder, user edits included.
 
-The seeded `athc.toml` selects PNFL; the only value a user must edit is
-`play_path` in `leagues\PNFL\league.toml` (`athc config edit league.toml`
-opens it), plus `path` and `team` to work on your team's files (check-ppp,
-gameplan, profile, convert-pdb). Layout: [architecture.md](design/architecture.md#config).
+The seeded `athc.toml` selects PNFL, and `leagues\PNFL\league.toml` points
+`path` at `C:\SIERRA\FBPRO98` and `play_path` at `C:\SIERRA\FBPRO98\PNFL`. A
+user sets those two when the game is elsewhere, and `team` to work on their
+team's files (check-ppp, gameplan, profile, convert-pdb), with `athc config
+set`. Layout: [architecture.md](design/architecture.md#config).
 
 ## Install, upgrade, reinstall, uninstall
 
