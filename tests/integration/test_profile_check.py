@@ -498,6 +498,19 @@ def test_cli_rules_layering(runner, make_league: MakeLeague) -> None:
     )
 
 
+def test_cli_each_rules_problem_is_a_line(runner, league: Path) -> None:
+    """Every problem in the rules is its own FAIL line, and nothing is checked."""
+    rules = league / "profile.toml"
+    rules.write_text("min_categories = -1\noffense = 5\n", encoding="utf-8")
+    result = runner.invoke(check, [str(OFF1)])
+    assert result.exit_code == 2
+    assert result.stderr == (
+        f"FAIL {rules}: min_categories: Must be >= 0.\n"
+        f"FAIL {rules}: [offense]: Must be a table.\n"
+    )
+    assert result.stdout == ""
+
+
 def test_cli_bad_rules_toml(runner, league: Path) -> None:
     (league / "profile.toml").write_text("not = valid = toml", encoding="utf-8")
     result = runner.invoke(check, [str(OFF1)])

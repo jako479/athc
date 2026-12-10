@@ -9,6 +9,7 @@ from athc.fbpro98_profile import (
     Down,
     FieldPosition,
     Profile,
+    ProfileType,
     read_profile,
 )
 from athc.profile.errors import ProfileTypeMismatchError
@@ -48,12 +49,14 @@ class ProfileWriter:
         source = read_profile(str(self.source_path))
         target = read_profile(str(self.target_path))
         if source.profile_type != target.profile_type:
+            target_side = target.profile_type.name.lower()
+            article = "an" if target.profile_type == ProfileType.OFFENSE else "a"
             raise ProfileTypeMismatchError(
                 source.profile_type,
                 target.profile_type,
                 f"Cannot copy from {self.source_path} "
-                f"({source.profile_type.name.lower()}) to a "
-                f"{target.profile_type.name.lower()} profile.",
+                f"({source.profile_type.name.lower()}) to {article} "
+                f"{target_side} profile.",
                 self.target_path,
             )
         if copy_sub_percent:

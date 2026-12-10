@@ -386,6 +386,23 @@ def test_extra_offense_normal_category_reported() -> None:
     assert "Goal Line Run" in issues[0].message
 
 
+def test_extra_defense_normal_category_reported() -> None:
+    """A defense pass category none of whose three codes the profile uses."""
+    prof = make_profile(
+        offense=False,
+        sit=weights(RUN_MIDDLE, 4, RUN_MIDDLE, 0, RUN_MIDDLE, 0),
+        pat=weights(RUN_MIDDLE, 4, RUN_MIDDLE, 0, RUN_MIDDLE, 0),
+    )
+    gp = make_gameplan(offense=False, normal=(DEF_RUN_MIDDLE, DEF_PASS_LONG))
+    assert gameplan_extra_categories(prof, gp) == (
+        CompatIssue(
+            CompatKind.EXTRA_NORMAL_CATEGORY,
+            None,
+            "play category Pass Long is in the game plan but not used by the profile",
+        ),
+    )
+
+
 def test_extra_special_category_reported() -> None:
     prof = make_profile(
         offense=True,

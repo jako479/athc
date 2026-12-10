@@ -30,6 +30,7 @@ The batch commands' shared path handling (`collect_files`: file / folder / tree 
 | Malformed `.prf` | tmp + league | exit 2; stderr: `FAIL <file>: ...` | `test_cli_malformed_prf` | ☑ |
 | Bug in one file, batch goes on | two files; the reader raises `RuntimeError` for one | exit 2; stderr: `FAIL <file>: Unexpected error. See <log> for details.`; the other checked | `test_cli_bug_in_one_file_keeps_the_batch_going` | ☑ |
 | Continues past bad file | tmp + league | exit 2; stderr: `FAIL` for the bad file; stdout: the good file's line and the tally | `test_cli_continues_past_bad` | ☑ |
+| Bug in one file | reader raises for one of two (monkeypatched) | exit 2; stderr: `FAIL <file>: Unexpected error. See <log> for details.`; the other file checked; the traceback in the log | `test_cli_bug_in_one_file_keeps_the_batch_going` | ☑ |
 | Help screens | `--help` on `profile check` / `profile`; bare `profile` | stdout == the plan's screen (78 columns); bare group: its help on stderr, exit 2 | `test_help_screen` / `test_group_help_screen` / `test_bare_group_shows_its_help_on_stderr` | ☑ |
 | A profile key | `off2`, `team = 'Denver'` | that file checked; "1 file(s) checked" | `test_cli_key_checks_that_file` | ☑ |
 | Two keys | `off1 def1` | exit 1; both files, in order; "2 file(s) checked, 2 with violations, 0 failed" | `test_cli_two_keys` | ☑ |
@@ -52,6 +53,7 @@ The "league" input is a selected league folder whose `profile.toml` is the test 
 | `profile_rules` list | relative to the league folder | exit 1 | `test_cli_profile_rules_list_relative_to_league_folder` | ☑ |
 | `profile_rules` layering | base + overlay with `min_categories = 4` | exit 1; the overlay read last: the report `check_file` gives with both files in order | `test_cli_rules_layering` | ☑ |
 | Bad rules TOML | league `profile.toml` bad | exit 2; stderr: `FAIL <file>: Not valid TOML: ...` | `test_cli_bad_rules_toml` | ☑ |
+| Several rules problems | `min_categories = -1`, `offense = 5` | exit 2; stderr: one `FAIL <file>: ...` line each; stdout empty | `test_cli_each_rules_problem_is_a_line` | ☑ |
 | Missing listed rules file | `profile_rules` → absent file | exit 2; stderr: `FAIL` naming the path | `test_cli_missing_rules` | ☑ |
 | Malformed `athc.toml` | bad TOML | exit 2; stderr: `FAIL <athc.toml>: Not valid TOML: ...` | `test_cli_malformed_toml` | ☑ |
 
@@ -511,7 +513,7 @@ In [test_profile_diff.py](test_profile_diff.py). Inputs: real `TST-OFF1/OFF2/DEF
 ## render / render_csv (direct)
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| `_infer_format` | name | txt / csv / None | `test_infer_format` `[P]` | ☑ |
+| `_infer_format` | name | txt / csv in any case / None | `test_infer_format` `[P]` | ☑ |
 | Defense direction → hex (txt / csv) | built diff | `0x0D ... 0x0F`; `0x0D:3` cells | `test_render_defense_direction_shows_hex` / `test_render_csv_defense_direction_hex` | ☑ |
 | CSV slot cells | built diff | `RM:3`→`RM:8`, `RM:3`→`RR:3` | `test_render_csv_slot_cell_formats` | ☑ |
 
@@ -541,6 +543,7 @@ In [test_profile_copy.py](test_profile_copy.py). Inputs: real `TST-OFF1/DEF1.prf
 | Copy fourth-down | src differing in every situation | exit 0; only the 4th-down situations copied; stdout: "updated (fourth-down)" | `test_cli_copies_fourth_down` | ☑ |
 | Copy pat-logic | mutated src | exit 0; PAT table copied; stdout: "updated (pat-logic)" | `test_cli_copies_pat_logic` | ☑ |
 | Updated line + summary | mutated src | stdout: `OK   <file>: updated (stop-clock)`; tally | `test_cli_prints_updated_line_and_summary` | ☑ |
+| Every copy option at once | all six, given in reverse | exit 0; stdout: `updated (stop-clock, substitutions, field-goal-range, fourth-down, goal-line, pat-logic)` | `test_cli_updated_line_names_every_copy_in_order` | ☑ |
 
 ## no backups / bulk / failures
 | Case | Input | Expected | Test | Status |
@@ -553,6 +556,7 @@ In [test_profile_copy.py](test_profile_copy.py). Inputs: real `TST-OFF1/DEF1.prf
 | Defense source skips an offense target | OFF1 target | exit 0; `SKIP <target>: offense profile`; untouched | `test_cli_defense_source_skips_offense_target` | ☑ |
 | Target one byte short or long fails | source cut or padded (15543/15545 offense, 15544/15546 defense) | exit 2; stderr: `FAIL <target>: Trailer length ...`; never skipped; untouched | `test_cli_target_of_the_wrong_size_fails` | ☑ |
 | Continues past failed file | dir + bad | exit 2; stderr: `FAIL` for the bad file; stdout tally: 1 updated, 1 failed | `test_cli_continues_past_failed_file` | ☑ |
+| Malformed source | tmp | exit 2; stderr: `FAIL <source>: File too small to contain F95 block.`; stdout empty; target untouched | `test_cli_malformed_source_touches_nothing` | ☑ |
 | File onto itself | `source.prf` as SOURCE and, spelled differently, TARGET | exit 2; stderr: `FAIL source.prf: The file cannot be copied onto itself.`; stdout empty; untouched | `test_cli_file_onto_itself_exit_2` | ☑ |
 | Folder holding the source | `<folder>` with the source in it | exit 0; the other file updated, `SKIP <file>: the source profile`; tally 1 updated, 1 skipped | `test_cli_folder_holding_source_skips_it` | ☑ |
 | Bug in one file, batch goes on | two targets; the writer raises `RuntimeError` for one | exit 2; stderr: `FAIL <file>: Unexpected error. See <log> for details.`; that file untouched, the other updated | `test_cli_bug_in_one_file_keeps_the_batch_going` | ☑ |

@@ -62,7 +62,10 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | Multiple problems collected (across files) | tmp | both in `.errors` | `test_collects_errors_across_files` | ☑ |
 | Unknown top-level key | tmp | "unknown key" | `test_unknown_top_key` | ☑ |
 | `schema_version` is an unknown top-level key | tmp | "unknown key" | `test_schema_version_is_an_unknown_key` | ☑ |
-| Unknown situation key | tmp | "unknown key" | `test_unknown_situation_key` | ☑ |
+| Section not a table, rest still checked | tmp | that error and the next section's | `test_section_not_a_table_keeps_the_others` | ☑ |
+| `audibles_allowed` not a boolean | tmp | "audibles_allowed: Must be a boolean." | `test_audibles_allowed_must_be_bool` | ☑ |
+| Unreadable file, the next still read | missing + tmp | "<file>: The system cannot find the file specified." and the next file's error | `test_unreadable_file_still_checks_the_others` | ☑ |
+| Unknown situation key | tmp | "[offense.x]: Unknown key(s): bogus. Valid: …" (every section key) | `test_unknown_situation_key` | ☑ |
 | Situation has no constraint | tmp | "needs one of" | `test_situation_needs_constraint` | ☑ |
 | Bad `time` value | tmp | "unknown value" | `test_bad_time` | ☑ |
 | Filter not a string | tmp | "[offense.x].time: Must be a string." | `test_filter_must_be_a_string` | ☑ |
@@ -71,6 +74,8 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | Category entry not a string | tmp | "[offense.x].allowed: Entries must be strings (got int)." | `test_category_entries_must_be_strings` | ☑ |
 | `mandatory` not a list | tmp | "[offense.x].mandatory: Must be a list." | `test_mandatory_must_be_list` | ☑ |
 | `disallowed` not a list | tmp | "[offense.x].disallowed: Must be a list." | `test_disallowed_must_be_list` | ☑ |
+| `allowed` not a list | tmp | "[offense.x].allowed: Must be a list." | `test_allowed_must_be_list` | ☑ |
+| The other side's label in a section | tmp | "[offense.x].allowed: Unknown category 'PassShort'." | `test_situation_rejects_the_other_sides_label` `[P]` | ☑ |
 | `fields` empty | tmp | "[offense.x].fields: Must be a non-empty list." | `test_fields_must_be_a_non_empty_list` | ☑ |
 | `mandatory` unknown category | tmp | "unknown category" | `test_mandatory_unknown_category` | ☑ |
 | Allowed list: game name rejected | tmp | "'Razzle Dazzle Run' is not an offense category label. Valid: …" | `test_allowed_categories_reject_game_name` | ☑ |
@@ -87,8 +92,8 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | Sub min > max, either side | tmp | "`.min_…: Must be <= max_…`" | `test_substitutions_min_above_max_rejected` `[P]` | ☑ |
 | Sub exact out one above in | tmp | "[substitutions].QB.out_percent: Must be <= in_percent (80), got 81." | `test_substitutions_out_above_in_rejected` | ☑ |
 | Sub group with no key | tmp | "needs one of" | `test_substitutions_empty_group_rejected` | ☑ |
-| Sub unknown position | tmp | "unknown key" | `test_substitutions_unknown_position` | ☑ |
-| Sub unknown group key | tmp | "unknown key" | `test_substitutions_unknown_group_key` | ☑ |
+| Sub unknown position | tmp | "[substitutions]: Unknown key(s): zz. Valid: …" (every group) | `test_substitutions_unknown_position` | ☑ |
+| Sub unknown group key | tmp | "[substitutions].QB: Unknown key(s): foo. Valid: …" (every bound key) | `test_substitutions_unknown_group_key` | ☑ |
 | `[substitutions]` not a table | tmp | "Must be a table." | `test_substitutions_not_a_table` | ☑ |
 | Sub position not a table | tmp | "Must be a table." | `test_substitutions_position_not_a_table` | ☑ |
 | Sub non-integer, every key | tmp | "<key>: must be an integer" | `test_substitutions_non_integer` `[P]` | ☑ |
@@ -126,7 +131,10 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | No baseline → single category passes | built + make | no min violation | `test_no_minimum_passes_single_category` | ☑ |
 | Matrix rule fires in non-OVER_FIVE bucket | built + make | flags TWO_TO_FIVE sit, not OVER_FIVE | `test_matrix_rule_fires_in_non_over_five_bucket` | ☑ |
 | Omitted buckets match all | built + make | matches whole time bucket | `test_omitted_buckets_match_all` | ☑ |
+| Each filter must hold; `fields` any one listed | rule | matches / not, per filter and all together | `test_rule_matches_each_filter` `[P]` | ☑ |
+| Each side's rules stay on that side | built + make | the other side's rules and list never applied | `test_rules_apply_to_their_own_side_only` `[P]` | ☑ |
 | Multiple `mandatory` each required | built + make | situations 8-14 each flagged once, for the missing category only | `test_multiple_mandatory_categories_each_required` | ☑ |
+| Defense `mandatory` met by any direction | built + make | no violation | `test_defense_mandatory_met_by_any_direction` | ☑ |
 | Same `mandatory` in two matching rules | built + make | one violation per situation | `test_mandatory_category_of_two_matching_rules_reported_once` | ☑ |
 | Two matching rules' `allowed` intersect | built + make | RM+PSL and RM+PML → "uses disallowed categories: 0x0A, 0x0D", every situation | `test_two_matching_rules_allowed_intersect` | ☑ |
 | Category outside the allowed list banned | built + make | "Situation N uses banned categories: 0x03", every situation | `test_category_outside_allowed_list_is_banned` | ☑ |
@@ -161,7 +169,9 @@ One row per behavior. Input: `built` = `Profile`/`GamePlan` constructed in-test.
 ## compat.py — `gameplan_extra_categories` (gameplan categories the profile never uses)
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Extra normal / special category reported | built | `EXTRA_NORMAL` (Goal Line Run, no code) / `EXTRA_SPECIAL` (FG/PAT) | `test_extra_offense_normal_category_reported` / `test_extra_special_category_reported` | ☑ |
+| Extra normal / special category reported | built | `EXTRA_NORMAL` (Goal Line Run, no code) / `EXTRA_SPECIAL` (FG/PAT), whole issue | `test_extra_offense_normal_category_reported` / `test_extra_special_category_reported` | ☑ |
+| Extra defense normal reported | built | "play category Pass Long is in the game plan but not used by the profile" | `test_extra_defense_normal_category_reported` | ☑ |
+| User Specific play is not an extra | built | empty | `test_user_specific_play_is_not_an_extra` | ☑ |
 | Used categories not reported | built | empty | `test_used_categories_are_not_reported` | ☑ |
 | Defense direction collapse not false-flagged | built | one used dir ⇒ category not extra | `test_defense_direction_collapse_not_falsely_reported` | ☑ |
 | Extra normals sorted by code | built | GLR before GLP | `test_extra_normal_sorted_by_code` | ☑ |
@@ -205,3 +215,4 @@ One row per behavior. Input: `built` = `Profile`/`GamePlan` constructed in-test.
 | Combined flags independent | OFF1 | each field applied | `test_combined_flags_apply_each_independently` | ☑ |
 | fourth-down + stop-clock combine | OFF1 | clean overlap | `test_fourth_down_and_stop_clock_combine_cleanly` | ☑ |
 | Side mismatch raises before any copy | OFF1↔DEF1, no flags | `ProfileTypeMismatchError` with both types, "<target>: Cannot copy from <source> (offense) to a defense profile." | `test_mismatch_raises_before_any_copy` | ☑ |
+| Side mismatch onto offense | DEF1→OFF1 | "… (defense) to an offense profile." | `test_mismatch_onto_offense_says_an` | ☑ |

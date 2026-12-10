@@ -4,6 +4,16 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-10 — **profile tests**: an earlier review of the profile tests
+  (2026-10-18) merged after the 2026-10-23 one had covered most of it,
+  including the non-table rules check. The later review's tests stay; only
+  the cases it lacked came over: the other side's label in a rules section,
+  `allowed` and `audibles_allowed` of the wrong type, a missing rules file
+  among several, a bad section beside a good one, each situation filter on
+  its own, rules staying on their side, a defense `mandatory` met by any
+  direction, a defense extra category, every copy option at once and a
+  malformed copy source. The writer's side-mismatch message said "a
+  offense"; it now says "an offense".
 - 2026-12-10 — **athc**: release docs (written 2026-10-18) reviewed against
   the pdf-converter release (README, CHANGELOG.txt, the installer), Keep a
   Changelog, makeareadme and clig.dev, and every command's help. The README

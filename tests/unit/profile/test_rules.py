@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from athc.errors import FILE_NOT_FOUND
 from athc.fbpro98_play import CategoryLabels
 from athc.fbpro98_profile import Down, FieldPosition, MinutesRemaining, YardsToGo
 from athc.profile import (
@@ -734,6 +735,55 @@ def test_situation_must_be_a_table(tmp_path: Path, value: str) -> None:
     with pytest.raises(RulesFileError) as exc:
         load_rules([path])
     assert exc.value.errors == [f"{path}: [offense.x]: Must be a table."]
+
+
+def test_section_not_a_table_keeps_the_others(tmp_path: Path) -> None:
+    """A section that is not a table is reported; the rest of the file is still
+    checked."""
+    text = MINIMAL + '[offense]\nx = 5\n[offense.y]\nallowed = ["NOPE"]\n'
+    with pytest.raises(RulesFileError) as exc:
+        load_rules([write(tmp_path, text)])
+    path = tmp_path / "rules.toml"
+    assert exc.value.errors == [
+        f"{path}: [offense.x]: Must be a table.",
+        f"{path}: [offense.y].allowed: Unknown category 'NOPE'.",
+    ]
+
+
+@pytest.mark.parametrize("side,label", [("offense", "PassShort"), ("defense", "PSR")])
+def test_situation_rejects_the_other_sides_label(
+    tmp_path: Path, side: str, label: str
+) -> None:
+    text = MINIMAL + f'[{side}.x]\nallowed = ["{label}"]\n'
+    assert load_error(tmp_path, text) == (
+        f"{tmp_path / 'rules.toml'}: [{side}.x].allowed: Unknown category {label!r}."
+    )
+
+
+def test_allowed_must_be_list(tmp_path: Path) -> None:
+    text = MINIMAL + SECTION + 'allowed = "RL"\n'
+    assert load_error(tmp_path, text) == (
+        f"{tmp_path / 'rules.toml'}: [offense.x].allowed: Must be a list."
+    )
+
+
+def test_audibles_allowed_must_be_bool(tmp_path: Path) -> None:
+    assert load_error(tmp_path, "audibles_allowed = 1\n") == (
+        f"{tmp_path / 'rules.toml'}: audibles_allowed: Must be a boolean."
+    )
+
+
+def test_unreadable_file_still_checks_the_others(tmp_path: Path) -> None:
+    """A file that cannot be read is one error; the next file is still read."""
+    missing = tmp_path / "missing.toml"
+    bad = tmp_path / "bad.toml"
+    bad.write_text("min_categories = -1\n", encoding="utf-8")
+    with pytest.raises(RulesFileError) as exc:
+        load_rules([missing, bad])
+    assert exc.value.errors == [
+        f"{missing}: {FILE_NOT_FOUND}",
+        f"{bad}: min_categories: Must be >= 0.",
+    ]
 
 
 # ── substitutions ───────────────────────────────────────────────────────────────

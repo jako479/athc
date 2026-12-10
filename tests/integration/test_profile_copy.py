@@ -222,6 +222,27 @@ def test_cli_copies_field_goal_range(runner, tmp_path: Path) -> None:
     assert read_profile(str(target)).field_goal_range == new_range
 
 
+def test_cli_updated_line_names_every_copy_in_order(runner, tmp_path: Path) -> None:
+    """The copies are listed in the help's order, whatever order they are given."""
+    source = _mutated_source(OFF1, tmp_path, flip=(1,))
+    target = _copy_prf(OFF1, tmp_path, name="target.prf")
+    flags = [
+        "--pat-logic",
+        "--goal-line",
+        "--fourth-down",
+        "--field-goal-range",
+        "--substitutions",
+        "--stop-clock",
+    ]
+    result = runner.invoke(copy, [str(source), str(target), *flags])
+    assert result.exit_code == 0
+    assert result.stdout == (
+        f"OK   {target}: updated (stop-clock, substitutions, field-goal-range, "
+        "fourth-down, goal-line, pat-logic)\n"
+        "\n1 file(s) processed, 1 updated, 0 skipped, 0 failed\n"
+    )
+
+
 def test_cli_copies_goal_line_and_stop_clock_combined(runner, tmp_path: Path) -> None:
     """Both applied; the OK line names them in the help's order, whatever
     order they were given in."""
@@ -483,6 +504,18 @@ def test_cli_bug_in_one_file_keeps_the_batch_going(
     )
     assert doomed.read_bytes() == OFF1.read_bytes()
     assert _stop_clock(good) == _stop_clock(source)
+
+
+def test_cli_malformed_source_touches_nothing(runner, tmp_path: Path) -> None:
+    source = tmp_path / "broken.prf"
+    source.write_bytes(b"\x00\x01\x02")
+    target = _copy_prf(OFF1, tmp_path, name="target.prf")
+    pre = target.read_bytes()
+    result = runner.invoke(copy, [str(source), str(target), "--stop-clock"])
+    assert result.exit_code == 2
+    assert result.stderr == f"FAIL {source}: File too small to contain F95 block.\n"
+    assert result.stdout == ""
+    assert target.read_bytes() == pre
 
 
 def test_cli_missing_source_exit_2(runner, tmp_path: Path) -> None:

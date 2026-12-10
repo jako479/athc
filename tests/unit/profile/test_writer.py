@@ -409,3 +409,13 @@ def test_mismatch_raises_before_any_copy(tmp_path: Path) -> None:
     assert str(exc_info.value) == (
         f"{target}: Cannot copy from {source} (offense) to a defense profile."
     )
+
+
+def test_mismatch_onto_offense_says_an(tmp_path: Path) -> None:
+    source = _copy_prf(DEF1, tmp_path, name="source.prf")
+    target = _copy_prf(OFF1, tmp_path, name="target.prf")
+    with pytest.raises(ProfileTypeMismatchError) as exc_info:
+        ProfileWriter(source, target).apply(copy_stop_clock=True)
+    assert str(exc_info.value) == (
+        f"{target}: Cannot copy from {source} (defense) to an offense profile."
+    )

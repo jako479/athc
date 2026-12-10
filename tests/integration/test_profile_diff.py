@@ -278,7 +278,15 @@ def test_identical_output_matches_golden(runner, tmp_path: Path, ext: str) -> No
 
 
 @pytest.mark.parametrize(
-    "name,expected", [("r.txt", "txt"), ("r.csv", "csv"), ("r.json", None), ("r", None)]
+    "name,expected",
+    [
+        ("r.txt", "txt"),
+        ("r.csv", "csv"),
+        ("r.TXT", "txt"),
+        ("r.Csv", "csv"),
+        ("r.json", None),
+        ("r", None),
+    ],
 )
 def test_infer_format(name: str, expected: str | None) -> None:
     assert _infer_format(Path(name)) == expected

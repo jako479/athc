@@ -34,10 +34,13 @@ from athc.profile.rules import (
     FAKE_PUNT_PASS,
     FAKE_PUNT_RUN,
     FIELD_GOAL_PAT,
+    GOAL_LINE_PASS,
+    GOAL_LINE_RUN,
     PASS_LONG_LEFT,
     PASS_LONG_RANDOM,
     PASS_MEDIUM_LEFT,
     PASS_MEDIUM_RANDOM,
+    PASS_SHORT_ANY,
     PASS_SHORT_LEFT,
     PASS_SHORT_RANDOM,
     PUNT,
@@ -520,6 +523,61 @@ def test_omitted_buckets_match_all() -> None:
     assert 515 not in flagged  # a TWO_TO_FIVE situation — outside the time filter
 
 
+_AT = (
+    MinutesRemaining.OVER_FIVE,
+    Down.FIRST,
+    YardsToGo.ZERO_TO_ONE,
+    FieldPosition.INSIDE_DEF_5,
+)
+_ALL_MATCH: dict[str, object] = {
+    "time": MinutesRemaining.OVER_FIVE,
+    "down": Down.FIRST,
+    "yards": YardsToGo.ZERO_TO_ONE,
+    "fields": {FieldPosition.INSIDE_DEF_5, FieldPosition.INSIDE_OFF_5},
+}
+
+
+@pytest.mark.parametrize(
+    "filters,matches",
+    [
+        ({}, True),
+        ({"time": MinutesRemaining.OVER_FIVE}, True),
+        ({"time": MinutesRemaining.TWO_TO_FIVE}, False),
+        ({"down": Down.FIRST}, True),
+        ({"down": Down.SECOND}, False),
+        ({"yards": YardsToGo.ZERO_TO_ONE}, True),
+        ({"yards": YardsToGo.TWO_TO_FIVE}, False),
+        ({"fields": {FieldPosition.INSIDE_DEF_5, FieldPosition.INSIDE_OFF_5}}, True),
+        ({"fields": {FieldPosition.DEF_5_TO_DEF_35}}, False),
+        (_ALL_MATCH, True),
+        ({**_ALL_MATCH, "yards": YardsToGo.OVER_TEN}, False),
+    ],
+)
+def test_rule_matches_each_filter(filters: dict[str, object], matches: bool) -> None:
+    """Each filter must hold (fields: any one listed); an omitted one always does."""
+    assert rule(min_categories=1, **filters).matches(*_AT) is matches  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("ptype", [ProfileType.OFFENSE, ProfileType.DEFENSE])
+def test_rules_apply_to_their_own_side_only(ptype: ProfileType) -> None:
+    """The other side's situation rules and allowed list are never applied."""
+    strict = rule(
+        allowed=frozenset({GOAL_LINE_RUN}),
+        mandatory=(frozenset({GOAL_LINE_PASS}),),
+        min_categories=5,
+    )
+    listed = frozenset({GOAL_LINE_RUN})
+    if ptype == ProfileType.OFFENSE:
+        rules = make_rules(
+            defense_situations=(strict,), defense_allowed_categories=listed
+        )
+    else:
+        rules = make_rules(
+            offense_situations=(strict,), offense_allowed_categories=listed
+        )
+    assert validate_profile(make_profile(ptype), rules) == ()
+
+
 # ── mandatory categories ──────────────────────────────────────────────────────
 
 
@@ -548,6 +606,12 @@ def test_multiple_mandatory_categories_each_required() -> None:
         (n, f"Situation {n} is missing a mandatory category (one of: 0x02)")
         for n in range(8, 15)
     ]
+
+
+def test_defense_mandatory_met_by_any_direction() -> None:
+    """The baseline uses Pass Short Left only; `PassShort` asks for any of three."""
+    rules = make_rules(defense_situations=(rule(mandatory=(PASS_SHORT_ANY,)),))
+    assert validate_profile(make_profile(ProfileType.DEFENSE), rules) == ()
 
 
 def test_mandatory_category_of_two_matching_rules_reported_once() -> None:
