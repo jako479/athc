@@ -1,7 +1,7 @@
 # .pyr - Front Page Sports Football Pro '98 Player File Format
 
 - **Owner:** FBPro98 Pyr Library
-- **Encoding:** Integers little-endian; strings ASCII. Every byte after the header is coded (section 3).
+- **Encoding:** Integers little-endian; strings in the Windows ANSI code page, one byte per character. Every byte after the header is coded (section 3).
 
 A `.pyr` holds every player a league knows: names, ratings, position, years and injury. It is named after its league (`PNFL.pyr`) and sits in the game folder. One layout in every sampled file, stock (1992-1997) and custom. Sample: `PNFL.pyr` (9,192 players, 551,580 bytes).
 

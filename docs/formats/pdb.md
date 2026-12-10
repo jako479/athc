@@ -1,7 +1,7 @@
 # WinLogStats `.pdb` File Format (Little-Endian)
 
 - **Owner:** PDB-to-Excel Library
-- **Encoding:** Integers little-endian; strings ASCII (NUL-padded fixed buffers).
+- **Encoding:** Integers little-endian; strings in the Windows ANSI code page, one byte per character (NUL-padded fixed buffers).
 
 ---
 

@@ -14,6 +14,7 @@ from enum import IntEnum
 from pathlib import PureWindowsPath
 from typing import ClassVar
 
+from athc import gametext
 from athc.fbpro98_gameplan.schema import (
     DEFAULT_AUDIBLE,
     G95_OFFSETS_TABLE,
@@ -67,8 +68,8 @@ class StockPlayRef:
     """
 
     play_name: str
-    """Eight-character ASCII play name as stored on disk (with trailing
-    nulls/spaces stripped)."""
+    """Play name as stored on disk, at most eight bytes in the Windows ANSI
+    code page (with trailing nulls/spaces stripped)."""
 
     map_offset: int
     """Byte offset into `STOCK98.MAP` where this play's bytes begin."""
@@ -165,10 +166,11 @@ class GamePlan:
         categories); each special slot's types, category alignment and the
         stock-only clock categories by side; each play's side parity; no
         special play in a normal slot; then each play's fields: category
-        bytes that name a known category, an ASCII filename without NUL, a
-        stock play name of at most 8 ASCII characters, its map offset (u32)
-        and size (u16); the audible bytes and the map filename the game
-        writes; and the play records fitting the offsets table (u16).
+        bytes that name a known category, a filename in the Windows ANSI
+        code page without NUL, a stock play name of at most 8 bytes, its map
+        offset (u32) and size (u16); the audible bytes and the map filename
+        the game writes; and the play records fitting the offsets table
+        (u16).
         """
         if self.profile_type not in (ProfileType.DEFENSE, ProfileType.OFFENSE):
             raise ValueError(f"profile_type: Must be 0 or 1, got {self.profile_type}")
@@ -329,13 +331,13 @@ def _check_play_fields(label: str, play: PlayRef) -> None:
             f"user_category=0x{play.user_category:02X})"
         )
     if isinstance(play, CustomPlayRef):
-        _check_ascii(f"{label}: filename", play.filename)
+        _check_text(f"{label}: filename", play.filename)
         return
-    _check_ascii(f"{label}: play_name", play.play_name)
-    if len(play.play_name) > _PLAY_NAME_LENGTH:
+    data = _check_text(f"{label}: play_name", play.play_name)
+    if len(data) > _PLAY_NAME_LENGTH:
         raise ValueError(
-            f"{label}: play_name: Must be at most {_PLAY_NAME_LENGTH} characters, "
-            f"got {len(play.play_name)}"
+            f"{label}: play_name: Must be at most {_PLAY_NAME_LENGTH} bytes, "
+            f"got {len(data)}"
         )
     _check_range(label, "map_offset", play.map_offset, 0, _MAP_OFFSET_MAX)
     _check_range(label, "map_size", play.map_size, 0, _MAP_SIZE_MAX)
@@ -344,7 +346,9 @@ def _check_play_fields(label: str, play: PlayRef) -> None:
 def _record_size(play: PlayRef) -> int:
     """The bytes a play's record takes on disk."""
     if isinstance(play, CustomPlayRef):
-        return G95_PLAY_HEADER.size + len(play.filename) + 1
+        # validate() has checked every play's fields before it sizes the
+        # records, so the encode cannot fail here.
+        return G95_PLAY_HEADER.size + len(gametext.encode(play.filename)) + 1
     return G95_PLAY_HEADER.size + G95_STOCK_PLAY_BODY.size
 
 
@@ -353,9 +357,13 @@ def _check_range(label: str, field_name: str, value: int, low: int, high: int) -
         raise ValueError(f"{label}: {field_name}: Must be {low}-{high}, got {value}")
 
 
-def _check_ascii(location: str, text: str) -> None:
-    """A string written as NUL-terminated or NUL-padded ASCII."""
-    if not text.isascii():
-        raise ValueError(f"{location}: Must be ASCII")
+def _check_text(location: str, text: str) -> bytes:
+    """A string written NUL-terminated or NUL-padded in the Windows ANSI code
+    page; returns its bytes."""
+    try:
+        data = gametext.encode(text)
+    except UnicodeEncodeError:
+        raise ValueError(f"{location}: Must be in the Windows ANSI code page") from None
     if "\x00" in text:
         raise ValueError(f"{location}: Must not contain NUL")
+    return data

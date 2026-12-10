@@ -57,6 +57,15 @@ athc standings                  DONE
 
 Umbrella concerns: CLI, config, logging, docs, project tooling, install.
 
+### Game text (2026-10-27)
+
+- Every text field of a game file (team, player and play names, file names)
+  goes through `athc/gametext.py` in the Windows ANSI code page, strict both
+  ways: a byte the code page lacks makes the file invalid on read, a
+  character it lacks is a `validate()` error
+  ([architecture.md](docs/design/architecture.md#file-libraries)).
+- athc runs on Windows only: the code page is Python's `mbcs` codec, which
+  exists only there.
 ### Release docs
 
 - `docs/usage/` (2026-12-10): README.txt (install, setup with `athc config
@@ -327,9 +336,13 @@ Open: PCFL's `.lg2` doesn't exist yet.
 Reads and writes `.pln` game plans. Docs:
 [spec](docs/formats/pln.md)
 
+- Windows ANSI code page (2026-10-27): play filenames and stock play names
+  are read and written in the code page, one byte per character; `validate()`
+  says `Must be in the Windows ANSI code page` for a character it lacks and
+  counts a stock play name in bytes (at most 8).
 - Mutable model (2026-10-26): edit by assignment; `GamePlan.validate()`
   covers the slot rules and every field width (a stock play name of at most
-  8 characters, the category bytes, the map offset and size, the audible
+  8 bytes, the category bytes, the map offset and size, the audible
   bytes, the map filename, the u16 offsets table); `build_gameplan` runs it
   and `write_gameplan` writes atomically. The `set-*` and `replace-play`
   commands edit the plan in place; `replace-play` tries each replacement on
@@ -348,6 +361,8 @@ Reads and writes `.pln` game plans. Docs:
 Reads the profile and game plan files each team uses from a league's `.lg2`.
 Docs: [spec](docs/formats/lg2.md)
 
+- Windows ANSI code page (2026-10-27): the folder and filename fields are read
+  in the code page; a byte it lacks is a reader error naming the field.
 - Mutable model (2026-10-26): list fields, edited by assignment; no writer.
 - Used by `check-ppp` to pair a folder's files; `path` in
   `league.toml` names the folder that holds the file.
@@ -361,6 +376,9 @@ Reads conference, division and team names, rosters, standings and the played
 games from a league's `.lge`. Docs: [design](docs/design/fbpro98_lge.md),
 [spec](docs/formats/lge.md)
 
+- Windows ANSI code page (2026-10-27): conference, division and team names
+  and nicknames are read in the code page; a byte it lacks is a reader error
+  naming the chunk and field.
 - Rosters (2026-10-26): each team's players by `.pyr` id with jersey
   numbers, in the roster screen's four status groups (Assigned, Open
   Active, Open Inactive, Injured Reserve) and slot order with `None` for an
@@ -447,6 +465,10 @@ position and group, years, injury, height and weight, potential and actual
 ratings. Docs: [design](docs/design/fbpro98_pyr.md),
 [spec](docs/formats/pyr.md).
 
+- Windows ANSI code page (2026-10-27): the header name and the player names
+  are read in the code page; a byte it lacks is a reader error naming the
+  field; `validate()` says `Must be in the Windows ANSI code page` for a
+  character it lacks and counts a name in bytes (at most 13).
 - On the mutable-model shape of every file library
   ([architecture.md](docs/design/architecture.md#file-libraries)): plain
   dataclasses with `slots=True`, dicts by id, one `validate()` on the file
@@ -562,6 +584,9 @@ Open: `replace-play` should take a list of plays for bulk swaps.
 Working. Extracts a WinLogStats database into an Excel workbook. Docs:
 [pdbtoexcel.md](docs/design/pdbtoexcel.md)
 
+- Windows ANSI code page (2026-10-27): the `.pdb` team and play names are
+  read in the code page and reach the workbook as they are; a byte it lacks
+  is a reader error naming the record and field.
 - Row highlight (2026-10-17): an `.xlsm` always outlines the selected row;
   the Options sheet's Highlight Selected Row option is gone.
 - Each sheet's filter covers the header and every row written; it is set when
@@ -598,6 +623,10 @@ changes.
 Working. Backs `gameplan` and `convert-pdb`; `playpool check` checks the pool.
 Docs: [playpool.md](docs/design/playpool.md)
 
+- Windows ANSI code page (2026-10-27): a play whose path inside the pool the
+  game cannot store is skipped with an issue line, like an invalid file;
+  `play_dir()` and `playpool check` refuse a pool folder whose name the game
+  cannot store.
 - Cache (2026-10-15): each play decoded, in
   `%LOCALAPPDATA%\athc\Cache\playpool\`, one file per pool folder
   (`ATHC_CACHE_DIR` overrides the folder), tied to the decoder's source; a run
@@ -759,6 +788,11 @@ construction, never pruned · then the quirk budget in
 
 ## Decisions
 
+- **Game text is in the Windows ANSI code page, strict both ways.** The game
+  stores names one byte per character in the machine's ANSI code page and
+  shows É from a file; athc reads and writes those fields with Python's
+  `mbcs` codec and never replaces or guesses a byte, so athc runs on Windows
+  only. Decided 2026-10-26.
 - **The file models are mutable.** A game file is an entity a coach edits
   and saves, so every `fbpro98_*` model is a plain dataclass edited by
   assignment, the way openpyxl, pydicom, mutagen and tomlkit do it; the

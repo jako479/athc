@@ -10,6 +10,7 @@ from typing import Any, Final
 
 from platformdirs import user_config_path
 
+from athc import gametext
 from athc.errors import (
     DIRECTORY_INVALID,
     FILE_NOT_FOUND,
@@ -621,10 +622,18 @@ def _available() -> str:
 
 
 def play_dir(play_path: StrPath) -> Path:
-    """`play_path` when it is a folder; else ConfigFileError in Windows' words,
-    with the command that sets it."""
+    """`play_path` when it is a folder whose name the game can store; else
+    ConfigFileError, in Windows' words for a path that is not a folder, with
+    the command that sets it."""
     path = Path(play_path)
     if not path.is_dir():
         reason = DIRECTORY_INVALID if path.exists() else PATH_NOT_FOUND
         raise ConfigFileError(f"{reason} Run 'athc config set play_path FOLDER'.", path)
+    # The game plan writer stores the folder's name one byte per character.
+    if not gametext.encodable(path.name):
+        raise ConfigFileError(
+            f"{gametext.FOLDER_NAME_UNSTORABLE} "
+            "Run 'athc config set play_path FOLDER'.",
+            path,
+        )
     return path

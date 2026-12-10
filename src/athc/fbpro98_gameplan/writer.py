@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from os import PathLike
 
+from athc import gametext
 from athc.fbpro98_gameplan.model import (
     CustomPlayRef,
     GamePlan,
@@ -121,10 +122,10 @@ def _build_play(play: PlayRef) -> bytes:
         play.user_category,
     )
     if isinstance(play, CustomPlayRef):
-        return header + play.filename.encode("ascii") + b"\x00"
-    # validate() keeps the name to 8 ASCII characters; the pack pads it.
+        return header + gametext.encode(play.filename) + b"\x00"
+    # validate() keeps the name to 8 bytes; the pack pads it.
     return header + G95_STOCK_PLAY_BODY.pack(
-        play.play_name.encode("ascii"), play.map_offset, play.map_size
+        gametext.encode(play.play_name), play.map_offset, play.map_size
     )
 
 

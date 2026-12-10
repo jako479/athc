@@ -68,7 +68,7 @@ ranked(lge)                                      # every team, best first
 - `LgeFile.weeks`: each regular-season week's played games; `LgeFile.playoffs`: each playoff round's; `LgeFile.unplayed_games`: how many games, regular season and playoffs, are not played yet.
 - `Game`: `home`, `home_score`, `away`, `away_score` (the file's teams), `winner` and `loser` (None on a tie).
 - A name is the text up to its NUL, or the whole field when it has none; an empty name is `""`.
-- `InvalidLgeError`: empty file, a chunk header cut short, a chunk running past the end, a chunk other than the one expected next, a chunk of the wrong size, a schedule cut short or followed by data, data after the schedule, or a played game, regular season or playoff, naming a team outside 1..N. The first problem in file order is reported.
+- `InvalidLgeError`: empty file, a chunk header cut short, a chunk running past the end, a chunk other than the one expected next, a chunk of the wrong size, a name byte the Windows ANSI code page lacks, a schedule cut short or followed by data, data after the schedule, or a played game, regular season or playoff, naming a team outside 1..N. The first problem in file order is reported.
 
 ## Testing
 

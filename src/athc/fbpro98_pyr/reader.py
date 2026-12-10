@@ -6,6 +6,7 @@ from os import PathLike
 from pathlib import Path
 from typing import Any
 
+from athc import gametext
 from athc.errors import FileFormatError
 from athc.fbpro98_pyr.model import Injury, Player, Position, PyrFile, Ratings
 from athc.fbpro98_pyr.schema import (
@@ -101,7 +102,7 @@ def parse_pyr(buffer: bytes, path: StrPath = "<buffer>") -> PyrFile:
     for index, values in enumerate(RECORD.iter_unpack(body)):
         try:
             player = _parse_player(values)
-        except ValueError as e:  # a position outside the spec's codes
+        except ValueError as e:  # a position outside the spec's codes, a bad byte
             offset = HEADER_SIZE + index * RECORD_SIZE
             raise InvalidPyrError(
                 f"Record {index} at {offset:#x}: {e}.", file_path
@@ -129,7 +130,12 @@ def _parse_header(buffer: bytes, path: Path) -> tuple[int, str, bytes]:
                 path,
             )
     (key,) = U16.unpack_from(buffer, KEY_OFFSET)
-    name = _read_text(buffer[HEADER_NAME_OFFSET : HEADER_NAME_OFFSET + NAME_SIZE])
+    try:
+        name = _read_text(
+            buffer[HEADER_NAME_OFFSET : HEADER_NAME_OFFSET + NAME_SIZE], "name"
+        )
+    except ValueError as e:  # a byte the code page lacks
+        raise InvalidPyrError(f"Header: {e}.", path) from e
     unknown = buffer[HEADER_UNKNOWN_OFFSET : HEADER_UNKNOWN_OFFSET + UNKNOWN_SIZE]
     return key, name, unknown
 
@@ -191,8 +197,8 @@ def _parse_player(values: tuple[Any, ...]) -> Player:
     years, height, weight, unknown = values[22:26]
     return Player(
         id=player_id,
-        first_name=_read_text(first),
-        last_name=_read_text(last),
+        first_name=_read_text(first, "first_name"),
+        last_name=_read_text(last, "last_name"),
         position=Position(position),
         group=group,
         years=years,
@@ -205,8 +211,14 @@ def _parse_player(values: tuple[Any, ...]) -> Player:
     )
 
 
-def _read_text(field: bytes) -> str:
+def _read_text(field: bytes, label: str) -> str:
     # Text after the NUL is left over from an earlier, longer value; a name
     # that fills its field has no NUL.
     end = field.find(b"\x00")
-    return field[: len(field) if end == -1 else end].decode("ASCII", errors="replace")
+    text = field[: len(field) if end == -1 else end]
+    try:
+        return gametext.decode(text)
+    except UnicodeDecodeError as e:
+        raise ValueError(
+            f"{label}: Byte {text[e.start]:#04x} is not in the Windows ANSI code page"
+        ) from None

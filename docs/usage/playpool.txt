@@ -34,6 +34,7 @@ playpool check  --  check the play pool for misfiled and duplicate plays
         labels, that contradicts its file (wrong side or category).
       - A play name used more than once.
       - A .ply file that isn't a valid play file.
+      - A play whose name or folder has a character the game cannot store.
 
       A play's side, category and attributes come from the play file
       itself; a folder only adds screen passes (a Screens folder) and these
@@ -58,8 +59,11 @@ playpool check  --  check the play pool for misfiled and duplicate plays
            specified. Run 'athc config set play_path FOLDER'.); a missing
            FOLDER (FAIL <folder>: The system cannot find the path
            specified.) or a file in its place (FAIL <folder>: The directory
-           name is invalid.); a second FOLDER (Click's usage error); or a
-           file or folder the system can't read (FAIL <why>)
+           name is invalid.); a play_path or FOLDER whose name the game
+           cannot store (FAIL <folder>: The folder name has a character the
+           game cannot store., with the hint for a play_path); a second
+           FOLDER (Click's usage error); or a file or folder the system
+           can't read (FAIL <why>)
 
       The shared scheme: EXIT CODES in README.txt.
 

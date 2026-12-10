@@ -217,6 +217,14 @@ def test_special_and_unknown_plays_skipped(tmp_path: Path) -> None:
     assert creator.warnings == ["Play 'GHOST' is not in the play pool."]
 
 
+def test_accented_names_reach_the_workbook(tmp_path: Path) -> None:
+    plays = [make_play_data(PASS_TYPE, "Équipe", "ÉLAN01", play_count=1, total_yards=7)]
+    wb = _build(tmp_path, plays, [make_record("ÉLAN01")])
+    values = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row]
+    assert "Équipe" in values
+    assert "ÉLAN01" in values
+
+
 def test_tendencies_written(tmp_path: Path) -> None:
     wb = _build(tmp_path, [], [], tendencies=[make_tendency("Bears")])
     rows = _rows(wb["Tendencies"])

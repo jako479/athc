@@ -1,7 +1,7 @@
 # .pln - Front Page Sports Football Pro '98 Game Plan File Format
 
 - **Owner:** FBPro98 Gameplan Library
-- **Encoding:** Integers are little-endian; strings are ASCII unless noted.
+- **Encoding:** Integers are little-endian; strings are in the Windows ANSI code page, one byte per character, unless noted.
 
 ---
 
@@ -77,17 +77,17 @@ Trailing fields after the 4-byte header depend on the stock flag:
 
 If the stock flag is `0` (custom play):
 
-| Offset |   Size | Type | Name     | Description                                                               |
-| -----: | -----: | :--- | :------- | :------------------------------------------------------------------------ |
-|   0x04 | varies | cstr | Filename | NUL-terminated ASCII play file path (cstr = ASCII bytes ending in `0x00`) |
+| Offset |   Size | Type | Name     | Description                                                                               |
+| -----: | -----: | :--- | :------- | :---------------------------------------------------------------------------------------- |
+|   0x04 | varies | cstr | Filename | NUL-terminated play file path in the Windows ANSI code page (cstr = bytes ending in `0x00`) |
 
 If the stock flag is `1` (stock play):
 
-| Offset | Size | Type    | Name       | Description                           |
-| -----: | ---: | :------ | :--------- | :------------------------------------ |
-|   0x04 |    8 | char[8] | Play name  | Fixed 8-byte ASCII name (NUL-padded)  |
-|   0x0C |    4 | u32     | Map offset | Opaque pointer into unknown game file |
-|   0x10 |    2 | u16     | Map size   | Opaque size into unknown game file    |
+| Offset | Size | Type    | Name       | Description                                                 |
+| -----: | ---: | :------ | :--------- | :---------------------------------------------------------- |
+|   0x04 |    8 | char[8] | Play name  | Fixed 8-byte name in the Windows ANSI code page (NUL-padded) |
+|   0x0C |    4 | u32     | Map offset | Opaque pointer into unknown game file                       |
+|   0x10 |    2 | u16     | Map size   | Opaque size into unknown game file                          |
 
 Map offset and map size reference the external `STOCK98.MAP` file.
 
@@ -213,7 +213,7 @@ A file is invalid when any of these holds:
 - A bad block ID, size or offset
 - A truncated play record
 - No NUL on a custom play filename
-- A byte outside ASCII in a custom play filename or a stock play name, or a NUL inside a stock play name
+- A byte outside the Windows ANSI code page in a custom play filename or a stock play name, or a NUL inside a stock play name
 - A stock flag other than `0` or `1`
 - Play category bytes that no category table recognizes (see ply.md section 3)
 - A profile type other than `0` or `1`

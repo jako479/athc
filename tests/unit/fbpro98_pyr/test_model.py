@@ -77,7 +77,7 @@ def test_header_field_at_its_limit_accepted(field: str, value: object):
         ("key", -1, "key: Must be 0-65535, got -1"),
         ("unknown", bytes(5), "unknown: Must be 6 bytes, got 5"),
         ("unknown", bytes(7), "unknown: Must be 6 bytes, got 7"),
-        ("name", "SYNERGISTIC1OX", "name: Must be at most 13 characters, got 14"),
+        ("name", "SYNERGISTIC1OX", "name: Must be at most 13 bytes, got 14"),
     ],
 )
 def test_header_field_past_its_limit_rejected(field: str, value: object, message: str):
@@ -146,7 +146,23 @@ def test_name_limits(field: str):
     _pyr_file(_player(100, **{field: "A" * 13})).validate()
     _rejects(
         _pyr_file(_player(100, **{field: "A" * 14})),
-        f"player 100: {field}: Must be at most 13 characters, got 14",
+        f"player 100: {field}: Must be at most 13 bytes, got 14",
+    )
+
+
+@pytest.mark.parametrize("field", ["first_name", "last_name"])
+def test_accented_name_limits(field: str):
+    _pyr_file(_player(100, **{field: "É" * 13})).validate()
+    _rejects(
+        _pyr_file(_player(100, **{field: "É" * 14})),
+        f"player 100: {field}: Must be at most 13 bytes, got 14",
+    )
+
+
+def test_name_outside_the_code_page_rejected():
+    _rejects(
+        _pyr_file(_player(100, first_name="\U0001f600")),
+        "player 100: first_name: Must be in the Windows ANSI code page",
     )
 
 

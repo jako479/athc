@@ -15,6 +15,7 @@ import xlsxwriter
 from xlsxwriter.exceptions import XlsxWriterException
 from xlsxwriter.worksheet import Worksheet
 
+from athc import gametext
 from athc.errors import AthcError, reason_of, sentence
 from athc.pdbtoexcel.config import Config, get_runtime_path
 from athc.pdbtoexcel.pdb import PLAY_DATA
@@ -137,7 +138,7 @@ class ExcelPdbWorkbook:
             self._add_defense_category(team_category, category_data)
 
     def add_tendency(self, t):
-        team = t.team_name.decode("ASCII")
+        team = gametext.decode(t.team_name)
         downs = [
             ("First", "first_down"),
             ("Second", "second_down"),
@@ -472,11 +473,11 @@ class ExcelPdbWorkbook:
 
         slot_1, slot_2 = play_slots
         row_data = [
-            play_data.team_name.decode("ASCII"),
+            gametext.decode(play_data.team_name),
             self._label(play_record.category),
             slot_1,
             slot_2,
-            play_data.play_name.decode("ASCII"),
+            gametext.decode(play_data.play_name),
             play_type,
             play_data.play_count,
             play_data.total_yards,
@@ -522,11 +523,11 @@ class ExcelPdbWorkbook:
 
         slot_1, slot_2 = play_slots
         row_data = [
-            play_data.team_name.decode("ASCII"),
+            gametext.decode(play_data.team_name),
             self._label(play_record.category),
             slot_1,
             slot_2,
-            play_data.play_name.decode("ASCII"),
+            gametext.decode(play_data.play_name),
             play_type,
             play_data.completions,
             att,
@@ -586,11 +587,11 @@ class ExcelPdbWorkbook:
 
         slot_1, slot_2 = play_slots
         row_data = [
-            play_data.team_name.decode("ASCII"),
+            gametext.decode(play_data.team_name),
             self._label(play_record.category),
             slot_1,
             slot_2,
-            play_data.play_name.decode("ASCII"),
+            gametext.decode(play_data.play_name),
             play_type,
             total_calls,
             total_yards,

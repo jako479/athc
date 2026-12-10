@@ -12,6 +12,7 @@ from os import PathLike
 from pathlib import Path
 from typing import cast
 
+from athc import gametext
 from athc.errors import FileFormatError
 from athc.fbpro98_gameplan.model import (
     CustomPlayRef,
@@ -205,7 +206,11 @@ def _parse_play(buffer: bytes, start: int, end: int, slot: int, path: Path) -> P
             raise InvalidGamePlanError(
                 f"Missing null terminator for play record at {body_start:#x}.", path
             )
-        filename = buffer[body_start:string_end].decode("ASCII", errors="replace")
+        try:
+            filename = gametext.decode(buffer[body_start:string_end])
+        except UnicodeDecodeError as e:
+            at = body_start + e.start
+            raise _bad_byte(body_start, at, buffer[at], path) from None
         return CustomPlayRef(
             filename=filename,
             play_category=play_category,
@@ -221,7 +226,11 @@ def _parse_play(buffer: bytes, start: int, end: int, slot: int, path: Path) -> P
         name_bytes, map_offset, map_size = G95_STOCK_PLAY_BODY.unpack_from(
             buffer, body_start
         )
-        play_name = name_bytes.decode("ASCII", errors="replace").rstrip("\x00 ")
+        try:
+            play_name = gametext.decode(name_bytes).rstrip("\x00 ")
+        except UnicodeDecodeError as e:
+            at = body_start + e.start
+            raise _bad_byte(body_start, at, buffer[at], path) from None
         return StockPlayRef(
             play_name=play_name,
             map_offset=map_offset,
@@ -233,6 +242,16 @@ def _parse_play(buffer: bytes, start: int, end: int, slot: int, path: Path) -> P
 
     raise InvalidGamePlanError(
         f"Invalid stock flag {stock_flag:#x} at slot {slot}.", path
+    )
+
+
+def _bad_byte(
+    record: int, position: int, byte: int, path: Path
+) -> InvalidGamePlanError:
+    return InvalidGamePlanError(
+        f"Play record at {record:#x}: byte {byte:#04x} at {position:#x} is not in "
+        "the Windows ANSI code page.",
+        path,
     )
 
 

@@ -10,6 +10,7 @@ from pathlib import Path, PureWindowsPath
 
 import pytest
 
+from athc import gametext
 from athc.fbpro98_lg2 import (
     FilePair,
     HalfFiles,
@@ -339,10 +340,29 @@ def test_team_with_no_files_rejected(make_team):
         parse_lg2(make_team() + bytes(TEAM_RECORD_SIZE))
 
 
-def test_non_ascii_byte_decodes_as_replacement(make_entry, make_team, make_entries):
-    entries = make_entries(0, make_entry(folder=b"Jos\xe9"))
+def test_accented_byte_reads(make_entry, make_team, make_entries):
+    entries = make_entries(0, make_entry(folder="Jos\u00e9".encode("mbcs")))
     lg2 = parse_lg2(make_team(entries))
-    assert lg2.teams[0].first_half.offense.profile == "Jos\ufffd\\O1.prf"
+    assert lg2.teams[0].first_half.offense.profile == "Jos\u00e9\\O1.prf"
+
+
+@pytest.mark.parametrize(
+    ("field", "entry", "at"),
+    [
+        ("folder", {"folder": b"Jos\xe9"}, 3),
+        ("filename", {"filename": b"\xe9.prf"}, FOLDER_SIZE),
+    ],
+)
+def test_byte_outside_the_code_page_rejected(
+    make_entry, make_team, make_entries, monkeypatch, field: str, entry: dict, at: int
+):
+    monkeypatch.setattr(gametext, "CODEC", "ascii")
+    with pytest.raises(InvalidLg2Error) as exc:
+        parse_lg2(make_team(make_entries(0, make_entry(**entry))))
+    assert str(exc.value) == (
+        f"<buffer>: Byte 0xe9 at {at:#x} in {field} field is not in the Windows "
+        "ANSI code page."
+    )
 
 
 def test_error_names_the_path_first(make_team):

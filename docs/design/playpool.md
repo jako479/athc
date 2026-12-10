@@ -9,7 +9,7 @@ The command's usage, lines and exit codes: [usage/playpool.txt](../usage/playpoo
 - Walks a folder tree of `.ply` files, any layout
 - Side, category and play attributes (rollout, QB run, timed pass, defensive front) from the play file; folders only add what the bytes can't carry (screen)
 - Typed `OffensivePlay` / `DefensivePlay` / `SpecialPlay` records
-- Reports, as issues on the pool, league folders (side folders, and category folders named by the league's labels) that contradict a play's file, duplicate names and invalid files
+- Reports, as issues on the pool, league folders (side folders, and category folders named by the league's labels) that contradict a play's file, duplicate names and invalid files, and plays whose name or folder the game cannot store
 - An optional cache, so a run reads only the play files that are new or changed
 
 ## Setup
@@ -52,7 +52,7 @@ A pass can be both a rollout and a timed pass.
 
 ## API
 
-- `read_play_pool(root_dir, *, labels=None, cache_dir=None)` walks `root_dir/**/*.ply` in sorted path order and returns a `PlayPool`; invalid and unreadable files are noted in `issues` and skipped, never raised, and nothing is logged, and of two same-named plays the later in that order wins. `labels` is the league's `CategoryLabels`; without it no folder name means a category. With a `cache_dir` (the commands pass `athc.cache.cache_dir()`), a play file whose size and modified time match the cache there is not read again; the pool is the same either way.
+- `read_play_pool(root_dir, *, labels=None, cache_dir=None)` walks `root_dir/**/*.ply` in sorted path order and returns a `PlayPool`; invalid and unreadable files are noted in `issues` and skipped, never raised, a play whose path inside the pool has a character the Windows ANSI code page lacks is noted and skipped the same way, and nothing is logged, and of two same-named plays the later in that order wins. `labels` is the league's `CategoryLabels`; without it no folder name means a category. With a `cache_dir` (the commands pass `athc.cache.cache_dir()`), a play file whose size and modified time match the cache there is not read again; the pool is the same either way.
 - `playpool.cache`: `PlayCache` (the reader's cache of one pool folder for one run), `cache_file(cache_dir, root_dir)`, where that folder's cache lives, and `decoder_key()`, what ties a cache to the play decoder that made it.
 - `folder_warnings(rel_path, play, labels)`: the folder/file mismatch warnings for one play, as the pool reports them.
 - `PlayPool`: `root_dir`, `offensive_plays`, `defensive_plays`, `special_plays`, `issues` (every problem, word for word); `find_by_name(name)` (case-insensitive); `add(play)` files an `OffensivePlay` / `DefensivePlay` / `SpecialPlay` under its side and indexes it.
@@ -101,8 +101,10 @@ src/athc/playpool/
   category with no PNFL folder (`User Specific`, Pass Long Left/Middle, Razzle
   Dazzle Run) warns only when filed inside a category folder, not when loose.
 - Keeps every warning (folder mismatches, duplicate names, invalid or
-  unreadable files) in `PlayPool.issues`, word for word, so `playpool check`
-  can print and count them; it never logs.
+  unreadable files, and a play whose path inside the pool has a character the
+  Windows ANSI code page lacks, noted and skipped the same way) in
+  `PlayPool.issues`, word for word, so `playpool check` can print and count
+  them; it never logs.
 
 ### The cache
 
@@ -160,7 +162,7 @@ labels are league data.
 
 ### What this package enforces / does NOT do
 
-- Invalid and unreadable `.ply` files are noted in `issues` and skipped, never raised.
+- Invalid and unreadable `.ply` files are noted in `issues` and skipped, never raised; a play whose path inside the pool has a character the Windows ANSI code page lacks is noted and skipped the same way.
 - No CLI or config reads — the caller resolves the pool root and passes it in.
 - No `.ply` byte parsing or `.pln`/`.prf` I/O (other libraries).
 

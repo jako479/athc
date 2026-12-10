@@ -39,7 +39,7 @@ Locations are relative to the game folder. `parse_lg2(buffer)` is the bytes-in e
 - `read_lg2(league, league_dir)` reads `<league_dir>/<league>.lg2` and returns an `Lg2File`; `parse_lg2(buffer, path)` parses raw bytes, `path` only naming the source in errors (`<path>: <reason>`).
 - `Lg2File.league_type`: a `LeagueType`, judged by the first file entry's folder field alone: `STOCK\0A\FBPRO97\STOCK\0` is `MODERN_STOCK` (`NFLPI97.LG2`), an empty folder is `OLD_STOCK` (`08_TEAMS.LG2`), anything else `CUSTOM` (`PNFL.lg2`).
 - `Lg2File.teams`: one `TeamFiles` per team, in the league's `.lge` order; `first_half` / `second_half` → `offense` / `defense` → `profile` / `gameplan`, each a string `folder\filename` relative to the game folder, or just `filename` when the folder is empty (`STOCK\BILLSO1.PRF` in a modern stock league, `OFF1.PRF` in an old one).
-- `InvalidLg2Error`: empty file, a size that is not a whole number of team records, a folder or filename field without a NUL, or an empty filename; every kind of league gets the same checks.
+- `InvalidLg2Error`: empty file, a size that is not a whole number of team records, a folder or filename field without a NUL, a byte the Windows ANSI code page lacks in either field, or an empty filename; every kind of league gets the same checks.
 - Checks run in order: size, then fields.
 
 ## Testing

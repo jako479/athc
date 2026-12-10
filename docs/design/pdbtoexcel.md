@@ -73,7 +73,8 @@ src/athc/cli/_team.py         # shared team layer: league files, team, file loca
   (`PLAY_DATA.__iadd__`).
 - `RUNCLOCK` and `STOPCLOK` records are dropped; names in `RENAMED_PLAYS` are
   rewritten on load (`WR47PT01` → `WR27PT01`, `WR48PT01` → `WR28PT01`).
-- `InvalidPDBError`: a bad record-type byte.
+- `InvalidPDBError`: a bad record-type byte, or a team or play name byte the
+  Windows ANSI code page lacks.
 - `convert_invalid_play_data(play_pool)` moves offensive run/pass records the
   engine logged under the wrong play type, judged by the pool's category
   (`formats/pdb.md` section 4).

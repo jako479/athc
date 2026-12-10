@@ -115,6 +115,7 @@ Structural (raise `InvalidGamePlanError`):
 - Audible bytes match expected default
 - Play offsets within G95 record region; play headers/bodies not truncated
 - Custom play filenames null-terminated
+- Custom play filenames and stock play names decode in the Windows ANSI code page
 - `stock_flag` ∈ {0, 1}; `profile_type` ∈ {0, 1}
 - Every play's category bytes resolve to a known category (`fbpro98_play.resolve_category`)
 - J95 declared counts match actual play counts
@@ -128,7 +129,7 @@ Model (`GamePlan.validate()` raises `ValueError`; a parsed file that breaks one 
 - Categories 11 (Run Clock) and 12 (Stop Clock) are stock-only: `custom` is None; offense requires their `stock`, defense forbids it
 - Play `play_category` parity matches profile (offense odd, defense even)
 - Normal-slot plays have `special_category == 0`
-- Each play's category bytes are 0-255 and name a known category; a custom play's `filename` is ASCII without NUL; a stock play's `play_name` is at most 8 ASCII characters, its `map_offset` fits a u32 and its `map_size` a u16
+- Each play's category bytes are 0-255 and name a known category; a custom play's `filename` is in the Windows ANSI code page without NUL; a stock play's `play_name` is at most 8 bytes in that code page, its `map_offset` fits a u32 and its `map_size` a u16
 - `audible` is `00 01 02 03` and `map_filename` is `STOCK98.MAP`, as the game writes them
 - The play records fit the offsets table: each record's offset, counted from the table's start, is at most 65,535
 

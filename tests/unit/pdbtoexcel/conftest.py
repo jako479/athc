@@ -56,6 +56,9 @@ PNFL_ORDER: CategoryOrder = {
 # the parser's own structs, so a layout mistake there cannot sit on both sides
 # of a test.
 
+# Names are in the Windows ANSI code page, as the game writes them.
+CODE_PAGE = "mbcs"
+
 # Play type codes (section 2).
 RUN_TYPE = 0
 PASS_TYPE = 1
@@ -93,8 +96,8 @@ def make_play_data(play_type: int, team: str, name: str, **stats: int) -> bytes:
     return struct.pack(
         PLAY_FORMAT,
         play_type,
-        team.encode("ascii"),
-        name.encode("ascii"),
+        team.encode(CODE_PAGE),
+        name.encode(CODE_PAGE),
         *(stats.get(field, 0) for field in STAT_FIELDS),
     )
 
@@ -113,7 +116,7 @@ def write_pdb(
 
 def make_tendency(team: str) -> bytes:
     """One tendency record's body: the team name, every count 0."""
-    return struct.pack(TENDENCY_FORMAT, team.encode("ascii"), *([0] * 32))
+    return struct.pack(TENDENCY_FORMAT, team.encode(CODE_PAGE), *([0] * 32))
 
 
 def make_record(

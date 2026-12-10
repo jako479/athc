@@ -1,7 +1,7 @@
 # .prf - Front Page Sports Football Pro '98 Coaching Profile File Format
 
 - **Owner:** FBPro98 Profile Library
-- **Encoding:** Integers little-endian; strings ASCII unless noted.
+- **Encoding:** Integers little-endian; strings in the Windows ANSI code page, one byte per character, unless noted.
 
 ---
 

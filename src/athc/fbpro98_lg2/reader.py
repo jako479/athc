@@ -5,6 +5,7 @@ from __future__ import annotations
 from os import PathLike
 from pathlib import Path
 
+from athc import gametext
 from athc.errors import FileFormatError
 from athc.fbpro98_lg2.model import (
     FilePair,
@@ -128,4 +129,11 @@ def _read_string(buffer: bytes, offset: int, size: int, label: str, path: Path) 
     end = field.find(b"\x00")
     if end == -1:
         raise InvalidLg2Error(f"No NUL in {label} field at {offset:#x}.", path)
-    return field[:end].decode("ASCII", errors="replace")
+    try:
+        return gametext.decode(field[:end])
+    except UnicodeDecodeError as e:
+        raise InvalidLg2Error(
+            f"Byte {field[e.start]:#04x} at {offset + e.start:#x} in {label} field "
+            "is not in the Windows ANSI code page.",
+            path,
+        ) from None

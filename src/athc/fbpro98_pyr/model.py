@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, fields
 from enum import IntEnum
 
+from athc import gametext
 from athc.fbpro98_pyr.schema import FIRST_ID, NAME_SIZE, UNKNOWN_SIZE
 
 RATING_MAX = 99
@@ -137,7 +138,7 @@ class PyrFile:
                 period (`player 100: years: Must be 0-255, got 256`).
         """
         _check_range("key", self.key, _U16_MAX)
-        _check_length("name", self.name)
+        _check_text("name", self.name)
         _check_unknown("unknown", self.unknown)
         self._check_coding_table()
         expected = range(FIRST_ID, FIRST_ID + len(self.players))
@@ -170,8 +171,8 @@ _INJURY_LIMITS = (("level", _U16_MAX), ("injury", _U8_MAX), ("week", _U8_MAX))
 
 def _check_player(player: Player) -> None:
     label = f"player {player.id}"
-    _check_length(f"{label}: first_name", player.first_name)
-    _check_length(f"{label}: last_name", player.last_name)
+    _check_text(f"{label}: first_name", player.first_name)
+    _check_text(f"{label}: last_name", player.last_name)
     try:
         Position(player.position)
     except ValueError:
@@ -205,8 +206,10 @@ def _check_range(location: str, value: int, limit: int) -> None:
         raise ValueError(f"{location}: Must be 0-{limit}, got {value}")
 
 
-def _check_length(location: str, text: str) -> None:
-    if len(text) > NAME_SIZE:
-        raise ValueError(
-            f"{location}: Must be at most {NAME_SIZE} characters, got {len(text)}"
-        )
+def _check_text(location: str, text: str) -> None:
+    try:
+        size = len(gametext.encode(text))
+    except UnicodeEncodeError:
+        raise ValueError(f"{location}: Must be in the Windows ANSI code page") from None
+    if size > NAME_SIZE:
+        raise ValueError(f"{location}: Must be at most {NAME_SIZE} bytes, got {size}")

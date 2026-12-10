@@ -33,6 +33,7 @@ WriteConfig = Callable[..., Path]
 MakeLeague = Callable[..., Path]
 
 PLAY = "CC31rl5m"  # defensive Run Left
+EMOJI = "\U0001f600"  # a character no Windows ANSI code page has
 
 
 def run(runner, *args: Path | str) -> Result:
@@ -296,6 +297,36 @@ def test_play_dir_not_a_directory_exit_2(runner, tmp_path: Path) -> None:
     assert result.exit_code == 2
     assert result.stdout == ""
     assert result.stderr == f"FAIL {a_file}: {DIRECTORY_INVALID}\n"
+
+
+def test_accented_folder_checks(runner, tmp_path: Path) -> None:
+    result = run(runner, clean_tree(tmp_path / "É"))
+    assert result.exit_code == 0
+
+
+def test_folder_name_the_game_cannot_store_exit_2(runner, tmp_path: Path) -> None:
+    folder = clean_tree(tmp_path / EMOJI)
+    result = run(runner, folder)
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert result.stderr == (
+        f"FAIL {folder}: The folder name has a character the game cannot store.\n"
+    )
+
+
+def test_league_play_path_name_the_game_cannot_store_gets_the_hint(
+    runner, tmp_path: Path, make_league: MakeLeague, write_config: WriteConfig
+) -> None:
+    play_path = clean_tree(tmp_path / EMOJI)
+    league_with(make_league, LEAGUE, play_path)
+    write_config(athc_toml())
+    result = run(runner)
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert result.stderr == (
+        f"FAIL {play_path}: The folder name has a character the game cannot store. "
+        "Run 'athc config set play_path FOLDER'.\n"
+    )
 
 
 def test_read_error_exit_2(

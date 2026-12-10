@@ -7,6 +7,7 @@ from itertools import islice
 from os import PathLike
 from pathlib import Path
 
+from athc import gametext
 from athc.errors import FileFormatError
 from athc.fbpro98_lge._standings import rank, season_from_games
 from athc.fbpro98_lge.model import (
@@ -326,27 +327,40 @@ def _build(
 
 
 def _take_conference(chunks: _Chunks) -> tuple[str, int]:
+    where = f"{_tag_name(ID_C03)} chunk at {chunks.offset:#x}"
     data, division_count = chunks.take_counted(
         ID_C03, CONFERENCE_BASE_SIZE, CONFERENCE_DIVISIONS_OFFSET
     )
-    return _read_text(data, CONFERENCE_NAME_OFFSET, NAME_SIZE), division_count
+    name = _read_text(
+        chunks, f"{where}: conference name", data, CONFERENCE_NAME_OFFSET, NAME_SIZE
+    )
+    return name, division_count
 
 
 def _take_division(chunks: _Chunks) -> tuple[str, int]:
+    where = f"{_tag_name(ID_D03)} chunk at {chunks.offset:#x}"
     data, team_count = chunks.take_counted(
         ID_D03, DIVISION_BASE_SIZE, DIVISION_TEAMS_OFFSET
     )
-    return _read_text(data, DIVISION_NAME_OFFSET, NAME_SIZE), team_count
+    name = _read_text(
+        chunks, f"{where}: division name", data, DIVISION_NAME_OFFSET, NAME_SIZE
+    )
+    return name, team_count
 
 
 def _take_team(chunks: _Chunks) -> tuple[str, str]:
     # The team name and nickname.
+    where = f"{_tag_name(ID_T03)} chunk at {chunks.offset:#x}"
     data = chunks.take(ID_T03, TEAM_CHUNK_SIZE)
     # Byte 0 is the team number, in clear; it keys the mask on the rest.
     fields = _unmask(data[0], data[1:])
     return (
-        _read_text(fields, TEAM_NAME_OFFSET, TEAM_TEXT_SIZE),
-        _read_text(fields, NICKNAME_OFFSET, TEAM_TEXT_SIZE),
+        _read_text(
+            chunks, f"{where}: team name", fields, TEAM_NAME_OFFSET, TEAM_TEXT_SIZE
+        ),
+        _read_text(
+            chunks, f"{where}: nickname", fields, NICKNAME_OFFSET, TEAM_TEXT_SIZE
+        ),
     )
 
 
@@ -391,12 +405,18 @@ def _unmask(team: int, data: bytes) -> bytes:
     )
 
 
-def _read_text(data: bytes, offset: int, size: int) -> str:
+def _read_text(chunks: _Chunks, where: str, data: bytes, offset: int, size: int) -> str:
     # Text after the NUL is left over from an earlier, longer value; a name
     # that fills its field has no NUL.
     field = data[offset : offset + size]
     end = field.find(b"\x00")
-    return field[: size if end == -1 else end].decode("ASCII", errors="replace")
+    text = field[: size if end == -1 else end]
+    try:
+        return gametext.decode(text)
+    except UnicodeDecodeError as e:
+        raise chunks.error(
+            f"{where} byte {text[e.start]:#04x} is not in the Windows ANSI code page."
+        ) from None
 
 
 def _tag_name(tag: bytes) -> str:

@@ -16,6 +16,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePath
 
+from athc import gametext
 from athc.errors import error_line
 from athc.fbpro98_play import (
     CategoryLabels,
@@ -215,8 +216,16 @@ def _read_play_file(
     cache: PlayCache | None,
 ) -> None:
     """Parse one .ply, classify it from its file and folders, and add it to
-    `pool`; an invalid or unreadable file is skipped and noted as an issue."""
+    `pool`; a play whose path inside the pool the game cannot store, like an
+    invalid or unreadable file, is skipped and noted as an issue."""
+    # The game plan writer stores the path inside the pool one byte per
+    # character; the pool folder's own name is checked once, by `play_dir()`.
     rel = file_path.relative_to(pool.root_dir)
+    if not gametext.encodable(str(rel)):
+        _warn(
+            pool, f"{file_path}: Name has a character the game cannot store. Skipped."
+        )
+        return
     try:
         if cache is None:
             play_file = read_play(file_path)
@@ -256,8 +265,9 @@ def read_play_pool(
     cache_dir: StrPath | None = None,
 ) -> PlayPool:
     """Scan `root_dir` for .ply files, in sorted path order, and classify them;
-    invalid and unreadable files are skipped with a warning. With duplicate
-    names the last in that order wins.
+    invalid and unreadable files, and a play whose path inside the pool the
+    game cannot store, are skipped with a warning. With duplicate names the
+    last in that order wins.
 
     Each play's side, category and attributes come from the file itself. With
     no `labels`, no folder name means a category (the fixed side and screen

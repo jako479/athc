@@ -1,7 +1,7 @@
 # .lge - Front Page Sports Football Pro '98 League File Format
 
 - **Owner:** FBPro98 Lge Library
-- **Encoding:** Integers little-endian; strings ASCII, NUL-terminated, with leftover text after the NUL. Team and roster chunks are masked (section 8).
+- **Encoding:** Integers little-endian; strings in the Windows ANSI code page, one byte per character, NUL-terminated, with leftover text after the NUL. Team and roster chunks are masked (section 8).
 
 A `.lge` holds a league's structure, teams, rosters and schedule. It is named after its league (`PNFL.lge`) and sits in the game folder. One layout in every sampled file, stock (1992-1997) and custom, with the chunks in one of two orders (section 1). Sample: `PNFL.lge` (18 teams, 10,495 bytes).
 

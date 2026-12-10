@@ -1,7 +1,7 @@
 # CITIES.DAT - Front Page Sports Football Pro '98 City Table Format
 
 - **Owner:** none yet
-- **Encoding:** Integers little-endian; strings ASCII, NUL-terminated, with leftover text after the NUL. Not masked.
+- **Encoding:** Integers little-endian; strings in the Windows ANSI code page, one byte per character, NUL-terminated, with leftover text after the NUL. Not masked.
 
 `CITIES.DAT` is the game's table of cities with their weather odds and home stadium. It sits in the game folder (one copy, not per league). A league's team chunk (`.lge` T03 byte 3) holds a city id from this table. Sample: `E:\SIERRA\FbPro98\CITIES.DAT` (128 cities, 14,328 bytes), a replacement for the file the game ships. The shipped file, on the game CD, has 56 cities (6,408 bytes) and the same four tables.
 

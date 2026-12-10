@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from athc import gametext
 from athc.errors import AthcError
 from athc.fbpro98_gameplan import (
     CustomPlayRef,
@@ -379,13 +380,42 @@ def test_missing_null_terminator_raises(offense_bytes: bytearray) -> None:
         parse_gameplan(bytes(offense_bytes))
 
 
-def test_non_ascii_byte_in_a_filename_raises(offense_bytes: bytearray) -> None:
+def test_accented_byte_in_a_filename_reads(offense_bytes: bytearray) -> None:
     # Slot 0 holds a custom play; its filename's first byte becomes 0xE9 (é in
-    # cp1252): the field is ASCII, so the file is invalid on read.
-    offense_bytes[_record_offset(offense_bytes, 0) + PLAY_HEADER_SIZE] = 0xE9
+    # cp1252): a byte the code page has reads as its character.
+    body = _record_offset(offense_bytes, 0) + PLAY_HEADER_SIZE
+    offense_bytes[body] = 0xE9
+    play = parse_gameplan(bytes(offense_bytes)).normal_plays[0]
+    assert isinstance(play, CustomPlayRef)
+    assert play.filename[0] == b"\xe9".decode("mbcs")
+
+
+def test_byte_outside_the_code_page_in_a_filename_raises(
+    offense_bytes: bytearray, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gametext, "CODEC", "ascii")
+    body = _record_offset(offense_bytes, 0) + PLAY_HEADER_SIZE
+    offense_bytes[body] = 0xE9
     with pytest.raises(InvalidGamePlanError) as exc:
         parse_gameplan(bytes(offense_bytes))
-    assert str(exc.value) == "<buffer>: Normal slot 0: filename: Must be ASCII."
+    assert str(exc.value) == (
+        f"<buffer>: Play record at {body:#x}: byte 0xe9 at {body:#x} is not in "
+        "the Windows ANSI code page."
+    )
+
+
+def test_byte_outside_the_code_page_in_a_stock_play_name_raises(
+    offense_bytes: bytearray, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gametext, "CODEC", "ascii")
+    body = _record_offset(offense_bytes, LAST_SLOT) + PLAY_HEADER_SIZE
+    offense_bytes[body + 4] = 0xE9
+    with pytest.raises(InvalidGamePlanError) as exc:
+        parse_gameplan(bytes(offense_bytes))
+    assert str(exc.value) == (
+        f"<buffer>: Play record at {body:#x}: byte 0xe9 at {body + 4:#x} is not "
+        "in the Windows ANSI code page."
+    )
 
 
 def test_nul_inside_a_stock_play_name_raises(offense_bytes: bytearray) -> None:

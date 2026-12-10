@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from athc import gametext
 from athc.pdbtoexcel.pdb import PDB, PLAY_DATA, InvalidPDBError
 from tests.unit.pdbtoexcel.conftest import (
     PASS_TYPE,
@@ -187,6 +188,46 @@ def test_clock_plays_skipped(tmp_path: Path) -> None:
     play = make_play_data(RUN_TYPE, "Team", "RUNCLOCK", play_count=1)
     pdb = PDB(str(write_pdb(tmp_path / "clock.pdb", plays=[play])))
     assert pdb.plays[RUN] == {}
+
+
+def test_accented_names_read(tmp_path: Path) -> None:
+    play = make_play_data(RUN_TYPE, "Équipe", "ÉLAN01", play_count=1)
+    pdb = PDB(str(write_pdb(tmp_path / "accented.pdb", plays=[play])))
+    assert ("Équipe", "ÉLAN01") in pdb.plays[PLAY_DATA.PLAY_TYPE.RUN]
+
+
+# "\u00e9" is byte 0xE9 in the tests' code page; with athc reading ASCII it is
+# a byte outside the code page.
+@pytest.mark.parametrize(
+    ("team", "name", "field"),
+    [("Team", "\u00e9", "play name"), ("\u00e9", "PLAY", "team name")],
+)
+def test_byte_outside_the_code_page_in_a_play_record_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, team: str, name: str, field: str
+) -> None:
+    monkeypatch.setattr(gametext, "CODEC", "ascii")
+    play = make_play_data(RUN_TYPE, team, name)
+    path = write_pdb(tmp_path / "bad.pdb", plays=[play])
+    with pytest.raises(InvalidPDBError) as exc:
+        PDB(str(path))
+    assert str(exc.value) == (
+        f"{path}: Play data at 0x1: {field} byte 0xe9 is not in the Windows ANSI "
+        "code page."
+    )
+
+
+def test_byte_outside_the_code_page_in_a_tendency_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gametext, "CODEC", "ascii")
+    tendency = make_tendency("\u00e9")
+    path = write_pdb(tmp_path / "bad.pdb", tendencies=[tendency])
+    with pytest.raises(InvalidPDBError) as exc:
+        PDB(str(path))
+    assert str(exc.value) == (
+        f"{path}: Tendency data at 0x1: team name byte 0xe9 is not in the Windows "
+        "ANSI code page."
+    )
 
 
 def test_play_data_iadd_and_is_valid() -> None:

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from athc import gametext
 from athc.fbpro98_pyr import (
     Injury,
     InvalidPyrError,
@@ -371,9 +372,30 @@ def test_player_name_filling_its_field_read_whole(make_record, make_pyr):
     assert (player.first_name, player.last_name) == ("A" * 13, "B" * 13)
 
 
-def test_non_ascii_byte_decodes_as_replacement(make_record, make_pyr):
+def test_accented_byte_reads(make_record, make_pyr):
+    record = make_record(100, first="José".encode("mbcs"))
+    assert parse_pyr(make_pyr([record])).players[100].first_name == "José"
+
+
+def test_byte_outside_the_code_page_in_a_name_rejected(
+    make_record, make_pyr, monkeypatch
+):
+    monkeypatch.setattr(gametext, "CODEC", "ascii")
     record = make_record(100, first=b"Jos\xe9")
-    assert parse_pyr(make_pyr([record])).players[100].first_name == "Jos�"
+    _rejects(
+        make_pyr([record]),
+        "Record 0 at 0x3c: first_name: Byte 0xe9 is not in the Windows ANSI code page.",
+    )
+
+
+def test_byte_outside_the_code_page_in_the_header_name_rejected(
+    make_header, make_pyr, monkeypatch
+):
+    monkeypatch.setattr(gametext, "CODEC", "ascii")
+    _rejects(
+        make_pyr(header=make_header(name=b"Jos\xe9")),
+        "Header: name: Byte 0xe9 is not in the Windows ANSI code page.",
+    )
 
 
 # --- size ---

@@ -51,6 +51,14 @@ Where things stand now: [STATUS.md](STATUS.md).
   passed with `-SetupExe` can carry a higher version, so the fake came out
   older and the check failed though the setup.exe was right. It now fakes one
   patch above the installed version.
+- 2026-10-27 — **Windows ANSI code page**: the readers, writers and
+  `validate()` of every file library with text fields, and convert-pdb's
+  `.pdb` reader, moved from ASCII to the Windows ANSI code page through one
+  helper (`athc/gametext.py`), strict both ways, because the game stores
+  names that way and a play named É works in it. The play pool skips a play
+  whose path the game cannot store, and `play_dir()` and `playpool check`
+  refuse a pool folder whose name it cannot store. The format specs say so.
+  athc is Windows only from here.
 - 2026-10-26 — **fbpro98_lge rosters**: the reader now decodes the R03
   chunk it used to skip, so every `Team` carries its roster: a coming tool
   needs each team's players and depth, and `.lge` parsing belongs in this

@@ -1,7 +1,7 @@
 # .lg2 - Front Page Sports Football Pro '98 League File Format
 
 - **Owner:** FBPro98 Lg2 Library
-- **Encoding:** Strings ASCII.
+- **Encoding:** Strings in the Windows ANSI code page, one byte per character.
 
 A `.lg2` lists the coaching profile and game plan files each team in a league uses. It is named after its league (`PNFL.lg2`) and sits in the game folder. It comes in three layouts, each specified in full below: custom league (section 2), modern stock league (section 3), old stock league (section 4).
 

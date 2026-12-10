@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from athc import gametext
 from athc.fbpro98_lge import (
     Conference,
     Division,
@@ -429,12 +430,39 @@ def test_team_number_in_chunk_keys_the_mask(
     assert _names(_only_team(parse_lge(make_lge(chunks)))) == ("Dallas", "Cowboys")
 
 
-def test_non_ascii_byte_decodes_as_replacement(
-    make_chunks, make_chunk, make_team_data, make_lge
+def test_accented_names_read(
+    make_chunks,
+    make_chunk,
+    make_conference_data,
+    make_division_data,
+    make_team_data,
+    make_lge,
 ):
     chunks = make_chunks()
+    chunks[C03] = make_chunk(ID_C03, make_conference_data(1, "Élite".encode("mbcs")))
+    chunks[D03] = make_chunk(ID_D03, make_division_data(1, "Été".encode("mbcs")))
+    chunks[T03] = make_chunk(
+        ID_T03, make_team_data(1, "Montréal".encode("mbcs"), "Équipe".encode("mbcs"))
+    )
+    lge = parse_lge(make_lge(chunks))
+    conference = lge.conferences[0]
+    assert (conference.name, conference.divisions[0].name) == ("Élite", "Été")
+    assert _names(_only_team(lge)) == ("Montréal", "Équipe")
+
+
+def test_byte_outside_the_code_page_rejected(
+    make_chunks, make_chunk, make_team_data, make_lge, monkeypatch
+):
+    monkeypatch.setattr(gametext, "CODEC", "ascii")
+    chunks = make_chunks()
     chunks[T03] = make_chunk(ID_T03, make_team_data(1, b"Montr\xe9al"))
-    assert _only_team(parse_lge(make_lge(chunks))).name == "Montr�al"
+    offset = len(b"".join(chunks[:T03]))
+    with pytest.raises(InvalidLgeError) as exc:
+        parse_lge(make_lge(chunks))
+    assert str(exc.value) == (
+        f"<buffer>: T03 chunk at {offset:#x}: team name byte 0xe9 is not in the "
+        "Windows ANSI code page."
+    )
 
 
 # --- limits ---

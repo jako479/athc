@@ -12,6 +12,7 @@ from enum import IntEnum
 from pathlib import Path
 from typing import ClassVar
 
+from athc import gametext
 from athc.errors import AthcError
 
 # WinLogStats records a few plays under the wrong name; rewrite on load.
@@ -152,7 +153,8 @@ class PDB:
         `self.tendencies` (list, sorted by team). Duplicate (team, play) records
         merge via `+=`; names in RENAMED_PLAYS are rewritten. A record that
         fails its own validity check is skipped with a line in
-        `self.warnings`. Raises InvalidPDBError on a bad record-type byte.
+        `self.warnings`. Raises InvalidPDBError on a bad record-type byte or a
+        name byte the Windows ANSI code page lacks.
         """
         self.filename = filename
         self.plays: dict[PLAY_DATA.PLAY_TYPE, dict[tuple[str, str], PLAY_DATA]] = {
@@ -184,19 +186,23 @@ class PDB:
 
     def _read_play(self, pdb) -> None:
         play_in_pdb = PLAY_DATA.from_buffer_copy(pdb.read(ctypes.sizeof(PLAY_DATA)))
+        offset = pdb.tell() - ctypes.sizeof(PLAY_DATA)
         if not play_in_pdb.is_valid():
-            offset = pdb.tell() - ctypes.sizeof(PLAY_DATA)
             self.warnings.append(
                 f"{self.filename}: Invalid play data at {offset:#x}. Skipped."
             )
             return
-        play_name = play_in_pdb.play_name.decode("ASCII")
+        play_name = self._decode(
+            "Play data", offset, "play name", play_in_pdb.play_name
+        )
         if play_name in ("RUNCLOCK", "STOPCLOK"):
             return
-        team_name = play_in_pdb.team_name.decode("ASCII")
+        team_name = self._decode(
+            "Play data", offset, "team name", play_in_pdb.team_name
+        )
         if play_name in RENAMED_PLAYS:
             play_name = RENAMED_PLAYS[play_name]
-            play_in_pdb.play_name = play_name.encode("ASCII")
+            play_in_pdb.play_name = gametext.encode(play_name)
         play_type = PLAY_DATA.PLAY_TYPE(play_in_pdb.play_type)
         play_key = (team_name, play_name)
         if play_key in self.plays[play_type]:
@@ -207,13 +213,26 @@ class PDB:
         tendency = TENDENCY_DATA.from_buffer_copy(
             pdb.read(ctypes.sizeof(TENDENCY_DATA))
         )
-        if tendency.is_valid():
-            self.tendencies.append(tendency)
-        else:
-            offset = pdb.tell() - ctypes.sizeof(TENDENCY_DATA)
+        offset = pdb.tell() - ctypes.sizeof(TENDENCY_DATA)
+        if not tendency.is_valid():
             self.warnings.append(
                 f"{self.filename}: Invalid tendency data at {offset:#x}. Skipped."
             )
+            return
+        self._decode("Tendency data", offset, "team name", tendency.team_name)
+        self.tendencies.append(tendency)
+
+    def _decode(self, record: str, offset: int, field: str, data: bytes) -> str:
+        """A record's text field; a byte the game cannot store makes the file
+        invalid, named by record and field."""
+        try:
+            return gametext.decode(data)
+        except UnicodeDecodeError as e:
+            raise InvalidPDBError(
+                f"{record} at {offset:#x}: {field} byte {data[e.start]:#04x} is not in "
+                "the Windows ANSI code page.",
+                Path(self.filename),
+            ) from None
 
     def convert_invalid_play_data(self, play_pool) -> None:
         """Reclassify offensive plays the engine logged under the wrong play_type.

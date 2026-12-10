@@ -35,6 +35,7 @@ from tests.unit.fbpro98_play.conftest import (
 from tests.unit.playpool.conftest import PLAYS, MakePlay
 
 ALL_POOLS = ["league_pool", "flat_pool", "arbitrary_pool"]
+EMOJI = "\U0001f600"  # a character no Windows ANSI code page has
 
 # Attributes from the play file — identical in every layout. GBglpH1R and
 # JJ9ZXOTR are not rollouts: their QBs stay inside the tackles (131 and 60
@@ -275,6 +276,42 @@ def test_invalid_file_is_an_issue(tmp_path: Path) -> None:
         f"{tmp_path / 'bad.ply'}: The play file is invalid or corrupted. Skipped."
     ]
     assert pool.find_by_name("AF21rm12") is not None
+
+
+def test_accented_play_name_loads(tmp_path: Path) -> None:
+    shutil.copy(next(PLAYS.glob("**/AF21rm12.ply")), tmp_path / "É.ply")
+    pool = read_play_pool(tmp_path)
+    assert pool.find_by_name("É") is not None
+    assert pool.issues == []
+
+
+def test_accented_play_folder_loads(tmp_path: Path) -> None:
+    _copy_play("AF21rm12", tmp_path / "É")
+    pool = read_play_pool(tmp_path)
+    assert pool.find_by_name("AF21rm12") is not None
+    assert pool.issues == []
+
+
+def test_play_name_the_game_cannot_store_is_an_issue(tmp_path: Path) -> None:
+    bad = tmp_path / f"{EMOJI}.ply"
+    shutil.copy(next(PLAYS.glob("**/AF21rm12.ply")), bad)
+    _copy_play("AF21rm12", tmp_path)
+    pool = read_play_pool(tmp_path)
+    assert pool.issues == [
+        f"{bad}: Name has a character the game cannot store. Skipped."
+    ]
+    assert pool.find_by_name(EMOJI) is None
+    assert pool.find_by_name("AF21rm12") is not None
+
+
+def test_play_folder_the_game_cannot_store_is_an_issue(tmp_path: Path) -> None:
+    _copy_play("AF21rm12", tmp_path / EMOJI)
+    pool = read_play_pool(tmp_path)
+    bad = tmp_path / EMOJI / "AF21rm12.ply"
+    assert pool.issues == [
+        f"{bad}: Name has a character the game cannot store. Skipped."
+    ]
+    assert pool.find_by_name("AF21rm12") is None
 
 
 @pytest.mark.usefixtures("reversed_glob")

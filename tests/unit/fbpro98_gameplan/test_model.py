@@ -303,10 +303,19 @@ def test_validate_rejects_an_unrecognized_category():
     )
 
 
-def test_validate_rejects_a_non_ascii_filename():
+def test_validate_accepts_an_accented_filename():
     play = _make_custom(special_category=0)
-    play.filename = "é.PLY"
-    _rejects(_with_normal(play), "Normal slot 0: filename: Must be ASCII")
+    play.filename = "É.PLY"
+    _with_normal(play).validate()
+
+
+def test_validate_rejects_a_filename_outside_the_code_page():
+    play = _make_custom(special_category=0)
+    play.filename = "\U0001f600.PLY"
+    _rejects(
+        _with_normal(play),
+        "Normal slot 0: filename: Must be in the Windows ANSI code page",
+    )
 
 
 def test_validate_rejects_a_nul_in_a_filename():
@@ -319,15 +328,29 @@ def test_validate_accepts_an_8_character_stock_play_name():
     _with_stock(play_name="A" * 8).validate()
 
 
+def test_validate_accepts_an_8_byte_accented_stock_play_name():
+    _with_stock(play_name="É" * 8).validate()
+
+
 def test_validate_rejects_a_stock_play_name_over_8():
     _rejects(
         _with_stock(play_name="A" * 9),
-        "Normal slot 0: play_name: Must be at most 8 characters, got 9",
+        "Normal slot 0: play_name: Must be at most 8 bytes, got 9",
     )
 
 
-def test_validate_rejects_a_non_ascii_stock_play_name():
-    _rejects(_with_stock(play_name="é"), "Normal slot 0: play_name: Must be ASCII")
+def test_validate_rejects_a_9_byte_accented_stock_play_name():
+    _rejects(
+        _with_stock(play_name="É" * 9),
+        "Normal slot 0: play_name: Must be at most 8 bytes, got 9",
+    )
+
+
+def test_validate_rejects_a_stock_play_name_outside_the_code_page():
+    _rejects(
+        _with_stock(play_name="\U0001f600"),
+        "Normal slot 0: play_name: Must be in the Windows ANSI code page",
+    )
 
 
 def test_validate_accepts_map_offset_and_size_at_their_maximum():

@@ -7,6 +7,9 @@ high-level change completed alongside it gets its own line.
 
 ## athc
 
+- athc: runs on Windows only
+- playpool: a play whose name or folder the game cannot store is skipped with a warning; a play pool folder whose name the game cannot store is a config error
+- athc: the game's text fields (team, player and play names, file names) are read and written in the Windows ANSI code page instead of ASCII, so a play named É works; a byte the code page lacks makes a file invalid on read, and a character it lacks is refused before a write
 - athc: a TOML file that is not UTF-8 says `Invalid TOML: Not UTF-8.` in every command instead of an unexpected error, and a syntax error says `Invalid TOML: ...`
 - athc: a `--team` name that matches no team no longer lists every team
 - athc: settings and rules files report every unknown section or key and every bad value at once, one plain line each (`Unknown key 'x' in section 'y'.`, `Invalid 'key=value' in section 'y'.`), never a list of valid names

@@ -269,6 +269,22 @@ def test_all_64_slots_filled() -> None:
     )
 
 
+def test_accented_filename_written_in_the_code_page() -> None:
+    original = read_gameplan(OFFENSE_PATH)
+    edited = _with_normals(original, [_make_play("É")])
+    data = build_gameplan(edited)
+    assert "plays\\Offense\\PSR\\É.ply".encode("mbcs") + b"\x00" in data
+
+
+def test_accented_stock_play_name_written_in_the_code_page() -> None:
+    original = read_gameplan(OFFENSE_PATH)
+    stock = copy.copy(STOCK_NORMAL)
+    stock.play_name = "ÉLAN"
+    edited = _with_normals(original, [stock])
+    data = build_gameplan(edited)
+    assert "ÉLAN".encode("mbcs").ljust(8, b"\x00") in data
+
+
 # ---------- J95 counts ----------
 
 

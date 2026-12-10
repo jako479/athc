@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from os import PathLike
 
+from athc import gametext
 from athc.cache import cache_dir
 from athc.fbpro98_gameplan import GamePlan
 from athc.fbpro98_play import PlayCategory
@@ -173,8 +174,8 @@ class PdbWorkbookCreator:
         warning per name, not per team."""
         missing: set[str] = set()
         for play_in_pdb in self._iter_tracked_plays():
-            play_name = play_in_pdb.play_name.decode("ASCII")
-            team_name = play_in_pdb.team_name.decode("ASCII")
+            play_name = gametext.decode(play_in_pdb.play_name)
+            team_name = gametext.decode(play_in_pdb.team_name)
             if play_name.upper() in self._deleted_upper:
                 continue
             play_record = self.play_pool.find_by_name(play_name)
@@ -227,7 +228,7 @@ class PdbWorkbookCreator:
         plays_to_write: list[tuple[PLAY_DATA, Play]] = []
         for play_in_pdb in combined_plays.values():
             play_record = self.play_pool.find_by_name(
-                play_in_pdb.play_name.decode("ASCII")
+                gametext.decode(play_in_pdb.play_name)
             )
             if play_record is not None and self._should_export(
                 play_in_pdb, play_record
@@ -238,7 +239,7 @@ class PdbWorkbookCreator:
             key=lambda x: (self._category_rank(x[1], x[0].play_type), x[0].play_name)
         )
         for play_in_pdb, play_record in plays_to_write:
-            play_name = play_in_pdb.play_name.decode("ASCII")
+            play_name = gametext.decode(play_in_pdb.play_name)
             workbook.add_play(
                 play_in_pdb, self._get_play_slots(play_in_pdb, play_name), play_record
             )

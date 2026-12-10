@@ -7,6 +7,7 @@ from pathlib import Path
 
 import click
 
+from athc import gametext
 from athc.cache import cache_dir
 from athc.cli import CONTEXT_SETTINGS, league_option
 from athc.cli.playpool import playpool
@@ -61,6 +62,8 @@ def check(ctx: click.Context, folder: Path | None, league: str | None) -> None:
             raise AthcError(PATH_NOT_FOUND, folder)
         if not folder.is_dir():
             raise AthcError(DIRECTORY_INVALID, folder)
+        if not gametext.encodable(folder.name):
+            raise AthcError(gametext.FOLDER_NAME_UNSTORABLE, folder)
     pool = read_play_pool(folder, labels=labels, cache_dir=cache_dir())
 
     # The pool's issues are this command's findings: results, on stdout.

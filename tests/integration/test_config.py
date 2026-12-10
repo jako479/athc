@@ -1497,3 +1497,20 @@ def test_play_dir_is_a_file(tmp_path: Path) -> None:
     assert str(exc.value) == (
         f"{a_file}: {DIRECTORY_INVALID} Run 'athc config set play_path FOLDER'."
     )
+
+
+def test_play_dir_accented_name_is_the_folder(tmp_path: Path) -> None:
+    folder = tmp_path / "É"
+    folder.mkdir()
+    assert play_dir(folder) == folder
+
+
+def test_play_dir_name_the_game_cannot_store(tmp_path: Path) -> None:
+    folder = tmp_path / "\U0001f600"
+    folder.mkdir()
+    with pytest.raises(ConfigFileError) as exc:
+        play_dir(folder)
+    assert str(exc.value) == (
+        f"{folder}: The folder name has a character the game cannot store. "
+        "Run 'athc config set play_path FOLDER'."
+    )
