@@ -44,7 +44,6 @@ DEFAULTS = config.Config(
     mouse_move_duration=0.0,
     continue_pause=1.0,
     halftime_pause=8.0,
-    hot_corner=True,
     drive_league_pregame=False,
     plans_profiles_pause=1.5,
     conditions_pause=2.5,
@@ -60,12 +59,9 @@ PREGAME_SETTINGS = [
 
 # The loop's status lines.
 START = "Watching for the Continue button. Press Ctrl+C to stop."
-HOT_CORNER_ON = "Hot corner on: move the mouse to the top-left corner to stop."
-HOT_CORNER_OFF = "Hot corner off: press Ctrl+C to stop."
 DRY_RUN = "Dry run: what it finds is reported, never clicked."
 WINDOW = {True: "Game window active.", False: "Waiting for the game window."}
 CTRL_C = "Ctrl+C pressed."
-HOT_CORNER_HIT = "Hot corner hit."
 
 # Where the stand-in screens show each image's middle, by file name.
 BUTTON_AT = (812, 640)
@@ -174,13 +170,12 @@ class Desktop:
             monkeypatch.setattr(main.pyautogui, "locate", self._locate)
         monkeypatch.setattr(main.pyautogui, "moveTo", self._move_to)
         monkeypatch.setattr(main.pyautogui, "leftClick", self._left_click)
-        # The loop sets the hot corner; pyautogui gets its own back afterward.
+        # The loop turns the fail-safe off; pyautogui gets its own back afterward.
         monkeypatch.setattr(main.pyautogui, "FAILSAFE", main.pyautogui.FAILSAFE)
 
     def run(
         self,
         *,
-        hot_corner: bool | None = None,
         continue_pause: float | None = None,
         dry_run: bool = False,
     ) -> bool:
@@ -188,7 +183,6 @@ class Desktop:
         when the coach presses Ctrl+C."""
         try:
             self._main.auto_continue(
-                hot_corner,
                 continue_pause,
                 dry_run,
                 progress=self.said.append,
@@ -309,11 +303,13 @@ def test_load_config_names_unknown_names_anywhere_in_the_file(
 def test_load_config_names_every_bad_value_in_file_order(
     write_config: WriteConfig,
 ) -> None:
-    toml = write_config('[autocontinue]\nhot_corner = "maybe"\ncontinue_pause = -1\n')
+    toml = write_config(
+        '[autocontinue]\ndrive_league_pregame = "maybe"\ncontinue_pause = -1\n'
+    )
     with pytest.raises(ConfigFileError) as exc:
         config.load_config()
     assert str(exc.value).splitlines() == [
-        f"{toml}: Invalid 'hot_corner=maybe' in section 'autocontinue'.",
+        f"{toml}: Invalid 'drive_league_pregame=maybe' in section 'autocontinue'.",
         f"{toml}: Invalid 'continue_pause=-1' in section 'autocontinue'.",
     ]
 
@@ -359,32 +355,29 @@ def test_integers_are_numbers(write_config: WriteConfig) -> None:
     assert pause == 2.0 and isinstance(pause, float)
 
 
-# ── hot_corner: a TOML boolean ────────────────────────────────────────────────
+# ── drive_league_pregame: a TOML boolean ──────────────────────────────────────
 
 
 @pytest.mark.parametrize("raw,expected", [("true", True), ("false", False)])
-def test_hot_corner_parses_boolean(
+def test_drive_league_pregame_parses_boolean(
     write_config: WriteConfig, raw: str, expected: bool
 ) -> None:
-    write_config(
-        f"[autocontinue]\nmouse_move_duration = 0.0\ncontinue_pause = 1.0\n"
-        f"hot_corner = {raw}\n"
-    )
-    assert config.load_config().hot_corner is expected
+    write_config(f"[autocontinue]\ndrive_league_pregame = {raw}\n")
+    assert config.load_config().drive_league_pregame is expected
 
 
 @pytest.mark.parametrize(
     ("raw", "shown"), [('"maybe"', "maybe"), ("1", "1"), ('"true"', "true")]
 )
-def test_hot_corner_must_be_a_toml_boolean(
+def test_drive_league_pregame_must_be_a_toml_boolean(
     write_config: WriteConfig, raw: str, shown: str
 ) -> None:
     """TOML's ints and strings are not booleans, even 1 or "true"."""
-    toml = write_config(f"[autocontinue]\nhot_corner = {raw}\n")
+    toml = write_config(f"[autocontinue]\ndrive_league_pregame = {raw}\n")
     with pytest.raises(ConfigFileError) as exc:
         config.load_config()
     assert str(exc.value) == (
-        f"{toml}: Invalid 'hot_corner={shown}' in section 'autocontinue'."
+        f"{toml}: Invalid 'drive_league_pregame={shown}' in section 'autocontinue'."
     )
 
 
@@ -492,28 +485,6 @@ def test_setting_halftime_pause(
     assert f"halftime_pause = {seconds}" in lines
     assert lines[-3:-1] == [waiting, "Return button clicked."]
     assert desktop.slept == [seconds, 4.0] and desktop.clicks == [RETURN_AT]
-
-
-@pytest.mark.parametrize(
-    ("value", "on"),
-    [("default", True), ("-1", None), ("false", False)],
-    ids=SWITCH_IDS,
-)
-def test_setting_hot_corner(
-    runner, desktop: Desktop, write_config: WriteConfig, value: str, on
-) -> None:
-    """pyautogui's fail-safe, the hot corner: on by default, off at false."""
-    from athc.autocontinue import main
-
-    desktop.focus = [False]
-    result, toml = _run_with(runner, write_config, "hot_corner", value)
-    if on is None:
-        _fails_at_start(result, desktop, toml, "hot_corner")
-        return
-    assert result.exit_code == 0
-    assert config.load_config() == replace(DEFAULTS, hot_corner=on)
-    assert (HOT_CORNER_ON if on else HOT_CORNER_OFF) in result.stderr.splitlines()
-    assert main.pyautogui.FAILSAFE is on
 
 
 @pytest.mark.parametrize("value", SWITCH_IDS)
@@ -692,8 +663,7 @@ def test_cli_runs_on_the_defaults_with_no_config(runner, desktop: Desktop) -> No
         "continue_pause = 1.0\n"
         "halftime_pause = 8.0\n"
         + "".join(f"{line}\n" for line in PREGAME_SETTINGS)
-        + f"{HOT_CORNER_ON}\n"
-        f"{WINDOW[False]}\n"
+        + f"{WINDOW[False]}\n"
         f"{CTRL_C}\n"
     )
     assert result.stdout == "Stopped.\n"
@@ -708,28 +678,6 @@ def test_cli_missing_dependency_exits_2(
     result = runner.invoke(autocontinue, [])
     assert result.exit_code == 2
     assert result.stderr == "FAIL Missing pyautogui. Reinstall athc.\n"
-
-
-@pytest.mark.parametrize(
-    "args,expected",
-    [([], None), (["--hot-corner"], True), (["--no-hot-corner"], False)],
-)
-def test_cli_forwards_hot_corner_override(
-    runner,
-    valid: Callable[..., Path],
-    monkeypatch: pytest.MonkeyPatch,
-    args: list[str],
-    expected: bool | None,
-) -> None:
-    """The flag overrides config; absent, None lets the config value win."""
-    valid()
-    calls: list[bool | None] = []
-    monkeypatch.setattr(
-        "athc.autocontinue.main.auto_continue",
-        lambda hot_corner=None, **callbacks: calls.append(hot_corner),
-    )
-    result = runner.invoke(autocontinue, args)
-    assert result.exit_code == 0 and calls == [expected]
 
 
 @pytest.mark.parametrize(
@@ -788,20 +736,6 @@ def test_cli_forwards_dry_run(
     assert result.exit_code == 0 and calls == [expected]
 
 
-def test_cli_hot_corner_says_so_and_exits_clean(
-    runner, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from athc.autocontinue import main
-
-    def _corner(*args: object, **options: object) -> None:
-        raise main.HotCornerStop
-
-    monkeypatch.setattr("athc.autocontinue.main.auto_continue", _corner)
-    result = runner.invoke(autocontinue, [])
-    assert result.exit_code == 0
-    assert result.stderr == f"{HOT_CORNER_HIT}\n" and result.stdout == "Stopped.\n"
-
-
 def test_cli_end_of_game_stops_clean(runner, monkeypatch: pytest.MonkeyPatch) -> None:
     """The loop returning (the end of the game) is a stop like Ctrl+C, with no
     stop line of its own: the Results lines say why."""
@@ -843,7 +777,6 @@ def test_loop_status_goes_to_stderr_through_the_callbacks(
     valid()
 
     def fake(
-        hot_corner=None,
         continue_pause=None,
         dry_run=False,
         *,
@@ -869,7 +802,6 @@ def test_dry_run_sightings_go_to_stdout(
     runner, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def fake(
-        hot_corner=None,
         continue_pause=None,
         dry_run=False,
         *,
@@ -1133,19 +1065,14 @@ def test_waiting_line_says_1_second() -> None:
 
 @pytest.mark.parametrize(
     ("options", "lines"),
-    [
-        ({}, [HOT_CORNER_ON]),
-        ({"hot_corner": False}, [HOT_CORNER_OFF]),
-        ({"dry_run": True}, [HOT_CORNER_OFF, DRY_RUN]),
-        ({"dry_run": True, "hot_corner": True}, [HOT_CORNER_OFF, DRY_RUN]),
-    ],
-    ids=["watch", "no hot corner", "dry run", "dry run with hot corner"],
+    [({}, []), ({"dry_run": True}, [DRY_RUN])],
+    ids=["watch", "dry run"],
 )
 def test_loop_start_lines_in_order(
     desktop: Desktop, options: dict[str, bool], lines: list[str]
 ) -> None:
-    """The start line, the settings, the hot corner, a dry run's line, then the
-    first check's window line; a dry run's hot corner is off."""
+    """The start line, the settings, a dry run's line, then the first check's
+    window line."""
     desktop.focus = [False]
     desktop.run(**options)
     assert desktop.said == [
@@ -1157,6 +1084,17 @@ def test_loop_start_lines_in_order(
         *lines,
         WINDOW[False],
     ]
+
+
+@pytest.mark.parametrize("dry_run", [False, True], ids=["watch", "dry run"])
+def test_loop_turns_the_fail_safe_off(desktop: Desktop, dry_run: bool) -> None:
+    """pyautogui's fail-safe is off, so no screen corner stops a move or click."""
+    from athc.autocontinue import main
+
+    main.pyautogui.FAILSAFE = True
+    desktop.focus = [False]
+    desktop.run(dry_run=dry_run)
+    assert main.pyautogui.FAILSAFE is False
 
 
 @pytest.mark.parametrize("active", [True, False], ids=["active", "not active"])
@@ -1200,7 +1138,6 @@ def test_loop_continue_pause_option_wins_and_holds_across_a_reload(
         "continue_pause = 0.5 (--continue-pause)",
         "halftime_pause = 8.0",
         *PREGAME_SETTINGS,
-        HOT_CORNER_ON,
         WINDOW[True],
     ]
 
@@ -1220,7 +1157,6 @@ def test_loop_a_deleted_athc_toml_means_the_defaults(
         "continue_pause = 2.5",
         "halftime_pause = 8.0",
         *PREGAME_SETTINGS,
-        HOT_CORNER_ON,
         WINDOW[True],
         "mouse_move_duration = 0.0",
         "continue_pause = 1.0",
@@ -1228,22 +1164,6 @@ def test_loop_a_deleted_athc_toml_means_the_defaults(
     assert desktop.warned == []
     assert desktop.moves == [(*BUTTON_AT, 0.0)]  # the default move
     assert desktop.slept == [1.0, 1.0, 4.0]  # the click waited the default delay
-
-
-def test_loop_a_fail_safe_from_the_click_stops_the_watcher(
-    desktop: Desktop, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from athc.autocontinue import main
-
-    def fail_safe(*args: object, **kwargs: object) -> None:
-        raise main.pyautogui.FailSafeException
-
-    monkeypatch.setattr(main.pyautogui, "leftClick", fail_safe)
-    desktop.focus = CLICKING_PASS
-    desktop.screens = [CONTINUE, CONTINUE]
-    with pytest.raises(main.HotCornerStop) as exc:
-        desktop.run()
-    assert isinstance(exc.value.__cause__, main.pyautogui.FailSafeException)
 
 
 def test_dry_run_reports_the_button_and_never_moves_or_clicks(

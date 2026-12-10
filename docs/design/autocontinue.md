@@ -31,7 +31,7 @@ uv sync
 - When Windows hides the screen (locked, screensaver, disconnected Remote Desktop) the grab fails; it warns and backs off 60 s so the log doesn't flood.
 - Any other failure in a pass is a `WARN` and a retry 5 s later, for as long as it lasts, never the end of the run: an unattended game would otherwise sit at the next Continue. The first failure of each kind writes its traceback to the run log and names the log; a repeat is one line.
 - Each search covers the whole screenshot, so a change of screen size while it runs (the game going full screen) needs nothing.
-- The hot corner is pyautogui's own fail-safe, pinned to the top-left corner (`FAILSAFE_POINTS`) so the other three stay free. pyautogui checks it inside its own mouse calls (the move to a button and the click); the loop adds no check of its own, so a dry run, which makes no mouse calls, cannot use it, and the corner hit during the halftime pause stops it at the Return click. A stop by the corner goes through the Ctrl+C path: `Stopped.`, exit 0.
+- pyautogui's own fail-safe is turned off at start, so no screen corner stops a move or click; Ctrl+C is the one stop by hand.
 
 ### Layout
 
@@ -62,7 +62,7 @@ src/athc/cli/autocontinue.py  # Click command; lazy-imports main so pyautogui lo
 - **Windows-only** — reads the foreground window's title via `ctypes.windll.user32`; pyautogui makes the process DPI-aware when it loads.
 - **Primary monitor only** — pyautogui/`ImageGrab` captures the primary display, so the game must run there. A single-display VM sidesteps this (the guest has one monitor, freeing the host's other monitors). Full multi-monitor support is out of scope (PIL has known multi-monitor/negative-coordinate bugs).
 - No `--config` flag — config is `config_dir()/athc.toml` (`ATHC_CONFIG_DIR`), per [architecture.md](architecture.md#config); tests isolate by setting that env var.
-- `--continue-pause` and `--hot-corner/--no-hot-corner` (default unset) override their `athc.toml` values; unset, the config wins. The overrides hold across live reloads.
+- `--continue-pause` (default unset) overrides its `athc.toml` value; unset, the config wins. The override holds across live reloads.
 - pyautogui (+ opencv-python, which backs the confidence-based image match) is a **required dependency**, but the CLI still lazy-imports `main` so discovery and `--help` work even on a broken install; running without it then prints `FAIL Missing pyautogui. Reinstall athc.` and exits 2.
 - Sees pixels only — never inspects or edits game files.
 - No single-instance guard: run one copy at a time.

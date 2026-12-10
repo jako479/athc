@@ -51,6 +51,10 @@ Where things stand now: [STATUS.md](STATUS.md).
   passed with `-SetupExe` can carry a higher version, so the fake came out
   older and the check failed though the setup.exe was right. It now fakes one
   patch above the installed version.
+- 2026-11-05 — **autocontinue hot corner dropped**: the hot corner, its
+  `hot_corner` setting and `--hot-corner/--no-hot-corner` are gone, so
+  Ctrl+C is the only way to stop the watcher by hand. pyautogui's fail-safe
+  is turned off when the watcher starts, so no screen corner stops a click.
 - 2026-10-27 — **Windows ANSI code page**: the readers, writers and
   `validate()` of every file library with text fields, and convert-pdb's
   `.pdb` reader, moved from ASCII to the Windows ANSI code page through one

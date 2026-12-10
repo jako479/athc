@@ -56,7 +56,6 @@ ATHC_TOML_NAMES: Final[Names] = {
             "mouse_move_duration",
             "continue_pause",
             "halftime_pause",
-            "hot_corner",
             "drive_league_pregame",
             "plans_profiles_pause",
             "conditions_pause",

@@ -300,7 +300,7 @@ Working. Docs: [autocontinue.md](docs/design/autocontinue.md)
 - Its images load once at start; a missing or unreadable one stops the run
   (`Reinstall athc.`). A locked screen, screensaver or disconnected Remote
   Desktop is a `WARN` naming those causes, retried every 60 seconds.
-- Hot-corner toggle, focus checks and halftime assets added.
+- Focus checks and halftime assets are in; Ctrl+C is the only stop by hand.
 
 ## check-ppp
 

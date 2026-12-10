@@ -2,32 +2,31 @@
 
 Cases for `athc autocontinue`, in [test_autocontinue.py](test_autocontinue.py) and [test_autocontinue_game.py](test_autocontinue_game.py) (the Sandbox tests slow). Design: [autocontinue.md](../../docs/design/autocontinue.md).
 
-Config is `athc.toml [autocontinue]`, every key optional; the `config_dir` fixture isolates `ATHC_CONFIG_DIR`. The CLI is tested with `auto_continue` stubbed, and the loop on a stand-in desktop (`Desktop`: the game window, the screen, pyautogui's mouse calls and the clock), so nothing touches the screen or the mouse; a pass that clicks takes two screenshots, the scan and the check just before the click. Exit 0 stopped (Ctrl+C, the hot corner or the end of the game) / 2 error. `[P]` parametrized. Status: ☑ covered · ☐ no test yet.
+Config is `athc.toml [autocontinue]`, every key optional; the `config_dir` fixture isolates `ATHC_CONFIG_DIR`. The CLI is tested with `auto_continue` stubbed, and the loop on a stand-in desktop (`Desktop`: the game window, the screen, pyautogui's mouse calls and the clock), so nothing touches the screen or the mouse; a pass that clicks takes two screenshots, the scan and the check just before the click. Exit 0 stopped (Ctrl+C or the end of the game) / 2 error. `[P]` parametrized. Status: ☑ covered · ☐ no test yet.
 
 ### Config and change detection
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| No file / no section | config_dir; `[athc]` only | the defaults, `Config(0.0, 1.0, 8.0, True, False, 1.5, 2.5, 1.5)` | `test_load_config_defaults_when_no_config` / `test_load_config_defaults_when_section_missing` | ☑ |
+| No file / no section | config_dir; `[athc]` only | the defaults, `Config(0.0, 1.0, 8.0, False, 1.5, 2.5, 1.5)` | `test_load_config_defaults_when_no_config` / `test_load_config_defaults_when_section_missing` | ☑ |
 | Timing not a number | `mouse_move_duration = "fast"` | `ConfigFileError`: `<athc.toml>: Invalid 'mouse_move_duration=fast' in section 'autocontinue'.` | `test_load_config_errors_on_invalid_value` | ☑ |
 | Unknown names, then bad values | `continue_pause = -1`, `hot_cornr = false` | one `ConfigFileError`, a line each: `Unknown key 'hot_cornr' in section 'autocontinue'.`, then `Invalid 'continue_pause=-1' in section 'autocontinue'.` | `test_load_config_names_unknown_names_then_bad_values` | ☑ |
 | Unknown names anywhere in athc.toml | a misspelled key in `[athc]`, `[autocontinu]`, a key and a section under `[convert-pdb]` | a line each, in file order; a nested section by its dotted name | `test_load_config_names_unknown_names_anywhere_in_the_file` | ☑ |
-| Every bad value, in file order | `hot_corner = "maybe"`, `continue_pause = -1` | a line each, in file order | `test_load_config_names_every_bad_value_in_file_order` | ☑ |
+| Every bad value, in file order | `drive_league_pregame = "maybe"`, `continue_pause = -1` | a line each, in file order | `test_load_config_names_every_bad_value_in_file_order` | ☑ |
 | The section written as a value | `autocontinue = 1` | `ConfigFileError`: `<athc.toml>: Invalid 'autocontinue=1'.` | `test_load_config_section_written_as_a_value` | ☑ |
 | Timing a string, a boolean, a date, below 0, NaN, infinity | `"1.0"`, `true`, `1979-05-27`, `-1.0`, `nan`, `inf` | `ConfigFileError`: `<athc.toml>: Invalid 'continue_pause=<the value>' in section 'autocontinue'.`, a string without its quotes | `test_timing_must_be_a_number_zero_or_more` `[P]` | ☑ |
 | Timing an integer | `continue_pause = 2` | `2.0` | `test_integers_are_numbers` | ☑ |
-| `hot_corner` a TOML boolean | `true`, `false` | parsed | `test_hot_corner_parses_boolean` `[P]` | ☑ |
-| `hot_corner` not a boolean | `"maybe"`, `1`, `"true"` | `ConfigFileError`: `<athc.toml>: Invalid 'hot_corner=<the value>' in section 'autocontinue'.` | `test_hot_corner_must_be_a_toml_boolean` `[P]` | ☑ |
+| `drive_league_pregame` a TOML boolean | `true`, `false` | parsed | `test_drive_league_pregame_parses_boolean` `[P]` | ☑ |
+| `drive_league_pregame` not a boolean | `"maybe"`, `1`, `"true"` | `ConfigFileError`: `<athc.toml>: Invalid 'drive_league_pregame=<the value>' in section 'autocontinue'.` | `test_drive_league_pregame_must_be_a_toml_boolean` `[P]` | ☑ |
 | Signature: missing / tuple / stable / changes | tmp | None; `(path, mtime_ns, size)`; the same twice; different after a rewrite | `test_signature_none_when_file_missing` / `test_signature_returns_tuple_for_existing_file` / `test_signature_stable_when_unchanged` / `test_signature_changes_when_rewritten` | ☑ |
 
 ### A test per setting
-Each setting missing from athc.toml (its default, the code's), at `-1` and at `0` (`false` for `hot_corner` and `drive_league_pregame`), through the command on the stand-in desktop. `-1`: exit 2, `FAIL <athc.toml>: Invalid '<key>=-1' in section 'autocontinue'.`, nothing watched. The default and `0` / `false`: the value read (`load_config`, and the key's start line) and its effect in a run.
+Each setting missing from athc.toml (its default, the code's), at `-1` and at `0` (`false` for `drive_league_pregame`), through the command on the stand-in desktop. `-1`: exit 2, `FAIL <athc.toml>: Invalid '<key>=-1' in section 'autocontinue'.`, nothing watched. The default and `0` / `false`: the value read (`load_config`, and the key's start line) and its effect in a run.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | `mouse_move_duration` | Continue | the move to Continue over 0.0 s, by default and at 0; at 0.5, over 0.5 s, so the setting is the one used | `test_setting_mouse_move_duration` `[P]` | ☑ |
 | `continue_pause` | Continue | 1.0 s before the click by default; none at 0 | `test_setting_continue_pause` `[P]` | ☑ |
 | `halftime_pause` | halftime | `Waiting 8 seconds.`, 8 s, then `Return button clicked.`; `Waiting 0 seconds.`, none, at 0 | `test_setting_halftime_pause` `[P]` | ☑ |
-| `hot_corner` | — | the hot-corner-on line and pyautogui's fail-safe on by default; off at `false` | `test_setting_hot_corner` `[P]` | ☑ |
 | `drive_league_pregame` | the league play screen | off by default and at `false`: nothing clicked, the next scan a second later | `test_setting_drive_league_pregame` `[P]` | ☑ |
 | `plans_profiles_pause` | the league play screen, pre-game on | the five clicks, 1.5 s after Plans/Profiles and Visitor; both skipped at 0 | `test_setting_plans_profiles_pause` `[P]` | ☑ |
 | `conditions_pause` | the same | 2.5 s after Conditions; skipped at 0 | `test_setting_conditions_pause` `[P]` | ☑ |
@@ -40,11 +39,9 @@ Each setting missing from athc.toml (its default, the code's), at `-1` and at `0
 | An argument | `x` | exit 2; stderr ends `Error: Got unexpected extra argument (x).` | `test_cli_rejects_an_argument` | ☑ |
 | No config | config_dir; stand-in desktop | exit 0; stderr: the start lines with the defaults, then `Waiting for the game window.`; stdout: `Stopped.` | `test_cli_runs_on_the_defaults_with_no_config` | ☑ |
 | Missing dependency (pyautogui) | `sys.modules` stub | exit 2; stderr: `FAIL Missing pyautogui. Reinstall athc.` | `test_cli_missing_dependency_exits_2` | ☑ |
-| `--hot-corner/--no-hot-corner` forwarded (else None) | tmp athc.toml | value passed to the loop | `test_cli_forwards_hot_corner_override` `[P]` | ☑ |
 | `--continue-pause` forwarded (else None) | absent, `0`, `2.5` | `None`, `0.0`, `2.5` passed to the loop | `test_cli_forwards_the_continue_pause` `[P]` | ☑ |
 | `--continue-pause` rejected | `-0.1`, `nan`, `inf`, `fast` | exit 2; stderr ends `Error: Invalid value for '--continue-pause': must be 0 or more, got -0.1.` (`fast`: Click's `'fast' is not a valid float.`) | `test_cli_rejects_a_bad_continue_pause` `[P]` | ☑ |
 | `-n/--dry-run` forwarded (else False) | absent, `--dry-run`, `-n` | `False`, `True`, `True` | `test_cli_forwards_dry_run` `[P]` | ☑ |
-| Hot corner exits clean (stubbed) | the loop raises `HotCornerStop` | exit 0; stderr: `Hot corner hit.`; stdout: `Stopped.` | `test_cli_hot_corner_says_so_and_exits_clean` | ☑ |
 | End of the game exits clean (stubbed) | the loop returns | exit 0; no stop line; stdout: `Stopped.` | `test_cli_end_of_game_stops_clean` | ☑ |
 | Loop status through the callbacks | stub calls `progress` and `warn` | exit 0; stderr: the status line, then `WARN ...`; stdout: `Stopped.` | `test_loop_status_goes_to_stderr_through_the_callbacks` | ☑ |
 | Dry-run sightings on stdout | stub calls `report` | stdout: the sighting, then `Stopped.` | `test_dry_run_sightings_go_to_stdout` | ☑ |
@@ -68,11 +65,11 @@ Each setting missing from athc.toml (its default, the code's), at `-1` and at `0
 ### The watch loop, on the stand-in desktop
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Start lines in order | no athc.toml; plain, `--no-hot-corner`, `--dry-run`, `--dry-run --hot-corner` | the start line, the seven settings, the hot-corner line (off in a dry run), the dry-run line, `Waiting for the game window.` | `test_loop_start_lines_in_order` `[P]` | ☑ |
+| Start lines in order | no athc.toml; plain, `--dry-run` | the start line, the seven settings, the dry-run line, `Waiting for the game window.` | `test_loop_start_lines_in_order` `[P]` | ☑ |
+| The fail-safe off | pyautogui's fail-safe on beforehand; plain, `--dry-run` | pyautogui's fail-safe off after start, so no screen corner stops a move or click | `test_loop_turns_the_fail_safe_off` `[P]` | ☑ |
 | Window lines | the game active or not at the first check, then a change each way | one line at the first check and one per change, not per pass; 1 s between scans, 2 s between window checks | `test_loop_says_the_game_window_at_the_first_check_and_each_change` `[P]` | ☑ |
 | `--continue-pause` wins and holds | athc.toml `continue_pause` 2.5, changed to 30.0 after a click; `--continue-pause 0.5` | both clicks wait 0.5 s; no settings line on the reload | `test_loop_continue_pause_option_wins_and_holds_across_a_reload` | ☑ |
 | athc.toml deleted mid-run | deleted during the first pause | the defaults said and applied (an instant move, a 1.0 s delay); no `WARN` | `test_loop_a_deleted_athc_toml_means_the_defaults` | ☑ |
-| Fail-safe from the click | stubbed `leftClick` raises `FailSafeException` | the loop stops (`HotCornerStop`, a KeyboardInterrupt) | `test_loop_a_fail_safe_from_the_click_stops_the_watcher` | ☑ |
 | Dry run | the button on screen; `--dry-run --continue-pause 3` | the sighting through `report`, then an 8 s wait; no move, no click | `test_dry_run_reports_the_button_and_never_moves_or_clicks` | ☑ |
 | Halftime | the Halftime screen; `mouse_move_duration = 0.5`, `halftime_pause = 2.5`, `--continue-pause 0.5` | the label and Return lines, `Waiting 2.5 seconds.`, `Return button clicked.`; an instant move to Return, a 2.5 s wait, the click on Return, then 4 s | `test_loop_halftime_moves_to_return_waits_then_clicks` | ☑ |
 | Halftime, Return lit up by the mouse | the highlighted Return at the check before the click | the click on Return; `Return button clicked.` | `test_loop_halftime_clicks_return_highlighted_by_the_mouse` | ☑ |

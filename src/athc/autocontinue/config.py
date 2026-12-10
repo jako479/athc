@@ -26,7 +26,6 @@ class Config:
     mouse_move_duration: float = 0.0
     continue_pause: float = 1.0
     halftime_pause: float = 8.0
-    hot_corner: bool = True
     drive_league_pregame: bool = False
     # Seconds after each pre-game click; 0 skips the click.
     plans_profiles_pause: float = 1.5  # after Plans/Profiles, and after Visitor
@@ -59,7 +58,6 @@ def load_config() -> Config:
         halftime_pause=_timing(
             section, "halftime_pause", _DEFAULTS.halftime_pause, bad
         ),
-        hot_corner=_optional_bool(section, "hot_corner", _DEFAULTS.hot_corner, bad),
         drive_league_pregame=_optional_bool(
             section, "drive_league_pregame", _DEFAULTS.drive_league_pregame, bad
         ),

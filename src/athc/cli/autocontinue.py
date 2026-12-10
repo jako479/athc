@@ -53,35 +53,23 @@ def _zero_or_more(
     is_flag=True,
     help="Report what it finds each time; never move the mouse or click.",
 )
-@click.option(
-    "--hot-corner/--no-hot-corner",
-    default=None,
-    help=(
-        "Stop when the mouse hits the top-left corner. "
-        "Overrides 'hot_corner' in athc.toml."
-    ),
-)
-def autocontinue(
-    continue_pause: float | None, dry_run: bool, hot_corner: bool | None
-) -> None:
+def autocontinue(continue_pause: float | None, dry_run: bool) -> None:
     """Click the game's Continue button between plays.
 
     Clicks Return at halftime and stops at the end of the game.
     """
     try:
         # Lazy import: pulls in pyautogui only when the watcher actually runs.
-        from athc.autocontinue.main import HotCornerStop, auto_continue
+        from athc.autocontinue.main import auto_continue
     except ImportError as error:
         raise AthcError(
             f"Missing {error.name or 'pyautogui'}. Reinstall athc."
         ) from error
 
-    # Ctrl+C and the top-left hot corner raise; the end of the game returns.
-    # All three are the normal stop; the first two say which it was, the end
-    # of the game has said so already.
+    # Ctrl+C raises; the end of the game returns. Both are the normal stop;
+    # Ctrl+C says so, the end of the game has said so already.
     try:
         auto_continue(
-            hot_corner=hot_corner,
             continue_pause=continue_pause,
             dry_run=dry_run,
             progress=console.progress,
@@ -89,8 +77,6 @@ def autocontinue(
             warn_traced=lambda message: console.warn(message, exc_info=True),
             report=console.result,
         )
-    except HotCornerStop:
-        console.progress("Hot corner hit.")
     except KeyboardInterrupt:
         console.progress("Ctrl+C pressed.")
     console.result("Stopped.")

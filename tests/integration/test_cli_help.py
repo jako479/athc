@@ -361,13 +361,11 @@ Usage: athc autocontinue [OPTIONS]
   Clicks Return at halftime and stops at the end of the game.
 
 Options:
-  --continue-pause SECONDS        Seconds to wait before each Continue click.
-                                  Overrides 'continue_pause' in athc.toml.
-  -n, --dry-run                   Report what it finds each time; never move
-                                  the mouse or click.
-  --hot-corner / --no-hot-corner  Stop when the mouse hits the top-left
-                                  corner. Overrides 'hot_corner' in athc.toml.
-  -h, --help                      Show this message and exit.
+  --continue-pause SECONDS  Seconds to wait before each Continue click.
+                            Overrides 'continue_pause' in athc.toml.
+  -n, --dry-run             Report what it finds each time; never move the
+                            mouse or click.
+  -h, --help                Show this message and exit.
 
   Examples:
 

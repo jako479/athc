@@ -79,17 +79,8 @@ _ERROR_BACKOFF = 5.0
 # window — matched as a case-insensitive substring of the foreground title.
 _GAME_WINDOW_TITLE = "Front Page Sports Football Pro '98"
 
-# The hot corner is the top-left one (PyAutoGUI fail-safe); the other three stay
-# free for normal mouse use. `FAILSAFE` (toggled below) controls whether it's live.
-pyautogui.FAILSAFE_POINTS = [(0, 0)]
-
-
-class HotCornerStop(KeyboardInterrupt):
-    """The mouse hit the hot corner: a stop like Ctrl+C."""
-
 
 def auto_continue(
-    hot_corner: bool | None = None,
     continue_pause: float | None = None,
     dry_run: bool = False,
     *,
@@ -98,8 +89,8 @@ def auto_continue(
     warn_traced: Say | None = None,
     report: Say | None = None,
 ) -> None:
-    """Run the watch-and-click loop until interrupted (Ctrl+C or the hot corner),
-    or return at the end of the game.
+    """Run the watch-and-click loop until Ctrl+C, or return at the end of the
+    game.
 
     At halftime it clicks Return after `halftime_pause` seconds; at the end of
     the game it moves the mouse to Return and returns, without a click. With
@@ -112,31 +103,28 @@ def auto_continue(
     settings are kept. A wrong value at start raises ConfigFileError to the
     caller.
 
-    `hot_corner` and `continue_pause` are the CLI overrides: None uses the
-    config value, a value forces it and ignores config changes to the setting.
+    `continue_pause` is the CLI override: None uses the config value, a value
+    forces it and ignores config changes to the setting.
     `dry_run` scans as usual and tells `report` what it finds and where, never
     moving the mouse or clicking; it too returns at the end of the game.
     `progress` hears the loop's status lines and `warn` its retries;
     `warn_traced` hears the first failure of each kind, inside the `except`,
     so its caller can log the traceback; nothing is printed or logged here.
     """
+    # Off, since pyautogui would otherwise stop any move or click with the
+    # mouse in a screen corner; Ctrl+C is the one stop by hand.
+    pyautogui.FAILSAFE = False
     say = progress or (lambda _: None)
     complain = warn or (lambda _: None)
     complain_traced = warn_traced or complain
     tell = report or (lambda _: None)
     seen: set[tuple[str, str]] = set()  # failures already traced
-    if dry_run:
-        # pyautogui checks the hot corner only inside the mouse calls a dry run
-        # never makes, so it is off whatever the flag or the setting says.
-        hot_corner = False
     last_signature = config_signature()
     config = load_config()
     images = _Images.load()
 
     say("Watching for the Continue button. Press Ctrl+C to stop.")
     _say_config_changes(None, config, continue_pause, say)
-    corner = _resolve_hot_corner(config, hot_corner)
-    _apply_hot_corner(None, corner, say)
     if dry_run:
         say("Dry run: what it finds is reported, never clicked.")
     window = _GameWindow(say)
@@ -151,9 +139,6 @@ def auto_continue(
                 complain(_reload_failed(error))
             else:
                 _say_config_changes(config, new_config, continue_pause, say)
-                new_corner = _resolve_hot_corner(new_config, hot_corner)
-                _apply_hot_corner(corner, new_corner, say)
-                corner = new_corner
                 config = new_config
 
         try:
@@ -161,10 +146,6 @@ def auto_continue(
                 images, window, config, continue_pause, dry_run, say, complain, tell
             ):
                 return
-        except pyautogui.FailSafeException as exc:
-            # Top-left corner is the stop gesture; funnel it through the same
-            # path as Ctrl+C, told apart so the run can say which it was.
-            raise HotCornerStop from exc
         except Exception as error:
             # A failure, like a driver hiccup mid-game, is said and retried
             # for good: the run is unattended, so a crash would leave the game
@@ -608,27 +589,9 @@ def _reload_failed(error: ConfigFileError) -> str:
     return f"{error} Keeping the previous settings."
 
 
-def _resolve_hot_corner(config: Config, override: bool | None) -> bool:
-    """CLI override wins; None falls back to the config value."""
-    return config.hot_corner if override is None else override
-
-
 def _resolve_continue_pause(config: Config, override: float | None) -> float:
     """--continue-pause wins; None falls back to the config value."""
     return config.continue_pause if override is None else override
-
-
-def _apply_hot_corner(prev: bool | None, enabled: bool, say: Say) -> None:
-    """Toggle the PyAutoGUI fail-safe and say the state on change. On: the
-    top-left corner stops the watcher at its next move or click. Off: Ctrl+C
-    only."""
-    pyautogui.FAILSAFE = enabled
-    if prev == enabled:
-        return
-    if enabled:
-        say("Hot corner on: move the mouse to the top-left corner to stop.")
-    else:
-        say("Hot corner off: press Ctrl+C to stop.")
 
 
 def _say_config_changes(

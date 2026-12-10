@@ -56,17 +56,21 @@ def test_set_updates_value_and_keeps_comments(write_config: WriteConfig) -> None
 
 
 def test_set_adds_missing_key(write_config: WriteConfig) -> None:
-    toml = write_config("[athc]\n\n[autocontinue]\nhot_corner = true\n")
+    toml = write_config("[athc]\n\n[autocontinue]\ndrive_league_pregame = true\n")
     set_config_value("league", LEAGUE)
     text = toml.read_text(encoding="utf-8")
-    assert text == f'[athc]\nleague = "{LEAGUE}"\n\n[autocontinue]\nhot_corner = true\n'
+    assert text == (
+        f'[athc]\nleague = "{LEAGUE}"\n\n[autocontinue]\ndrive_league_pregame = true\n'
+    )
 
 
 def test_set_adds_missing_section(write_config: WriteConfig) -> None:
-    toml = write_config("[autocontinue]\nhot_corner = true\n")
+    toml = write_config("[autocontinue]\ndrive_league_pregame = true\n")
     set_config_value("league", LEAGUE)
     text = toml.read_text(encoding="utf-8")
-    assert text == f'[athc]\nleague = "{LEAGUE}"\n\n[autocontinue]\nhot_corner = true\n'
+    assert text == (
+        f'[athc]\nleague = "{LEAGUE}"\n\n[autocontinue]\ndrive_league_pregame = true\n'
+    )
 
 
 def test_set_creates_missing_file(config_dir: Path) -> None:
@@ -79,12 +83,13 @@ def test_set_creates_missing_file(config_dir: Path) -> None:
     ("body", "kept"),
     [
         (
-            '# my settings\nleague = "PCFL"\n\n[autocontinue]\nhot_corner = true\n',
-            {"league": "PCFL", "autocontinue": {"hot_corner": True}},
+            '# my settings\nleague = "PCFL"\n\n'
+            "[autocontinue]\ndrive_league_pregame = true\n",
+            {"league": "PCFL", "autocontinue": {"drive_league_pregame": True}},
         ),
         (
-            "autocontinue = { hot_corner = false }\n",
-            {"autocontinue": {"hot_corner": False}},
+            "autocontinue = { drive_league_pregame = false }\n",
+            {"autocontinue": {"drive_league_pregame": False}},
         ),
     ],
     ids=["key above a table", "inline table"],

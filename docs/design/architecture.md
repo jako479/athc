@@ -180,7 +180,7 @@ Rules that hold across every command and library. Each tool's own behavior is in
   - Defaults: `(default: ...)` at the end of the help, never Click's `[default: ...]` or "on by default".
   - In single quotes: commands (`run 'athc check-ppp'`), settings (`'play_path' in league.toml`) and `'-'` (`use '-' for stdout`).
   - Not quoted: option names (`--league`), option values (`slot`, `(default: game)`), placeholders (`GAME_PLAN`) and file names (`league.toml`).
-- An option that overrides a setting says so (`Overrides 'hot_corner' in athc.toml.`) and never states the setting's value, which the user may have changed.
+- An option that overrides a setting says so (`Overrides 'continue_pause' in athc.toml.`) and never states the setting's value, which the user may have changed.
 - Click's Windows wildcard expansion is off (`windows_expand_args` defaults to False in the one place): it would expand every word before the command sees it. athc expands wildcards itself, in `collect_files`, and a name that exists is a name, never a wildcard, so a folder like `Season [2029]` works.
 - Bare `athc` (or a bare group) prints help on stderr and exits 2 (`no_args_is_help=True`); the run log gets `ERROR no command given; help shown`, not the help text; `--version` reads the installed metadata (`click.version_option(package_name="athc")`), no hard-coded version; `python -m athc` works via `athc/__main__.py`.
 - Every command and group has a one-line summary that starts with a verb and fits the command list (55 characters or fewer), written from the user's side ("Advance the sim to the next decision", not "Read the [autocontinue] section").

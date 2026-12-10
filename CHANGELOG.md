@@ -7,6 +7,7 @@ high-level change completed alongside it gets its own line.
 
 ## athc
 
+- autocontinue: the hot corner and `--hot-corner/--no-hot-corner` are gone; Ctrl+C stops it
 - athc: runs on Windows only
 - playpool: a play whose name or folder the game cannot store is skipped with a warning; a play pool folder whose name the game cannot store is a config error
 - athc: the game's text fields (team, player and play names, file names) are read and written in the Windows ANSI code page instead of ASCII, so a play named É works; a byte the code page lacks makes a file invalid on read, and a character it lacks is refused before a write
