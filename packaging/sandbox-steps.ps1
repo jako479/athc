@@ -309,8 +309,10 @@ Check "upgrade: athc still runs (got '$ver2')"    ($ver2 -match [regex]::Escape(
 
 # --- newer version installed: setup refuses and changes nothing ---------------
 # The upgrade above is the same version over itself; one patch newer is refused.
+# Newer than the installed version, which is the tested setup.exe's own and can
+# differ from athc's when -SetupExe names another build.
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A60A37FC-32E8-41F5-BF9E-C78F8A2C53C2}_is1'
-$parts = $version.Split('.')
+$parts = (Get-ItemProperty $uninstallKey).DisplayVersion.Split('.')
 $parts[-1] = [string]([int]$parts[-1] + 1)
 $newer = $parts -join '.'
 Set-ItemProperty $uninstallKey -Name DisplayVersion -Value $newer

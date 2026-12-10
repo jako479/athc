@@ -221,7 +221,9 @@ leagues\
   from the exact versions in `uv.lock`. Scripts in `packaging/`; a Windows
   Sandbox test installs it, runs every command against the goldens, upgrades
   and uninstalls. The setup.exe refuses to install over a newer installed
-  version. Design: [docs/installer.md](docs/installer.md).
+  version; the test fakes one patch above the installed version, so the
+  check holds for any setup.exe it tests. Design:
+  [docs/installer.md](docs/installer.md).
 
 ## autocontinue
 

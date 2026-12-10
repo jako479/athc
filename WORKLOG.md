@@ -4,6 +4,11 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-10 — **Sandbox test: newer than what is installed.** The
+  newer-version check faked one patch above athc's own version. A setup.exe
+  passed with `-SetupExe` can carry a higher version, so the fake came out
+  older and the check failed though the setup.exe was right. It now fakes one
+  patch above the installed version.
 - 2026-10-26 — **fbpro98_lge rosters**: the reader now decodes the R03
   chunk it used to skip, so every `Team` carries its roster: a coming tool
   needs each team's players and depth, and `.lge` parsing belongs in this
