@@ -606,6 +606,8 @@ Open: count plays by file name type (TODO).
 Working. Validates and compares `.prf` coaching profiles. Docs:
 [profile.md](docs/design/profile.md) · [rules](config/release/leagues/PNFL/profile.toml)
 
+- `copy` reads each target before judging it: only a valid profile of the
+  other side is skipped, and a broken file of any size is a `FAIL`.
 - Tests reviewed 2026-10-23: rules that match together, every filter value,
   category name, league label and special slot, and each limit at the limit
   and one past it are tested; the goldens pin every violation the full rule

@@ -549,7 +549,9 @@ In [test_profile_copy.py](test_profile_copy.py). Inputs: real `TST-OFF1/DEF1.prf
 | `--no-backup` removed | option | exit 2; stderr: Click's "No such option" | `test_cli_no_backup_option_removed` | ☑ |
 | Directory top-level / `-r` | dir | exit 0; stdout tally: 2 processed | `test_cli_directory_top_level_only` / `test_cli_directory_recursive` | ☑ |
 | Offense source skips defense targets | dir mix | wrong side untouched | `test_cli_offense_source_skips_defense_targets` | ☑ |
-| Single wrong-side target skipped | DEF1 target | exit 0; 0 processed; untouched | `test_cli_single_wrong_side_target_skipped` | ☑ |
+| Single wrong-side target skipped | DEF1 target | exit 0; 1 processed, 1 skipped; untouched | `test_cli_single_wrong_side_target_skipped` | ☑ |
+| Defense source skips an offense target | OFF1 target | exit 0; `SKIP <target>: offense profile`; untouched | `test_cli_defense_source_skips_offense_target` | ☑ |
+| Target one byte short or long fails | source cut or padded (15543/15545 offense, 15544/15546 defense) | exit 2; stderr: `FAIL <target>: Trailer length ...`; never skipped; untouched | `test_cli_target_of_the_wrong_size_fails` | ☑ |
 | Continues past failed file | dir + bad | exit 2; stderr: `FAIL` for the bad file; stdout tally: 1 updated, 1 failed | `test_cli_continues_past_failed_file` | ☑ |
 | File onto itself | `source.prf` as SOURCE and, spelled differently, TARGET | exit 2; stderr: `FAIL source.prf: The file cannot be copied onto itself.`; stdout empty; untouched | `test_cli_file_onto_itself_exit_2` | ☑ |
 | Folder holding the source | `<folder>` with the source in it | exit 0; the other file updated, `SKIP <file>: the source profile`; tally 1 updated, 1 skipped | `test_cli_folder_holding_source_skips_it` | ☑ |

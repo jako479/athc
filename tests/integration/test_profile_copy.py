@@ -399,7 +399,44 @@ def test_cli_single_wrong_side_target_skipped(runner, tmp_path: Path) -> None:
     assert target.read_bytes() == pre
 
 
+def test_cli_defense_source_skips_offense_target(runner, tmp_path: Path) -> None:
+    source = _copy_prf(DEF1, tmp_path, name="source.prf")
+    target = _copy_prf(OFF1, tmp_path, name="target.prf")
+    pre = target.read_bytes()
+    result = runner.invoke(copy, [str(source), str(target), "--stop-clock"])
+    assert result.exit_code == 0
+    assert f"SKIP {target}: offense profile" in result.stdout
+    assert "1 file(s) processed, 0 updated, 1 skipped, 0 failed" in result.stdout
+    assert target.read_bytes() == pre
+
+
 # ── failures ──────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "source,size,reason",
+    [
+        (OFF1, 15543, "Trailer length 0 != expected 1 for OFFENSE profile."),
+        (OFF1, 15545, "Trailer length 2 != expected 1 for OFFENSE profile."),
+        (DEF1, 15544, "Trailer length 1 != expected 2 for DEFENSE profile."),
+        (DEF1, 15546, "Trailer length 3 != expected 2 for DEFENSE profile."),
+    ],
+)
+def test_cli_target_of_the_wrong_size_fails(
+    runner, tmp_path: Path, source: Path, size: int, reason: str
+) -> None:
+    """A profile is 15544 bytes (offense) or 15545 (defense). A copy of the
+    source one byte short or long fails, never skipped as the other side,
+    though one past offense is the defense size."""
+    src = _copy_prf(source, tmp_path, name="source.prf")
+    target = tmp_path / "target.prf"
+    target.write_bytes(source.read_bytes()[:size].ljust(size, b"\x00"))
+    pre = target.read_bytes()
+    result = runner.invoke(copy, [str(src), str(target), "--stop-clock"])
+    assert result.exit_code == 2
+    assert result.stderr == f"FAIL {target}: {reason}\n"
+    assert "1 file(s) processed, 0 updated, 0 skipped, 1 failed" in result.stdout
+    assert target.read_bytes() == pre
 
 
 def test_cli_continues_past_failed_file(runner, tmp_path: Path) -> None:
@@ -409,7 +446,7 @@ def test_cli_continues_past_failed_file(runner, tmp_path: Path) -> None:
     good = targets / "good.prf"
     shutil.copy2(OFF1, good)
     bad = targets / "bad.prf"
-    bad.write_bytes(b"\x00" * OFF1.stat().st_size)  # same (even) parity, but malformed
+    bad.write_bytes(b"\x00" * OFF1.stat().st_size)  # the offense size, but malformed
     result = runner.invoke(copy, [str(source), str(targets), "--stop-clock"])
     assert result.exit_code == 2
     assert f"OK   {good}: updated" in result.stdout

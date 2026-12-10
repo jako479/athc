@@ -86,7 +86,8 @@ profile copy  --  copy settings from one profile to others
    one) from SOURCE into each TARGET, each file once, in TARGET order.
    SOURCE is a .prf file or a profile key; each TARGET is a .prf file, a
    folder (-r includes subfolders), a wildcard or a profile key. Targets of
-   the other side, and the source itself, are skipped with a SKIP line; the
+   the other side, and the source itself, are skipped with a SKIP line; a
+   target that is not a valid profile fails with a FAIL line; the
    source as the only TARGET file is an error (The file cannot be copied
    onto itself., Windows' copy words). A missing SOURCE, or that error,
    stops the run before any target is touched. No backup is made. Copy does

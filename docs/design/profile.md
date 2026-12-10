@@ -129,9 +129,11 @@ selected fields from SOURCE (`one_profile`) into one or more targets
 (`ProfileWriter.apply` edits the target `Profile` in place and returns it,
 written via `write_profile`). The
 TARGETs go through `expand_names` and `collect_files`: files, folders (`-r` for
-the tree), wildcards and keys, each file once in TARGET order. Files of the
-wrong side are skipped by file-size parity (offense even, defense odd), and
-SOURCE is never overwritten: as the one file of a single TARGET it is an
+the tree), wildcards and keys, each file once in TARGET order. Each target is
+read before it is judged: a valid profile of the other side is skipped (the
+writer's `ProfileTypeMismatchError`), and a file that is not a valid profile,
+such as one of any size but 15544 bytes (offense) or 15545 (defense), fails
+with the reader's reason. SOURCE is never overwritten: as the one file of a single TARGET it is an
 AthcError before any profile is read, elsewhere it is skipped. No backup is made. Options (≥1 required,
 combinable): `--stop-clock`, `--substitutions` (the writer's
 `copy_sub_percent`), `--field-goal-range`, `--fourth-down`, `--goal-line`,

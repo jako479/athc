@@ -19,6 +19,7 @@ from athc.cli.profile._common import (
 from athc.console import console
 from athc.errors import AthcError, error_line
 from athc.fbpro98_profile import read_profile, write_profile
+from athc.profile.errors import ProfileTypeMismatchError
 from athc.profile.writer import ProfileWriter
 
 # CLI flag dest -> summary label, in display order. The writer's keyword names
@@ -137,13 +138,15 @@ def copy(
             skipped += 1
             console.skip(f"{path}: the source profile")
             continue
-        if not _matches_side(path, side):
-            skipped += 1
-            console.skip(f"{path}: {other_side} profile")
-            continue
+        # The target is read before it is judged, so only a valid profile of
+        # the other side is skipped; a broken file fails with the reader's why.
         try:
             result = ProfileWriter(source_path, path).apply(**flags)
             write_profile(result, str(path))
+        except ProfileTypeMismatchError:
+            skipped += 1
+            console.skip(f"{path}: {other_side} profile")
+            continue
         except (AthcError, OSError) as error:
             console.fail(error_line(error))
             failed += 1
@@ -161,12 +164,6 @@ def copy(
         f"{skipped} skipped, {failed} failed"
     )
     ctx.exit(2 if failed else 0)
-
-
-def _matches_side(path: Path, side: str) -> bool:
-    """A `.prf`'s file-size parity marks its side: offense even, defense odd."""
-    even = path.stat().st_size % 2 == 0
-    return even if side == "offense" else not even
 
 
 def _flag_summary(flags: dict[str, bool]) -> str:
