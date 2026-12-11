@@ -449,11 +449,11 @@ The League Standings screen sorts tied teams two ways:
   file after week 16 shows Miami above Buffalo (298 points to 395), the
   order the playoff bracket used.
 
-The `fbpro98_lge` library and the standings library's `game` method
-([fbpro98_standings](../design/fbpro98_standings.md#how-it-works)) give the
+The standings library
+([fbpro98_standings](../design/fbpro98_standings.md#how-it-works)) gives the
 season-end order; the manual's rules as a reference:
 [fbpro98-tie-breaking.md](../specs/fbpro98-tie-breaking.md); the game's list
-beside the NFL's, pnfl.biz's and the scheduler's:
+beside the NFL's and pnfl.biz's:
 [standings-tie-breakers.md](standings-tie-breakers.md).
 
 ## Statistics

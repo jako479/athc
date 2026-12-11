@@ -1,16 +1,17 @@
 """Leagues for the fbpro98_standings tests.
 
 `build_league` makes an `LgeFile` in code from a shape of team names and the
-games by name; `win` writes one game. `real_lge` reads a real `.lge` from the
-fbpro98_lge test data; `real_touchdowns` reads a real `.dat` from the
-fbpro98_stats test data as team touchdown records. Every W-L-T record
-(`Team.record`) stays at zero: the library works from the games, never from
-it.
+games by name, played or not; `win` writes one game. `real_lge` reads a real
+`.lge` from the fbpro98_lge test data; `real_touchdowns` reads a real `.dat`
+from the fbpro98_stats test data as team touchdown records. Every W-L-T
+record (`Team.record`) stays at zero: the library works from the games, never
+from it.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from itertools import zip_longest
 from pathlib import Path
 
 from athc.fbpro98_lge import (
@@ -20,9 +21,10 @@ from athc.fbpro98_lge import (
     LgeFile,
     Record,
     Team,
+    UnplayedGame,
     parse_lge,
 )
-from athc.fbpro98_standings import TeamTouchdownRecord
+from athc.fbpro98_standings import TeamTouchdownRecord, touchdown_records
 from athc.fbpro98_stats import read_stats
 from tests.unit.fbpro98_lge.conftest import build_empty_roster
 
@@ -36,6 +38,8 @@ NO_GAMES = Record(0, 0, 0, 0, 0)
 Shape = Sequence[Sequence[Sequence[str]]]
 # Home team, home score, away team, away score.
 Played = tuple[str, int, str, int]
+# An unplayed playoff game's home and away teams; None for one not set yet.
+Pairing = tuple[str | None, str | None]
 
 
 def win(winner: str, loser: str, by: int = 10) -> Played:
@@ -47,9 +51,15 @@ def build_league(
     shape: Shape,
     games: Sequence[Played] = (),
     playoffs: Sequence[Sequence[Played]] = (),
+    *,
+    unplayed: Sequence[Sequence[Pairing]] = (),
+    unplayed_regular: int = 0,
 ) -> LgeFile:
     """Conferences `C1`.. and divisions `D1`.. in file order; one
-    regular-season week per game; one playoff round per inner list."""
+    regular-season week per game; one playoff round per inner list of
+    `playoffs` (played games) and of `unplayed` (games not played yet), as
+    many rounds as the longer has; `unplayed_regular` regular-season games
+    left to play."""
     teams = {
         name: Team(name=name, nickname="", record=NO_GAMES, roster=build_empty_roster())
         for conference in shape
@@ -63,27 +73,27 @@ def build_league(
         for division_names in conference:
             count += 1
             members = [teams[name] for name in division_names]
-            divisions.append(
-                Division(name=f"D{count}", teams=members, standings=list(members))
-            )
-        members = [team for division in divisions for team in division.teams]
+            divisions.append(Division(name=f"D{count}", teams=members))
         conferences.append(
-            Conference(
-                name=f"C{conference_number}",
-                divisions=divisions,
-                standings=members,
-            )
+            Conference(name=f"C{conference_number}", divisions=divisions)
         )
 
     def game(played: Played) -> Game:
         home, home_score, away, away_score = played
         return Game(teams[home], home_score, teams[away], away_score)
 
+    def pairing(names: Pairing) -> UnplayedGame:
+        home, away = (None if name is None else teams[name] for name in names)
+        return UnplayedGame(home=home, away=away)
+
+    rounds = list(zip_longest(playoffs, unplayed, fillvalue=()))
     return LgeFile(
         conferences=conferences,
         weeks=[[game(played)] for played in games],
-        playoffs=[
-            [game(played) for played in games_in_round] for games_in_round in playoffs
+        playoffs=[[game(played) for played in round_] for round_, _ in rounds],
+        unplayed_regular_games=unplayed_regular,
+        unplayed_playoffs=[
+            [pairing(names) for names in round_] for _, round_ in rounds
         ],
     )
 
@@ -95,18 +105,8 @@ def real_lge(filename: str) -> LgeFile:
 
 
 def real_touchdowns(filename: str) -> tuple[TeamTouchdownRecord, ...]:
-    """The team touchdown records of a real `.dat`: one per team number in
-    either season block, scored from the team's own block, allowed from its
-    opponents', 0 where a block has no record for the team."""
-    stats = read_stats(Path(filename).stem, STATS_DATA)
-    scored = {number: team.touchdowns for number, team in stats.team_season.items()}
-    allowed = {
-        number: team.touchdowns for number, team in stats.opponents_season.items()
-    }
-    return tuple(
-        TeamTouchdownRecord(number, scored.get(number, 0), allowed.get(number, 0))
-        for number in sorted(scored.keys() | allowed.keys())
-    )
+    """The team touchdown records of a real `.dat`."""
+    return touchdown_records(read_stats(Path(filename).stem, STATS_DATA))
 
 
 def names(teams: Sequence[Team]) -> tuple[str, ...]:

@@ -20,7 +20,6 @@ from athc.fbpro98_lge import (
     RosterPlayer,
     Team,
     parse_lge,
-    ranked,
     read_lge,
 )
 from tests.unit.fbpro98_lge.conftest import (
@@ -60,6 +59,9 @@ REAL_FILES = (
     "PNFL-2043-after-super-bowl.lge",
     "PNFL-2046-after-super-bowl.lge",
     "PNFL-2048-after-week16.lge",
+    "PNFL-after-round1.lge",
+    "PNFL-after-round2.lge",
+    "PCFL-after-super-bowl.lge",
 )
 NO_GAMES = Record(0, 0, 0, 0, 0)
 NO_CAMP = [[0] * 8 for _ in range(8)]
@@ -108,8 +110,8 @@ def _names(team: Team) -> tuple[str, str]:
 # --- real files ---
 
 # PNFL.lge's tree: conference name, then each division's name and teams
-# (name, nickname, record) in file order (standings and rosters are checked
-# separately below).
+# (name, nickname, record) in file order (rosters are checked separately
+# below).
 PNFL_TREE = (
     (
         "",
@@ -315,8 +317,8 @@ def test_missing_file_raises_oserror_for_built_path(tmp_path: Path):
 def test_built_file_parses(make_lge):
     # Every chunk at its exact size: the accepted side of each size limit.
     team = Team("T1", "N1", NO_GAMES, build_empty_roster(1))
-    division = Division(name="D1", teams=[team], standings=[team])
-    conference = Conference(name="C1", divisions=[division], standings=[team])
+    division = Division(name="D1", teams=[team])
+    conference = Conference(name="C1", divisions=[division])
     assert parse_lge(make_lge()) == LgeFile(conferences=[conference])
 
 
@@ -325,14 +327,11 @@ def _built_team(number: int) -> Team:
 
 
 def _built_division(number: int, *teams: int) -> Division:
-    # No games: the standings keep file order.
-    members = [_built_team(team) for team in teams]
-    return Division(f"D{number}", members, list(members))
+    return Division(f"D{number}", [_built_team(team) for team in teams])
 
 
 def _built_conference(number: int, *divisions: Division) -> Conference:
-    teams = [team for division in divisions for team in division.teams]
-    return Conference(f"C{number}", list(divisions), teams)
+    return Conference(f"C{number}", list(divisions))
 
 
 @pytest.mark.parametrize(
@@ -663,62 +662,7 @@ def test_error_names_buffer_when_no_path_given():
     assert exc.value.path == Path("<buffer>")
 
 
-# --- standings ---
-
-# The 2048 season after week 16, as the game's League Standings screen showed
-# it: Miami above Buffalo (both 10-6) on the tie-breakers (a split series,
-# equal division records, Miami's better conference record), though Buffalo
-# scored 97 more points. In season the screen sorts tied teams by points for
-# instead; see docs/research/fbpro98-game-behavior.md.
-PNFL_2048_FINAL = (
-    ("Miami", "Buffalo", "New England", "Jacksonville"),
-    ("Cincinnati", "Pittsburgh", "Las Vegas", "Denver", "Los Angeles"),
-    ("Washington", "Atlanta", "New York", "Philadelphia"),
-    ("Chicago", "Minnesota", "Green Bay", "San Francisco", "Seattle"),
-)
-
-
-def _division_order(lge: LgeFile) -> tuple[tuple[str, ...], ...]:
-    return tuple(
-        tuple(team.name for team in division.standings)
-        for conference in lge.conferences
-        for division in conference.divisions
-    )
-
-
-def test_division_standings_match_the_games_season_end_screen():
-    assert _division_order(_parse_fixture("PNFL-2048-after-week16.lge")) == (
-        PNFL_2048_FINAL
-    )
-
-
-def test_division_ties_follow_the_manuals_steps():
-    # Places below the division winners are not on the game's playoff
-    # bracket, so these orders come from the manual's steps applied by hand.
-    # 2043: Indianapolis over New England and Las Vegas over Pittsburgh on
-    # division record; 2046: Jacksonville over Denver head-to-head, Chicago
-    # over Green Bay on conference record (Green Bay's points were better).
-    assert _division_order(_parse_fixture("PNFL-2043-after-super-bowl.lge")) == (
-        ("New York A", "Indianapolis", "New England", "Jacksonville"),
-        ("Kansas City", "Minnesota", "Los Angeles", "Las Vegas", "Pittsburgh"),
-        ("Washington", "Detroit", "New York N", "Atlanta"),
-        ("Chicago", "San Francisco", "New Orleans", "Seattle", "Anaheim"),
-    )
-    assert _division_order(_parse_fixture("PNFL-2046-after-super-bowl.lge")) == (
-        ("New York A", "Buffalo", "Indianapolis", "New England"),
-        ("Pittsburgh", "Houston", "Las Vegas", "Jacksonville", "Denver"),
-        ("Washington", "Philadelphia", "Atlanta", "New York N"),
-        ("Minnesota", "Seattle", "San Francisco", "Chicago", "Green Bay"),
-    )
-
-
-def test_ranked_orders_any_teams_of_the_file():
-    # 2048's wild cards: Buffalo over Pittsburgh (both 10-6) head-to-head, as
-    # the game seeded them.
-    lge = _parse_fixture("PNFL-2048-after-week16.lge")
-    by_name = {team.name: team for team in lge.teams}
-    pair = (by_name["Pittsburgh"], by_name["Buffalo"])
-    assert tuple(t.name for t in ranked(lge, pair)) == ("Buffalo", "Pittsburgh")
+# --- records ---
 
 
 def test_final_regular_season_records():
@@ -731,33 +675,6 @@ def test_final_regular_season_records():
     wins = sum(record.wins for record in records.values())
     ties = sum(record.ties for record in records.values())
     assert wins + ties // 2 == 16 * 9
-
-
-def test_conference_standings_break_ties_by_the_manuals_steps():
-    afc, nfc = _parse_fixture(WEEK16).conferences
-    assert tuple(team.name for team in afc.standings) == (
-        "Baltimore",
-        "Miami",
-        "Denver",
-        "Las Vegas",
-        "New England",
-        "Cincinnati",
-        "Jacksonville",
-        "Pittsburgh",
-        "Buffalo",
-    )
-    # 7-9: New York beat Green Bay; 6-10: Philadelphia beat San Francisco.
-    assert tuple(team.name for team in nfc.standings) == (
-        "Chicago",
-        "Minnesota",
-        "Washington",
-        "Atlanta",
-        "New York",
-        "Green Bay",
-        "Philadelphia",
-        "San Francisco",
-        "Seattle",
-    )
 
 
 def test_grouped_league_season_matches_the_real_1993_results():
@@ -778,14 +695,9 @@ def test_playoff_games_do_not_count():
     assert after == final
 
 
-def test_before_week_one_records_are_zero_and_standings_keep_file_order():
+def test_before_week_one_records_are_zero():
     lge = _parse_fixture(BEFORE_WEEK1)
     assert [team.record for team in lge.teams] == [NO_GAMES] * 18
-    for conference in lge.conferences:
-        teams = [t for division in conference.divisions for t in division.teams]
-        assert conference.standings == teams
-        for division in conference.divisions:
-            assert division.standings == division.teams
 
 
 def _with_schedule(make_chunks, make_chunk, data: bytes) -> list[bytes]:
@@ -814,6 +726,8 @@ def test_unplayed_games_skipped_and_counted(
     lge = parse_lge(make_lge(chunks))
     assert [team.record for team in lge.teams] == [NO_GAMES, NO_GAMES]
     assert lge.weeks == [[]]
+    assert lge.unplayed_regular_games == 1
+    assert lge.unplayed_playoffs == []
     assert lge.unplayed_games == 1
 
 
@@ -834,19 +748,6 @@ def test_playoff_games_skipped(
     chunks = _with_schedule(make_chunks, make_chunk, data)
     lge = parse_lge(make_lge(chunks))
     assert [team.record for team in lge.teams] == [NO_GAMES, NO_GAMES]
-
-
-def test_built_standings_break_a_split_series_on_division_net_points(
-    make_chunks, make_chunk, make_schedule_data, make_game, make_lge
-):
-    # Team 2 won its game by more: it ranks first in the division and the
-    # conference though team 1 comes first in the file.
-    regular = [[make_game(1, 20, 2, 10)], [make_game(2, 30, 1, 10)]]
-    chunks = _with_schedule(make_chunks, make_chunk, make_schedule_data(regular))
-    lge = parse_lge(make_lge(chunks))
-    first, second = lge.teams
-    assert lge.conferences[0].divisions[0].standings == [second, first]
-    assert lge.conferences[0].standings == [second, first]
 
 
 @pytest.mark.parametrize(("home", "away"), [(1, 2), (2, 1)])
@@ -910,18 +811,45 @@ def test_games_and_playoffs_after_the_super_bowl():
     assert final.winner is not None and final.loser is not None
     assert (final.winner.name, final.loser.name) == ("Miami", "Minnesota")
     assert (final.home_score, final.away_score) == (14, 10)
+    assert lge.unplayed_playoffs == [[], [], []]
     assert lge.unplayed_games == 0
 
 
+def _name(team: Team | None) -> str | None:
+    return None if team is None else team.name
+
+
+def _pairings(lge: LgeFile) -> list[list[tuple[str | None, str | None]]]:
+    return [
+        [(_name(game.home), _name(game.away)) for game in round_]
+        for round_ in lge.unplayed_playoffs
+    ]
+
+
 def test_no_playoff_game_before_the_playoffs():
+    # Once the regular season is over the game sets round 1's teams; the later
+    # rounds' wait for the round before them.
     lge = _parse_fixture(WEEK16)
     assert lge.playoffs == [[], [], []]
+    assert _pairings(lge) == [
+        [
+            ("Baltimore", "Las Vegas"),
+            ("Washington", "Minnesota"),
+            ("Miami", "Denver"),
+            ("Chicago", "Atlanta"),
+        ],
+        [(None, None), (None, None)],
+        [(None, None)],
+    ]
+    assert lge.unplayed_regular_games == 0
     assert lge.unplayed_games == 7
 
 
 def test_no_game_before_week_one():
     lge = _parse_fixture(BEFORE_WEEK1)
     assert lge.weeks == [[] for _ in range(16)]
+    assert _pairings(lge) == [[(None, None)] * 4, [(None, None)] * 2, [(None, None)]]
+    assert lge.unplayed_regular_games == 16 * 9
     assert lge.unplayed_games == 16 * 9 + 7
 
 
@@ -948,15 +876,63 @@ def test_tied_game_has_no_winner_or_loser(
     assert game.loser is None
 
 
-def test_unplayed_playoff_game_skipped_and_counted(
-    make_chunks, make_chunk, make_schedule_data, make_game, make_lge
+@pytest.mark.parametrize(("home", "away"), [(1, 2), (2, 1)])
+def test_unplayed_playoff_game_keeps_its_first_and_last_team(
+    make_chunks, make_chunk, make_schedule_data, make_game, make_lge, home, away
 ):
     # Teams may be known (0xFF scores) before the round is played.
-    data = make_schedule_data(playoffs=[[make_game(1, 0xFF, 2, 0xFF, status=2)]])
+    data = make_schedule_data(playoffs=[[make_game(home, 0xFF, away, 0xFF, status=2)]])
     chunks = _with_schedule(make_chunks, make_chunk, data)
     lge = parse_lge(make_lge(chunks))
     assert lge.playoffs == [[]]
+    (game,) = lge.unplayed_playoffs[0]
+    assert game.home is lge.teams[home - 1]
+    assert game.away is lge.teams[away - 1]
+    assert lge.unplayed_regular_games == 0
     assert lge.unplayed_games == 1
+
+
+def test_unplayed_playoff_game_with_teams_not_set_yet(
+    make_chunks, make_chunk, make_schedule_data, make_game, make_lge
+):
+    data = make_schedule_data(playoffs=[[make_game(0xFF, 0xFF, 2, 0xFF, status=2)], []])
+    chunks = _with_schedule(make_chunks, make_chunk, data)
+    lge = parse_lge(make_lge(chunks))
+    (game,) = lge.unplayed_playoffs[0]
+    assert game.home is None
+    assert game.away is lge.teams[1]
+    assert lge.unplayed_playoffs[1] == []
+
+
+def test_half_played_playoff_round_splits_its_games(
+    make_chunks, make_chunk, make_schedule_data, make_game, make_lge
+):
+    data = make_schedule_data(
+        playoffs=[[make_game(1, 7, 2, 3), make_game(2, 0xFF, 1, 0xFF, status=2)]]
+    )
+    chunks = _with_schedule(make_chunks, make_chunk, data)
+    lge = parse_lge(make_lge(chunks))
+    (played,) = lge.playoffs[0]
+    assert played.winner is lge.teams[0]
+    (unplayed,) = lge.unplayed_playoffs[0]
+    assert unplayed.home is lge.teams[1]
+    assert unplayed.away is lge.teams[0]
+    assert lge.unplayed_games == 1
+
+
+@pytest.mark.parametrize(
+    ("home", "away", "bad"), [(0, 2, 0), (1, 3, 3), (0xFE, 2, 0xFE)]
+)
+def test_unplayed_playoff_game_with_unknown_team_rejected(
+    make_chunks, make_chunk, make_schedule_data, make_game, make_lge, home, away, bad
+):
+    # 0xFF is a team not set yet; any other number must be a team of the file.
+    data = make_schedule_data(playoffs=[[make_game(home, 0xFF, away, 0xFF, status=2)]])
+    chunks = _with_schedule(make_chunks, make_chunk, data)
+    with pytest.raises(
+        InvalidLgeError, match=rf"week 1: No team {bad} \(teams are 1-2\)\.$"
+    ):
+        parse_lge(make_lge(chunks))
 
 
 @pytest.mark.parametrize(("home", "away"), [(1, 2), (2, 1)])

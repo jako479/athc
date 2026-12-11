@@ -14,16 +14,15 @@ DESCRIPTION
 -----------
 
 Shows the league's standings from its .lge and .dat files, in the folder
-set as path in league.toml. Only regular-season games count.
+set as path in league.toml. Records count regular-season games only; the
+rankings also go by how far each team got in the playoffs.
 
 
 OPTIONS
 -------
 
-   --view game|league|conference|division
-                     which standings to show (default: game)
-   --method scheduler|game|nfl
-                     which tie-breakers to use (default: scheduler)
+   --view standings|rankings|division
+                     which standings to show (default: standings)
    --league NAME     use another league
    -h, --help        show the help
 
@@ -32,19 +31,29 @@ EXAMPLES
 --------
 
    athc standings
-   athc standings --view league
-   athc standings --view division --method nfl
+   athc standings --view rankings
 
 
 VIEWS
 -----
 
-   game         the game's own standings screen
-   league       ESPN's League tab: every team, ranked
-   conference   ESPN's Conference tab: each conference's teams, ranked
-   division     ESPN's Division tab: each division's teams
+   standings     the game's own standings screen
+   rankings      every team, ranked 1 to the last
+   division      ESPN's Division tab: each division's teams
 
-Teams still tied after the tie-breakers are ordered by a fixed coin toss.
+Division ties follow the game's manual: head-to-head, division record,
+conference record, net points in division games, net points, strength of
+schedule, net touchdowns.
+
+Rankings go by playoff round reached, record, strength of schedule, then
+division finish and net points.
+
+A place in the rankings shows its team only once nothing left to play can
+change it: a team out of the playoffs once the regular season is over, a
+playoff team once its round is over. Until then the place shows its number
+only.
+
+Teams still tied after all that are ordered by a fixed coin toss.
 
 
 EXIT CODES

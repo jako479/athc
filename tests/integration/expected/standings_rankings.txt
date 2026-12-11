@@ -1,0 +1,20 @@
+test_league
+                          W   L  T   PCT  HOME  AWAY  DIV  CONF   PF   PA  DIFF  STRK
+ 1
+ 2
+ 3
+ 4
+ 5
+ 6
+ 7
+ 8
+ 9  New England Patriots  8   8  0  .500   6-2   2-6  3-3   6-5  334  331    +3    L1
+10  Las Vegas Raiders     8   8  0  .500   4-4   4-4  4-4   6-6  351  347    +4    W4
+11  Jacksonville Jaguars  7   9  0  .438   2-6   5-3  3-3   4-7  296  360   -64    W1
+12  San Francisco 49ers   7   9  0  .438   5-3   2-6  4-4   6-6  327  414   -87    L3
+13  Atlanta Falcons       7   9  0  .438   3-5   4-4  4-2   6-5  433  420   +13    L1
+14  Denver Broncos        6  10  0  .375   2-6   4-4  4-4   5-7  312  326   -14    L3
+15  Los Angeles Chargers  5  11  0  .313   2-6   3-5  2-6   3-9  265  379  -114    W1
+16  Seattle Seahawks      4  12  0  .250   3-5   1-7  2-6   3-9  323  413   -90    L1
+17  New York Giants       4  12  0  .250   3-5   1-7  3-3   4-7  275  411  -136    L5
+18  Philadelphia Eagles   2  14  0  .125   1-7   1-7  0-6  1-10  321  441  -120    L2

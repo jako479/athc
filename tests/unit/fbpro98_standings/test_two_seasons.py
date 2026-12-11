@@ -8,7 +8,13 @@ import re
 import pytest
 
 from athc.fbpro98_standings import Standings, StandingsError, TeamTouchdownRecord
-from tests.unit.fbpro98_standings.leagues import build_league, names, real_lge, win
+from tests.unit.fbpro98_standings.leagues import (
+    build_league,
+    names,
+    real_lge,
+    real_touchdowns,
+    win,
+)
 
 # The 2048 standings file (git dade898^,
 # config/release/leagues/PNFL/standings/2048.league.ini): the overall order,
@@ -82,8 +88,9 @@ MOVES_2047 = {
 def test_2047_to_2048_matches_the_2048_standings_file():
     previous = real_lge("PNFL-after-super-bowl.lge")
     current = real_lge("PNFL-2048-after-week1.lge")
-    standings = Standings(current, previous, MOVES_2048, method="scheduler", seed=0)
-    assert names(standings.league()) == OVERALL_2048
+    touchdowns = real_touchdowns("PNFL-after-super-bowl.dat")
+    standings = Standings(current, previous, MOVES_2048, seed=0, touchdowns=touchdowns)
+    assert names(standings.rankings()) == OVERALL_2048
     assert (
         tuple(
             names(standings.division(division))
@@ -97,8 +104,8 @@ def test_2047_to_2048_matches_the_2048_standings_file():
 def test_answers_are_the_current_files_teams():
     previous = real_lge("PNFL-after-super-bowl.lge")
     current = real_lge("PNFL-2048-after-week1.lge")
-    standings = Standings(current, previous, MOVES_2048, method="scheduler", seed=0)
-    assert sorted(map(id, standings.league())) == sorted(map(id, current.teams))
+    standings = Standings(current, previous, MOVES_2048, seed=0)
+    assert sorted(map(id, standings.rankings())) == sorted(map(id, current.teams))
 
 
 def test_a_team_that_changed_division_brings_its_record():
@@ -106,7 +113,8 @@ def test_a_team_that_changed_division_brings_its_record():
     # the West; Buffalo (10-6) and New England (3-13) stayed.
     previous = real_lge("PNFL-2046-after-super-bowl.lge")
     current = real_lge("PNFL-2047-after-week1.lge")
-    standings = Standings(current, previous, MOVES_2047, method="scheduler", seed=0)
+    touchdowns = real_touchdowns("PNFL-2046-after-super-bowl.dat")
+    standings = Standings(current, previous, MOVES_2047, seed=0, touchdowns=touchdowns)
     east = next(
         division
         for conference in current.conferences
@@ -119,7 +127,7 @@ def test_a_team_that_changed_division_brings_its_record():
         "Jacksonville",
         "New England",
     )
-    assert names(standings.league()) == OVERALL_2047
+    assert names(standings.rankings()) == OVERALL_2047
     assert (
         tuple(
             names(standings.division(division))
@@ -150,7 +158,7 @@ def test_touchdowns_are_the_previous_seasons(records, expected):
     # keyed by the previous file's numbers: A is 1 there and 2 here.
     previous = build_league([[["A", "B", "C"]]], [win("A", "C"), win("B", "C")])
     current = build_league([[["B", "A", "C"]]])
-    standings = Standings(current, previous, method="game", seed=0, touchdowns=records)
+    standings = Standings(current, previous, seed=0, touchdowns=records)
     division = current.conferences[0].divisions[0]
     assert names(standings.division(division)) == expected
 
@@ -162,4 +170,4 @@ def test_a_missing_team_move_is_an_error():
         StandingsError,
         match=re.escape("Team(s) not in the current file: Baltimore."),
     ):
-        Standings(current, previous, method="scheduler")
+        Standings(current, previous)

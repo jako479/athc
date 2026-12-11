@@ -1,5 +1,5 @@
-"""The standings views as lines of text: the game's standings screen, and
-ESPN's League, Conference and Division tabs."""
+"""The standings views as lines of text: the game's standings screen, the
+league's rankings, and ESPN's Division tab."""
 
 from __future__ import annotations
 
@@ -10,13 +10,13 @@ from athc.fbpro98_lge import Conference, Division, LgeFile, Team
 from athc.fbpro98_standings import Standings
 from athc.standings.records import Row, Split, rows_of
 
-View = Literal["game", "league", "conference", "division"]
+View = Literal["standings", "rankings", "division"]
 VIEWS: tuple[View, ...] = get_args(View)
 
 # What the game's standings screen shows for a conference the file leaves
 # unnamed, as PNFL's does.
 _UNNAMED = ("AFC", "NFC")
-_GAME_COLUMNS = ("W", "L", "T", "PF", "PA")
+_SCREEN_COLUMNS = ("W", "L", "T", "PF", "PA")
 _ESPN_COLUMNS = (
     "W",
     "L",
@@ -32,27 +32,25 @@ _ESPN_COLUMNS = (
     "STRK",
 )
 _SEP = "  "  # between columns
-_GAP = "    "  # between the game view's conference columns
+_GAP = "    "  # between the standings screen's conference columns
 
 # One line of a view: its cells, or a plain string (a title or a blank line).
 _Line = str | list[str]
 
 
 def render(view: View, lge: LgeFile, standings: Standings, league: str) -> list[str]:
-    """The view's lines; `league` is the league's name, the league view's
-    title."""
+    """The view's lines; `league` is the league's name, the title of the
+    rankings."""
     rows = rows_of(lge)
     names = [
         conference.name or _UNNAMED[index]
         for index, conference in enumerate(lge.conferences)
     ]
     match view:
-        case "game":
-            return _game(lge, standings, rows, names)
-        case "league":
-            return _league(standings, rows, league)
-        case "conference":
-            return _conference(lge, standings, rows, names)
+        case "standings":
+            return _screen(lge, standings, rows, names)
+        case "rankings":
+            return _numbered(league, standings.known_rankings(), rows)
         case "division":
             return _division(lge, standings, rows, names)
 
@@ -81,17 +79,17 @@ def difference(points_for: int, points_against: int) -> str:
     return f"{value:+d}" if value else "0"
 
 
-def _game(
+def _screen(
     lge: LgeFile, standings: Standings, rows: dict[int, Row], names: list[str]
 ) -> list[str]:
     columns = [
-        _game_column(name, conference, standings, rows)
+        _screen_column(name, conference, standings, rows)
         for name, conference in zip(names, lge.conferences, strict=True)
     ]
     return _side_by_side(columns)
 
 
-def _game_column(
+def _screen_column(
     name: str, conference: Conference, standings: Standings, rows: dict[int, Row]
 ) -> list[list[str]]:
     """One conference's divisions, a block of lines each, aligned together."""
@@ -99,7 +97,7 @@ def _game_column(
     sizes: list[int] = []
     for division in conference.divisions:
         teams = standings.division(division)
-        lines.append([_header(name, division), *_GAME_COLUMNS])
+        lines.append([_header(name, division), *_SCREEN_COLUMNS])
         for team in teams:
             row = rows[id(team)]
             overall = row.overall
@@ -143,26 +141,6 @@ def _side_by_side(columns: list[list[list[str]]]) -> list[str]:
     return lines
 
 
-def _league(standings: Standings, rows: dict[int, Row], league: str) -> list[str]:
-    lines: list[_Line] = [league, ["", "", *_ESPN_COLUMNS]]
-    lines += _numbered(standings.league(), rows)
-    return _aligned(lines, left={1})
-
-
-def _conference(
-    lge: LgeFile, standings: Standings, rows: dict[int, Row], names: list[str]
-) -> list[str]:
-    lines: list[_Line] = []
-    for index, (name, conference) in enumerate(
-        zip(names, lge.conferences, strict=True)
-    ):
-        if index:
-            lines.append("")
-        lines += [name, ["", "", *_ESPN_COLUMNS]]
-        lines += _numbered(standings.conference(conference), rows)
-    return _aligned(lines, left={1})
-
-
 def _division(
     lge: LgeFile, standings: Standings, rows: dict[int, Row], names: list[str]
 ) -> list[str]:
@@ -182,11 +160,20 @@ def _division(
     return _aligned(lines, left={0})
 
 
-def _numbered(teams: Sequence[Team], rows: dict[int, Row]) -> list[_Line]:
-    return [
-        [str(number), team.official_name, *_espn_cells(rows[id(team)])]
-        for number, team in enumerate(teams, 1)
-    ]
+def _numbered(
+    league: str, teams: Sequence[Team | None], rows: dict[int, Row]
+) -> list[str]:
+    """`league` as the title, then each place numbered from 1 with its team's
+    ESPN columns; a place without a team shows its number only."""
+    lines: list[_Line] = [league, ["", "", *_ESPN_COLUMNS]]
+    for number, team in enumerate(teams, 1):
+        cells = (
+            [team.official_name, *_espn_cells(rows[id(team)])]
+            if team is not None
+            else [""] * (len(_ESPN_COLUMNS) + 1)
+        )
+        lines.append([str(number), *cells])
+    return _aligned(lines, left={1})
 
 
 def _espn_cells(row: Row) -> list[str]:

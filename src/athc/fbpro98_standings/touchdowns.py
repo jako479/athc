@@ -1,7 +1,6 @@
-"""Team touchdown records: what the caller counted from the stats file, by
-team number, and their check against the file being ranked. This library
-reads no stats file; the caller passes one record per team.
-"""
+"""Team touchdown records: what the league's stats file counted, by team
+number, and their check against the file being ranked. The `.dat` knows the
+touchdowns the `.lge` does not."""
 
 from __future__ import annotations
 
@@ -9,6 +8,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from athc.fbpro98_standings.errors import StandingsError
+from athc.fbpro98_stats import StatsFile, TeamStats
+
+# What a team with no record in a block scored or allowed there: nothing.
+_NO_RECORDS = TeamStats()
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +29,23 @@ class TeamTouchdownRecord:
     @property
     def net_touchdowns(self) -> int:
         return self.touchdowns_scored - self.touchdowns_allowed
+
+
+def touchdown_records(stats: StatsFile) -> tuple[TeamTouchdownRecord, ...]:
+    """One record per team number in either season block, in number order:
+    touchdowns scored from the team's own season block, allowed from its
+    opponents' season block; 0 where a block has no record for the team. A
+    file whose season blocks are empty (before the season) gives no records.
+    """
+    numbers = sorted(stats.team_season.keys() | stats.opponents_season.keys())
+    return tuple(
+        TeamTouchdownRecord(
+            number,
+            stats.team_season.get(number, _NO_RECORDS).touchdowns,
+            stats.opponents_season.get(number, _NO_RECORDS).touchdowns,
+        )
+        for number in numbers
+    )
 
 
 def net_touchdowns_by_team(

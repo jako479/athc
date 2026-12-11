@@ -2,18 +2,16 @@
 
 The league's conferences, their divisions and the divisions' teams, nested the
 way the file's chunk tree is, in file order, each team with its record and its
-roster; each division's and conference's standings; and the played games, by
-regular-season week and by playoff round. Mutable classes, edited by
+roster; and the games, by regular-season week and by playoff round: the played
+ones, and the playoff games not played yet. Mutable classes, edited by
 assignment; `LgeFile.validate()` checks the roster rules the spec states
 before a write or after an edit (the reader does not call it).
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from athc.fbpro98_lge._standings import rank, season_from_games
 from athc.fbpro98_lge.schema import (
     ROSTER_ASSIGNED_SLOTS,
     ROSTER_CAMP_GROUPS,
@@ -172,6 +170,19 @@ class Game:
 
 
 @dataclass(slots=True)
+class UnplayedGame:
+    """One playoff game not played yet. The game sets its teams as they
+    become known: the first round's once the regular season is over, a later
+    round's as the round before it is played."""
+
+    home: Team | None
+    """None until the game sets it."""
+
+    away: Team | None
+    """None until the game sets it."""
+
+
+@dataclass(slots=True)
 class Division:
     """One division and its teams."""
 
@@ -179,11 +190,6 @@ class Division:
 
     teams: list[Team]
     """In file order."""
-
-    standings: list[Team]
-    """Its teams best first, the way the game orders a finished season:
-    won-lost-tied percentage, then the manual's tie-breakers (see
-    _standings.py), then file order."""
 
 
 @dataclass(slots=True)
@@ -194,10 +200,6 @@ class Conference:
 
     divisions: list[Division]
     """In file order."""
-
-    standings: list[Team]
-    """Every team in its divisions, best first, ordered as
-    `Division.standings`."""
 
 
 @dataclass(slots=True)
@@ -214,8 +216,17 @@ class LgeFile:
     playoffs: list[list[Game]] = field(default_factory=list)
     """The playoffs: each round's played games, in file order."""
 
-    unplayed_games: int = 0
-    """Regular-season and playoff games not played yet."""
+    unplayed_regular_games: int = 0
+    """Regular-season games not played yet."""
+
+    unplayed_playoffs: list[list[UnplayedGame]] = field(default_factory=list)
+    """Each playoff round's games not played yet, in file order: one list per
+    round, as `playoffs`."""
+
+    @property
+    def unplayed_games(self) -> int:
+        """Regular-season and playoff games not played yet."""
+        return self.unplayed_regular_games + sum(map(len, self.unplayed_playoffs))
 
     @property
     def teams(self) -> list[Team]:
@@ -301,34 +312,3 @@ def _check_range(location: str, value: int, limit: int, low: int = 0) -> None:
 def _check_length(location: str, value: bytes, size: int) -> None:
     if len(value) != size:
         raise ValueError(f"{location}: Must be {size} bytes, got {len(value)}")
-
-
-def ranked(lge: LgeFile, teams: Iterable[Team] | None = None) -> list[Team]:
-    """`teams` (any of the file's own team objects; every team when None) best
-    first, ordered as `Division.standings` from every regular-season game in
-    the file, with the given order last."""
-    every = lge.teams
-    if teams is None:
-        teams = every
-    number_of = {id(team): number for number, team in enumerate(every, 1)}
-    division_of: dict[int, int] = {}
-    conference_of: dict[int, int] = {}
-    number = division_number = 0
-    for conference_number, conference in enumerate(lge.conferences, 1):
-        for division in conference.divisions:
-            division_number += 1
-            for _ in division.teams:
-                number += 1
-                division_of[number] = division_number
-                conference_of[number] = conference_number
-    season = season_from_games(
-        (
-            (number_of[id(g.home)], g.home_score, number_of[id(g.away)], g.away_score)
-            for week in lge.weeks
-            for g in week
-        ),
-        division_of,
-        conference_of,
-    )
-    order = rank([number_of[id(team)] for team in teams], season)
-    return [every[number - 1] for number in order]

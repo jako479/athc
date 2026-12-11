@@ -9,7 +9,7 @@ from athc.fbpro98_lge.model import (
     Roster,
     RosterPlayer,
     Team,
-    ranked,
+    UnplayedGame,
 )
 from athc.fbpro98_lge.reader import InvalidLgeError, parse_lge, read_lge
 
@@ -23,7 +23,7 @@ __all__ = [
     "Roster",
     "RosterPlayer",
     "Team",
+    "UnplayedGame",
     "parse_lge",
-    "ranked",
     "read_lge",
 ]

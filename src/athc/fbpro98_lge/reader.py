@@ -9,7 +9,6 @@ from pathlib import Path
 
 from athc import gametext
 from athc.errors import FileFormatError
-from athc.fbpro98_lge._standings import rank, season_from_games
 from athc.fbpro98_lge.model import (
     Conference,
     Division,
@@ -19,6 +18,7 @@ from athc.fbpro98_lge.model import (
     Roster,
     RosterPlayer,
     Team,
+    UnplayedGame,
 )
 from athc.fbpro98_lge.schema import (
     CHUNK_HEADER,
@@ -30,6 +30,7 @@ from athc.fbpro98_lge.schema import (
     DIVISION_TEAMS_OFFSET,
     GAME,
     GAME_PLAYED,
+    GAME_TEAM_NOT_KNOWN,
     ID_C03,
     ID_D03,
     ID_L03,
@@ -79,16 +80,22 @@ _Tree = tuple[_Heads, list[tuple[str, str]], list[Roster]]
 # number, away score.
 _RawGame = tuple[int, int, int, int]
 
+# An unplayed playoff game's home and away team numbers; None for a team the
+# game has not set yet.
+_RawPairing = tuple[int | None, int | None]
+
 
 @dataclass(frozen=True, slots=True)
 class _Schedule:
     """What the S03 chunk gives: each team's record, the played games by
-    regular-season week and by playoff round, and the unplayed count."""
+    regular-season week and by playoff round, the unplayed regular-season
+    count, and each round's unplayed playoff games."""
 
     records: list[Record]
     weeks: list[list[_RawGame]]
     playoffs: list[list[_RawGame]]
-    unplayed: int
+    unplayed_regular: int
+    unplayed_playoffs: list[list[_RawPairing]]
 
 
 class InvalidLgeError(FileFormatError):
@@ -154,7 +161,17 @@ def parse_lge(buffer: bytes, path: StrPath = "<buffer>") -> LgeFile:
         conferences=conferences,
         weeks=_games(schedule.weeks, teams),
         playoffs=_games(schedule.playoffs, teams),
-        unplayed_games=schedule.unplayed,
+        unplayed_regular_games=schedule.unplayed_regular,
+        unplayed_playoffs=[
+            [
+                UnplayedGame(
+                    home=None if home is None else teams[home - 1],
+                    away=None if away is None else teams[away - 1],
+                )
+                for home, away in pairings
+            ]
+            for pairings in schedule.unplayed_playoffs
+        ],
     )
 
 
@@ -201,7 +218,8 @@ def _read_schedule(chunks: _Chunks, team_count: int) -> _Schedule:
     regular_weeks = data[SCHEDULE_REGULAR_WEEKS_OFFSET]
     weeks = regular_weeks + data[SCHEDULE_PLAYOFF_ROUNDS_OFFSET]
     played: list[list[_RawGame]] = []
-    unplayed = 0
+    unplayed_regular = 0
+    unplayed_playoffs: list[list[_RawPairing]] = []
     position = SCHEDULE_HEADER_SIZE
     for week in range(1, weeks + 1):
         if position == len(data):
@@ -209,22 +227,34 @@ def _read_schedule(chunks: _Chunks, team_count: int) -> _Schedule:
         end = position + 1 + data[position] * GAME.size
         if end > len(data):
             raise chunks.error(f"{label} is cut short in week {week}.")
+        where = f"{label}, week {week}"
         games: list[_RawGame] = []
+        pairings: list[_RawPairing] = []
         for home, home_score, away, away_score, _, status in GAME.iter_unpack(
             data[position + 1 : end]
         ):
-            # An unplayed game may not name its teams yet.
-            if status != GAME_PLAYED:
-                unplayed += 1
-                continue
-            for number in (home, away):
-                if not 1 <= number <= team_count:
-                    raise chunks.error(
-                        f"{label}, week {week}: No team {number} "
-                        f"(teams are 1-{team_count})."
+            if status == GAME_PLAYED:
+                games.append(
+                    (
+                        _team(chunks, where, home, team_count),
+                        home_score,
+                        _team(chunks, where, away, team_count),
+                        away_score,
                     )
-            games.append((home, home_score, away, away_score))
+                )
+            elif week <= regular_weeks:
+                unplayed_regular += 1
+            else:
+                # A playoff game names its teams as they become known.
+                pairings.append(
+                    (
+                        _known_team(chunks, where, home, team_count),
+                        _known_team(chunks, where, away, team_count),
+                    )
+                )
         played.append(games)
+        if week > regular_weeks:
+            unplayed_playoffs.append(pairings)
         position = end
     if position != len(data):
         raise chunks.error(f"{label} has data after the last week.")
@@ -232,8 +262,23 @@ def _read_schedule(chunks: _Chunks, team_count: int) -> _Schedule:
         records=_records(played[:regular_weeks], team_count),
         weeks=played[:regular_weeks],
         playoffs=played[regular_weeks:],
-        unplayed=unplayed,
+        unplayed_regular=unplayed_regular,
+        unplayed_playoffs=unplayed_playoffs,
     )
+
+
+def _team(chunks: _Chunks, where: str, number: int, team_count: int) -> int:
+    if not 1 <= number <= team_count:
+        raise chunks.error(f"{where}: No team {number} (teams are 1-{team_count}).")
+    return number
+
+
+def _known_team(
+    chunks: _Chunks, where: str, number: int, team_count: int
+) -> int | None:
+    if number == GAME_TEAM_NOT_KNOWN:
+        return None
+    return _team(chunks, where, number, team_count)
 
 
 def _records(weeks: list[list[_RawGame]], team_count: int) -> list[Record]:
@@ -279,50 +324,21 @@ def _build(
     schedule: _Schedule,
 ) -> tuple[list[Team], list[Conference]]:
     """The teams in file order (team N at index N - 1, the numbers the
-    schedule uses) and the conference tree, each division and conference with
-    its standings."""
+    schedule uses) and the conference tree."""
     teams = [
         Team(name=name, nickname=nickname, record=record, roster=roster)
         for (name, nickname), roster, record in zip(
             names, rosters, schedule.records, strict=True
         )
     ]
-    division_of: dict[int, int] = {}
-    conference_of: dict[int, int] = {}
-    number = division_number = 0
-    for conference_number, (_, divisions) in enumerate(heads, 1):
-        for _, count in divisions:
-            division_number += 1
-            for _ in range(count):
-                number += 1
-                division_of[number] = division_number
-                conference_of[number] = conference_number
-    season = season_from_games(
-        (game for week in schedule.weeks for game in week), division_of, conference_of
-    )
-
-    def ranked(numbers: list[int]) -> list[Team]:
-        return [teams[n - 1] for n in rank(numbers, season)]
-
     conferences: list[Conference] = []
-    number = 0
+    members = iter(teams)
     for name, divisions in heads:
-        built: list[Division] = []
-        members: list[int] = []
-        for division_name, count in divisions:
-            numbers = list(range(number + 1, number + count + 1))
-            number += count
-            members += numbers
-            built.append(
-                Division(
-                    name=division_name,
-                    teams=[teams[n - 1] for n in numbers],
-                    standings=ranked(numbers),
-                )
-            )
-        conferences.append(
-            Conference(name=name, divisions=built, standings=ranked(members))
-        )
+        built = [
+            Division(name=division_name, teams=list(islice(members, count)))
+            for division_name, count in divisions
+        ]
+        conferences.append(Conference(name=name, divisions=built))
     return teams, conferences
 
 

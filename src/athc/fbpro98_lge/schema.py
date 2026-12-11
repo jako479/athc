@@ -73,3 +73,4 @@ SCHEDULE_REGULAR_WEEKS_OFFSET = 0x00
 SCHEDULE_PLAYOFF_ROUNDS_OFFSET = 0x01
 GAME = Struct("6B")  # home, home score, away, away score, overtime, status
 GAME_PLAYED = 0
+GAME_TEAM_NOT_KNOWN = 0xFF  # an unplayed game's team the game has not set yet

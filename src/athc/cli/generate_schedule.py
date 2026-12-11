@@ -97,8 +97,8 @@ def _not_the_console(
     default=None,
     metavar="FILE",
     help=(
-        "Previous season's .lge file, saved after its last playoff game "
-        "(default: the --upcoming file)."
+        "Previous season's .lge file, saved after its last playoff game, with "
+        "its .dat beside it (default: the --upcoming file)."
     ),
 )
 @click.option(

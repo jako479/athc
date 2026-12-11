@@ -32,6 +32,9 @@ SEASON_END = LGE_DATA / "PNFL-2048-after-week16.lge"
 SEASON_END_DAT = STATS_DATA / "PNFL-2048-after-week16.dat"
 BEFORE_WEEK_ONE = LGE_DATA / "PNFL-before-week1.lge"
 BEFORE_WEEK_ONE_DAT = STATS_DATA / "PNFL-before-week1.dat"
+# 2047 after the Super Bowl, the season over.
+SEASON_OVER = LGE_DATA / "PNFL-after-super-bowl.lge"
+SEASON_OVER_DAT = STATS_DATA / "PNFL-after-super-bowl.dat"
 
 # SEASON_END's W, L, T, PF and PA per team, in file order, tallied by hand
 # from the scores of its 16 played weeks (docs/formats/lge.md section 7).
@@ -56,15 +59,15 @@ SEASON_END_RECORDS = {
     "San Francisco 49ers": (7, 9, 0, 327, 414),
 }
 
-# SEASON_END's league order by each method, worked out by hand from its games
-# and the steps in docs/design/fbpro98_standings.md. No playoff game is played, so
-# every method sorts by W-L-T %, then strength of schedule, tougher first. The
-# 10-6, 8-8, 7-9 and 4-12 teams all differ on it but for Jacksonville and San
-# Francisco, both 33/64 with every game counted: the scheduler puts
-# Jacksonville first on net points (-64 to -87), the NFL on head-to-head (won
-# 35-13). The game counts each opponent once, which puts San Francisco (49/96)
-# above Jacksonville (1/2).
-SCHEDULER_ORDER = (
+# SEASON_END's rankings, worked out by hand from its games and the steps in
+# docs/design/fbpro98_standings.md. No playoff game is played, but round 1
+# is set: its eight teams (Washington, Chicago, Cincinnati, Miami,
+# Pittsburgh, Buffalo, Minnesota, Green Bay) rank first, then the rest, each
+# part by W-L-T %, then strength of schedule (every game), tougher first.
+# The 10-6, 8-8, 7-9 and 4-12 teams all differ on it but for Jacksonville and
+# San Francisco, both 33/64, of different divisions: Jacksonville first on
+# net points (-64 to -87).
+RANKINGS = (
     "Washington Redskins",
     "Chicago Cardinals",
     "Cincinnati Bengals",
@@ -72,32 +75,11 @@ SCHEDULER_ORDER = (
     "Pittsburgh Steelers",
     "Buffalo Bills",
     "Minnesota Vikings",
-    "New England Patriots",
     "Green Bay Packers",
+    "New England Patriots",
     "Las Vegas Raiders",
     "Jacksonville Jaguars",
     "San Francisco 49ers",
-    "Atlanta Falcons",
-    "Denver Broncos",
-    "Los Angeles Chargers",
-    "Seattle Seahawks",
-    "New York Giants",
-    "Philadelphia Eagles",
-)
-NFL_ORDER = SCHEDULER_ORDER
-GAME_ORDER = (
-    "Washington Redskins",
-    "Chicago Cardinals",
-    "Cincinnati Bengals",
-    "Miami Dolphins",
-    "Pittsburgh Steelers",
-    "Buffalo Bills",
-    "Minnesota Vikings",
-    "New England Patriots",
-    "Green Bay Packers",
-    "Las Vegas Raiders",
-    "San Francisco 49ers",
-    "Jacksonville Jaguars",
     "Atlanta Falcons",
     "Denver Broncos",
     "Los Angeles Chargers",
@@ -143,7 +125,7 @@ def _espn_rows(lines: list[str]) -> list[list[str]]:
     return rows
 
 
-@pytest.mark.parametrize("view", ["game", "league", "conference", "division"])
+@pytest.mark.parametrize("view", ["standings", "rankings", "division"])
 def test_view_matches_golden(runner, view: str) -> None:
     result = runner.invoke(standings, ["--view", view])
     assert result.exit_code == 0
@@ -151,9 +133,9 @@ def test_view_matches_golden(runner, view: str) -> None:
     assert result.stdout.splitlines() == _expected(view)
 
 
-def test_defaults_are_the_game_view_by_the_scheduler(runner) -> None:
+def test_default_is_the_standings_view(runner) -> None:
     default = runner.invoke(standings, [])
-    chosen = runner.invoke(standings, ["--view", "game", "--method", "scheduler"])
+    chosen = runner.invoke(standings, ["--view", "standings"])
     assert default.exit_code == 0
     assert default.stdout == chosen.stdout
 
@@ -161,51 +143,52 @@ def test_defaults_are_the_game_view_by_the_scheduler(runner) -> None:
 def test_records_match_the_file(runner) -> None:
     """W, L, T, PF and PA of every team equal the ones tallied by hand from
     the file's scores."""
-    result = runner.invoke(standings, ["--view", "league"])
+    result = runner.invoke(standings, ["--view", "division"])
     rows = _espn_rows(result.stdout.splitlines())
     shown = {
-        " ".join(cells[1:-12]): tuple(map(int, [*cells[-12:-9], *cells[-4:-2]]))
+        " ".join(cells[:-12]): tuple(map(int, [*cells[-12:-9], *cells[-4:-2]]))
         for cells in rows
     }
     assert len(rows) == 18
     assert shown == SEASON_END_RECORDS
 
 
-def test_league_view_numbers_every_team(runner) -> None:
-    result = runner.invoke(standings, ["--view", "league"])
-    numbers = [cells[0] for cells in _espn_rows(result.stdout.splitlines())]
-    assert numbers == [str(number) for number in range(1, 19)]  # 18 teams
+def test_rankings_view_numbers_every_place(runner) -> None:
+    result = runner.invoke(standings, ["--view", "rankings"])
+    places = [line.split()[0] for line in result.stdout.splitlines()[2:]]
+    assert places == [str(number) for number in range(1, 19)]  # 18 teams
 
 
-def test_conference_view_numbers_each_conference(runner) -> None:
-    result = runner.invoke(standings, ["--view", "conference"])
-    numbers = [cells[0] for cells in _espn_rows(result.stdout.splitlines())]
-    nine = [str(number) for number in range(1, 10)]
-    assert numbers == nine + nine  # two conferences of nine teams
-
-
-@pytest.mark.parametrize(
-    ("method", "expected"),
-    [
-        ("scheduler", SCHEDULER_ORDER),
-        ("game", GAME_ORDER),
-        ("nfl", NFL_ORDER),
-    ],
-)
-def test_method_orders_the_league_view(
-    runner, method: str, expected: tuple[str, ...]
-) -> None:
-    result = runner.invoke(standings, ["--view", "league", "--method", method])
+def test_rankings_show_only_the_known_places(runner) -> None:
+    """The regular season is over and round 1 is set: places 1 to 8, the
+    playoff teams', show their number only; 9 to 18 are the ten teams out of
+    the playoffs, in order."""
+    result = runner.invoke(standings, ["--view", "rankings"])
     assert result.exit_code == 0
-    names = [" ".join(cells[1:-12]) for cells in _espn_rows(result.stdout.splitlines())]
-    assert tuple(names) == expected
+    lines = result.stdout.splitlines()
+    rows = _espn_rows(lines)
+    assert [" ".join(cells[1:-12]) for cells in rows] == list(RANKINGS[8:])
+    assert [cells[0] for cells in rows] == [str(number) for number in range(9, 19)]
+    assert [line.strip() for line in lines[2:10]] == [str(n) for n in range(1, 9)]
+
+
+def test_after_the_final_every_place_is_known(
+    runner, make_league: MakeLeague, tmp_path: Path
+) -> None:
+    """Every place shows its team, in the order the league published for
+    2047: Miami the champion, Minnesota the runner-up."""
+    _install(make_league, tmp_path, OTHER_LEAGUE, SEASON_OVER, SEASON_OVER_DAT)
+    result = runner.invoke(standings, ["--view", "rankings", "--league", OTHER_LEAGUE])
+    assert result.exit_code == 0
+    assert result.stderr == ""
+    assert result.stdout.splitlines() == _expected("rankings_season_over")
 
 
 def test_before_week_one_shows_every_team_at_zero(
     runner, make_league: MakeLeague, tmp_path: Path
 ) -> None:
     _install(make_league, tmp_path, OTHER_LEAGUE, BEFORE_WEEK_ONE, BEFORE_WEEK_ONE_DAT)
-    result = runner.invoke(standings, ["--view", "league", "--league", OTHER_LEAGUE])
+    result = runner.invoke(standings, ["--view", "division", "--league", OTHER_LEAGUE])
     assert result.exit_code == 0
     rows = _espn_rows(result.stdout.splitlines())
     assert len(rows) == 18
@@ -215,10 +198,22 @@ def test_before_week_one_shows_every_team_at_zero(
         ]  # fmt: skip
 
 
+def test_before_week_one_every_place_is_blank(
+    runner, make_league: MakeLeague, tmp_path: Path
+) -> None:
+    _install(make_league, tmp_path, OTHER_LEAGUE, BEFORE_WEEK_ONE, BEFORE_WEEK_ONE_DAT)
+    args = ["--view", "rankings", "--league", OTHER_LEAGUE]
+    result = runner.invoke(standings, args)
+    assert result.exit_code == 0
+    assert [line.strip() for line in result.stdout.splitlines()[2:]] == [
+        str(number) for number in range(1, 19)
+    ]
+
+
 def test_same_file_same_order(runner, make_league: MakeLeague, tmp_path: Path) -> None:
     """Before week 1 every team is level, so the coin decides every place."""
     _install(make_league, tmp_path, OTHER_LEAGUE, BEFORE_WEEK_ONE, BEFORE_WEEK_ONE_DAT)
-    args = ["--view", "league", "--league", OTHER_LEAGUE]
+    args = ["--view", "division", "--league", OTHER_LEAGUE]
     first = runner.invoke(standings, args).stdout
     assert all(runner.invoke(standings, args).stdout == first for _ in range(4))
 
@@ -227,7 +222,7 @@ def test_league_option_picks_the_league(
     runner, make_league: MakeLeague, tmp_path: Path
 ) -> None:
     _install(make_league, tmp_path, OTHER_LEAGUE, BEFORE_WEEK_ONE, BEFORE_WEEK_ONE_DAT)
-    result = runner.invoke(standings, ["--view", "league", "--league", OTHER_LEAGUE])
+    result = runner.invoke(standings, ["--view", "rankings", "--league", OTHER_LEAGUE])
     assert result.exit_code == 0
     assert result.stdout.splitlines()[0] == OTHER_LEAGUE
 
@@ -313,9 +308,16 @@ def test_dat_of_another_league(runner, league: Path) -> None:
     assert result.stdout == ""
 
 
-@pytest.mark.parametrize("option", ["--view", "--method"])
-def test_bad_choice_is_a_usage_error(runner, option: str) -> None:
-    result = runner.invoke(standings, [option, "bogus"])
+@pytest.mark.parametrize("view", ["bogus", "game", "league", "conference"])
+def test_bad_view_is_a_usage_error(runner, view: str) -> None:
+    result = runner.invoke(standings, ["--view", view])
     assert result.exit_code == 2
-    assert f"Invalid value for '{option}'" in result.stderr
+    assert "Invalid value for '--view'" in result.stderr
+    assert result.stdout == ""
+
+
+def test_no_method_option(runner) -> None:
+    result = runner.invoke(standings, ["--method", "game"])
+    assert result.exit_code == 2
+    assert "No such option '--method'." in result.stderr
     assert result.stdout == ""

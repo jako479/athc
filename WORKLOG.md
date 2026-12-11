@@ -4,6 +4,21 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-11 — **Standings: one rule set**: athc ranked a league three
+  ways (the game's, the NFL's, generate-schedule's) and generate-schedule
+  ranked again with its own copy, which compared division place across
+  divisions. A check of every PNFL season found the game does not follow
+  its manual exactly, but the manual matches every playoff field since
+  2009, so the manual's rules are the one set. The league's 1-to-N order
+  became the rankings; a place shows only once nothing left to play can
+  change it, which needs the playoff games not played yet, so the `.lge`
+  reader keeps them with their teams. The rankings count a team in such a
+  game as having reached its round, or a team out of the playoffs would
+  move once the field played. The
+  scheduler now asks the standings library, with the previous season's
+  `.dat` for net touchdowns, and the `.lge` library's own ranking went.
+  Both seasons the league published still come out the same, and so do the
+  schedule goldens.
 - 2026-12-11 — **Rollout margin setting**: the distance that makes a pass a
   rollout was fixed at 100 in code; leagues need their own, so it is now
   `rollout_margin` in `[playpool]` of league.toml (a setting, not a game plan

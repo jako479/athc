@@ -17,7 +17,7 @@ from athc.fbpro98_lge import (
     Roster,
     RosterPlayer,
     Team,
-    ranked,
+    UnplayedGame,
 )
 
 NO_GAMES = Record(wins=0, losses=0, ties=0, points_for=0, points_against=0)
@@ -51,13 +51,9 @@ def _file(*rosters: Roster) -> LgeFile:
         Team(name=f"T{number}", nickname="", record=NO_GAMES, roster=roster)
         for number, roster in enumerate(rosters, 1)
     ]
-    division = Division(name="D1", teams=teams, standings=list(teams))
-    conference = Conference(name="C1", divisions=[division], standings=list(teams))
+    division = Division(name="D1", teams=teams)
+    conference = Conference(name="C1", divisions=[division])
     return LgeFile(conferences=[conference])
-
-
-def _names(teams: list[Team]) -> list[str]:
-    return [team.name for team in teams]
 
 
 def _rejects(lge: LgeFile, message: str) -> None:
@@ -67,13 +63,13 @@ def _rejects(lge: LgeFile, message: str) -> None:
 
 def test_teams_walks_conferences_divisions_and_teams_in_order():
     a, b, c, d = (_team(name, (0, 0, 0, 0, 0)) for name in "abcd")
-    east = Division(name="East", teams=[a], standings=[a])
-    west = Division(name="West", teams=[b, c], standings=[b, c])
-    south = Division(name="South", teams=[d], standings=[d])
+    east = Division(name="East", teams=[a])
+    west = Division(name="West", teams=[b, c])
+    south = Division(name="South", teams=[d])
     lge = LgeFile(
         conferences=[
-            Conference(name="AFC", divisions=[east, west], standings=[a, b, c]),
-            Conference(name="NFC", divisions=[south], standings=[d]),
+            Conference(name="AFC", divisions=[east, west]),
+            Conference(name="NFC", divisions=[south]),
         ]
     )
     assert lge.teams == [a, b, c, d]
@@ -87,6 +83,20 @@ def test_lge_is_edited_by_assignment():
     assert lge.teams == [loser]
     assert lge.teams[0].record.wins == 9
     assert lge.teams[0].roster.players == [RosterPlayer(player_id=4242, jersey=1)]
+
+
+def test_unplayed_games_counts_the_regular_season_and_every_playoff_round():
+    lge, loser, winner = _one_game()
+    lge.unplayed_regular_games = 3
+    lge.unplayed_playoffs = [
+        [UnplayedGame(home=winner, away=loser), UnplayedGame(home=None, away=None)],
+        [UnplayedGame(home=None, away=None)],
+    ]
+    assert lge.unplayed_games == 6
+
+
+def test_no_unplayed_game_by_default():
+    assert LgeFile(conferences=[]).unplayed_games == 0
 
 
 @pytest.mark.parametrize(
@@ -129,25 +139,10 @@ def _one_game() -> tuple[LgeFile, Team, Team]:
     first in the file."""
     loser = _team("loser", (0, 1, 0, 10, 20))
     winner = _team("winner", (1, 0, 0, 20, 10))
-    division = Division(name="East", teams=[loser, winner], standings=[])
-    conference = Conference(name="AFC", divisions=[division], standings=[])
+    division = Division(name="East", teams=[loser, winner])
+    conference = Conference(name="AFC", divisions=[division])
     game = Game(home=winner, home_score=20, away=loser, away_score=10)
     return LgeFile(conferences=[conference], weeks=[[game]]), loser, winner
-
-
-def test_ranked_orders_from_the_files_games_not_the_records():
-    lge, loser, winner = _one_game()
-    assert _names(ranked(lge, [loser, winner])) == ["winner", "loser"]
-
-
-def test_ranked_defaults_to_every_team_of_the_file():
-    lge, _, _ = _one_game()
-    assert _names(ranked(lge)) == ["winner", "loser"]
-
-
-def test_ranked_with_no_teams_is_empty():
-    lge, _, _ = _one_game()
-    assert ranked(lge, []) == []
 
 
 @pytest.mark.parametrize(

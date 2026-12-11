@@ -30,13 +30,15 @@ from athc.scheduler.schedulers.types import MatchupPlan, SchedulerResult
 from athc.scheduler.schedulers.utils import CTRL_C_EVENT
 from tests.conftest import (
     DIRECTORY_INVALID,
+    FILE_NOT_FOUND,
     athc_toml,
     league_not_found,
     no_league_selected,
 )
+from tests.unit.fbpro98_stats.conftest import build_dat
 
 from .test_config import LEAGUE
-from .test_league_files import DATA, PREVIOUS_2047, UPCOMING_2048
+from .test_league_files import DATA, DATS, PREVIOUS_2047, UPCOMING_2048
 from .test_utils import FakeKernel32
 
 RENAMES_TOML = '[renames.2048]\nBaltimore = "Los Angeles"\n'
@@ -54,7 +56,8 @@ Positional arguments:
 Options:
   --season YEAR              Season to schedule, e.g. 2048.  [required]
   --previous FILE            Previous season's .lge file, saved after its last
-                             playoff game (default: the --upcoming file).
+                             playoff game, with its .dat beside it (default:
+                             the --upcoming file).
   --upcoming FILE            Upcoming season's .lge file (default: the
                              league's .lge in 'path' in league.toml).
   --seed NUMBER              Seed for a repeatable run (default: random; the
@@ -77,11 +80,14 @@ Options:
 @pytest.fixture
 def folders(tmp_path: Path) -> tuple[Path, Path]:
     """`previous\\` and `upcoming\\` folders holding the 2047 final and the 2048
-    league files as `<LEAGUE>.lge`."""
+    league files as `<LEAGUE>.lge`, each with a `.dat` beside it: the 2047
+    final's own, and one with no records."""
     previous, upcoming = tmp_path / "previous", tmp_path / "upcoming"
     for folder, fixture in ((previous, PREVIOUS_2047), (upcoming, UPCOMING_2048)):
         folder.mkdir()
         shutil.copy(DATA / f"{fixture}.lge", folder / f"{LEAGUE}.lge")
+    shutil.copy(DATS[PREVIOUS_2047], previous / f"{LEAGUE}.dat")
+    (upcoming / f"{LEAGUE}.dat").write_bytes(build_dat())
     return previous, upcoming
 
 
@@ -452,6 +458,17 @@ def test_cli_errors_when_a_renamed_team_is_not_listed(
         f"List renamed teams under [renames.2048] in "
         f"{league_folder / 'scheduler.toml'}.\n"
     )
+
+
+def test_cli_errors_when_the_previous_dat_is_missing(runner, folders) -> None:
+    # The .dat beside the previous season's .lge gives its net touchdowns.
+    previous, _ = folders
+    (previous / f"{LEAGUE}.dat").unlink()
+    result = runner.invoke(
+        generate_schedule, ["--season", "2048", "--previous", str(_lge(previous))]
+    )
+    assert result.exit_code == 2
+    assert result.stderr == (f"FAIL {previous / f'{LEAGUE}.dat'}: {FILE_NOT_FOUND}\n")
 
 
 def test_league_and_season_resolve_files_and_output_to_cwd(

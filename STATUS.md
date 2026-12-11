@@ -41,16 +41,17 @@ athc standings                  DONE
 
 ## standings
 
+- One rule set (2026-12-11): no `--method`; the game's tie-breakers only.
+  `--view standings` (default, the game's screen), `rankings` (1 to N, a
+  place shown once nothing left to play can change it), `division` (ESPN's
+  tab); the conference view is gone.
 - Net touchdowns (2026-10-22): the command reads the league's `.dat` beside
   its `.lge` and passes one touchdown record per team to the library; net
-  touchdowns are the last step before the coin toss in `--method game`'s
-  division and conference orders and in every `nfl` order; the scheduler's
-  order is unchanged. A missing or broken `.dat`, or one that
-  does not fit the `.lge`, is a `FAIL` naming the `.dat`.
+  touchdowns are the last step before the coin toss in the division and
+  conference orders. A missing or broken `.dat`, or one that does not fit
+  the `.lge`, is a `FAIL` naming the `.dat`.
 - `athc standings` (2026-10-13): the league's standings as played so far,
-  from its current `.lge`; `--view game` (default, the game's screen),
-  `league`, `conference`, `division` (ESPN's tabs); `--method scheduler`
-  (default), `game`, `nfl`; one fixed coin toss. Docs:
+  from its current `.lge`; one fixed coin toss. Docs:
   [standings.md](docs/design/standings.md).
 
 ## athc
@@ -375,10 +376,14 @@ Docs: [spec](docs/formats/lg2.md)
 
 ## fbpro98_lge (library)
 
-Reads conference, division and team names, rosters, standings and the played
-games from a league's `.lge`. Docs: [design](docs/design/fbpro98_lge.md),
+Reads conference, division and team names, rosters and the games from a
+league's `.lge`. Docs: [design](docs/design/fbpro98_lge.md),
 [spec](docs/formats/lge.md)
 
+- Standings gone (2026-12-11): the library no longer ranks teams; the
+  standings library does. It now keeps the playoff games not played yet,
+  with their teams once the game sets them, and counts the regular season's
+  unplayed games apart.
 - Windows ANSI code page (2026-10-27): conference, division and team names
   and nicknames are read in the code page; a byte it lacks is a reader error
   naming the chunk and field.
@@ -396,24 +401,21 @@ games from a league's `.lge`. Docs: [design](docs/design/fbpro98_lge.md),
   would refuse such a file is untested; no sampled file has one). The two
   built conference league files in the integration data were regenerated:
   their rosters were unmasked zeros.
-- Mutable model (2026-10-26): list fields, edited by assignment; `ranked`
-  returns a list; teams are found by identity; no writer.
-- Standings: each team's W-L-T, PF and PA from the schedule; division and
-  conference order the way the game orders a finished season (the manual's
-  tie-breakers, checked against six seasons' playoff brackets and the 2048
-  season-end screen); in season the game's screen sorts ties by points for.
+- Mutable model (2026-10-26): list fields, edited by assignment; teams are
+  found by identity; no writer.
+- Records: each team's W-L-T, PF and PA from the schedule.
 - Games: each regular-season week's and each playoff round's played games
-  (winner, loser), and how many games are not played yet.
-- `ranked(lge, teams)`: any teams of a file in the same order, every team by
-  default; the scheduler uses it for a division whose members changed.
+  (winner, loser); the playoff games not played yet; how many games are
+  not played yet.
 - Reader in, with unit tests; every league size, 8 to 30 teams, stock and
   custom.
-- Used by `generate-schedule` for the standings and the league structure.
+- Used by `generate-schedule` for the league structure, and by the standings
+  library for the games.
 
 ## fbpro98 league files (specs)
 
 Reverse engineered from the PNFL's game files; `.lge`, `.pyr` and `.dat` have
-a library so far (`fbpro98_lge`, names, rosters and standings; `fbpro98_pyr`,
+a library so far (`fbpro98_lge`, names, rosters and games; `fbpro98_pyr`,
 the players; `fbpro98_stats`, the stats). Docs:
 [overview](docs/formats/README.md), [lge spec](docs/formats/lge.md),
 [pyr spec](docs/formats/pyr.md), [cities spec](docs/formats/cities.md),
@@ -492,31 +494,30 @@ ratings. Docs: [design](docs/design/fbpro98_pyr.md),
 
 ## fbpro98_standings (library)
 
-Ranks a league's teams from its `.lge` files and the caller's team touchdown
-records: division, conference and league standings by the game's, the
-scheduler's or the NFL's tie-breakers. Docs:
+Ranks a league's teams from its `.lge` files and the touchdown records of
+its `.dat`: division and conference standings by the game's tie-breakers,
+and the league's 1-to-N rankings. Docs:
 [fbpro98_standings.md](docs/design/fbpro98_standings.md) (the design doc: how
-athc applies the rules, each step's arithmetic, the level groups and the
-readings), the rules in full in [docs/specs/](docs/specs/README.md)
-([NFL](docs/specs/nfl-tie-breaking.md), [game](docs/specs/fbpro98-tie-breaking.md),
-[side by side](docs/research/standings-tie-breakers.md)).
+athc applies the rules, each step's arithmetic and the readings), the
+manual's rules in full in [fbpro98-tie-breaking.md](docs/specs/fbpro98-tie-breaking.md),
+other leagues' [side by side](docs/research/standings-tie-breakers.md).
 
-- Docs (2026-10-22): the NFL's and the manual's tie-breaking rules are
-  references of their own in `docs/specs/`; the design doc keeps only how athc
-  applies them.
-
-- NFL league ties (2026-10-22): level teams of both conferences are resolved
-  from the bottom, as the NFL's draft order is: each division's lowest, of
-  those each conference's lowest, and the league steps place one last.
+- One rule set (2026-12-11): the game's, as the manual documents it; the
+  NFL's and the scheduler's methods are gone. Rankings: playoff round
+  reached (a team in a playoff game not played yet has reached it), record,
+  strength of schedule (every game), division finish, net points, coin
+  toss. `known_rankings()` shows a place once nothing left to play can
+  change it. Checked against the league's
+  published 2047 and 2048 orders, the 2047 playoffs file by file, and the
+  PCFL's final by hand. `touchdown_records` moved here from the command.
 - Net touchdowns (2026-10-22): `Standings(..., touchdowns=)` takes one
-  `TeamTouchdownRecord` per team, counted by the caller; the step runs last
-  before the coin toss in the game's division and conference lists and in
-  every NFL list. The scheduler's lists have no such step. Checked against
-  the game's own season-end standings of 2044, 2045, 2046 and 2048.
+  `TeamTouchdownRecord` per team; the step runs last before the coin toss
+  in the division and conference lists. Checked against the game's own
+  season-end standings of 2044, 2045, 2046 and 2048.
 - One season, or last season's results for this season's divisions and
   teams, with team moves for teams whose name changed; a seeded coin toss.
-- Library in, with unit tests. Used by `athc standings`; `fbpro98_lge` and
-  `generate-schedule` keep their own ranking for now.
+- Library in, with unit tests. Used by `athc standings` and
+  `generate-schedule`.
 
 ## fbpro98_stats (library)
 
@@ -711,6 +712,11 @@ Working. Docs: [scheduler.md](docs/design/scheduler.md) ·
 [phase 1](docs/design/scheduler-phase-1-matchups.md) ·
 [phase 2](docs/design/scheduler-phase-2-schedule.md)
 
+- Standings library (2026-12-11): the previous season's division finishes
+  and 1-to-N order come from the standings library, with the `.dat` beside
+  the previous `.lge` for net touchdowns. Division place is no longer
+  compared across divisions; the 2047 and 2048 orders and both goldens are
+  unchanged.
 - `scheduler.toml` (2026-10-15): every section and key is checked, with the
   shared lines; the league-needing checks (weeks, opening weeks, rivalries)
   report together; a bad rename is `Invalid 'old=new' in section
@@ -741,18 +747,20 @@ Working. Docs: [scheduler.md](docs/design/scheduler.md) ·
   threads fastest and 18-24 slower. The report shows the CPU, thread count and
   seed, so a schedule can be reproduced on another machine.
 - League data from the game's files: `--previous FILE` is the previous
-  season's `.lge` (standings: records, opponents, playoff results), else the
-  upcoming file gives them too and `[renames.<season>]` is ignored;
+  season's `.lge` (standings: records, opponents, playoff results) with its
+  `.dat` beside it (net touchdowns), else the upcoming file gives them too
+  and `[renames.<season>]` is ignored;
   `--upcoming FILE` is the upcoming season's (conferences, divisions, names;
   default `<league>.lge` in the league's `path`). An unfinished season is a
   `WARN`, and the run goes on with the games played. Teams match by name;
   `[renames.<season>]` in `scheduler.toml` lists the ones that changed (a
   realignment moves team numbers, so numbers never match). Overall order:
-  playoff finish, record, strength of schedule, the previous season's
-  division finish, point differential, then a coin toss drawn from the
-  run's seed, which reproduces the PNFL's published 2048 order. Division
-  finish: each upcoming division's members in the lge library's order for
-  the previous season as it stood, with the coin toss last, so a team that
+  the standings library's rankings (playoff finish, record, strength of
+  schedule, division finish between teams of one division, point
+  differential, then a coin toss drawn from the run's seed), which
+  reproduces the PNFL's published 2048 order. Division finish: each
+  upcoming division's members in the game's division standings of the
+  previous season as it stood, with the coin toss last, so a team that
   moved keeps its record and the others shift around it (the 2002 NFL
   realignment ranked its new divisions the same way). No file's team order
   breaks a tie. The `standings\<season>.league.ini` files are gone.

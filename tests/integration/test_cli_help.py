@@ -584,14 +584,13 @@ Usage: athc standings [OPTIONS]
   Show the league's standings as played so far.
 
   Reads the league's .lge and .dat from the folder 'path' names in
-  league.toml. Net touchdowns from the .dat are the game's and the NFL's last
-  tie-breaker before the coin toss.
+  league.toml. Net touchdowns from the .dat are the last tie-breaker before
+  the coin toss.
 
 Options:
-  --view [game|league|conference|division]
-                                  Which standings to show (default: game).
-  --method [scheduler|game|nfl]   Tie-breakers: the scheduler's, the game's or
-                                  the NFL's (default: scheduler).
+  --view [standings|rankings|division]
+                                  Which standings to show (default:
+                                  standings).
   --league NAME                   League to use (default: the one set with
                                   'athc config set league').
   -h, --help                      Show this message and exit.
@@ -599,7 +598,7 @@ Options:
   Examples:
 
     athc standings
-    athc standings --view division --method nfl
+    athc standings --view rankings
 """,
 }
 

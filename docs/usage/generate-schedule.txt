@@ -17,8 +17,8 @@ DESCRIPTION
 Builds the season schedule from last season's standings, and writes it as
 .txt and .html, plus a strength-of-schedule report.
 
-Use last season's .lge saved after its last playoff game. The same seed
-gives the same schedule.
+Use last season's .lge saved after its last playoff game, with its .dat
+beside it (same folder, same name). The same seed gives the same schedule.
 
 
 ARGUMENTS
@@ -31,7 +31,7 @@ OPTIONS
 -------
 
    --season YEAR               the season to schedule (required)
-   --previous FILE             last season's .lge
+   --previous FILE             last season's .lge, its .dat beside it
    --upcoming FILE             the upcoming season's .lge (default: the
                                league's .lge in path)
    --seed NUMBER               repeat a run exactly
@@ -51,12 +51,17 @@ EXAMPLES
 HOW TEAMS ARE RANKED
 --------------------
 
+Last season's rankings, as athc standings --view rankings shows them:
+
    1. playoff finish
    2. record
    3. strength of schedule
-   4. division finish
+   4. division finish (only between teams of one division)
    5. point differential
    6. a coin toss, drawn from the seed
+
+Each division's finish is its teams in the game's division standings of
+last season.
 
 
 SETTINGS
@@ -92,6 +97,13 @@ IF SOMETHING GOES WRONG
    last season's file. For a renamed team, add it under
    [renames.<season>] in scheduler.toml.
 
+"The system cannot find the file specified."
+   A league file is missing, or last season's .dat is not beside its .lge.
+
+"Touchdown record for team ...: Not a team in the file ..."
+   The .dat beside last season's .lge is from another league. Use the two
+   files from the same league folder.
+
 "Season not finished."
    Last season's .lge was saved before its last playoff game. Use one
    saved after it. The run still goes on, with the games played.
@@ -113,5 +125,6 @@ IF SOMETHING GOES WRONG
 SEE ALSO
 --------
 
-standings.txt: the standings the ranking starts from.
+standings.txt: the rankings and division standings this command starts
+from.
 README.txt: setup, settings, and the exit codes every command shares.

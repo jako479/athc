@@ -1,11 +1,12 @@
 """League files for the scheduler's golden cases.
 
-The divisional case is the PNFL's real 2047 final and 2048 opening files. The
-conference case has no game file, so its pair is built here from the
-conference test league's tables with the lge test builders: a previous season
-whose results give exactly that league's standings, and an upcoming season
-with no game. `--snapshot-update` writes the pair into `data/`; a test keeps the
-committed files in step with the builder.
+The divisional case is the PNFL's real 2047 final and 2048 opening files, the
+final with the `.dat` the game kept beside it. The conference case has no game
+file, so its pair is built here from the conference test league's tables with
+the lge test builders: a previous season whose results give exactly that
+league's standings, and an upcoming season with no game; its previous
+season's `.dat` is built with no records. `--snapshot-update` writes the pair
+into `data/`; a test keeps the committed files in step with the builder.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from tests.unit.fbpro98_lge.conftest import (
     build_schedule_data,
     build_team_data,
 )
+from tests.unit.fbpro98_stats.conftest import build_dat
 from tests.unit.scheduler.conftest import (
     CONFERENCES_EAST,
     CONFERENCES_EAST_RANKED,
@@ -46,6 +48,8 @@ from tests.unit.scheduler.conftest import (
     DIVISIONS_EXPECTED,
     DIVISIONS_RULES,
 )
+
+STATS_DATA = Path(__file__).resolve().parents[1] / "unit" / "fbpro98_stats" / "data"
 
 # The PNFL's 2048 league as the league published it (git dade898^,
 # config/release/leagues/PNFL/standings/2048.league.ini): the 2047 overall
@@ -150,6 +154,8 @@ class GoldenCase:
     overall: tuple[str, ...]  # the previous season's 1-18 finish
     conferences: tuple[tuple[str, ...], ...]  # each conference's 1-9 order
     seed: int = 0
+    # The previous season's .dat; None: one built with no records.
+    previous_dat: Path | None = None
 
     @property
     def rules(self) -> Path:
@@ -177,6 +183,7 @@ CASES = (
         expected=EXPECTED_2048,
         overall=OVERALL_2048,
         conferences=CONFERENCES_2048,
+        previous_dat=STATS_DATA / "PNFL-after-super-bowl.dat",
     ),
     GoldenCase(
         "conferences",
@@ -193,12 +200,18 @@ CASE_BY_LEAGUE = {case.league: case for case in CASES}
 
 def write_league_files(case: GoldenCase, root: Path) -> tuple[Path, Path]:
     """Copy the case's two files to `root/previous/<league>.lge` and
-    `root/upcoming/<league>.lge`; return the two files."""
+    `root/upcoming/<league>.lge`, the previous season's `.dat` beside its
+    file; return the two `.lge` files."""
     files: list[Path] = []
     for kind, name in (("previous", case.previous), ("upcoming", case.upcoming)):
         folder = root / kind
         folder.mkdir(parents=True, exist_ok=True)
         files.append(Path(shutil.copy(DATA / name, folder / f"{case.league}.lge")))
+    dat = files[0].with_suffix(".dat")
+    if case.previous_dat is None:
+        dat.write_bytes(build_dat())
+    else:
+        shutil.copy(case.previous_dat, dat)
     return files[0], files[1]
 
 

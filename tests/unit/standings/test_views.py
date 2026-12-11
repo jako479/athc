@@ -6,7 +6,15 @@ from collections.abc import Sequence
 
 import pytest
 
-from athc.fbpro98_lge import Conference, Division, Game, LgeFile, Record, Team
+from athc.fbpro98_lge import (
+    Conference,
+    Division,
+    Game,
+    LgeFile,
+    Record,
+    Team,
+    UnplayedGame,
+)
 from athc.fbpro98_standings import Standings
 from athc.standings import Split, View, difference, percentage, record, render
 from tests.unit.fbpro98_lge.conftest import build_empty_roster
@@ -35,9 +43,8 @@ def _league(shape: Shape, games: Sequence[Played] = ()) -> LgeFile:
         built: list[Division] = []
         for division_name, members in divisions:
             in_division = [teams[name] for name, _ in members]
-            built.append(Division(division_name, in_division, list(in_division)))
-        in_conference = [team for division in built for team in division.teams]
-        conferences.append(Conference(conference_name, built, in_conference))
+            built.append(Division(division_name, in_division))
+        conferences.append(Conference(conference_name, built))
     weeks = [
         [Game(teams[home], home_score, teams[away], away_score)]
         for home, home_score, away, away_score in games
@@ -46,7 +53,7 @@ def _league(shape: Shape, games: Sequence[Played] = ()) -> LgeFile:
 
 
 # Two unnamed conferences; each has one two-team division and one one-team
-# division, in opposite order, so the game view pads the shorter block.
+# division, in opposite order, so the standings view pads the shorter block.
 SHAPE: Shape = [
     (
         "",
@@ -79,11 +86,11 @@ HEADER = "W  L  T    PCT   HOME   AWAY  DIV  CONF  PF  PA  DIFF  STRK"
 
 def _render(view: View, lge: LgeFile | None = None) -> list[str]:
     lge = lge or _league(SHAPE, GAMES)
-    return render(view, lge, Standings(lge, method="scheduler"), "PNFL")
+    return render(view, lge, Standings(lge), "PNFL")
 
 
-def test_game_view() -> None:
-    assert _render("game") == [
+def test_standings_view() -> None:
+    assert _render("standings") == [
         "AFC EAST  W  L  T  PF  PA    NFC EAST  W  L  T  PF  PA",
         "Miami     3  0  0  75  44    Dallas    0  1  1  23  30",
         "Buffalo   2  2  0  81  60",
@@ -94,8 +101,8 @@ def test_game_view() -> None:
     ]
 
 
-def test_league_view() -> None:
-    assert _render("league") == [
+def test_rankings_view() -> None:
+    assert _render("rankings") == [
         "PNFL",
         " " * 21 + HEADER,
         "1  Miami Dolphins    3  0  0  1.000    2-0    1-0  1-0   1-0  75  44   +31    W3",
@@ -107,19 +114,22 @@ def test_league_view() -> None:
     ]
 
 
-def test_conference_view() -> None:
-    assert _render("conference") == [
-        "AFC",
-        " " * 21 + HEADER,
-        "1  Miami Dolphins    3  0  0  1.000    2-0    1-0  1-0   1-0  75  44   +31    W3",
-        "2  Denver Broncos    1  0  1   .750    1-0  0-0-1  0-0   0-0  24  13   +11     -",
-        "3  Buffalo Bills     2  2  0   .500    1-0    1-2  0-1   0-1  81  60   +21    W1",
-        "",
-        "NFC",
-        " " * 21 + HEADER,
-        "1  Seattle Seahawks  2  1  0   .667    2-0    0-1  1-0   1-0  64  56    +8    W1",
-        "2  Dallas Cowboys    0  1  1   .250  0-0-1    0-1  0-0   0-0  23  30    -7     -",
-        "3  Chicago Bears     0  4  0   .000    0-2    0-2  0-1   0-1  26  90   -64    L4",
+def test_rankings_view_shows_an_unknown_place_by_its_number() -> None:
+    """The final, Miami against Denver, is set but not played: the four teams
+    out of it are known, its two are not."""
+    lge = _league(SHAPE, GAMES)
+    teams = {team.name: team for team in lge.teams}
+    lge.unplayed_playoffs = [[UnplayedGame(home=teams["Miami"], away=teams["Denver"])]]
+    # Columns as wide as the teams shown: no 1.000 or 0-0-1 away record.
+    assert _render("rankings", lge) == [
+        "PNFL",
+        " " * 21 + "W  L  T   PCT   HOME  AWAY  DIV  CONF  PF  PA  DIFF  STRK",
+        "1",
+        "2",
+        "3  Seattle Seahawks  2  1  0  .667    2-0   0-1  1-0   1-0  64  56    +8    W1",
+        "4  Buffalo Bills     2  2  0  .500    1-0   1-2  0-1   0-1  81  60   +21    W1",
+        "5  Dallas Cowboys    0  1  1  .250  0-0-1   0-1  0-0   0-0  23  30    -7     -",
+        "6  Chicago Bears     0  4  0  .000    0-2   0-2  0-1   0-1  26  90   -64    L4",
     ]
 
 
@@ -141,7 +151,7 @@ def test_division_view() -> None:
     ]
 
 
-def test_game_view_conference_with_fewer_divisions() -> None:
+def test_standings_view_conference_with_fewer_divisions() -> None:
     """The second block of the first column stands alone, right-stripped,
     where the other conference has no second division."""
     lge = _league(
@@ -151,7 +161,7 @@ def test_game_view_conference_with_fewer_divisions() -> None:
         ],
         [("A", 20, "B", 10)],
     )
-    assert _render("game", lge) == [
+    assert _render("standings", lge) == [
         "AFC EAST  W  L  T  PF  PA    NFC EAST  W  L  T  PF  PA",
         "A         1  0  0  20  10    D         0  0  0   0   0",
         "B         0  1  0  10  20",
@@ -161,10 +171,10 @@ def test_game_view_conference_with_fewer_divisions() -> None:
     ]
 
 
-def test_game_view_one_conference() -> None:
+def test_standings_view_one_conference() -> None:
     """A named conference keeps its name; one conference is one column."""
     lge = _league([("Big", [("North", [("A", "")]), ("South", [("B", "")])])])
-    assert _render("game", lge) == [
+    assert _render("standings", lge) == [
         "BIG NORTH  W  L  T  PF  PA",
         "A          0  0  0   0   0",
         "",

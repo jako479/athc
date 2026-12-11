@@ -94,7 +94,7 @@ Every command:
 
    athc playpool check          check the league's play pool
    athc convert-pdb             make an Excel workbook from a PDB
-   athc standings               show the league's standings
+   athc standings               show the standings and rankings
    athc autocontinue            click the game's Continue button for you
 
    athc config get              show a setting

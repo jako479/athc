@@ -1,14 +1,12 @@
-"""Tests for the game method: the FbPro98 manual's tie-breakers (page 129)
-and its page-136 league order, which next season's draft reads from the
-bottom."""
+"""Tests for division and conference standings: the FbPro98 manual's
+tie-breakers (page 129)."""
 
 from __future__ import annotations
 
 import pytest
 
 from athc.fbpro98_lge import LgeFile
-from athc.fbpro98_standings import Standings, TeamTouchdownRecord, steps
-from athc.fbpro98_standings.methods import GAME
+from athc.fbpro98_standings import Standings, TeamTouchdownRecord
 from tests.unit.fbpro98_standings.leagues import (
     build_league,
     names,
@@ -86,33 +84,21 @@ def _divisions(standings: Standings, lge: LgeFile) -> tuple[tuple[str, ...], ...
     )
 
 
-@pytest.mark.parametrize("standings", ["division", "conference"])
-def test_game_division_and_conference_lists_end_with_net_touchdowns(standings):
-    rules = getattr(GAME, standings)
-    assert rules.breakers[-1] is steps.net_touchdowns
-
-
-def test_game_league_list_has_no_net_touchdowns():
-    # The league order sorts every team and breaks no tie.
-    assert steps.net_touchdowns not in GAME.league.sort
-    assert GAME.league.breakers == ()
-
-
 @pytest.mark.parametrize(("filename", "dat", "expected"), GAME_DIVISIONS)
-def test_game_division_standings_match_the_game(filename, dat, expected):
+def test_division_standings_match_the_game(filename, dat, expected):
     lge = real_lge(filename)
     touchdowns = real_touchdowns(dat) if dat is not None else ()
-    standings = Standings(lge, method="game", seed=0, touchdowns=touchdowns)
+    standings = Standings(lge, seed=0, touchdowns=touchdowns)
     assert _divisions(standings, lge) == expected
 
 
-def test_game_conference_standings_put_division_winners_first():
+def test_conference_standings_put_division_winners_first():
     # 2047 after week 16. Division winners: Baltimore and Miami; Chicago and
     # Washington. 7-9: New York beat Green Bay; 6-10: Philadelphia beat San
     # Francisco.
     lge = real_lge("PNFL-after-week16.lge")
     touchdowns = real_touchdowns("PNFL-after-week16.dat")
-    standings = Standings(lge, method="game", seed=0, touchdowns=touchdowns)
+    standings = Standings(lge, seed=0, touchdowns=touchdowns)
     afc, nfc = lge.conferences
     assert names(standings.conference(afc)) == (
         "Baltimore",
@@ -156,16 +142,16 @@ def test_game_conference_standings_put_division_winners_first():
     ],
     ids=["A up", "B up", "both negative, A scored none"],
 )
-def test_game_net_touchdowns_break_a_tie_left_by_every_other_step(records, expected):
+def test_net_touchdowns_break_a_tie_left_by_every_other_step(records, expected):
     # One division. A and B each beat C 20-10: no game between them, the same
     # division and conference records and net points, and the same opponent
     # (C, 0-2) for strength of schedule. A is team 1, B is team 2.
     lge = build_league([[["A", "B", "C"]]], [win("A", "C"), win("B", "C")])
-    standings = Standings(lge, method="game", seed=0, touchdowns=records)
+    standings = Standings(lge, seed=0, touchdowns=records)
     assert names(standings.division(lge.conferences[0].divisions[0])) == expected
 
 
-def test_game_strength_of_schedule_comes_before_net_touchdowns():
+def test_strength_of_schedule_comes_before_net_touchdowns():
     # Division 1 is A and B, division 2 is C and D. A beat C, B beat D and C
     # beat D, all by the same score: A and B are level through net points in
     # all games (no division game for either), but A's opponent is 1-1 and
@@ -174,7 +160,7 @@ def test_game_strength_of_schedule_comes_before_net_touchdowns():
         [[["A", "B"], ["C", "D"]]], [win("A", "C"), win("B", "D"), win("C", "D")]
     )
     records = [TeamTouchdownRecord(1, 1, 0), TeamTouchdownRecord(2, 9, 0)]
-    standings = Standings(lge, method="game", touchdowns=records)
+    standings = Standings(lge, touchdowns=records)
     assert names(standings.division(lge.conferences[0].divisions[0])) == ("A", "B")
 
 
@@ -186,18 +172,18 @@ def test_game_strength_of_schedule_comes_before_net_touchdowns():
     ],
     ids=["A up", "B up"],
 )
-def test_game_conference_net_touchdowns_break_a_tie_between_division_winners(
+def test_conference_net_touchdowns_break_a_tie_between_division_winners(
     records, expected
 ):
     # Division 1 is A and C, division 2 is B and D. A beat C and B beat D by
     # the same score, so the winners A and B are level through strength of
     # schedule (C and D are each 0-1). A is team 1, B is team 3.
     lge = build_league([[["A", "C"], ["B", "D"]]], [win("A", "C"), win("B", "D")])
-    standings = Standings(lge, method="game", seed=0, touchdowns=records)
+    standings = Standings(lge, seed=0, touchdowns=records)
     assert names(standings.conference(lge.conferences[0]))[:2] == expected
 
 
-def test_game_ranks_the_placed_teams_and_the_rest_again():
+def test_ranks_the_placed_teams_and_the_rest_again():
     # T1, T2, T3 split head-to-head in a cycle with equal division and
     # conference records and division net points. Net points in all games
     # place T1 first; T2 and T3 start over at head-to-head, where T2 beat T3,
@@ -217,14 +203,14 @@ def test_game_ranks_the_placed_teams_and_the_rest_again():
         ],
     )
     division = lge.conferences[0].divisions[0]
-    assert names(Standings(lge, method="game").division(division)) == (
+    assert names(Standings(lge).division(division)) == (
         "T1",
         "T2",
         "T3",
     )
 
 
-# One league per step of the game's division list, which the scheduler shares:
+# One league per step of the game's division list:
 # A and B are level on every earlier step, the step named decides them, and
 # the next step would have reversed them. Each order was worked by hand from
 # `steps.py`; no place falls to the coin.
@@ -308,18 +294,14 @@ DIVISION_STEPS = [
 ]
 
 
-@pytest.mark.parametrize("method", ["game", "scheduler"])
 @pytest.mark.parametrize(("shape", "games", "expected"), DIVISION_STEPS)
-def test_division_step_decides_where_the_next_would_reverse(
-    method, shape, games, expected
-):
+def test_division_step_decides_where_the_next_would_reverse(shape, games, expected):
     lge = build_league(shape, games)
-    standings = Standings(lge, method=method)
+    standings = Standings(lge)
     assert names(standings.division(lge.conferences[0].divisions[0])) == expected
 
 
-@pytest.mark.parametrize("method", ["game", "nfl"])
-def test_conference_puts_division_winners_first_then_by_win_percentage(method):
+def test_conference_puts_division_winners_first_then_by_win_percentage():
     # Division 1 is A and B, division 2 is C and D. The winners A (2-1) and C
     # (1-2) come first, C above B (1-1), the better team; A above C by W-L-T
     # %, although C beat A.
@@ -335,7 +317,7 @@ def test_conference_puts_division_winners_first_then_by_win_percentage(method):
             win("Y", "D"),
         ],
     )
-    standings = Standings(lge, method=method)
+    standings = Standings(lge)
     assert names(standings.conference(lge.conferences[0])) == ("A", "C", "B", "D")
 
 
@@ -419,15 +401,13 @@ CONFERENCE_STEPS = [
 
 
 @pytest.mark.parametrize(("shape", "games", "expected"), CONFERENCE_STEPS)
-def test_game_conference_step_decides_where_the_next_would_reverse(
-    shape, games, expected
-):
+def test_conference_step_decides_where_the_next_would_reverse(shape, games, expected):
     lge = build_league(shape, games)
-    standings = Standings(lge, method="game", seed=0)
+    standings = Standings(lge, seed=0)
     assert names(standings.conference(lge.conferences[0]))[: len(expected)] == expected
 
 
-def test_game_conference_strength_of_schedule_comes_before_net_touchdowns():
+def test_conference_strength_of_schedule_comes_before_net_touchdowns():
     # Division 1 is A and C, division 2 is B and E. A beat C and B beat E by
     # the same score, so the winners are level through net points. Strength
     # of schedule: A's C is 1-1 (it beat H), B's E is 0-2. The records favor
@@ -437,68 +417,14 @@ def test_game_conference_strength_of_schedule_comes_before_net_touchdowns():
         [win("A", "C"), win("B", "E"), win("C", "H"), win("H", "E")],
     )
     records = [TeamTouchdownRecord(1, 1, 0), TeamTouchdownRecord(3, 9, 0)]
-    standings = Standings(lge, method="game", touchdowns=records)
+    standings = Standings(lge, touchdowns=records)
     assert names(standings.conference(lge.conferences[0]))[:2] == ("A", "B")
 
 
-def test_game_league_puts_the_champion_and_runner_up_first():
-    # A is 2-0 but lost in round 1; B is 0-2 and won the final over D.
-    lge = build_league(
-        [[["A", "B"], ["C", "D"]]],
-        [win("A", "B"), win("A", "C"), win("C", "D"), win("D", "B")],
-        [[win("D", "A")], [win("B", "D")]],
-    )
-    assert names(Standings(lge, method="game").league()) == ("B", "D", "A", "C")
-
-
-@pytest.mark.parametrize(
-    ("games", "expected"),
-    [
-        (
-            [win("A", "E"), win("A", "C"), win("C", "B"), win("D", "B"), win("E", "D")],
-            ("A", "E", "C", "D", "B"),
-        ),
-        (
-            [win("A", "C"), win("A", "E"), win("E", "B"), win("D", "B"), win("C", "D")],
-            ("A", "C", "E", "D", "B"),
-        ),
-    ],
-    ids=["E toughest", "C toughest"],
-)
-def test_game_league_breaks_record_ties_on_strength_of_schedule(games, expected):
-    # C, D and E are 1-1. Their opponents, each once: 3/4 for the one that
-    # played A (2-0) and a 1-1 team, 1/2 for the one that played A and B
-    # (0-2), 1/4 for the one that played B and a 1-1 team. Strength of
-    # schedule is the list's last step, so the seed fixes the coin that
-    # would otherwise decide, and the two leagues show the step deciding,
-    # not the coin.
-    lge = build_league([[["A", "B", "C", "D", "E"]]], games)
-    assert names(Standings(lge, method="game", seed=0).league()) == expected
-
-
-def test_game_league_ranks_the_rest_by_record_whatever_their_playoff_round():
-    # The champion A and the runner-up E first. Then B, 2-0 although out in
-    # round 1, above C, 1-1 and out in round 2; F and D, 0-2, by strength of
-    # schedule (F's B and A are 3-0 together, D's C and E 2-1).
-    lge = build_league(
-        [[["A", "B", "C", "D", "E", "F"]]],
-        [win("B", "C"), win("B", "F"), win("C", "D"), win("A", "F"), win("E", "D")],
-        [[win("A", "B"), win("C", "D")], [win("A", "C")], [win("A", "E")]],
-    )
-    assert names(Standings(lge, method="game").league()) == (
-        "A",
-        "E",
-        "B",
-        "C",
-        "F",
-        "D",
-    )
-
-
-def test_game_conference_without_divisions():
+def test_conference_without_divisions():
     # One division per conference: its winner first, then the rest.
     lge = build_league([[["A", "B"]], [["C", "D"]]], [win("B", "A"), win("D", "C")])
-    standings = Standings(lge, method="game")
+    standings = Standings(lge)
     first, second = lge.conferences
     assert names(standings.conference(first)) == ("B", "A")
     assert names(standings.conference(second)) == ("D", "C")

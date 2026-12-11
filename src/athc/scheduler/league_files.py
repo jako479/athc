@@ -1,24 +1,29 @@
 """Build the scheduler's League from two league files.
 
 The upcoming season's `.lge` gives the conferences, divisions and team names;
-the previous season's gives the standings: each team's regular-season record,
-its opponents (for strength of schedule) and the playoff results. Teams are
-matched by name, with the season's `[renames]` for the ones that moved. One
-file can give both. The last tiebreak everywhere is a coin toss drawn from the
-run's seed, never a file's team order.
+the previous season's `.lge`, with the `.dat` beside it, gives the standings,
+which the standings library ranks: each upcoming division's finish and the
+1-to-N rankings. Teams are matched by name, with the season's `[renames]` for
+the ones that moved. One file can give both. The last tiebreak everywhere is
+a coin toss drawn from the run's seed, never a file's team order.
 """
 
 from __future__ import annotations
 
-import random
-from collections import defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from os import PathLike
 from pathlib import Path
 
-from athc.errors import ConfigFileError, invalid, sentence
-from athc.fbpro98_lge import LgeFile, Record, parse_lge, ranked
+from athc.errors import ConfigFileError, FileFormatError, invalid, sentence
+from athc.fbpro98_lge import LgeFile, parse_lge
 from athc.fbpro98_lge import Team as LgeTeam
+from athc.fbpro98_standings import (
+    Standings,
+    StandingsError,
+    TeamTouchdownRecord,
+    touchdown_records,
+)
+from athc.fbpro98_stats import parse_stats
 from athc.scheduler.domain.league import (
     Conference,
     Division,
@@ -42,11 +47,12 @@ def load_league(
     rules_path: Path,
     warn: Say,
 ) -> League:
-    """Read both `.lge` files, the previous first, and build the League for
-    `season`.
+    """Read both `.lge` files, the previous first, then the `.dat` beside the
+    previous one (same folder and name), and build the League for `season`.
 
     Args:
-        previous_file: The previous season's `.lge`: the standings.
+        previous_file: The previous season's `.lge`: the standings; its
+            `.dat` gives the net touchdowns.
         upcoming_file: The upcoming season's `.lge`: the conferences,
             divisions and team names. It may be `previous_file` itself.
         renames: Each renamed team's previous name -> its new name.
@@ -60,6 +66,8 @@ def load_league(
     Raises:
         OSError: A file cannot be opened or read.
         InvalidLgeError: A file is not a valid `.lge`.
+        InvalidStatsError: The `.dat` is not a valid stats file.
+        FileFormatError: The `.dat` has a team the previous `.lge` does not.
         SchedulerError: A team name repeats in a file; a team of one file has
             no match in the other; a playoff game is tied; or the league is
             not two conferences of nine.
@@ -69,6 +77,8 @@ def load_league(
     previous_path, upcoming_path = Path(previous_file), Path(upcoming_file)
     previous = parse_lge(previous_path.read_bytes(), previous_path)
     upcoming = parse_lge(upcoming_path.read_bytes(), upcoming_path)
+    dat_path = previous_path.with_suffix(".dat")
+    stats = parse_stats(dat_path.read_bytes(), dat_path)
     return league_from_files(
         previous,
         upcoming,
@@ -79,6 +89,8 @@ def load_league(
         upcoming_path=upcoming_path,
         rules_path=rules_path,
         warn=warn,
+        touchdowns=touchdown_records(stats),
+        dat_path=dat_path,
     )
 
 
@@ -93,9 +105,12 @@ def league_from_files(
     upcoming_path: Path,
     rules_path: Path,
     warn: Say,
+    touchdowns: Iterable[TeamTouchdownRecord] = (),
+    dat_path: Path | None = None,
 ) -> League:
-    """`load_league` on files already read; the paths only name them in
-    messages."""
+    """`load_league` on files already read, with the previous season's team
+    touchdown records (none: every team level on net touchdowns); the paths
+    only name the files in messages."""
     if previous.unplayed_games:
         warn(
             f"{previous_path}: Season not finished. "
@@ -132,12 +147,16 @@ def league_from_files(
         raise SchedulerError(
             f"Team(s) not in {previous_path}: {', '.join(extra)}.", upcoming_path
         )
-    previous_of = {new: previous_by_name[old] for old, new in new_names.items()}
-    # The coin toss, the last tiebreak everywhere: one shuffle of the previous
-    # teams drawn from the run's seed, so no file's order breaks a tie.
-    tossed = list(previous_teams)
-    random.Random(seed).shuffle(tossed)
-    coin = {team.name: index for index, team in enumerate(tossed)}
+    _check_playoffs(previous, previous_path)
+    try:
+        # The coin toss, the last tiebreak everywhere, is drawn from the
+        # run's seed, so no file's order breaks a tie.
+        standings = Standings(
+            upcoming, previous, renames, seed=seed, touchdowns=touchdowns
+        )
+    except StandingsError as error:
+        # The names were checked above, so only the .dat can fail to fit.
+        raise FileFormatError(error.args[0], dat_path or previous_path) from error
 
     # The upcoming file's structure. One division per conference is the
     # scheduler's league without divisions.
@@ -157,41 +176,12 @@ def league_from_files(
             members = [Team(t.name, conference, division) for t in lge_division.teams]
             teams.update((member.metro, member) for member in members)
             if division is not None:
-                # Its members ranked by the previous season as it stood (the
-                # game's tie-breakers under the previous divisions), with the
-                # coin toss last.
-                previous_members = sorted(
-                    (previous_of[m.metro] for m in members),
-                    key=lambda t: coin[t.name],
-                )
+                # Its members ranked by the previous season as it stood: the
+                # game's division standings under the previous divisions.
                 finish[division] = [
-                    teams[new_names[t.name]] for t in ranked(previous, previous_members)
+                    teams[t.name] for t in standings.division(lge_division)
                 ]
-
-    # Each team's previous-season division finish: its place in the division
-    # it played in, ranked the same way, with the coin toss last.
-    place: dict[str, int] = {}
-    for lge_conference in previous.conferences:
-        for lge_division in lge_conference.divisions:
-            tossed_members = sorted(lge_division.teams, key=lambda t: coin[t.name])
-            place.update(
-                (team.name, index)
-                for index, team in enumerate(ranked(previous, tossed_members), 1)
-            )
-    tiers = _playoff_finish(previous, previous_path)
-    strength = _strength_of_schedule(previous, previous_teams)
-    order = sorted(
-        previous_teams,
-        key=lambda t: (
-            -tiers.get(t.name, 0),
-            -t.record.win_percentage,
-            -strength[t.name],
-            place[t.name],
-            -t.record.point_differential,
-            coin[t.name],
-        ),
-    )
-    overall = [teams[new_names[t.name]] for t in order]
+    overall = [teams[t.name] for t in standings.rankings()]
     try:
         return build_league(list(teams.values()), overall, finish or None)
     except ValueError as error:
@@ -211,37 +201,14 @@ def _by_name(teams: list[LgeTeam], path: Path) -> dict[str, LgeTeam]:
     return by_name
 
 
-def _playoff_finish(previous: LgeFile, path: Path) -> dict[str, int]:
-    """Each team's playoff finish by name: the round it went out in, one more
-    for the team that won the last round; absent for a team that played none.
-    A later round overwrites an earlier one, so a bye costs nothing."""
-    finish: dict[str, int] = {}
+def _check_playoffs(previous: LgeFile, path: Path) -> None:
+    """No playoff game may be tied: the rankings go by the round reached."""
     for round_number, games in enumerate(previous.playoffs, 1):
         for game in games:
-            if game.winner is None or game.loser is None:
+            if game.winner is None:
                 raise SchedulerError(
                     f"Playoff round {round_number}: Tied game, "
                     f"{game.home.name} {game.home_score}, "
                     f"{game.away.name} {game.away_score}.",
                     path,
                 )
-            finish[game.loser.name] = round_number
-            finish[game.winner.name] = round_number + 1
-    return finish
-
-
-def _strength_of_schedule(previous: LgeFile, teams: list[LgeTeam]) -> dict[str, float]:
-    """Each team's opponents' combined regular-season record, as a win
-    percentage (a tie half a win); 0.0 for a team with no game."""
-    opponents: dict[str, list[Record]] = defaultdict(list)
-    for week in previous.weeks:
-        for game in week:
-            opponents[game.home.name].append(game.away.record)
-            opponents[game.away.name].append(game.home.record)
-    strength: dict[str, float] = {}
-    for team in teams:
-        records = opponents.get(team.name, [])
-        games = sum(record.games for record in records)
-        wins = sum(record.wins + record.ties / 2 for record in records)
-        strength[team.name] = wins / games if games else 0.0
-    return strength

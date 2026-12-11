@@ -4,18 +4,12 @@ toss, and the caller's mistakes."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import cast
 
 import pytest
 
 from athc.fbpro98_lge import Conference, Division, Game, LgeFile, Team
-from athc.fbpro98_standings import (
-    Method,
-    Standings,
-    StandingsError,
-    TeamTouchdownRecord,
-)
-from athc.fbpro98_standings.methods import METHODS, MethodRules, Rules
+from athc.fbpro98_standings import Standings, StandingsError, TeamTouchdownRecord
+from athc.fbpro98_standings.rules import Rules
 from athc.fbpro98_standings.season import season_of
 from athc.fbpro98_standings.standings import _Ranker
 from athc.fbpro98_standings.steps import Context, Values
@@ -45,23 +39,19 @@ def _a_and_b_over_c(group: Sequence[int], context: Context) -> Values:
     return {team: int(team != C) for team in group}
 
 
-def _ranker(rules: Rules) -> _Ranker:
-    season = season_of(build_league(THREE))
-    return _Ranker(season, MethodRules(rules, None, rules), seed=0)
-
-
 def test_regroup_ranks_the_placed_teams_and_the_rest_again():
     # Three level teams: the second step places A and B over C; A and B start
     # over at the first step, which puts A first.
     rules = Rules(sort=(), breakers=(_pairs, _a_and_b_over_c))
-    assert _ranker(rules)._order([A, B, C], rules) == (A, B, C)
+    ranker = _Ranker(season_of(build_league(THREE)), seed=0)
+    assert ranker._order([A, B, C], rules) == (A, B, C)
 
 
 def test_a_seed_repeats_the_coin_toss():
     lge = build_league(SIX)
     division = lge.conferences[0].divisions[0]
-    first = Standings(lge, method="game", seed=7).division(division)
-    second = Standings(lge, method="game", seed=7).division(division)
+    first = Standings(lge, seed=7).division(division)
+    second = Standings(lge, seed=7).division(division)
     assert names(first) == names(second)
     assert sorted(names(first)) == ["A", "B", "C", "D", "E", "F"]
 
@@ -69,53 +59,48 @@ def test_a_seed_repeats_the_coin_toss():
 def test_the_coin_toss_does_not_depend_on_what_was_asked_before():
     lge = build_league(SIX)
     division = lge.conferences[0].divisions[0]
-    one = Standings(lge, method="game", seed=7)
-    two = Standings(lge, method="game", seed=7)
-    league_first = one.league()
+    one = Standings(lge, seed=7)
+    two = Standings(lge, seed=7)
+    league_first = one.rankings()
     division_second = one.division(division)
     division_first = two.division(division)
-    league_second = two.league()
+    league_second = two.rankings()
     assert (league_first, division_second) == (league_second, division_first)
 
 
 def test_without_a_seed_the_same_question_gets_the_same_answer():
     lge = build_league(SIX)
     division = lge.conferences[0].divisions[0]
-    standings = Standings(lge, method="game")
+    standings = Standings(lge)
     assert standings.division(division) == standings.division(division)
-    assert standings.league() == standings.league()
-
-
-def test_unknown_method_rejected():
-    with pytest.raises(ValueError) as info:
-        Standings(build_league(SIX), method=cast(Method, "xfl"))
-    assert str(info.value) == "Unknown method: 'xfl'. Valid: game, scheduler, nfl"
+    assert standings.rankings() == standings.rankings()
+    assert standings.known_rankings() == standings.known_rankings()
 
 
 def test_team_moves_need_the_previous_file():
     with pytest.raises(ValueError) as info:
-        Standings(build_league(SIX), team_moves={"A": "B"}, method="game")
+        Standings(build_league(SIX), team_moves={"A": "B"})
     assert str(info.value) == "team_moves needs the previous season's file."
 
 
 def test_a_division_of_another_file_rejected():
     other = build_league(SIX).conferences[0].divisions[0]
     with pytest.raises(ValueError) as info:
-        Standings(build_league(SIX), method="game").division(other)
+        Standings(build_league(SIX)).division(other)
     assert str(info.value) == "Not a division of the current file: 'D1'."
 
 
 def test_a_conference_of_another_file_rejected():
     other = build_league(SIX).conferences[0]
     with pytest.raises(ValueError) as info:
-        Standings(build_league(SIX), method="game").conference(other)
+        Standings(build_league(SIX)).conference(other)
     assert str(info.value) == "Not a conference of the current file: 'C1'."
 
 
 def test_a_touchdown_record_for_a_team_not_in_the_file_rejected():
     records = [TeamTouchdownRecord(4, 1, 0)]
     with pytest.raises(StandingsError) as info:
-        Standings(build_league(THREE), method="game", touchdowns=records)
+        Standings(build_league(THREE), touchdowns=records)
     assert str(info.value) == (
         "Touchdown record for team 4: Not a team in the file (3 teams)."
     )
@@ -124,7 +109,7 @@ def test_a_touchdown_record_for_a_team_not_in_the_file_rejected():
 def test_an_empty_division_has_no_standings():
     lge = build_league([[["A", "B"], []]])
     conference = lge.conferences[0]
-    standings = Standings(lge, method="game", seed=0)
+    standings = Standings(lge, seed=0)
     assert standings.division(conference.divisions[1]) == ()
     assert sorted(names(standings.conference(conference))) == ["A", "B"]
 
@@ -133,26 +118,35 @@ def test_teams_that_look_alike_stay_apart():
     # Two teams equal in every field: told apart by position, never by value.
     first = Team(name="A", nickname="", record=NO_GAMES, roster=build_empty_roster())
     second = Team(name="A", nickname="", record=NO_GAMES, roster=build_empty_roster())
-    division = Division(name="D1", teams=[first, second], standings=[first, second])
+    division = Division(name="D1", teams=[first, second])
     lge = LgeFile(
         conferences=[
-            Conference(name="C1", divisions=[division], standings=[first, second]),
+            Conference(name="C1", divisions=[division]),
         ],
         weeks=[[Game(second, 20, first, 10)]],
     )
-    ranked = Standings(lge, method="game").division(division)
+    ranked = Standings(lge).division(division)
     assert ranked[0] is second
     assert ranked[1] is first
 
 
-@pytest.mark.parametrize("method", METHODS)
-@pytest.mark.parametrize("filename", ["PNFL-before-week1.lge", "PNFL-after-week16.lge"])
-def test_every_method_on_a_season_not_finished(method, filename):
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "PNFL-before-week1.lge",
+        "PNFL-after-week16.lge",
+        "PNFL-after-round1.lge",
+        "PNFL-after-round2.lge",
+    ],
+)
+def test_every_answer_on_a_season_not_finished(filename):
     # Before week 1 every team is level; after week 16 no playoff game is
-    # played. Every request still lists each team once.
+    # played; after rounds 1 and 2 the final is still to play. Every request
+    # still lists each team once, and the known rankings one place per team.
     lge = real_lge(filename)
-    standings = Standings(lge, method=method, seed=0)
-    assert sorted(names(standings.league())) == sorted(names(lge.teams))
+    standings = Standings(lge, seed=0)
+    assert sorted(names(standings.rankings())) == sorted(names(lge.teams))
+    assert len(standings.known_rankings()) == len(lge.teams)
     for conference in lge.conferences:
         teams = [team for division in conference.divisions for team in division.teams]
         assert sorted(names(standings.conference(conference))) == sorted(names(teams))
@@ -166,13 +160,12 @@ def test_every_method_on_a_season_not_finished(method, filename):
 LEVEL = [[["A", "B", "C"], ["D", "E", "F"]], [["G", "H", "I"]]]
 
 
-@pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("seed", range(10))
-def test_conference_standings_agree_with_division_standings(method, seed):
+def test_conference_standings_agree_with_division_standings(seed):
     # Division-mates come out of the conference in their division's order,
     # even when the coin decides both.
     lge = build_league(LEVEL)
-    standings = Standings(lge, method=method, seed=seed)
+    standings = Standings(lge, seed=seed)
     for conference in lge.conferences:
         ranked = names(standings.conference(conference))
         for division in conference.divisions:

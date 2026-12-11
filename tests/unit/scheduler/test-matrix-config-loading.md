@@ -1,8 +1,8 @@
 # scheduler — Test Matrix: Config Loading and League Files
 
-Cases for `config.py` (`load_scheduler_config`, the rules path), `league_files.py` (the League from the previous and upcoming `.lge` files) and the `generate-schedule` CLI. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
+Cases for `config.py` (`load_scheduler_config`, the rules path), `league_files.py` (the League from the previous and upcoming `.lge` files and the previous one's `.dat`) and the `generate-schedule` CLI. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-In `test_config.py`, `test_league_files.py` and `test_cli.py`. The test league is named `divisions`; the real league files are the PNFL's 2046-2048 season files in `tests/integration/data/`. Status: ☑ covered · ☐ no test yet.
+In `test_config.py`, `test_league_files.py` and `test_cli.py`. The test league is named `divisions`; the real league files are the PNFL's 2046-2048 season files in `tests/integration/data/`, with the 2046 and 2047 finals' `.dat` from `tests/unit/fbpro98_stats/data/`, and the PCFL's final from the fbpro98_lge and fbpro98_stats test data. Status: ☑ covered · ☐ no test yet.
 
 ### Scheduler rules — `leagues/<league>/scheduler.toml` (optional)
 | Case | Expected | Test | Status |
@@ -36,20 +36,23 @@ In `test_config.py`, `test_league_files.py` and `test_cli.py`. The test league i
 |---|---|---|---|---|
 | Real 2047 -> 2048 | golden | the league's published 2048 order and division finishes; empty conference names; divisions by position | `test_2048_league_matches_the_real_final_standings` | ☑ |
 | Real 2046 -> 2047 | golden | a realignment and four renames: divisions from the upcoming file; the league's published 2047 order and division finishes (the order's two misnamed renamed teams put right) | `test_2047_league_follows_realignment_and_renames` | ☑ |
+| PCFL, one file for both seasons | golden | the order and division finishes worked out by hand; conference names | `test_pcfl_league_from_one_file` | ☑ |
+| `.dat` missing / broken / of another league | golden | `FileNotFoundError` naming the `.dat` / `InvalidStatsError` naming it / `<dat>: Touchdown record for team 19: Not a team in the file (18 teams).` | `test_missing_dat_names_it`, `test_broken_dat_rejected`, `test_dat_of_another_league_rejected` | ☑ |
 | Previous season not finished | golden (an opening-week file) | `warn` hears `<file>: Season not finished. 142 game(s) not played.`; the League is built | `test_unfinished_season_is_a_warning` | ☑ |
 | Renamed team not listed | golden, no renames | `Team(s) not in <upcoming>: Baltimore. List renamed teams under [renames.2048] in <rules>.` | `test_unmatched_previous_team_names_the_renames_table` | ☑ |
 | Rename names an unknown or taken team | golden | `<rules>: Invalid '<old>=<new>' in section 'renames.<season>'.` | `test_rename_naming_an_unknown_or_taken_team` `[P]` | ☑ |
 | Several bad renames | golden | a line each | `test_every_bad_rename_is_named` | ☑ |
-| One division per conference | built | a league without divisions; the coin toss's order with no game | `test_one_division_per_conference_is_a_league_without_divisions` | ☑ |
+| One division per conference | built | a league without divisions; with no game, the coin toss's order of every team | `test_one_division_per_conference_is_a_league_without_divisions` | ☑ |
 | Three conferences / a conference of eight / a repeated name / a team only in the upcoming file | built | `SchedulerError` naming the file | `test_three_conferences_rejected`, `test_conference_of_eight_rejected`, `test_team_name_repeated_in_a_file_rejected`, `test_team_only_in_the_upcoming_file_is_reported` | ☑ |
-| Overall order | built | playoff finish over record; champion, runner-up, then by round; a bye counts nothing; then strength of schedule; then point differential; then the coin toss | `test_playoff_finish_outranks_record`, `test_champion_then_runner_up_then_losers_by_round_and_record`, `test_bye_team_ranks_by_the_round_it_went_out`, `test_same_record_and_finish_ranked_by_strength_of_schedule`, `test_same_strength_ranked_by_point_differential`, `test_level_teams_go_by_the_coin_toss` | ☑ |
-| Division finish in the overall order | built | level on playoff finish, win percentage and strength of schedule: the previous season's division finish decides, ahead of point differential | `test_division_finish_ranks_ahead_of_point_differential` | ☑ |
-| A team that changed divisions | built | ranked overall by its place in its previous-season division, not the upcoming one | `test_a_team_that_moved_ranks_by_its_previous_division` | ☑ |
-| Coin toss | built, no game played | each division's finish and the overall order follow `random.Random(seed)`'s shuffle of the previous teams; the same seed, the same order | `test_coin_toss_orders_a_season_with_no_game_played` | ☑ |
+| Overall order | built | playoff finish over record; champion, runner-up, then by round; a bye counts nothing; then strength of schedule, either way | `test_playoff_finish_outranks_record`, `test_champion_then_runner_up_then_losers_by_round_and_record`, `test_bye_team_ranks_by_the_round_it_went_out`, `test_same_record_ranked_by_strength_of_schedule` `[P]` | ☑ |
+| Division place across divisions | built | never compared: net points decide between an East winner and a West runner-up, either way | `test_division_place_is_never_compared_across_divisions` `[P]` | ☑ |
+| A team that changed divisions | built | ranked overall by its place in its previous-season division, not the upcoming one; the upcoming finishes on the previous divisions' records | `test_a_team_that_moved_ranks_by_its_previous_division` | ☑ |
+| Net touchdowns | built | decide a division finish, either way, and so the overall order | `test_net_touchdowns_decide_a_division_finish` `[P]` | ☑ |
+| Coin toss | built, no game played | each division's finish and the overall order follow `random.Random(seed)`'s shuffle of the previous teams; the same seed, the same order; another seed, its own | `test_coin_toss_orders_a_season_with_no_game_played` | ☑ |
 | Tied playoff game | built | `Playoff round 1: Tied game, A1 10, A2 10.` | `test_tied_playoff_game_rejected` | ☑ |
 | Division finish after a membership change | built | the upcoming members ranked by previous records | `test_division_finish_ranks_the_upcoming_members_by_previous_season` | ☑ |
 | Level division members | built | the coin toss's order, neither file's | `test_level_division_members_go_by_the_coin_toss` | ☑ |
-| Moved teams tied | built | division record under the previous divisions, not the upcoming ones | `test_moved_teams_tie_broken_by_the_previous_seasons_divisions` | ☑ |
+| A touchdown record for a team not in the built file | built | `FileFormatError` naming the previous file | `test_touchdown_record_for_a_team_not_in_the_file_names_the_previous_file` | ☑ |
 
 ### Shipped files — every `config/dev/` and `config/release/` rules file
 | Case | Expected | Test | Status |
@@ -67,6 +70,7 @@ In `test_config.py`, `test_league_files.py` and `test_cli.py`. The test league i
 | No `--seed` | a seed from 0 to 1,000,000 | `test_no_seed_draws_one_from_0_to_1000000` | ☑ |
 | `--phase2-time-limit` (1 or more) | 1 forwarded; 0 exits 2 with `must be 1 or more, got 0.`; replaces only phase 2's limit: the run gets the file's settings with the option's limit | `test_phase2_time_limit_of_1_is_forwarded`, `test_phase2_time_limit_of_0_is_a_usage_error`, `test_phase2_time_limit_replaces_only_phase_2s_limit` | ☑ |
 | No `--previous` | the upcoming file as both files | `test_without_previous_the_upcoming_file_gives_both` | ☑ |
+| The previous `.dat` missing | exit 2; `FAIL <dat>: The system cannot find the file specified.` | `test_cli_errors_when_the_previous_dat_is_missing` | ☑ |
 | No `--previous`, `[renames.<season>]` set | the table is ignored; the run reaches the solver | `test_without_previous_the_renames_are_ignored` | ☑ |
 | No league resolvable | exit 2 + "No league selected" | `test_errors_when_no_league_is_configured` | ☑ |
 | `--league` without a league folder | exit 2 + "not found" | `test_errors_when_league_has_no_folder` | ☑ |

@@ -629,7 +629,7 @@ Manual: `E:\Docs and Hints\Games\Front Page Sports Football Pro '98\Official Con
   - The manual never says what a tie is worth; it ranks by "won-lost-tied percentage" (page 129).
   - athc counts a tie as half a win; the source counts it as a quarter win (section 11).
   - No PNFL season in the test files has a team with two or more ties, so the files cannot tell which one the shipped game uses.
-- **Tie-breakers:** athc's game method follows the manual's 8 steps (page 129); the source's list differs (section 11).
+- **Tie-breakers:** athc's division and conference standings follow the manual's 8 steps (page 129); the source's list differs (section 11).
 - **Substitution %:**
   - The manual says the default is OUT 70%, IN 85% (pages 59 and 112), as does the source's blank profile.
   - The game's one default profile holds 75/85 (user).
