@@ -78,12 +78,18 @@ CATEGORIES_TOML = _categories_table("offense", PNFL_OFFENSE) + _categories_table
 def league_toml(
     play_path: Path | str | None = None, *, labels: bool = True, convert_pdb: str = ""
 ) -> str:
-    """A league.toml body: `play_path` when given, by default the PNFL
-    category labels, then `convert_pdb`, the league's convert-pdb tables."""
+    """A league.toml body: `[playpool] play_path` when given, by default the
+    PNFL category labels, then `convert_pdb`, the league's convert-pdb
+    tables."""
     body = "[league]\n"
     if play_path is not None:
-        body += f"play_path = '{play_path}'\n"
+        body += playpool_toml(play_path)
     return body + (CATEGORIES_TOML if labels else "") + convert_pdb
+
+
+def playpool_toml(play_path: Path | str) -> str:
+    """A league.toml `[playpool]` table holding `play_path`."""
+    return f"[playpool]\nplay_path = '{play_path}'\n"
 
 
 # The PNFL category order over the labels above, as athc.toml gives it.

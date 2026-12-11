@@ -771,9 +771,10 @@ def test_cli_rule_lists_in_league_toml(
     """`profile_rules` / `gameplan_rules` lists replace the fixed files."""
     folder = make_league(
         LEAGUE,
-        f"[league]\nplay_path = '{PLAYS}'\n"
+        "[league]\n"
         "profile_rules = ['my-profile.toml']\n"
-        "gameplan_rules = ['my-gameplan.toml']\n" + CATEGORIES_TOML,
+        "gameplan_rules = ['my-gameplan.toml']\n"
+        f"[playpool]\nplay_path = '{PLAYS}'\n" + CATEGORIES_TOML,
     )
     shutil.copy(RULES_TOML, folder / "my-profile.toml")
     shutil.copy(GP_RULES, folder / "my-gameplan.toml")
@@ -792,7 +793,8 @@ def test_cli_missing_listed_rules_file(
 ) -> None:
     folder = build_league()
     (folder / "league.toml").write_text(
-        f"[league]\nplay_path = '{PLAYS}'\n{key} = ['gone.toml']\n" + CATEGORIES_TOML,
+        f"[league]\n{key} = ['gone.toml']\n[playpool]\nplay_path = '{PLAYS}'\n"
+        + CATEGORIES_TOML,
         encoding="utf-8",
     )
     write_config(athc_toml())

@@ -983,9 +983,13 @@ In [test_config.py](test_config.py). Direct tests of `load_league_config()` / `l
 | `league.toml` that is not UTF-8 | saved as ANSI with an accent | `<league.toml>: Invalid TOML: Not UTF-8.`, not a crash | `test_a_league_toml_that_is_not_utf8_names_the_file` | ☑ |
 | `%` in `league.toml` | `'%LOCALAPPDATA%\plays'` | loads literally (no interpolation) | `test_percent_in_league_toml_is_literal` / `test_no_interpolation_in_league_toml` | ☑ |
 | `[league]` strings vs arrays | string + array | `values` / `lists` | `test_league_list_is_kept_apart_from_values` | ☑ |
-| `[league]` wrong value type | int, array with int, inline table | `Invalid 'play_path=1' in section 'league'.` / `Invalid '<key>' in section 'league'.`, naming the file | `test_league_value_wrong_type_errors` `[P]` | ☑ |
+| `[league]` / `[playpool]` wrong value type | int, array with int, inline table | `Invalid 'play_path=1' in section 'playpool'.` / `Invalid '<key>' in section '<section>'.`, naming the file | `test_league_value_wrong_type_errors` `[P]` | ☑ |
 | `[league]` not a table | `league = 1` | `Invalid 'league=1'.` | `test_league_section_not_a_table_errors` | ☑ |
-| Known key in the wrong shape | `play_path = ['x']`; `gameplan_rules = 'x'` | `path()` / `rule_files()` raise `Invalid 'play_path' in section 'league'.` / `Invalid 'gameplan_rules=x' in section 'league'.`, naming the file; the file itself still loads | `test_path_rejects_an_array_value` / `test_rule_files_rejects_a_string_value` | ☑ |
+| `play_path` under `[league]` | `[league] play_path` | `Unknown key 'play_path' in section 'league'.` | `test_play_path_under_league_is_an_unknown_key` | ☑ |
+| `play_path` from `[playpool]` | `[playpool] play_path` | `path("play_path")` gives it | `test_play_path_reads_from_playpool` | ☑ |
+| `[playpool]` problems in file order | unknown key, bad `play_path`, then `[league] team = 1` | names first, then values, each in file order | `test_playpool_problems_in_file_order` | ☑ |
+| `[playpool]` not a table | `playpool = 5` | `Invalid 'playpool=5'.` | `test_playpool_section_not_a_table_errors` | ☑ |
+| Known key in the wrong shape | `play_path = ['x']`; `gameplan_rules = 'x'` | `path()` / `rule_files()` raise `Invalid 'play_path' in section 'playpool'.` / `Invalid 'gameplan_rules=x' in section 'league'.`, naming the file; the file itself still loads | `test_path_rejects_an_array_value` / `test_rule_files_rejects_a_string_value` | ☑ |
 | Unknown names, then bad values | `taem`, `[categorys]`, a misspelled category, `team = 1` | a line each: names first, then values, each in file order | `test_league_toml_names_every_problem_in_file_order` | ☑ |
 | `[convert-pdb]` sections in `league.toml` | `bogus`, `rnu` under `[convert-pdb.category_order]`, `[autocontinue]` | `Unknown key 'bogus' in section 'convert-pdb'.`, `Unknown key 'rnu' in section 'convert-pdb.category_order'.`, `Unknown section 'autocontinue'.`: a league overrides only convert-pdb | `test_league_toml_knows_the_convert_pdb_sections` | ☑ |
 | Dotted keys | `league.taem = 'x'` | the same line as a `[league]` header | `test_dotted_keys_read_like_section_headers` | ☑ |
@@ -1089,7 +1093,9 @@ In [test_config_set.py](test_config_set.py). `set_config_value` rewrites `athc.t
 | CLI no KEY | nothing | exit 2; stderr: `Error: Missing argument 'KEY'.` | `test_cli_needs_a_key` | ☑ |
 | CLI a word too many | `league <NAME> x` | exit 2; stderr: `Error: Got unexpected extra argument (x).`; file untouched | `test_cli_a_word_too_many` | ☑ |
 | CLI `set league` with `--league` | `league <A> --league <B>` | exit 2; stderr: `Error: --league cannot be used with set league.`; `athc.toml` untouched | `test_cli_set_league_refuses_a_named_league` | ☑ |
-| CLI sets a `league.toml` key | `path`, `play_path`, `team`, `ppp_path` + value | exit 0; stdout: `OK   <league.toml>: <key> = <value>`; written under `[league]`; every other line kept | `test_cli_sets_a_league_key` `[P]` | ☑ |
+| CLI sets a `league.toml` key | `path`, `play_path`, `team`, `ppp_path` + value | exit 0; stdout: `OK   <league.toml>: <key> = <value>`; written under `[league]`, `play_path` under `[playpool]`; every other line kept | `test_cli_sets_a_league_key` `[P]` | ☑ |
+| CLI new `play_path` | `[playpool]` with only its header, or with a commented example | the line after the header or the example; never in `[league]` or under the next table's comment | `test_cli_adds_play_path_to_playpool` `[P]` | ☑ |
+| CLI `play_path`, no `[playpool]` | `[league]` only | exit 2; stderr: `FAIL <league.toml>: The system cannot find the file specified.`; nothing changed | `test_cli_play_path_with_no_playpool_section` | ☑ |
 | CLI new key after its example | each installed `config/release/leagues/<NAME>/league.toml`; `team Miami`, then `ppp_path E:\Coach\Miami` | each line right after its `# <key> = ...` example; every old line kept, in order | `test_cli_adds_a_key_after_its_example` `[P]` | ☑ |
 | CLI new key, no example | `[league]` with a key, or with comments only, then a comment and the next table | the line after the last key line, or after the header; never under the next table's comment | `test_cli_adds_a_key_with_no_example` `[P]` | ☑ |
 | CLI new key, no `[league]` header line | `league = { path = ... }` | written as tomlkit adds it | `test_cli_adds_a_key_to_an_inline_league_table` | ☑ |
@@ -1172,7 +1178,7 @@ In [test_config.py](test_config.py). `league` through `resolve_league()`; the ot
 | `get team` | `team = 'Las Vegas'` | stdout: as written | `test_get_team_as_written` | ☑ |
 | `get path` / `play_path` / `team`, not set | no value; no `league.toml` | exit 2; stderr: `FAIL <league.toml>: <what> is not set. Run 'athc config set <key> ...'.`; stdout empty | `test_get_required_key_not_set` `[P]` | ☑ |
 | `get ppp_path`, not set | no value; no `league.toml` | exit 0; stdout empty; stderr: `WARN <league.toml>: Game plan and profile folder is not set. The folders the league file names are used.` | `test_get_ppp_path_not_set_is_a_warning` `[P]` | ☑ |
-| Key written as an array | `play_path` / `team` = `['x']` | exit 2; stderr: `FAIL <league.toml>: Invalid '<key>' in section 'league'.` | `test_get_array_value_fails` `[P]` | ☑ |
+| Key written as an array | `play_path` / `team` = `['x']` | exit 2; stderr: `FAIL <league.toml>: Invalid '<key>' in section '<section>'.` (`playpool` / `league`) | `test_get_array_value_fails` `[P]` | ☑ |
 | `--league NAME` | two leagues | stdout: that league's value | `test_get_reads_the_named_league` | ☑ |
 | League key, no league set | no athc.toml | exit 2; stderr: `FAIL League is not set ...`; stdout empty | `test_get_league_key_with_no_league_set` | ☑ |
 

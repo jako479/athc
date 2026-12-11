@@ -6,8 +6,6 @@
 [league]
 # The folder that holds this league's files (PCFL.lg2, PCFL.lge and the rest).
 path = 'E:\SIERRA\FbPro98'
-# The folder that holds this league's plays (.ply files).
-play_path = 'E:\SIERRA\FbPro98\PCFL'
 # Your team: its name or nickname in the league (Denver, Broncos).
 # team = 'Denver'
 # Optional: where you keep your profiles and game plans, when it is not where
@@ -22,6 +20,10 @@ play_path = 'E:\SIERRA\FbPro98\PCFL'
 # deleted_plays = ['ATF0ELOB']
 # [convert-pdb.category_order]
 # run = ['RL', 'RM', 'RR', 'GLR']
+
+[playpool]
+# The folder that holds this league's plays (.ply files).
+play_path = 'E:\SIERRA\FbPro98\PCFL'
 
 # The league's short names for the game's play categories, game name = short
 # name. A short name is used once per side and is not a game category name. A

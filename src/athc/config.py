@@ -34,6 +34,8 @@ LEAGUE_FILE = "league.toml"
 LEAGUE_SECTION = "league"
 LEAGUE_PATH_KEY = "path"  # [league] path: the folder holding the league's files
 CATEGORIES_SECTION = "categories"
+PLAYPOOL_SECTION = "playpool"
+PLAY_PATH_KEY = "play_path"  # [playpool] play_path: the folder holding the plays
 
 # A settings file's known names: each maps to None for a key, or to the known
 # names of the section it holds.
@@ -67,8 +69,15 @@ ATHC_TOML_NAMES: Final[Names] = {
 
 # The keys `[league]` in league.toml may hold.
 LEAGUE_KEYS: Final = frozenset(
-    {"path", "play_path", "team", "ppp_path", "gameplan_rules", "profile_rules"}
+    {"path", "team", "ppp_path", "gameplan_rules", "profile_rules"}
 )
+# The keys `[playpool]` in league.toml may hold.
+PLAYPOOL_KEYS: Final = frozenset({PLAY_PATH_KEY})
+# The section each string setting of league.toml is in, for its messages.
+_SECTION_OF: Final[Mapping[str, str]] = {
+    **dict.fromkeys(LEAGUE_KEYS, LEAGUE_SECTION),
+    PLAY_PATH_KEY: PLAYPOOL_SECTION,
+}
 # The keys of `[categories.offense]` / `[categories.defense]`: the game's names.
 _CATEGORY_NAMES: Final[Mapping[str, frozenset[str]]] = {
     "offense": frozenset(m.long for m in OffensiveCategory),
@@ -81,6 +90,7 @@ LEAGUE_TOML_NAMES: Final[Names] = {
     CATEGORIES_SECTION: {
         side: dict.fromkeys(names) for side, names in _CATEGORY_NAMES.items()
     },
+    PLAYPOOL_SECTION: dict.fromkeys(PLAYPOOL_KEYS),
     "convert-pdb": _CONVERT_PDB_NAMES,
 }
 
@@ -197,10 +207,11 @@ def section_of(
 
 @dataclass(frozen=True, slots=True)
 class LeagueConfig:
-    """One league folder: its name, path and the `[league]` section of its
-    `league.toml` — string values in `values`, arrays of strings in `lists`
-    (missing file -> empty) — plus the league's category labels and the whole
-    parsed file in `tables`, for the tools' own sections."""
+    """One league folder: its name, path and the settings of its
+    `league.toml` — the string values of `[league]` and `[playpool]` in
+    `values`, their arrays of strings in `lists` (missing file -> empty) —
+    plus the league's category labels and the whole parsed file in `tables`,
+    for the tools' own sections."""
 
     name: str
     dir: Path
@@ -230,7 +241,7 @@ class LeagueConfig:
         # command that uses it.
         if key in self.lists:
             raise ConfigFileError(
-                invalid(key, list(self.lists[key]), LEAGUE_SECTION),
+                invalid(key, list(self.lists[key]), _SECTION_OF[key]),
                 self.dir / LEAGUE_FILE,
             )
 
@@ -322,8 +333,9 @@ def load_league_config(league: str | None = None) -> LeagueConfig:
     """Resolve the league and read `leagues\\<name>\\league.toml`.
 
     ConfigFileError with one line per problem: every unknown section and key,
-    then every `[league]` value of the wrong kind and every bad label, each in
-    file order. Set `ATHC_CONFIG_DIR` to override the config dir.
+    then every `[league]` and `[playpool]` value of the wrong kind and every
+    bad label, each in file order. Set `ATHC_CONFIG_DIR` to override the
+    config dir.
     """
     name = resolve_league(league)
     folder = league_dir(name)
@@ -340,8 +352,8 @@ def load_league_config(league: str | None = None) -> LeagueConfig:
     lists: dict[str, tuple[str, ...]] = {}
     categories = CategoryLabels()
     for key in data:  # file order
-        if key == LEAGUE_SECTION:
-            values, lists = _league_values(section_of(data, key, bad), bad)
+        if key in (LEAGUE_SECTION, PLAYPOOL_SECTION):
+            _string_values(section_of(data, key, bad), key, values, lists, bad)
         elif key == CATEGORIES_SECTION:
             categories = _category_labels(section_of(data, key, bad), bad)
     if names or bad:
@@ -356,24 +368,26 @@ def load_league_config(league: str | None = None) -> LeagueConfig:
     )
 
 
-def _league_values(
-    table: Mapping[str, Any], problems: list[str]
-) -> tuple[dict[str, str], dict[str, tuple[str, ...]]]:
-    """Split `[league]` into string values and arrays of strings; any other
-    value goes to `problems`. Unknown keys are left out. Whether a key wants a
-    string or an array is checked when a command asks for it."""
-    values: dict[str, str] = {}
-    lists: dict[str, tuple[str, ...]] = {}
+def _string_values(
+    table: Mapping[str, Any],
+    section: str,
+    values: dict[str, str],
+    lists: dict[str, tuple[str, ...]],
+    problems: list[str],
+) -> None:
+    """Sort `table`, a part of `[section]`, into string values and arrays of
+    strings; any other value goes to `problems`. Unknown keys are left out.
+    Whether a key wants a string or an array is checked when a command asks
+    for it."""
     for key, value in table.items():
-        if key not in LEAGUE_KEYS:
+        if _SECTION_OF.get(key) != section:
             continue
         if isinstance(value, str):
             values[key] = value
         elif isinstance(value, list) and all(isinstance(v, str) for v in value):
             lists[key] = tuple(value)
         else:
-            problems.append(invalid(key, value, LEAGUE_SECTION))
-    return values, lists
+            problems.append(invalid(key, value, section))
 
 
 def _category_labels(table: Mapping[str, Any], problems: list[str]) -> CategoryLabels:
@@ -479,8 +493,8 @@ def _merge(
 
 
 def load_league(league: str | None = None) -> dict[str, str]:
-    """The `[league]` string values of the resolved league's `league.toml`, for
-    callers that only need the raw mapping."""
+    """The `[league]` and `[playpool]` string values of the resolved league's
+    `league.toml`, for callers that only need the raw mapping."""
     return load_league_config(league).values
 
 
@@ -529,16 +543,17 @@ def league_file(league: str | None, *, check: bool = True) -> Path:
 
 
 def set_league_value(league: str | None, key: str, value: str) -> Path:
-    """Write `key = value` under `[league]` in the league's `league.toml`,
-    keeping every comment and other line (tomlkit). Returns the path written.
+    """Write `key = value` under its section in the league's `league.toml`
+    (`[playpool]` for `play_path`, else `[league]`), keeping every comment
+    and other line (tomlkit). Returns the path written.
 
     A key already there is changed in place. A new key goes on the line after
-    its commented example (`# key = ...`) in `[league]`, else after the
+    its commented example (`# key = ...`) in its section, else after the
     table's last key line, never under the comment that opens the next table.
 
-    A missing file or `[league]` table is Windows' file-not-found
-    ConfigFileError and nothing is written: athc does not repair a broken
-    install. A malformed file is its parse error, as every reader prints it."""
+    A missing file or section is Windows' file-not-found ConfigFileError and
+    nothing is written: athc does not repair a broken install. A malformed
+    file is its parse error, as every reader prints it."""
     import tomlkit  # only this writer needs it
 
     path = league_file(league)
@@ -549,7 +564,8 @@ def set_league_value(league: str | None, key: str, value: str) -> Path:
     except tomllib.TOMLDecodeError as e:
         raise ConfigFileError(toml_reason(e), path) from e
     document = tomlkit.parse(text)
-    table = document.get(LEAGUE_SECTION)
+    section = _SECTION_OF.get(key, LEAGUE_SECTION)
+    table = document.get(section)
     if not isinstance(table, MutableMapping):
         raise ConfigFileError(FILE_NOT_FOUND, path)
     # A literal string keeps a Windows path's backslashes as typed, like the
@@ -557,7 +573,7 @@ def set_league_value(league: str | None, key: str, value: str) -> Path:
     literal = "'" not in value and "\n" not in value
     item = tomlkit.string(value, literal=literal)
     line = f"{tomlkit.key(key).as_string()} = {item.as_string()}"
-    if key not in table and (added := _add_league_line(text, key, line)) is not None:
+    if key not in table and (added := _add_line(text, section, key, line)) is not None:
         text = added
     else:
         table[key] = item
@@ -566,22 +582,23 @@ def set_league_value(league: str | None, key: str, value: str) -> Path:
     return path
 
 
-# The `[league]` header line, its name bare or quoted, and any table header.
-_LEAGUE_HEADER = re.compile(rf"\s*\[\s*([\"']?){LEAGUE_SECTION}\1\s*\]\s*(#.*)?")
+# Any table header.
 _TABLE_HEADER = re.compile(r"\s*\[")
 
 
-def _add_league_line(text: str, key: str, line: str) -> str | None:
-    """`text` with `line`, a new key, added to `[league]`: after its
+def _add_line(text: str, section: str, key: str, line: str) -> str | None:
+    """`text` with `line`, a new key, added to `[section]`: after its
     commented example (`# key = ...`), else after the table's last key line,
-    else after the header. None when no line is the `[league]` header (the
+    else after the header. None when no line is the `[section]` header (the
     table written another way): tomlkit adds the key then.
 
     tomlkit would add it after everything in the table, the comment that
     opens the next table included, so the line is placed by text."""
+    # The section's header line, its name bare or quoted.
+    own_header = re.compile(rf"\s*\[\s*([\"']?){re.escape(section)}\1\s*\]\s*(#.*)?")
     lines = text.split("\n")
     header = next(
-        (i for i, raw in enumerate(lines) if _LEAGUE_HEADER.fullmatch(raw.rstrip())),
+        (i for i, raw in enumerate(lines) if own_header.fullmatch(raw.rstrip())),
         None,
     )
     if header is None:

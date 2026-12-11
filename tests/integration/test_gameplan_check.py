@@ -435,8 +435,8 @@ def test_cli_gameplan_rules_list_layers_in_order(
     last: its one allowed category beats the base's thirteen."""
     folder = make_league(
         LEAGUE,
-        f"[league]\nplay_path = '{PLAYS}'\n"
-        f"gameplan_rules = ['{GP_RULES}', 'overlay.toml']\n" + CATEGORIES_TOML,
+        f"[league]\ngameplan_rules = ['{GP_RULES}', 'overlay.toml']\n"
+        f"[playpool]\nplay_path = '{PLAYS}'\n" + CATEGORIES_TOML,
     )
     overlay = folder / "overlay.toml"
     overlay.write_text('allowed_offensive_categories = ["RL"]\n', encoding="utf-8")
@@ -486,7 +486,7 @@ def test_cli_missing_listed_rules_file_is_reported(
 ) -> None:
     folder = make_league(
         LEAGUE,
-        f"[league]\nplay_path = '{PLAYS}'\ngameplan_rules = ['gone.toml']\n"
+        f"[league]\ngameplan_rules = ['gone.toml']\n[playpool]\nplay_path = '{PLAYS}'\n"
         + CATEGORIES_TOML,
     )
     result = runner.invoke(check, [str(GP_OFFENSE), "--league", LEAGUE])

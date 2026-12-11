@@ -2,8 +2,8 @@
 # taste; reinstalling never overwrites it (delete it to get a fresh copy).
 #
 # Each league is a folder under leagues\ next to this file, holding its
-# league.toml (path, play_path, team, the league's category names) and rule
-# files (gameplan.toml, profile.toml, scheduler.toml).
+# league.toml (path, team, the play pool's play_path, the league's category
+# names) and rule files (gameplan.toml, profile.toml, scheduler.toml).
 # Set play_path and path in leagues\PNFL\league.toml (athc config edit
 # league.toml opens it): the folders that hold the league's plays and its
 # files. For check-ppp, gameplan, profile and convert-pdb, also set team: your

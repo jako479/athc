@@ -18,7 +18,7 @@ from athc.fbpro98_gameplan import (
     SpecialSlot,
     StockPlayRef,
 )
-from tests.conftest import CATEGORIES_TOML, LEAGUE, athc_toml
+from tests.conftest import CATEGORIES_TOML, LEAGUE, athc_toml, playpool_toml
 from tests.unit.fbpro98_lg2.conftest import (
     FILENAME_SIZE,
     FOLDER_SIZE,
@@ -127,13 +127,17 @@ def build_league(make_league: Callable[..., Path]) -> BuildLeague:
         ppp_path: Path | str | None = None,
     ) -> Path:
         settings = [
-            ("play_path", play_path),
             ("path", path),
             ("team", team),
             ("ppp_path", ppp_path),
         ]
         lines = [f"{key} = '{value}'\n" for key, value in settings if value is not None]
-        body = "[league]\n" + "".join(lines) + CATEGORIES_TOML if lines else None
+        pool = "" if play_path is None else playpool_toml(play_path)
+        body = (
+            "[league]\n" + "".join(lines) + pool + CATEGORIES_TOML
+            if lines or pool
+            else None
+        )
         folder = make_league(name, body)
         for source, target in (
             (profile_rules, "profile.toml"),

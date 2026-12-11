@@ -261,28 +261,38 @@ def test_cli_set_league_refuses_a_named_league(
 
 # ── athc config set: the league.toml keys ──
 
-# A league.toml as shipped: comments, the four settings, then other tables.
+# A league.toml as shipped: comments, the settings, then other tables.
 LEAGUE_TOML = """\
 # Open this file with: athc config edit league.toml
 
 [league]
 # The folder that holds this league's files (PNFL.lg2, PNFL.lge and the rest).
 path = 'C:\\SIERRA\\FBPRO98'
-# The folder that holds this league's plays (.ply files).
-play_path = 'C:\\SIERRA\\FBPRO98\\PNFL'
 # Your team: its name or nickname in the league (Denver, Broncos).
 team = 'Denver'
 # Optional: where you keep your profiles and game plans, when it is not where
 # the league file puts them. A relative path is under this league folder.
 # ppp_path = 'D:\\PNFL\\Denver'
 
+[playpool]
+# The folder that holds this league's plays (.ply files).
+play_path = 'C:\\SIERRA\\FBPRO98\\PNFL'
+
 [categories.offense]
 "Run Right" = "RR"
 """
 
+# The section `athc config set` writes each league.toml key in.
+SECTIONS = {
+    "path": "league",
+    "play_path": "playpool",
+    "team": "league",
+    "ppp_path": "league",
+}
 
-def _league_values(toml: Path) -> dict[str, object]:
-    return tomllib.loads(toml.read_text(encoding="utf-8"))["league"]
+
+def _league_values(toml: Path, section: str = "league") -> dict[str, object]:
+    return tomllib.loads(toml.read_text(encoding="utf-8"))[section]
 
 
 def _kept(before: str, after: str, key: str) -> bool:
@@ -314,8 +324,59 @@ def test_cli_sets_a_league_key(
     result = runner.invoke(set_, [key, value])
     assert result.exit_code == 0
     assert result.stdout == f"OK   {toml}: {key} = {value}\n"
-    assert _league_values(toml)[key] == value
+    assert _league_values(toml, SECTIONS[key])[key] == value
     assert _kept(LEAGUE_TOML, toml.read_text(encoding="utf-8"), key)
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (
+            "[league]\n\n# Plays.\n[playpool]\n\n"
+            "# Category names.\n[categories.offense]\n",
+            "[league]\n\n# Plays.\n[playpool]\nplay_path = 'E:\\Plays'\n\n"
+            "# Category names.\n[categories.offense]\n",
+        ),
+        (
+            "[playpool]\n# The plays.\n# play_path = 'D:\\Plays'\n\n[league]\n",
+            "[playpool]\n# The plays.\n# play_path = 'D:\\Plays'\n"
+            "play_path = 'E:\\Plays'\n\n[league]\n",
+        ),
+    ],
+    ids=["after the header", "after its example"],
+)
+def test_cli_adds_play_path_to_playpool(
+    runner,
+    make_league: MakeLeague,
+    write_config: WriteConfig,
+    body: str,
+    expected: str,
+) -> None:
+    """play_path goes in [playpool], placed as in [league]: after its example,
+    else after the header, never in [league] or under the next table's
+    comment."""
+    toml = make_league(LEAGUE, body) / "league.toml"
+    write_config(athc_toml())
+    result = runner.invoke(set_, ["play_path", "E:\\Plays"])
+    assert result.exit_code == 0
+    assert toml.read_text(encoding="utf-8") == expected
+
+
+def test_cli_play_path_with_no_playpool_section(
+    runner, make_league: MakeLeague, write_config: WriteConfig
+) -> None:
+    """No [playpool] table: refused like a missing [league], nothing written,
+    and never put in [league]."""
+    body = "[league]\npath = 'C:\\SIERRA'\n"
+    toml = make_league(LEAGUE, body) / "league.toml"
+    write_config(athc_toml())
+    result = runner.invoke(set_, ["play_path", "E:\\Plays"])
+    assert result.exit_code == 2
+    assert result.stderr == (
+        f"FAIL {toml}: The system cannot find the file specified.\n"
+    )
+    assert result.stdout == ""
+    assert toml.read_text(encoding="utf-8") == body  # unchanged
 
 
 # The installed league.toml files: config/dev/'s are a developer's own, with
@@ -398,7 +459,7 @@ def test_cli_writes_the_canonical_key(
     result = runner.invoke(set_, ["Play_Path", "E:\\Plays"])
     assert result.exit_code == 0
     assert result.stdout == f"OK   {toml}: play_path = E:\\Plays\n"
-    assert _league_values(toml)["play_path"] == "E:\\Plays"
+    assert _league_values(toml, "playpool")["play_path"] == "E:\\Plays"
     assert "Play_Path" not in toml.read_text(encoding="utf-8")
 
 

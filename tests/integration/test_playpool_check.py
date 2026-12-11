@@ -50,7 +50,7 @@ def clean_tree(root: Path) -> Path:
 
 
 def league_with(make_league: MakeLeague, name: str, play_path: Path) -> Path:
-    return make_league(name, f"[league]\nplay_path = '{play_path}'\n")
+    return make_league(name, f"[playpool]\nplay_path = '{play_path}'\n")
 
 
 @pytest.fixture
@@ -240,7 +240,9 @@ def test_folder_run_never_reads_play_path(
     """A given FOLDER is checked alone: the league's play_path, however broken,
     is never read."""
     missing = tmp_path / "gone"
-    make_league(LEAGUE, f"[league]\nplay_path = {play_path.format(missing=missing)}\n")
+    make_league(
+        LEAGUE, f"[playpool]\nplay_path = {play_path.format(missing=missing)}\n"
+    )
     write_config(athc_toml())
     root = clean_tree(tmp_path / "plays")
     result = run(runner, root)

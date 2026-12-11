@@ -61,14 +61,14 @@ BROKEN = "[athc\nbroken\n"
 
 
 def test_resolves_explicit_league_arg(make_league: MakeLeague) -> None:
-    make_league(LEAGUE, "[league]\nplay_path = 'D:/p'\n")
+    make_league(LEAGUE, "[playpool]\nplay_path = 'D:/p'\n")
     assert load_league(LEAGUE)["play_path"] == "D:/p"
 
 
 def test_resolves_from_configured_league(
     make_league: MakeLeague, write_config: WriteConfig
 ) -> None:
-    make_league(LEAGUE, "[league]\nplay_path = 'D:/p'\n")
+    make_league(LEAGUE, "[playpool]\nplay_path = 'D:/p'\n")
     write_config(athc_toml())
     assert load_league()["play_path"] == "D:/p"
 
@@ -77,7 +77,7 @@ def test_resolves_from_configured_league(
 
 
 def test_resolve_league_returns_the_explicit_name(make_league: MakeLeague) -> None:
-    make_league(LEAGUE, "[league]\nplay_path = 'D:/p'\n")
+    make_league(LEAGUE, "[playpool]\nplay_path = 'D:/p'\n")
     assert resolve_league(LEAGUE) == LEAGUE
 
 
@@ -105,7 +105,7 @@ def test_resolve_league_errors_on_unknown_name(make_league: MakeLeague) -> None:
 
 
 def test_league_config_names_folder(make_league: MakeLeague, config_dir: Path) -> None:
-    make_league(LEAGUE, "[league]\nplay_path = 'D:/p'\n")
+    make_league(LEAGUE, "[playpool]\nplay_path = 'D:/p'\n")
     cfg = load_league_config(LEAGUE)
     assert cfg.name == LEAGUE
     assert cfg.dir == config_dir / "leagues" / LEAGUE
@@ -118,7 +118,9 @@ def test_missing_league_toml_gives_empty_values(make_league: MakeLeague) -> None
 
 
 def test_path_resolves_relative_against_league_dir(make_league: MakeLeague) -> None:
-    folder = make_league(LEAGUE, "[league]\nplay_path = 'plays'\npath = 'D:/x'\n")
+    folder = make_league(
+        LEAGUE, "[league]\npath = 'D:/x'\n[playpool]\nplay_path = 'plays'\n"
+    )
     cfg = load_league_config(LEAGUE)
     assert cfg.path("play_path") == folder / "plays"
     assert cfg.path("path") == Path("D:/x")
@@ -381,7 +383,7 @@ def test_unchecked_resolution_skips_the_unknown_names(
 def test_percent_in_league_toml_is_literal(make_league: MakeLeague) -> None:
     # TOML has no %-interpolation, so a native Windows `%LOCALAPPDATA%` path
     # loads as written.
-    make_league(LEAGUE, "[league]\nplay_path = '%LOCALAPPDATA%\\plays'\n")
+    make_league(LEAGUE, "[playpool]\nplay_path = '%LOCALAPPDATA%\\plays'\n")
     assert load_league(LEAGUE)["play_path"] == "%LOCALAPPDATA%\\plays"
 
 
@@ -406,7 +408,7 @@ def test_bom_in_league_toml_is_skipped(make_league: MakeLeague) -> None:
     """A UTF-8 byte-order mark (Notepad, Excel) is dropped, not a parse error."""
     folder = make_league(LEAGUE)
     (folder / "league.toml").write_text(
-        "[league]\nplay_path = 'plays'\n", encoding="utf-8-sig"
+        "[playpool]\nplay_path = 'plays'\n", encoding="utf-8-sig"
     )
     assert load_league(LEAGUE)["play_path"] == "plays"
 
@@ -439,13 +441,16 @@ def test_resolve_path_absolute_is_unchanged() -> None:
 
 
 def test_no_interpolation_in_league_toml(make_league: MakeLeague) -> None:
-    body = "[league]\npath = 'D:/x'\nplay_path = '%(path)s/plays'\n"
+    body = "[league]\npath = 'D:/x'\n[playpool]\nplay_path = '%(path)s/plays'\n"
     make_league(LEAGUE, body)
     assert load_league(LEAGUE)["play_path"] == "%(path)s/plays"
 
 
 def test_league_list_is_kept_apart_from_values(make_league: MakeLeague) -> None:
-    make_league(LEAGUE, "[league]\nplay_path = 'D:/p'\ngameplan_rules = ['a.toml']\n")
+    make_league(
+        LEAGUE,
+        "[league]\ngameplan_rules = ['a.toml']\n[playpool]\nplay_path = 'D:/p'\n",
+    )
     cfg = load_league_config(LEAGUE)
     assert cfg.values == {"play_path": "D:/p"}
     assert cfg.lists == {"gameplan_rules": ("a.toml",)}
@@ -506,14 +511,17 @@ def test_league_toml_unknown_top_level_key(make_league: MakeLeague) -> None:
 @pytest.mark.parametrize(
     ("body", "line"),
     [
-        ("[league]\nplay_path = 1\n", "Invalid 'play_path=1' in section 'league'."),
+        (
+            "[playpool]\nplay_path = 1\n",
+            "Invalid 'play_path=1' in section 'playpool'.",
+        ),
         (
             "[league]\ngameplan_rules = ['a.toml', 1]\n",
             "Invalid 'gameplan_rules' in section 'league'.",
         ),
         (
-            "[league]\nplay_path = { x = 1 }\n",
-            "Invalid 'play_path' in section 'league'.",
+            "[playpool]\nplay_path = { x = 1 }\n",
+            "Invalid 'play_path' in section 'playpool'.",
         ),
     ],
 )
@@ -527,12 +535,12 @@ def test_league_value_wrong_type_errors(
 
 
 def test_path_rejects_an_array_value(make_league: MakeLeague) -> None:
-    folder = make_league(LEAGUE, "[league]\nplay_path = ['D:/p']\n")
+    folder = make_league(LEAGUE, "[playpool]\nplay_path = ['D:/p']\n")
     cfg = load_league_config(LEAGUE)
     with pytest.raises(ConfigFileError) as exc:
         cfg.path("play_path")
     assert str(exc.value) == (
-        f"{folder / 'league.toml'}: Invalid 'play_path' in section 'league'."
+        f"{folder / 'league.toml'}: Invalid 'play_path' in section 'playpool'."
     )
     assert exc.value.path == folder / "league.toml"
 
@@ -580,6 +588,48 @@ def test_league_section_not_a_table_errors(make_league: MakeLeague) -> None:
     assert str(exc.value) == f"{folder / 'league.toml'}: Invalid 'league=1'."
 
 
+# ── [playpool] ──
+
+
+def test_play_path_under_league_is_an_unknown_key(make_league: MakeLeague) -> None:
+    """play_path lives in [playpool]; in [league] it is a typo like any other."""
+    folder = make_league(LEAGUE, "[league]\nplay_path = 'D:/p'\n")
+    with pytest.raises(ConfigFileError) as exc:
+        load_league_config(LEAGUE)
+    assert str(exc.value) == (
+        f"{folder / 'league.toml'}: Unknown key 'play_path' in section 'league'."
+    )
+
+
+def test_play_path_reads_from_playpool(make_league: MakeLeague) -> None:
+    make_league(LEAGUE, "[playpool]\nplay_path = 'D:/p'\n")
+    assert load_league_config(LEAGUE).path("play_path") == Path("D:/p")
+
+
+def test_playpool_problems_in_file_order(make_league: MakeLeague) -> None:
+    """Unknown names first, then every bad value of [playpool] and [league] in
+    file order, in one error."""
+    folder = make_league(
+        LEAGUE,
+        "[playpool]\nplay_pth = 'D:/p'\nplay_path = 1\n[league]\nteam = 1\n",
+    )
+    with pytest.raises(ConfigFileError) as exc:
+        load_league_config(LEAGUE)
+    toml = folder / "league.toml"
+    assert str(exc.value).splitlines() == [
+        f"{toml}: Unknown key 'play_pth' in section 'playpool'.",
+        f"{toml}: Invalid 'play_path=1' in section 'playpool'.",
+        f"{toml}: Invalid 'team=1' in section 'league'.",
+    ]
+
+
+def test_playpool_section_not_a_table_errors(make_league: MakeLeague) -> None:
+    folder = make_league(LEAGUE, "playpool = 5\n")
+    with pytest.raises(ConfigFileError) as exc:
+        load_league_config(LEAGUE)
+    assert str(exc.value) == f"{folder / 'league.toml'}: Invalid 'playpool=5'."
+
+
 # ── [categories] → CategoryLabels ──
 
 
@@ -617,12 +667,12 @@ _PNFL_LABELS = CategoryLabels(
 
 
 def test_categories_load(make_league: MakeLeague) -> None:
-    make_league(LEAGUE, "[league]\nplay_path = 'D:/p'\n" + CATEGORIES_TOML)
+    make_league(LEAGUE, "[playpool]\nplay_path = 'D:/p'\n" + CATEGORIES_TOML)
     assert load_league_config(LEAGUE).categories == _PNFL_LABELS
 
 
 def test_categories_absent_is_no_labels(make_league: MakeLeague) -> None:
-    make_league(LEAGUE, "[league]\nplay_path = 'D:/p'\n")
+    make_league(LEAGUE, "[playpool]\nplay_path = 'D:/p'\n")
     assert load_league_config(LEAGUE).categories == CategoryLabels()
 
 
@@ -1118,11 +1168,13 @@ def test_get_needs_a_key(runner) -> None:
     assert result.stderr.endswith("Error: Missing argument 'KEY'.\n")
 
 
-@pytest.mark.parametrize("key", ["path", "play_path"])
+@pytest.mark.parametrize(
+    ("section", "key"), [("league", "path"), ("playpool", "play_path")]
+)
 def test_get_absolute_folder_as_written(
-    runner, make_league: MakeLeague, write_config: WriteConfig, key: str
+    runner, make_league: MakeLeague, write_config: WriteConfig, section: str, key: str
 ) -> None:
-    make_league(LEAGUE, f"[league]\n{key} = '{FOLDER}'\n")
+    make_league(LEAGUE, f"[{section}]\n{key} = '{FOLDER}'\n")
     write_config(athc_toml())
     result = runner.invoke(get, [key])
     assert result.exit_code == 0
@@ -1180,16 +1232,18 @@ def test_get_ppp_path_not_set_is_a_warning(
     assert result.stderr == f"WARN {folder / 'league.toml'}: {PPP_PATH_NOT_SET}\n"
 
 
-@pytest.mark.parametrize("key", ["play_path", "team"])
+@pytest.mark.parametrize(
+    ("section", "key"), [("playpool", "play_path"), ("league", "team")]
+)
 def test_get_array_value_fails(
-    runner, make_league: MakeLeague, write_config: WriteConfig, key: str
+    runner, make_league: MakeLeague, write_config: WriteConfig, section: str, key: str
 ) -> None:
-    folder = make_league(LEAGUE, f"[league]\n{key} = ['x']\n")
+    folder = make_league(LEAGUE, f"[{section}]\n{key} = ['x']\n")
     write_config(athc_toml())
     result = runner.invoke(get, [key])
     assert result.exit_code == 2
     assert result.stderr == (
-        f"FAIL {folder / 'league.toml'}: Invalid '{key}' in section 'league'.\n"
+        f"FAIL {folder / 'league.toml'}: Invalid '{key}' in section '{section}'.\n"
     )
 
 

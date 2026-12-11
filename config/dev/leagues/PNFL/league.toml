@@ -2,8 +2,10 @@
 
 [league]
 path = 'E:\SIERRA\FbPro98'
-play_path = 'E:\SIERRA\FbPro98\PNFL'
 team = 'Denver'
+
+[playpool]
+play_path = 'E:\SIERRA\FbPro98\PNFL'
 
 [categories.offense]
 "Run Right" = "RR"

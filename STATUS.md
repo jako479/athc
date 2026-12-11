@@ -225,12 +225,12 @@ Config tree, identical in `config\dev\`, `config\release\` and the installed
 athc.toml                     [athc] league, [autocontinue], [convert-pdb] (with its category order, deleted plays)
 leagues\
   PNFL\
-    league.toml               [league] path, play_path; [categories.*]
+    league.toml               [league] path; [playpool] play_path; [categories.*]
     gameplan.toml
     profile.toml
     scheduler.toml            rules, solver settings, [renames.<season>]
   PCFL\
-    league.toml               [league] path, play_path; [categories.*]
+    league.toml               [league] path; [playpool] play_path; [categories.*]
     gameplan.toml
     profile.toml
     scheduler.toml

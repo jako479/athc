@@ -4,6 +4,10 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-11 — **`[playpool]` section**: `play_path` moved from `[league]`
+  to a new `[playpool]` section of league.toml, so the play pool's settings
+  sit together; `athc config get/set play_path` read and write it there,
+  and `play_path` left under `[league]` is an unknown key.
 - 2026-12-11 — **README shortcuts**: the Start menu got an "Assistant to the
   Head Coach" folder with a shortcut to every README, since coaches who are
   not technical would never find the command guides in the install folder.

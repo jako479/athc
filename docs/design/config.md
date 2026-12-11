@@ -3,7 +3,7 @@
 Show, open, read or change the athc settings files, so users don't have to hunt for the hidden `%LOCALAPPDATA%\athc` folder:
 
 - `athc.toml` holds the league in use (`[athc] league`) and each tool's app-wide settings.
-- A league's `leagues\<NAME>\league.toml` holds its `path`, `play_path`, `team` and `ppp_path`.
+- A league's `leagues\<NAME>\league.toml` holds its `path`, `team` and `ppp_path` under `[league]`, and `play_path` under `[playpool]`.
 
 Usage, what each verb does, lines and exit codes: [usage/config.txt](../usage/config.txt).
 
@@ -19,7 +19,7 @@ Usage, what each verb does, lines and exit codes: [usage/config.txt](../usage/co
 - `edit` → create a missing `athc.toml`, fail on a missing `league.toml`, then `os.startfile(path)`; its `OSError` reaches `main` as a `FAIL` line.
 - `reveal` → `click.launch(<file>, locate=True)`, or `click.launch(<folder>)` when the file is missing.
 - `get` → `league` through `resolve_league()`; the other keys through `load_league_config()` and `LeagueConfig.path()` or `string()`; both check the names of each file they read and report every problem, a line each.
-- `set` → `league` through `set_config_value()`, which does not check `athc.toml`'s names (tomlkit; a missing `[athc]` table leads the file, or ends it when a key sits above the first table), after the folder check; the other keys through `set_league_value()` (tomlkit too; a new key goes on the line after its commented example, else after `[league]`'s last key); both write through `atomic_write`, so a failed write leaves the old file whole; then the `OK` line.
+- `set` → `league` through `set_config_value()`, which does not check `athc.toml`'s names (tomlkit; a missing `[athc]` table leads the file, or ends it when a key sits above the first table), after the folder check; the other keys through `set_league_value()` (tomlkit too; a new key goes in its section, `[playpool]` for `play_path`, else `[league]`: on the line after its commented example, else after the section's last key); both write through `atomic_write`, so a failed write leaves the old file whole; then the `OK` line.
 
 ### Layout
 
@@ -47,6 +47,6 @@ src/athc/config.py  # config_file(), league_file(), resolve_league(), the reader
 
 - Five thin commands and no domain logic.
 - `get` and `set` are the only verbs that read `league.toml`; `path`, `edit` and `reveal` only locate it.
-- `set` writes `[athc] league` in `athc.toml` and the four keys under `[league]` in `league.toml`; comments and other lines stay.
+- `set` writes `[athc] league` in `athc.toml`, `path`, `team` and `ppp_path` under `[league]` and `play_path` under `[playpool]` in `league.toml`; comments and other lines stay.
 - Creates the settings folder and an empty `athc.toml` when missing; never creates a `league.toml` or a league folder.
 - App and Explorer launches are mocked in tests ([../tests/integration/test_config.py](../../tests/integration/test_config.py)).
