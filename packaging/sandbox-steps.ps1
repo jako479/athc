@@ -18,7 +18,7 @@ $app       = Join-Path $env:LOCALAPPDATA 'Programs\Assistant to the Head Coach'
 $exe       = Join-Path $app 'athc.exe'
 $cfgDir    = Join-Path $env:LOCALAPPDATA 'athc'
 $leagues   = Join-Path $cfgDir 'leagues'
-$lnk       = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Assistant to the Head Coach README.lnk'
+$menu      = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Assistant to the Head Coach'
 # Writable copies of the fixtures; every command runs in $work.
 $data      = 'C:\test\data'
 $work      = 'C:\test\work'
@@ -64,7 +64,7 @@ Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTA
 Check 'install: athc.exe present' (Test-Path $exe)
 foreach ($doc in 'README.txt', 'autocontinue.txt', 'check-ppp.txt', 'config.txt',
                  'convert-pdb.txt', 'gameplan.txt', 'generate-schedule.txt', 'playpool.txt', 'profile.txt',
-                 'standings.txt', 'CHANGELOG.txt', 'LICENSE.txt') {
+                 'standings.txt', 'LICENSE.txt') {
     Check "install: $doc in the install folder" (Test-Path (Join-Path $app $doc))
 }
 foreach ($file in 'athc.toml', 'leagues\PNFL\league.toml', 'leagues\PNFL\gameplan.toml',
@@ -72,7 +72,10 @@ foreach ($file in 'athc.toml', 'leagues\PNFL\league.toml', 'leagues\PNFL\gamepla
                   'leagues\PCFL\scheduler.toml') {
     Check "install: $file seeded" (Test-Path (Join-Path $cfgDir $file))
 }
-Check 'install: start-menu shortcut present' (Test-Path $lnk)
+foreach ($doc in 'README', 'autocontinue', 'check-ppp', 'config', 'convert-pdb', 'gameplan',
+                 'generate-schedule', 'playpool', 'profile', 'standings') {
+    Check "install: start-menu shortcut $doc present" (Test-Path (Join-Path $menu "$doc.lnk"))
+}
 $regPath = (Get-ItemProperty 'HKCU:\Environment' -ErrorAction SilentlyContinue).Path
 Check 'install: install folder on user PATH' ($regPath -like "*$app*")
 $ver = ''
@@ -330,7 +333,7 @@ $limit = (Get-Date).AddSeconds(20)   # the uninstaller's final cleanup is async
 while (((Test-Path $app) -or (Test-Path $cfgDir)) -and (Get-Date) -lt $limit) { Start-Sleep 1 }
 Check 'uninstall: install folder removed'         (-not (Test-Path $app))
 Check 'uninstall: %LOCALAPPDATA%\athc removed'    (-not (Test-Path $cfgDir))
-Check 'uninstall: start-menu shortcut removed'    (-not (Test-Path $lnk))
+Check 'uninstall: start-menu folder removed'      (-not (Test-Path $menu))
 $regPath2 = (Get-ItemProperty 'HKCU:\Environment' -ErrorAction SilentlyContinue).Path
 Check 'uninstall: install folder off user PATH'   (-not ($regPath2 -like "*$app*"))
 

@@ -85,11 +85,12 @@ The build makes `dist\athc-<ver>-setup.exe`, with the version from
 - Adds the install folder to the user's PATH.
 - Installs the release docs into the install folder, refreshed on every
   install: every `.txt` in `docs/usage/` (`README.txt`, one file per command
-  and `CHANGELOG.txt`, the user-facing changelog) and `LICENSE.txt`. Adds a
-  Start-menu shortcut to the README and opens it after install.
+  and, from 0.2.0, `CHANGELOG.txt`) and `LICENSE.txt`. Adds an
+  "Assistant to the Head Coach" Start-menu folder with a shortcut to the
+  README and to each command's file, and opens the README after install.
 - Seeds every file in `%LOCALAPPDATA%\athc` only if it is missing: `athc.toml`,
   and each league's `league.toml` and rule TOMLs.
-- Uninstall removes the program, its PATH entry, the Start-menu shortcut and
+- Uninstall removes the program, its PATH entry, the Start-menu folder and
   the whole `%LOCALAPPDATA%\athc` folder, user edits included.
 
 The seeded `athc.toml` selects PNFL, and `leagues\PNFL\league.toml` points
@@ -137,7 +138,7 @@ it for 2-3 releases, then drop. Pattern follows VS Code's `deprecationMessage`.
 `packaging/release-test.ps1` runs the setup.exe in Windows Sandbox with no
 network, which also proves it installs offline:
 
-1. Silent install: program, docs, seeded config, shortcut and PATH entry.
+1. Silent install: program, docs, seeded config, shortcuts and PATH entry.
 2. Every command and subcommand runs on the integration-test fixtures; reports,
    lists, diffs and schedules match the goldens; `config get league` prints the
    league `config set league` wrote.
@@ -146,8 +147,8 @@ network, which also proves it installs offline:
    file comes back.
 4. Over a newer version (the installed version faked one patch ahead): the
    setup.exe refuses and changes nothing.
-5. Silent uninstall: the program, `%LOCALAPPDATA%\athc`, the shortcut and the
-   PATH entry are gone.
+5. Silent uninstall: the program, `%LOCALAPPDATA%\athc`, the Start-menu folder
+   and the PATH entry are gone.
 
 It prints PASS/FAIL lines, exits non-zero on any failure, and closes the
 sandbox when done.

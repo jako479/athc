@@ -36,10 +36,10 @@ with these files beside it:
                             (autocontinue, check-ppp, config, convert-pdb,
                             gameplan, playpool, profile, standings, and
                             generate-schedule for the league commissioner)
-   CHANGELOG.txt            what changed in each version
    LICENSE.txt              the license
 
-The Start menu has a shortcut to this README.
+The Start menu's "Assistant to the Head Coach" folder has a shortcut to
+this README and to each command's file.
 
 
 FIRST-TIME SETUP

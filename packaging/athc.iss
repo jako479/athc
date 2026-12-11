@@ -75,8 +75,28 @@ Source: "{#ConfigDir}\leagues\*"; DestDir: "{localappdata}\athc\leagues"; \
     Flags: recursesubdirs createallsubdirs onlyifdoesntexist
 
 [Icons]
-Name: "{autoprograms}\Assistant to the Head Coach README"; \
+; Every README in one Start menu folder: users who never open the install
+; folder still find each command's file.
+Name: "{autoprograms}\Assistant to the Head Coach\README"; \
     Filename: "{app}\README.txt"
+Name: "{autoprograms}\Assistant to the Head Coach\autocontinue"; \
+    Filename: "{app}\autocontinue.txt"
+Name: "{autoprograms}\Assistant to the Head Coach\check-ppp"; \
+    Filename: "{app}\check-ppp.txt"
+Name: "{autoprograms}\Assistant to the Head Coach\config"; \
+    Filename: "{app}\config.txt"
+Name: "{autoprograms}\Assistant to the Head Coach\convert-pdb"; \
+    Filename: "{app}\convert-pdb.txt"
+Name: "{autoprograms}\Assistant to the Head Coach\gameplan"; \
+    Filename: "{app}\gameplan.txt"
+Name: "{autoprograms}\Assistant to the Head Coach\generate-schedule"; \
+    Filename: "{app}\generate-schedule.txt"
+Name: "{autoprograms}\Assistant to the Head Coach\playpool"; \
+    Filename: "{app}\playpool.txt"
+Name: "{autoprograms}\Assistant to the Head Coach\profile"; \
+    Filename: "{app}\profile.txt"
+Name: "{autoprograms}\Assistant to the Head Coach\standings"; \
+    Filename: "{app}\standings.txt"
 
 [UninstallDelete]
 ; The whole config folder, user edits and added files included.
