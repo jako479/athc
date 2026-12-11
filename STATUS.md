@@ -225,12 +225,12 @@ Config tree, identical in `config\dev\`, `config\release\` and the installed
 athc.toml                     [athc] league, [autocontinue], [convert-pdb] (with its category order, deleted plays)
 leagues\
   PNFL\
-    league.toml               [league] path; [playpool] play_path; [categories.*]
+    league.toml               [league] path; [playpool] play_path, rollout_margin; [categories.*]
     gameplan.toml
     profile.toml
     scheduler.toml            rules, solver settings, [renames.<season>]
   PCFL\
-    league.toml               [league] path; [playpool] play_path; [categories.*]
+    league.toml               [league] path; [playpool] play_path, rollout_margin; [categories.*]
     gameplan.toml
     profile.toml
     scheduler.toml
@@ -626,6 +626,10 @@ changes.
 Working. Backs `gameplan` and `convert-pdb`; `playpool check` checks the pool.
 Docs: [playpool.md](docs/design/playpool.md)
 
+- Rollout margin (2026-12-11): `[playpool] rollout_margin` in league.toml
+  (a whole number from 0 to 2000, 100 when not set) decides how far outside the line a
+  QB must get for a rollout; every command that reads the pool uses the
+  league's, and `playpool check FOLDER` with no league uses 100.
 - Windows ANSI code page (2026-10-27): a play whose path inside the pool the
   game cannot store is skipped with an issue line, like an invalid file;
   `play_dir()` and `playpool check` refuse a pool folder whose name the game

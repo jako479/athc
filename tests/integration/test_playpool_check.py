@@ -15,6 +15,9 @@ from click.testing import Result
 
 from athc.cli import cli
 from athc.cli.playpool.check import check
+from athc.fbpro98_play import CategoryLabels
+from athc.playpool import PlayPool, read_play_pool
+from athc.playpool.reader import ROLLOUT_MARGIN
 from tests.conftest import (
     DIRECTORY_INVALID,
     LEAGUE,
@@ -24,6 +27,7 @@ from tests.conftest import (
     league_not_found,
     league_toml,
     no_league_selected,
+    playpool_toml,
     toml_error,
 )
 from tests.integration.conftest import PLAYS
@@ -172,6 +176,39 @@ def test_league_option_picks_another_league(
     result = run(runner, "--league", OTHER_LEAGUE)
     assert result.exit_code == 0
     assert result.stdout == f"{other_plays}: 1 play(s) checked, 0 issue(s)\n"
+
+
+@pytest.mark.parametrize(
+    ("league", "folder", "margin"),
+    [(True, False, 0), (True, True, 0), (False, True, ROLLOUT_MARGIN)],
+    ids=["league run", "folder with a league", "folder with no league"],
+)
+def test_pool_is_read_with_the_leagues_rollout_margin(
+    runner,
+    tmp_path: Path,
+    make_league: MakeLeague,
+    write_config: WriteConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    league: bool,
+    folder: bool,
+    margin: int,
+) -> None:
+    """The pool is read as every other command reads it: with the league's
+    rollout_margin, or the default when a given FOLDER has no league."""
+    root = clean_tree(tmp_path / "plays")
+    if league:
+        make_league(LEAGUE, playpool_toml(root, rollout_margin=0))
+        write_config(athc_toml())
+    margins: list[int] = []
+
+    def spy(root: Path, *, labels: CategoryLabels, rollout_margin: int) -> PlayPool:
+        margins.append(rollout_margin)
+        return read_play_pool(root, labels=labels, rollout_margin=rollout_margin)
+
+    monkeypatch.setattr("athc.cli.playpool.check.read_play_pool", spy)
+    result = run(runner, root) if folder else run(runner)
+    assert result.exit_code == 0
+    assert margins == [margin]
 
 
 # ── errors: exit 2, on stderr ─────────────────────────────────────────────────
@@ -325,7 +362,7 @@ def test_league_play_path_name_the_game_cannot_store_gets_the_hint(
 def test_read_error_exit_2(
     runner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def fail(root: Path, *, labels: object) -> None:
+    def fail(root: Path, *, labels: object, rollout_margin: object) -> None:
         raise PermissionError("access denied")
 
     monkeypatch.setattr("athc.cli.playpool.check.read_play_pool", fail)

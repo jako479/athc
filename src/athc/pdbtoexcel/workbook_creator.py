@@ -64,7 +64,11 @@ class PdbWorkbookCreator:
 
         Each play-pool issue and each PDB notice lands in the creator's
         `warnings`."""
-        play_pool = read_play_pool(config.play_path, labels=config.categories)
+        play_pool = read_play_pool(
+            config.play_path,
+            labels=config.categories,
+            rollout_margin=config.rollout_margin,
+        )
         notices = list(play_pool.issues)
         pdb = PDB(str(pdb_filename))
         notices.extend(pdb.warnings)

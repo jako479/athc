@@ -1,0 +1,14 @@
+# Laid over gameplan_rules.toml: Pass Short Middle and Pass Medium Left as
+# there, but with at most one rollout each.
+
+[offense.PSM]
+required = true
+min_count = 5
+max_rollouts_count = 1
+max_timed_ratio = "1/2"
+
+[offense.PML]
+required = true
+min_count = 5
+max_rollouts_count = 1
+max_timed_ratio = "1/2"

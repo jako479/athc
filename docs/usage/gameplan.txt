@@ -182,7 +182,9 @@ In the league's folder. To open the settings folder:
    athc config reveal
 
    gameplan.toml   the league's game plan rules
-   league.toml     play_path (the league's plays), path, team and ppp_path
+   league.toml     play_path (the league's plays), rollout_margin (how far
+                   outside the line a QB goes on a rollout), path, team and
+                   ppp_path
 
 
 EXIT CODES

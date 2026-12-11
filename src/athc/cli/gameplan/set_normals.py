@@ -73,7 +73,9 @@ def set_normals(
             None if from_console else input_file,
         )
     config = load_config(league, rule_files=())  # no gameplan rules needed
-    pool = build_pool(config.play_path, config.categories)
+    pool = build_pool(
+        config.play_path, config.categories, rollout_margin=config.rollout_margin
+    )
 
     # A special play's line points to set-specials, in place of the writer's
     # plain reason; every bad line is still reported in one run.

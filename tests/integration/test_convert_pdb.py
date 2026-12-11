@@ -23,10 +23,14 @@ from athc.cli import cli
 from athc.cli.convert_pdb import convert_pdb
 from athc.config import play_dir
 from athc.errors import ConfigFileError
+from athc.fbpro98_play import CategoryLabels
 from athc.pdbtoexcel import config as pdbtoexcel_config
+from athc.playpool import PlayPool, read_play_pool
+from athc.playpool.reader import ROLLOUT_MARGIN
 from tests.conftest import (
     ACCESS_DENIED,
     ALREADY_EXISTS,
+    CATEGORIES_TOML,
     CONVERT_PDB_TOML,
     DIRECTORY_INVALID,
     FILE_NOT_FOUND,
@@ -36,6 +40,7 @@ from tests.conftest import (
     league_toml,
     make_league_dir,
     no_league_selected,
+    playpool_toml,
     write_config_file,
 )
 from tests.integration.conftest import (
@@ -551,6 +556,42 @@ def test_config_play_path_from_league_folder(make_league: MakeLeague) -> None:
     folder = make_league(LEAGUE, league_toml("plays"))
     cfg = pdbtoexcel_config.load_config(LEAGUE)
     assert cfg.play_path == str(folder / "plays")
+
+
+@pytest.mark.parametrize(
+    ("margin", "expected"), [(None, ROLLOUT_MARGIN), (0, 0)], ids=["default", "zero"]
+)
+def test_config_rollout_margin_from_league_folder(
+    make_league: MakeLeague, margin: int | None, expected: int
+) -> None:
+    make_league(LEAGUE, "[league]\n" + playpool_toml("plays", rollout_margin=margin))
+    assert pdbtoexcel_config.load_config(LEAGUE).rollout_margin == expected
+
+
+def test_pool_is_read_with_the_leagues_rollout_margin(
+    runner,
+    make_league: MakeLeague,
+    write_config: Callable[..., Path],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    plays = tmp_path / "plays"
+    plays.mkdir()
+    write_config(athc_toml() + CONVERT_PDB_TOML)
+    make_league(
+        LEAGUE,
+        "[league]\n" + playpool_toml(plays, rollout_margin=0) + CATEGORIES_TOML,
+    )
+    margins: list[int] = []
+
+    def spy(root: str, *, labels: CategoryLabels, rollout_margin: int) -> PlayPool:
+        margins.append(rollout_margin)
+        return read_play_pool(root, labels=labels, rollout_margin=rollout_margin)
+
+    monkeypatch.setattr("athc.pdbtoexcel.workbook_creator.read_play_pool", spy)
+    result = run(runner, PDB, tmp_path / "w.xlsx")
+    assert result.exit_code == 0
+    assert margins == [0]
 
 
 def test_config_missing_play_path_is_an_error(make_league: MakeLeague) -> None:

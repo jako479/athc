@@ -34,9 +34,10 @@ from athc.playpool.model import (
     StrPath,
 )
 
-# A pass is a rollout when its QB gets beyond this many units (90 = 1 yard) outside the
-# outermost offensive lineman on that side, at his spot at the snap, before he
-# throws.
+# The default rollout margin: a pass is a rollout when its QB gets beyond this
+# many units (90 = 1 yard) outside the outermost offensive lineman on that
+# side, at his spot at the snap, before he throws. A league sets its own in
+# `[playpool] rollout_margin`.
 ROLLOUT_MARGIN = 100
 
 # ── League folder conventions (optional; only these names mean anything). The
@@ -152,14 +153,16 @@ def _add(pool: PlayPool, play: OffensivePlay | DefensivePlay | SpecialPlay) -> N
     pool.add(play)
 
 
-def _offensive(name: str, play_file: PlayFile, *, screen: bool) -> OffensivePlay:
+def _offensive(
+    name: str, play_file: PlayFile, *, screen: bool, rollout_margin: int
+) -> OffensivePlay:
     """An offensive record; the play's category keeps QB run to run plays and
     screen, rollout and pass logic to pass plays."""
     category = play_file.category
     is_run = category.is_run
     is_pass = category.is_pass
     qb_run = is_run and play_file.is_qb_run
-    rollout = is_pass and play_file.is_rollout(ROLLOUT_MARGIN)
+    rollout = is_pass and play_file.is_rollout(rollout_margin)
     pass_logic: PassLogic | None = None
     if is_pass:
         pass_logic = (
@@ -175,7 +178,9 @@ def _offensive(name: str, play_file: PlayFile, *, screen: bool) -> OffensivePlay
     )
 
 
-def _read_play_file(pool: PlayPool, file_path: Path, labels: CategoryLabels) -> None:
+def _read_play_file(
+    pool: PlayPool, file_path: Path, labels: CategoryLabels, rollout_margin: int
+) -> None:
     """Parse one .ply, classify it from its file and folders, and add it to
     `pool`; a play whose path inside the pool the game cannot store, like an
     invalid or unreadable file, is skipped and noted as an issue."""
@@ -204,7 +209,12 @@ def _read_play_file(pool: PlayPool, file_path: Path, labels: CategoryLabels) -> 
     if play_file.is_special:
         _add(pool, SpecialPlay(name=name, play_file=play_file))
     elif play_file.is_offensive:
-        _add(pool, _offensive(name, play_file, screen=info.screen))
+        _add(
+            pool,
+            _offensive(
+                name, play_file, screen=info.screen, rollout_margin=rollout_margin
+            ),
+        )
     else:
         _add(
             pool,
@@ -217,21 +227,25 @@ def _read_play_file(pool: PlayPool, file_path: Path, labels: CategoryLabels) -> 
 
 
 def read_play_pool(
-    root_dir: StrPath, *, labels: CategoryLabels | None = None
+    root_dir: StrPath,
+    *,
+    labels: CategoryLabels | None = None,
+    rollout_margin: int = ROLLOUT_MARGIN,
 ) -> PlayPool:
     """Scan `root_dir` for .ply files, in sorted path order, and classify them;
     invalid and unreadable files, and a play whose path inside the pool the
     game cannot store, are skipped with a warning. With duplicate names the
     last in that order wins.
 
-    Each play's side, category and attributes come from the file itself. With
-    no `labels`, no folder name means a category (the fixed side and screen
-    folders still apply).
+    Each play's side, category and attributes come from the file itself; a
+    pass is a rollout when its QB gets beyond `rollout_margin` units outside
+    the line (`PlayFile.is_rollout`). With no `labels`, no folder name means a
+    category (the fixed side and screen folders still apply).
     """
     pool = PlayPool(root_dir)
     labels = labels if labels is not None else CategoryLabels()
     for file_path in sorted(pool.root_dir.glob("**/*.ply")):
-        _read_play_file(pool, file_path, labels)
+        _read_play_file(pool, file_path, labels, rollout_margin)
     return pool
 
 

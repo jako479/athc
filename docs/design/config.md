@@ -3,7 +3,7 @@
 Show, open, read or change the athc settings files, so users don't have to hunt for the hidden `%LOCALAPPDATA%\athc` folder:
 
 - `athc.toml` holds the league in use (`[athc] league`) and each tool's app-wide settings.
-- A league's `leagues\<NAME>\league.toml` holds its `path`, `team` and `ppp_path` under `[league]`, and `play_path` under `[playpool]`.
+- A league's `leagues\<NAME>\league.toml` holds its `path`, `team` and `ppp_path` under `[league]`, and `play_path` and `rollout_margin` under `[playpool]`; `rollout_margin`, a whole number from 0 to 2000, is edited in the file, not through `get`/`set`.
 
 Usage, what each verb does, lines and exit codes: [usage/config.txt](../usage/config.txt).
 

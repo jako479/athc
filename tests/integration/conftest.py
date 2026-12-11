@@ -54,6 +54,10 @@ GP_RULES = DATA / "gameplan_rules.toml"
 GP_OFFENSE = DATA / "offense.pln"
 GP_DEFENSE = DATA / "defense.pln"
 PLAYS = DATA / "plays"
+# An overlay on GP_RULES capping Pass Short Middle and Pass Medium Left at one
+# rollout: offense.pln holds none and one there at the default rollout margin,
+# two each at a margin of 0.
+GP_ONE_ROLLOUT = DATA / "gameplan_rules_one_rollout.toml"
 
 # set-normals round trip: a defense game plan saved by the game with empty
 # slots, and its plays copied from the real pool.

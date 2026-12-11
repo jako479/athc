@@ -37,6 +37,7 @@ from athc.config import (
     resolve_path,
 )
 from athc.fbpro98_play import CategoryLabels, DefensiveCategory, OffensiveCategory
+from athc.playpool.reader import ROLLOUT_MARGIN
 from tests.conftest import (
     ACCESS_DENIED,
     CATEGORIES_TOML,
@@ -628,6 +629,83 @@ def test_playpool_section_not_a_table_errors(make_league: MakeLeague) -> None:
     with pytest.raises(ConfigFileError) as exc:
         load_league_config(LEAGUE)
     assert str(exc.value) == f"{folder / 'league.toml'}: Invalid 'playpool=5'."
+
+
+@pytest.mark.parametrize(
+    ("body", "margin"),
+    [
+        ("[playpool]\nplay_path = 'D:/p'\n", ROLLOUT_MARGIN),
+        ("[league]\n", ROLLOUT_MARGIN),
+        ("[playpool]\nrollout_margin = 0\n", 0),
+        ("[playpool]\nrollout_margin = 1\n", 1),
+        ("[playpool]\nrollout_margin = 250\n", 250),
+        ("[playpool]\nrollout_margin = 2000\n", 2000),
+    ],
+    ids=["absent", "no section", "zero", "one", "set", "maximum"],
+)
+def test_rollout_margin(make_league: MakeLeague, body: str, margin: int) -> None:
+    make_league(LEAGUE, body)
+    assert load_league_config(LEAGUE).rollout_margin == margin
+
+
+def test_rollout_margin_without_league_toml_is_the_default(
+    make_league: MakeLeague,
+) -> None:
+    make_league()  # folder only
+    assert load_league_config(LEAGUE).rollout_margin == ROLLOUT_MARGIN == 100
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [
+        ("-1", "rollout_margin=-1"),
+        ("2001", "rollout_margin=2001"),
+        ("true", "rollout_margin=true"),
+        ("100.5", "rollout_margin=100.5"),
+        ("'100'", "rollout_margin=100"),
+        ("[100]", "rollout_margin"),
+    ],
+    ids=["below zero", "above maximum", "boolean", "fraction", "string", "array"],
+)
+def test_rollout_margin_not_a_whole_number_0_to_2000_errors(
+    make_league: MakeLeague, value: str, shown: str
+) -> None:
+    folder = make_league(LEAGUE, f"[playpool]\nrollout_margin = {value}\n")
+    with pytest.raises(ConfigFileError) as exc:
+        load_league_config(LEAGUE)
+    assert str(exc.value) == (
+        f"{folder / 'league.toml'}: Invalid '{shown}' in section 'playpool'."
+    )
+
+
+@pytest.mark.parametrize(
+    ("playpool", "bad_values"),
+    [
+        (
+            "rollout_margin = -1\nrolout = 5\nplay_path = 1\n",
+            ["Invalid 'rollout_margin=-1'", "Invalid 'play_path=1'"],
+        ),
+        (
+            "play_path = 1\nrolout = 5\nrollout_margin = -1\n",
+            ["Invalid 'play_path=1'", "Invalid 'rollout_margin=-1'"],
+        ),
+    ],
+    ids=["margin first", "play_path first"],
+)
+def test_rollout_margin_problems_in_file_order(
+    make_league: MakeLeague, playpool: str, bad_values: list[str]
+) -> None:
+    """A bad rollout_margin comes out in file order with [playpool]'s and
+    [league]'s other bad values, after the unknown names, in one error."""
+    folder = make_league(LEAGUE, f"[playpool]\n{playpool}[league]\nteam = 1\n")
+    with pytest.raises(ConfigFileError) as exc:
+        load_league_config(LEAGUE)
+    toml = folder / "league.toml"
+    assert str(exc.value).splitlines() == [
+        f"{toml}: Unknown key 'rolout' in section 'playpool'.",
+        *(f"{toml}: {shown} in section 'playpool'." for shown in bad_values),
+        f"{toml}: Invalid 'team=1' in section 'league'.",
+    ]
 
 
 # ── [categories] → CategoryLabels ──

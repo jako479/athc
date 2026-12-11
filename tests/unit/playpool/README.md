@@ -26,6 +26,7 @@ One row per behavior. `[P]` = parametrized. Input: `make` = constructed `PlayFil
 | `screen` only from a `Screens/` folder | tree | only `AF6Zscrn`, only in the league layout | `test_screen_only_from_screens_folder` `[P]` | ☑ |
 | Defensive: category + `defensive_front` from the file | tree | same in all 3 layouts | `test_defensive_file_driven` `[P]` | ☑ |
 | Rollout margin | built; QB 100 / 101 units outside the line | not / rollout | `test_rollout_is_beyond_100_units_outside_the_line` `[P]` | ☑ |
+| Rollout margin is the caller's | built; QB 250 outside at margin 249 / 250 / 251; 0 / 1 outside at margin 0 | rollout / not / not; not / rollout | `test_rollout_margin_is_the_callers` `[P]` | ☑ |
 | Category gates the attributes | built; pass play whose QB runs, run play whose QB moves out and throws | no `qb_run`; no `rollout`, no `pass_logic` | `test_category_still_gates_the_attributes` | ☑ |
 | Run play in a `Screens/` folder | tmp | no `screen` | `test_run_play_in_screens_folder_is_no_screen` | ☑ |
 | Special play filed | tree | `SpecialPlay` | `test_special_file_driven` `[P]` | ☑ |

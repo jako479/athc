@@ -155,9 +155,10 @@ Your settings live in %LOCALAPPDATA%\athc ("athc config reveal" opens it):
    athc.toml              the league in use, and the autocontinue and
                           convert-pdb settings
    leagues\PNFL\          the PNFL:
-      league.toml           path, play_path, team, ppp_path (where you
-                            keep your profiles and game plans, if not in
-                            the game) and the league's category names
+      league.toml           path, play_path, rollout_margin, team,
+                            ppp_path (where you keep your profiles and
+                            game plans, if not in the game) and the
+                            league's category names
       gameplan.toml         the league's game plan rules
       profile.toml          the league's profile rules
       scheduler.toml        the schedule builder's settings

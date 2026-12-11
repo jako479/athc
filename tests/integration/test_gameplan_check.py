@@ -26,6 +26,7 @@ from tests.conftest import (
     league_toml,
     no_league_selected,
     no_rules_configured,
+    playpool_toml,
     toml_error,
 )
 from tests.integration.conftest import (
@@ -33,6 +34,7 @@ from tests.integration.conftest import (
     EXPECTED,
     GP_DEFENSE,
     GP_OFFENSE,
+    GP_ONE_ROLLOUT,
     GP_RULES,
     PLAYS,
     team,
@@ -478,6 +480,34 @@ def test_cli_gameplan_rules_list_layers_in_order(
         "play(s).\n"
         "\n"
         "1 file(s) checked, 1 with violations, 0 failed\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("margin", "golden"),
+    [(None, "offense.report.txt"), (0, "offense.rollout_margin.report.txt")],
+    ids=["default", "zero"],
+)
+def test_cli_league_rollout_margin_matches_golden(
+    runner, make_league: MakeLeague, margin: int | None, golden: str
+) -> None:
+    """The rules count rollouts by the league's rollout_margin. With Pass Short
+    Middle and Pass Medium Left capped at one, the default margin leaves the
+    base report as it is. At 0, KC2BMNR1 and LV2Z2out (Pass Short Middle: the
+    QB checks receivers 50 and 90 units outside the right tackle) and AT4Aqp01
+    (Pass Medium Left: 50 outside the left tackle) become rollouts; KC4ZqukB,
+    whose QB checks receivers exactly on the tackle, does not."""
+    make_league(
+        LEAGUE,
+        f"[league]\ngameplan_rules = ['{GP_RULES}', '{GP_ONE_ROLLOUT}']\n"
+        + playpool_toml(PLAYS, rollout_margin=margin)
+        + CATEGORIES_TOML,
+    )
+    result = runner.invoke(check, [str(GP_OFFENSE), "--league", LEAGUE])
+    assert result.exit_code == 1
+    report = (EXPECTED / golden).read_text(encoding="utf-8")
+    assert result.stdout.replace(str(GP_OFFENSE), GP_OFFENSE.name) == (
+        f"{report}\n1 file(s) checked, 1 with violations, 0 failed\n"
     )
 
 

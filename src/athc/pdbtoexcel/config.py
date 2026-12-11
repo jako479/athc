@@ -1,8 +1,10 @@
 """convert-pdb config: `[convert-pdb]` in `athc.toml`, laid over key by key by
 the same table in the league's `league.toml` (`layered_settings`), and, from
-the league folder, `play_path` and the category labels.
+the league folder, the play pool settings (`[playpool]`) and the category
+labels.
 
-`play_path` locates the play pool used to classify and tag plays. The settings
+`play_path` locates the play pool used to classify and tag plays, read with
+the league's `rollout_margin`. The settings
 are the three workbook options; `[convert-pdb.category_order]`, which lists per
 side the categories the workbook shows and the order they sort in (the row
 order within each team and the Options sheet lists the sort macros use), named
@@ -37,6 +39,7 @@ from athc.fbpro98_play import (
     PlayCategory,
 )
 from athc.pdbtoexcel.pdb import PLAY_DATA
+from athc.playpool.reader import ROLLOUT_MARGIN
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 SECTION = "convert-pdb"
@@ -77,6 +80,7 @@ class Config:
     deleted_plays: frozenset[str] = (
         frozenset()
     )  # as written; matched case-insensitively
+    rollout_margin: int = ROLLOUT_MARGIN
 
 
 def get_runtime_path(filename: str) -> Path:
@@ -86,12 +90,13 @@ def get_runtime_path(filename: str) -> Path:
 def load_config(league: str | None = None) -> Config:
     """Locate the play pool and read the settings.
 
-    `play_path` and the category labels come from the league folder
-    (LeagueError when no league can be resolved); a league without `play_path`
-    is a ConfigFileError. The settings are `[convert-pdb]` of `athc.toml` with
-    the league's `[convert-pdb]` laid over it; a missing key keeps its default.
-    The problems met reading them, then every bad value in file order, are one
-    ConfigFileError, a line each naming the file it came from."""
+    `play_path`, `rollout_margin` and the category labels come from the league
+    folder (LeagueError when no league can be resolved); a league without
+    `play_path` is a ConfigFileError. The settings are `[convert-pdb]` of
+    `athc.toml` with the league's `[convert-pdb]` laid over it; a missing key
+    keeps its default. The problems met reading them, then every bad value in
+    file order, are one ConfigFileError, a line each naming the file it came
+    from."""
     # athc.toml's unknown names are left to the settings' problems, so they
     # come out with its bad values, whether or not --league named the league.
     cfg = load_league_config(resolve_league(league, check=False))
@@ -128,6 +133,7 @@ def load_config(league: str | None = None) -> Config:
         category_order=order,
         categories=cfg.categories,
         deleted_plays=deleted,
+        rollout_margin=cfg.rollout_margin,
     )
 
 

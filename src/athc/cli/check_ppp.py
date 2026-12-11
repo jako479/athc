@@ -479,7 +479,11 @@ def load_setup(league: str | None) -> Setup:
     gameplan_rules = load_gameplan_rules(
         gameplan_config.rule_files, gameplan_config.categories
     )
-    pool = build_pool(gameplan_config.play_path, gameplan_config.categories)
+    pool = build_pool(
+        gameplan_config.play_path,
+        gameplan_config.categories,
+        rollout_margin=gameplan_config.rollout_margin,
+    )
     return Setup(profile_rules, gameplan_rules, pool)
 
 

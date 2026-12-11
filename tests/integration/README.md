@@ -108,6 +108,7 @@ The "league" input is a selected league folder holding the test pool (`play_path
 | No league resolvable | no config | exit 2; stderr: `FAIL League is not set ...` | `test_cli_no_league` | ☑ |
 | Resolves from the league folder | `[athc] league` + `leagues/<NAME>/` | exit 1 | `test_cli_resolves_from_league_folder` | ☑ |
 | `gameplan_rules` list | base + overlay allowing `RL` only | exit 1; the overlay read last: offense.pln's three base-rule violations, then every category but Run Left as not allowed, with its play count, written by hand | `test_cli_gameplan_rules_list_layers_in_order` | ☑ |
+| League rollout margin | `gameplan_rules` = base + `gameplan_rules_one_rollout.toml` (Pass Short Middle and Pass Medium Left at one rollout); `rollout_margin` not set / 0 | exit 1; stdout: `expected/offense.report.txt` / `expected/offense.rollout_margin.report.txt` (KC2BMNR1, LV2Z2out and AT4Aqp01, whose QBs pass 50, 90 and 50 units outside the tackle, become rollouts; KC4ZqukB, exactly on it, does not), then the summary | `test_cli_league_rollout_margin_matches_golden` `[P]` | ☑ |
 | Listed rules file missing | `gameplan_rules` → absent file | exit 2; stderr: `FAIL` naming the path | `test_cli_missing_listed_rules_file_is_reported` | ☑ |
 | Attribute caps apply (attributes from the play files) | league | exit 1; stdout: "timed passes" | `test_cli_attribute_caps_apply` | ☑ |
 
@@ -693,6 +694,7 @@ Argument errors check nothing, since both files are required.
 | Bad rules TOML | profile / gameplan | exit 2; stderr: `FAIL <file>: Invalid TOML: ...`; neither file checked | `test_cli_bad_rules_toml` `[P]` | ☑ |
 | Profile allowed lists read with the league's labels | every PNFL offense label but GLP + league.toml labels | exit 1; the banned-category lines of the 42 situations that weight GLP, written by hand | `test_cli_profile_allowed_lists_use_the_league_labels` | ☑ |
 | Rule lists in `league.toml` | `profile_rules` + `gameplan_rules` arrays | exit 1 | `test_cli_rule_lists_in_league_toml` | ☑ |
+| Rollouts follow the league's margin | OFF1 + offense.pln; `gameplan_rules` = base + `gameplan_rules_one_rollout.toml`; `rollout_margin` not set / 0 | exit 1; no rollout line / the Pass Short Middle and Pass Medium Left lines of `expected/offense.rollout_margin.report.txt` | `test_cli_rollouts_follow_the_leagues_margin` `[P]` | ☑ |
 | Listed rules file missing | `*_rules` → absent file | exit 2; stderr: `FAIL` naming the path | `test_cli_missing_listed_rules_file` `[P]` | ☑ |
 | Malformed `athc.toml` | bad TOML | exit 2; stderr: `FAIL <athc.toml>: Invalid TOML: ...` | `test_cli_malformed_toml` | ☑ |
 | Two files need no `path` | `full_league` (none set) | every two-file case above | — | ☑ |
@@ -831,6 +833,7 @@ In [test_playpool_check.py](test_playpool_check.py). Loads the pool the way the 
 | Folder needs no league | no athc.toml, no leagues | exit 0 | `test_play_dir_needs_no_league` | ☑ |
 | Default is the league's `play_path` | `[athc] league` | exit 0; path in summary | `test_default_is_current_league_play_path` | ☑ |
 | `--league` picks another league | two leagues | other league's path | `test_league_option_picks_another_league` | ☑ |
+| Pool read with the league's rollout margin | league with `rollout_margin = 0`: no FOLDER / FOLDER; FOLDER and no league | exit 0; the pool read with 0 / 0 / 100 | `test_pool_is_read_with_the_leagues_rollout_margin` `[P]` | ☑ |
 | A FOLDER never reads `play_path` | league `play_path` missing on disk / an array + clean FOLDER | exit 0; no `FAIL`; the FOLDER in the summary | `test_folder_run_never_reads_play_path` `[P]` | ☑ |
 | No folder and no league | empty config | exit 2; stderr: `FAIL League is not set ...` | `test_no_league_exit_2` | ☑ |
 | League without `play_path` | league folder only | exit 2; stderr: `FAIL <league.toml>: Play pool folder is not set. Run 'athc config set play_path FOLDER' or pass the folder.` | `test_league_without_play_path_exit_2` | ☑ |
@@ -891,6 +894,8 @@ In [test_convert_pdb.py](test_convert_pdb.py). Input: a real week's `.pdb` (`48W
 | Empty pool | league with no plays | exit 0; stderr: `WARN Play '...' is not in the play pool.` per play; stdout: `OK   <file>: 0 play(s)` | `test_empty_pool_warns_per_play_and_writes_no_play_rows` | ☑ |
 | No league set | no athc.toml | exit 2; stderr: `FAIL League is not set ...`, one line; stdout empty | `test_cli_no_league_is_one_line_error` | ☑ |
 | Config from the league folder | `league.toml` | `play_path` resolved; a missing `play_path` is a `ConfigFileError` naming `league.toml` | `test_config_play_path_from_league_folder` / `test_config_missing_play_path_is_an_error` | ☑ |
+| Rollout margin from the league folder | `rollout_margin` not set / 0 | `Config.rollout_margin` 100 / 0 | `test_config_rollout_margin_from_league_folder` `[P]` | ☑ |
+| Pool read with the league's rollout margin | `rollout_margin = 0` | exit 0; the pool read once, with 0 | `test_pool_is_read_with_the_leagues_rollout_margin` | ☑ |
 | The installed `athc` script runs `convert-pdb` | data + dir | exit 0; stdout: `OK   <file>: 0 play(s)`; stderr: `Creating <file>`, then `WARN` lines | `test_entry_point_subprocess` | ☑ |
 | A real week's workbook | `48W17.pdb` + its own pool + `-o`/`-d` + category sheets | 8 sheets in order; each header; 109/202/262 team rows and 80/165/221 Total Stats rows; four rows in full, worked out by hand | `test_week_workbook_sheets_rows_and_values` | ☑ |
 | Workbook matches golden | the same | every cell equal to the golden file | `test_workbook_matches_golden` | ☑ |
@@ -989,6 +994,10 @@ In [test_config.py](test_config.py). Direct tests of `load_league_config()` / `l
 | `play_path` from `[playpool]` | `[playpool] play_path` | `path("play_path")` gives it | `test_play_path_reads_from_playpool` | ☑ |
 | `[playpool]` problems in file order | unknown key, bad `play_path`, then `[league] team = 1` | names first, then values, each in file order | `test_playpool_problems_in_file_order` | ☑ |
 | `[playpool]` not a table | `playpool = 5` | `Invalid 'playpool=5'.` | `test_playpool_section_not_a_table_errors` | ☑ |
+| `rollout_margin` | not set / no `[playpool]` / 0 / 1 / 250 / 2000 | 100 / 100 / 0 / 1 / 250 / 2000 | `test_rollout_margin` `[P]` | ☑ |
+| `rollout_margin`, no `league.toml` | league folder only | 100 | `test_rollout_margin_without_league_toml_is_the_default` | ☑ |
+| `rollout_margin` not a whole number from 0 to 2000 | -1, 2001, `true`, 100.5, `'100'`, `[100]` | `Invalid 'rollout_margin=<value>' in section 'playpool'.` (`'rollout_margin'` for the array), naming the file | `test_rollout_margin_not_a_whole_number_0_to_2000_errors` `[P]` | ☑ |
+| `rollout_margin` problems in file order | bad `rollout_margin` before / after a bad `play_path`, an unknown key, then `[league] team = 1` | names first, then values, each in file order | `test_rollout_margin_problems_in_file_order` `[P]` | ☑ |
 | Known key in the wrong shape | `play_path = ['x']`; `gameplan_rules = 'x'` | `path()` / `rule_files()` raise `Invalid 'play_path' in section 'playpool'.` / `Invalid 'gameplan_rules=x' in section 'league'.`, naming the file; the file itself still loads | `test_path_rejects_an_array_value` / `test_rule_files_rejects_a_string_value` | ☑ |
 | Unknown names, then bad values | `taem`, `[categorys]`, a misspelled category, `team = 1` | a line each: names first, then values, each in file order | `test_league_toml_names_every_problem_in_file_order` | ☑ |
 | `[convert-pdb]` sections in `league.toml` | `bogus`, `rnu` under `[convert-pdb.category_order]`, `[autocontinue]` | `Unknown key 'bogus' in section 'convert-pdb'.`, `Unknown key 'rnu' in section 'convert-pdb.category_order'.`, `Unknown section 'autocontinue'.`: a league overrides only convert-pdb | `test_league_toml_knows_the_convert_pdb_sections` | ☑ |

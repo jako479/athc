@@ -4,6 +4,11 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-11 — **Rollout margin setting**: the distance that makes a pass a
+  rollout was fixed at 100 in code; leagues need their own, so it is now
+  `rollout_margin` in `[playpool]` of league.toml (a setting, not a game plan
+  rule; a whole number from 0 to 2000), passed to the pool by every command
+  that reads it.
 - 2026-12-11 — **`[playpool]` section**: `play_path` moved from `[league]`
   to a new `[playpool]` section of league.toml, so the play pool's settings
   sit together; `athc config get/set play_path` read and write it there,

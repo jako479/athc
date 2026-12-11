@@ -87,9 +87,13 @@ def league_toml(
     return body + (CATEGORIES_TOML if labels else "") + convert_pdb
 
 
-def playpool_toml(play_path: Path | str) -> str:
-    """A league.toml `[playpool]` table holding `play_path`."""
-    return f"[playpool]\nplay_path = '{play_path}'\n"
+def playpool_toml(play_path: Path | str, *, rollout_margin: int | None = None) -> str:
+    """A league.toml `[playpool]` table holding `play_path`, and
+    `rollout_margin` when given."""
+    body = f"[playpool]\nplay_path = '{play_path}'\n"
+    if rollout_margin is not None:
+        body += f"rollout_margin = {rollout_margin}\n"
+    return body
 
 
 # The PNFL category order over the labels above, as athc.toml gives it.

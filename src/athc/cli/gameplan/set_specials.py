@@ -150,7 +150,9 @@ def set_specials(
     # The team and the league files are read before the pool.
     collected = scope(path, team, league, recursive=recursive)
     config = load_config(league, rule_files=())  # no gameplan rules needed
-    pool = build_pool(config.play_path, config.categories)
+    pool = build_pool(
+        config.play_path, config.categories, rollout_margin=config.rollout_margin
+    )
 
     invalid_plays = validate_special_play_list(plays, pool)
     if invalid_plays:

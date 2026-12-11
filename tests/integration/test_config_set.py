@@ -277,6 +277,10 @@ team = 'Denver'
 [playpool]
 # The folder that holds this league's plays (.ply files).
 play_path = 'C:\\SIERRA\\FBPRO98\\PNFL'
+# A pass is a rollout when its QB gets more than this far outside the
+# outermost offensive lineman (C, G or T) before he throws: 0 to 2000,
+# where 90 is 1 yard.
+rollout_margin = 100
 
 [categories.offense]
 "Run Right" = "RR"

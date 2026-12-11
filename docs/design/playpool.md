@@ -23,8 +23,8 @@ uv sync
 from athc.config import load_league_config
 from athc.playpool import read_play_pool
 
-labels = load_league_config().categories     # optional: the league's folder names
-pool = read_play_pool("plays", labels=labels)
+cfg = load_league_config()  # optional: the league's folder names and rollout margin
+pool = read_play_pool("plays", labels=cfg.categories, rollout_margin=cfg.rollout_margin)
 
 len(pool.offensive_plays), len(pool.defensive_plays), len(pool.special_plays)
 play = pool.find_by_name("AF3ArshZ")        # case-insensitive
@@ -40,7 +40,7 @@ except `Screens`. "The QB" is any player at QB.
 
 | Attribute | A play has it when |
 |---|---|
-| Rollout pass | It's a pass play, and between the snap and his Timed pass or Check receivers the QB gets beyond 100 units (about 1.1 yards) outside the outermost offensive lineman (C, G or T, never a TE) on that side, where that lineman stands at the snap. Exactly 100 is not a rollout. |
+| Rollout pass | It's a pass play, and between the snap and his Timed pass or Check receivers the QB gets beyond the league's rollout margin (`rollout_margin` in `[playpool]` of `league.toml`; 100 units, about 1.1 yards, when not set) outside the outermost offensive lineman (C, G or T, never a TE) on that side, where that lineman stands at the snap. Exactly the margin is not a rollout. |
 | Timed pass | It's a pass play, and the QB throws a Timed pass after the snap. Any other pass is Check Receivers. |
 | QB run | It's a run play, and the QB runs the ball after the snap. |
 | 3-4 / 4-3 | It's a Run Left, Run Middle or Run Right defense with 3 / 4 down linemen (DT, DE). |
@@ -51,10 +51,10 @@ A pass can be both a rollout and a timed pass.
 
 ## API
 
-- `read_play_pool(root_dir, *, labels=None)` walks `root_dir/**/*.ply` in sorted path order and returns a `PlayPool`; invalid and unreadable files are noted in `issues` and skipped, never raised, a play whose path inside the pool has a character the Windows ANSI code page lacks is noted and skipped the same way, and nothing is logged, and of two same-named plays the later in that order wins. `labels` is the league's `CategoryLabels`; without it no folder name means a category.
+- `read_play_pool(root_dir, *, labels=None, rollout_margin=ROLLOUT_MARGIN)` walks `root_dir/**/*.ply` in sorted path order and returns a `PlayPool`; invalid and unreadable files are noted in `issues` and skipped, never raised, a play whose path inside the pool has a character the Windows ANSI code page lacks is noted and skipped the same way, and nothing is logged, and of two same-named plays the later in that order wins. `labels` is the league's `CategoryLabels`; without it no folder name means a category. `rollout_margin` is the league's (`LeagueConfig.rollout_margin`); every command passes it.
 - `folder_warnings(rel_path, play, labels)`: the folder/file mismatch warnings for one play, as the pool reports them.
 - `PlayPool`: `root_dir`, `offensive_plays`, `defensive_plays`, `special_plays`, `issues` (every problem, word for word); `find_by_name(name)` (case-insensitive); `add(play)` files an `OffensivePlay` / `DefensivePlay` / `SpecialPlay` under its side and indexes it.
-- `Play`: `name`, `play_file` (the parsed `PlayFile`), `file_path`, `category` (an `fbpro98_play` enum member), `play_category`, `special_category`, `user_category`; `to_dict()`. `OffensivePlay` adds `screen`, `rollout`, `qb_run`, `pass_logic` (`PassLogic.TIMED` / `CHECK_RECEIVERS`); `DefensivePlay` adds `defensive_front` (an `fbpro98_play` `DefensiveFront`: `THREE_FOUR` / `FOUR_THREE` / `TWO_DL`, or `None`); `SpecialPlay` adds nothing. Each attribute is set as [How athc reads a play](#how-athc-reads-a-play) describes; the rollout margin is `ROLLOUT_MARGIN` in `playpool.reader`.
+- `Play`: `name`, `play_file` (the parsed `PlayFile`), `file_path`, `category` (an `fbpro98_play` enum member), `play_category`, `special_category`, `user_category`; `to_dict()`. `OffensivePlay` adds `screen`, `rollout`, `qb_run`, `pass_logic` (`PassLogic.TIMED` / `CHECK_RECEIVERS`); `DefensivePlay` adds `defensive_front` (an `fbpro98_play` `DefensiveFront`: `THREE_FOUR` / `FOUR_THREE` / `TWO_DL`, or `None`); `SpecialPlay` adds nothing. Each attribute is set as [How athc reads a play](#how-athc-reads-a-play) describes; the default rollout margin is `ROLLOUT_MARGIN` (100) in `playpool.reader`.
 
 ## Testing
 
@@ -75,7 +75,8 @@ src/athc/playpool/
 
 ### What this package does
 
-- `read_play_pool(root, *, labels=None)` → `PlayPool`: walks
+- `read_play_pool(root, *, labels=None, rollout_margin=ROLLOUT_MARGIN)` →
+  `PlayPool`: walks
   `root/**/*.ply` in sorted path order, parses each via `fbpro98_play`,
   classifies, indexes by name (case-insensitive; of two same-named plays the
   later in that order wins).
@@ -85,7 +86,7 @@ src/athc/playpool/
   - `category` (an `fbpro98_play` enum member; a file with an unrecognized
     category is skipped) from the play's category bytes; run/pass is `category.is_run` / `category.is_pass`;
   - offense `qb_run` (run plays), `rollout` and `pass_logic` (pass plays) from
-    the `PlayFile`'s `is_qb_run`, `is_rollout(ROLLOUT_MARGIN)` and
+    the `PlayFile`'s `is_qb_run`, `is_rollout(rollout_margin)` and
     `is_timed_pass` (Timed, else Check Receivers);
   - defense `defensive_front` from the `PlayFile`.
 - Reads the one optional **PNFL folder** attribute the file can't carry:
@@ -123,7 +124,7 @@ labels are league data.
 ### What this package enforces / does NOT do
 
 - Invalid and unreadable `.ply` files are noted in `issues` and skipped, never raised; a play whose path inside the pool has a character the Windows ANSI code page lacks is noted and skipped the same way.
-- No CLI or config reads — the caller resolves the pool root and passes it in.
+- No CLI or config reads — the caller resolves the pool root and the rollout margin and passes them in.
 - No `.ply` byte parsing or `.pln`/`.prf` I/O (other libraries).
 
 ### Testing

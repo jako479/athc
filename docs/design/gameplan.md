@@ -44,7 +44,7 @@ src/athc/gameplan/        # tool logic (no Click)
 ├── rules.py              # Rules, OffenseCategoryRule, DefenseCategoryRule, load_rules
 ├── validators.py         # validate_gameplan
 ├── writer.py             # apply_normal_plays / apply_special_plays (name -> slot)
-└── config.py             # Config (play_path + rules from the league folder)
+└── config.py             # Config (play_path, rollout_margin + rules from the league folder)
 
 src/athc/cli/gameplan/    # CLI group
 ├── __init__.py           # `athc gameplan` group
@@ -79,7 +79,7 @@ A wrong `--league` fails first on every subcommand; the team and league files ar
 ### Three layers
 
 - `fbpro98_gameplan` — `.pln` read/write, no league knowledge.
-- `playpool` — classifies `.ply` files from the play file: side, category and the attributes the rules cap (offense `qb_run` / `rollout` / `pass_logic`, defense `defensive_front`); a `Screens` folder adds offense `screen`.
+- `playpool` — classifies `.ply` files from the play file: side, category and the attributes the rules cap (offense `qb_run` / `rollout` / `pass_logic`, defense `defensive_front`); a `Screens` folder adds offense `screen`. A rollout goes by the league's `[playpool] rollout_margin`, which every subcommand that reads the pool passes to `build_pool`.
 - `gameplan` — applies league rules; needs the pool because rules check per-play attributes that aren't in the `.pln`.
 
 ### Rules — external, optional, league-agnostic

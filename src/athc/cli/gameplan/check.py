@@ -64,7 +64,9 @@ def check(
     collected = collect_entries(path or (".",), team, league, recursive=recursive)
     config = load_config(league)
     rules = load_rules_or_raise(config.rule_files, config.categories)
-    pool = build_pool(config.play_path, config.categories)
+    pool = build_pool(
+        config.play_path, config.categories, rollout_margin=config.rollout_margin
+    )
 
     for line in collected.errors:
         console.fail(line)

@@ -24,6 +24,10 @@ path = 'E:\SIERRA\FbPro98'
 [playpool]
 # The folder that holds this league's plays (.ply files).
 play_path = 'E:\SIERRA\FbPro98\PCFL'
+# A pass is a rollout when its QB gets more than this far outside the
+# outermost offensive lineman (C, G or T) before he throws: 0 to 2000,
+# where 90 is 1 yard.
+rollout_margin = 100
 
 # The league's short names for the game's play categories, game name = short
 # name. A short name is used once per side and is not a game category name. A

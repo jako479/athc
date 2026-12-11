@@ -163,6 +163,29 @@ def test_rollout_is_beyond_100_units_outside_the_line(
     assert play.rollout is rollout
 
 
+@pytest.mark.parametrize(
+    ("x", "margin", "rollout"),
+    [
+        (550, 249, True),
+        (550, 250, False),
+        (550, 251, False),
+        (300, 0, False),
+        (301, 0, True),
+    ],
+    ids=["one under", "exactly", "one over", "on the tackle", "past the tackle"],
+)
+def test_rollout_margin_is_the_callers(
+    tmp_path: Path, x: int, margin: int, rollout: bool
+) -> None:
+    """A QB `x - 300` units outside the right tackle is a rollout only beyond
+    the given margin."""
+    move = Command(COMMAND_MOVE_TO, [x, -300])
+    _write_play(tmp_path, "P", 0x03, LogicBox(0, -300, [move, TIMED]))
+    play = read_play_pool(tmp_path, rollout_margin=margin).find_by_name("P")
+    assert isinstance(play, OffensivePlay)
+    assert play.rollout is rollout
+
+
 def test_category_still_gates_the_attributes(tmp_path: Path) -> None:
     """A pass play's QB run is no QB run; a run play's QB pass has no pass logic."""
     move_out = Command(COMMAND_MOVE_TO, [1000, -300])

@@ -32,6 +32,7 @@ from tests.conftest import (
     athc_toml,
     no_league_selected,
     no_rules_configured,
+    playpool_toml,
     toml_error,
 )
 from tests.integration.conftest import (
@@ -42,6 +43,7 @@ from tests.integration.conftest import (
     EXPECTED,
     GP_DEFENSE,
     GP_OFFENSE,
+    GP_ONE_ROLLOUT,
     GP_RULES,
     OFF1,
     PLAYS,
@@ -782,6 +784,45 @@ def test_cli_rule_lists_in_league_toml(
     result = run(runner, OFF1, GP_OFFENSE)
     assert result.exit_code == 1
     assert "2 file(s) checked, 2 with violations, 0 failed" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("margin", "rollouts"),
+    [
+        (None, []),
+        (
+            0,
+            [
+                "  [Pass Short Middle] Offensive category 'Pass Short Middle' has 2 "
+                "of 6 rollouts; allows at most 1.",
+                "  [Pass Medium Left] Offensive category 'Pass Medium Left' has 2 of "
+                "7 rollouts; allows at most 1.",
+            ],
+        ),
+    ],
+    ids=["default", "zero"],
+)
+def test_cli_rollouts_follow_the_leagues_margin(
+    runner,
+    make_league: MakeLeague,
+    write_config: WriteConfig,
+    margin: int | None,
+    rollouts: list[str],
+) -> None:
+    """The game plan's rollouts are counted by the league's rollout_margin, as
+    `gameplan check` counts them (expected/offense.rollout_margin.report.txt)."""
+    folder = make_league(
+        LEAGUE,
+        f"[league]\ngameplan_rules = ['{GP_RULES}', '{GP_ONE_ROLLOUT}']\n"
+        + playpool_toml(PLAYS, rollout_margin=margin)
+        + CATEGORIES_TOML,
+    )
+    shutil.copy(RULES_TOML, folder / "profile.toml")
+    write_config(athc_toml())
+    result = run(runner, OFF1, GP_OFFENSE)
+    assert result.exit_code == 1
+    lines = result.stdout.splitlines()
+    assert [line for line in lines if " rollouts; " in line] == rollouts
 
 
 @pytest.mark.parametrize("key", ["profile_rules", "gameplan_rules"])

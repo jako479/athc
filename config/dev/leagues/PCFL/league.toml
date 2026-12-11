@@ -3,6 +3,7 @@ path = 'E:\SIERRA\FbPro98'
 
 [playpool]
 play_path = 'E:\SIERRA\FbPro98\PCFL'
+rollout_margin = 100
 
 [categories.offense]
 "Run Right" = "RR"

@@ -1,5 +1,5 @@
-"""Gameplan config: `play_path` and `gameplan.toml` (or the `gameplan_rules`
-list) from the league folder."""
+"""Gameplan config: the play pool settings (`[playpool]`) and `gameplan.toml`
+(or the `gameplan_rules` list) from the league folder."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pathlib import Path
 
 from athc.config import LEAGUE_FILE, ConfigFileError, load_league_config, not_set_line
 from athc.fbpro98_play import CategoryLabels
+from athc.playpool.reader import ROLLOUT_MARGIN
 
 GAMEPLAN_RULES_FILE = "gameplan.toml"
 GAMEPLAN_RULES_KEY = "gameplan_rules"
@@ -21,6 +22,7 @@ class Config:
     play_path: Path
     rule_files: tuple[Path, ...] = ()
     categories: CategoryLabels = field(default_factory=CategoryLabels)
+    rollout_margin: int = ROLLOUT_MARGIN
 
 
 def load_config(
@@ -42,4 +44,5 @@ def load_config(
         play_path=play_path,
         rule_files=files,
         categories=cfg.categories,
+        rollout_margin=cfg.rollout_margin,
     )

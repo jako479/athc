@@ -242,7 +242,9 @@ def replace_play(
     )
     # The pool is built as `check` builds it, so the attributes the league rules
     # cap (rollout, QB run, timed, 2-DL) are the ones `check` sees.
-    pool = build_pool(config.play_path, config.categories)
+    pool = build_pool(
+        config.play_path, config.categories, rollout_margin=config.rollout_margin
+    )
     entries = [_pool_entry(pool, name) for name in replacements]
 
     for line in collected.errors:

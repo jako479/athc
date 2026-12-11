@@ -27,6 +27,7 @@ from athc.errors import (
 )
 from athc.fbpro98_play import CategoryLabels, DefensiveCategory, OffensiveCategory
 from athc.fileio import atomic_write
+from athc.playpool.reader import ROLLOUT_MARGIN
 
 CONFIG_FILE = "athc.toml"
 LEAGUES_DIR = "leagues"
@@ -36,6 +37,8 @@ LEAGUE_PATH_KEY = "path"  # [league] path: the folder holding the league's files
 CATEGORIES_SECTION = "categories"
 PLAYPOOL_SECTION = "playpool"
 PLAY_PATH_KEY = "play_path"  # [playpool] play_path: the folder holding the plays
+ROLLOUT_MARGIN_KEY = "rollout_margin"
+ROLLOUT_MARGIN_MAX = 2000  # [playpool] rollout_margin allows 0 to this
 
 # A settings file's known names: each maps to None for a key, or to the known
 # names of the section it holds.
@@ -72,7 +75,7 @@ LEAGUE_KEYS: Final = frozenset(
     {"path", "team", "ppp_path", "gameplan_rules", "profile_rules"}
 )
 # The keys `[playpool]` in league.toml may hold.
-PLAYPOOL_KEYS: Final = frozenset({PLAY_PATH_KEY})
+PLAYPOOL_KEYS: Final = frozenset({PLAY_PATH_KEY, ROLLOUT_MARGIN_KEY})
 # The section each string setting of league.toml is in, for its messages.
 _SECTION_OF: Final[Mapping[str, str]] = {
     **dict.fromkeys(LEAGUE_KEYS, LEAGUE_SECTION),
@@ -210,8 +213,8 @@ class LeagueConfig:
     """One league folder: its name, path and the settings of its
     `league.toml` — the string values of `[league]` and `[playpool]` in
     `values`, their arrays of strings in `lists` (missing file -> empty) —
-    plus the league's category labels and the whole parsed file in `tables`,
-    for the tools' own sections."""
+    plus the play pool's rollout margin, the league's category labels and the
+    whole parsed file in `tables`, for the tools' own sections."""
 
     name: str
     dir: Path
@@ -219,6 +222,7 @@ class LeagueConfig:
     lists: dict[str, tuple[str, ...]] = field(default_factory=dict)
     categories: CategoryLabels = field(default_factory=CategoryLabels)
     tables: Mapping[str, Any] = field(default_factory=dict)
+    rollout_margin: int = ROLLOUT_MARGIN
 
     def string(self, key: str) -> str | None:
         """`values[key]` without its outer spaces; None when absent or blank.
@@ -351,9 +355,17 @@ def load_league_config(league: str | None = None) -> LeagueConfig:
     values: dict[str, str] = {}
     lists: dict[str, tuple[str, ...]] = {}
     categories = CategoryLabels()
+    rollout_margin = ROLLOUT_MARGIN
     for key in data:  # file order
-        if key in (LEAGUE_SECTION, PLAYPOOL_SECTION):
+        if key == LEAGUE_SECTION:
             _string_values(section_of(data, key, bad), key, values, lists, bad)
+        elif key == PLAYPOOL_SECTION:
+            # One pass, so the section's bad values come out in file order.
+            for setting, value in section_of(data, key, bad).items():
+                if setting == ROLLOUT_MARGIN_KEY:
+                    rollout_margin = _rollout_margin(value, rollout_margin, bad)
+                else:
+                    _string_values({setting: value}, key, values, lists, bad)
         elif key == CATEGORIES_SECTION:
             categories = _category_labels(section_of(data, key, bad), bad)
     if names or bad:
@@ -365,6 +377,7 @@ def load_league_config(league: str | None = None) -> LeagueConfig:
         lists=lists,
         categories=categories,
         tables=data,
+        rollout_margin=rollout_margin,
     )
 
 
@@ -388,6 +401,20 @@ def _string_values(
             lists[key] = tuple(value)
         else:
             problems.append(invalid(key, value, section))
+
+
+def _rollout_margin(value: object, current: int, problems: list[str]) -> int:
+    """`value` when it is a whole number from 0 to `ROLLOUT_MARGIN_MAX`; else
+    `current`, and its line goes to `problems`."""
+    # TOML's true and false are Python ints; neither is a distance.
+    if (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and 0 <= value <= ROLLOUT_MARGIN_MAX
+    ):
+        return value
+    problems.append(invalid(ROLLOUT_MARGIN_KEY, value, PLAYPOOL_SECTION))
+    return current
 
 
 def _category_labels(table: Mapping[str, Any], problems: list[str]) -> CategoryLabels:

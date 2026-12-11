@@ -27,6 +27,7 @@ from athc.errors import (
 )
 from athc.fbpro98_play import CategoryLabels
 from athc.playpool import read_play_pool
+from athc.playpool.reader import ROLLOUT_MARGIN
 
 EXAMPLES = """Examples:
 
@@ -52,10 +53,10 @@ def check(ctx: click.Context, folder: Path | None, league: str | None) -> None:
     """
     if folder is None:
         cfg = load_league_config(league)
-        labels = cfg.categories
+        labels, margin = cfg.categories, cfg.rollout_margin
         folder = _league_pool(cfg)
     else:
-        labels = _folder_labels(league)
+        labels, margin = _folder_settings(league)
         # A folder the user typed: Windows' plain phrases, no setting to point at.
         if not folder.exists():
             raise AthcError(PATH_NOT_FOUND, folder)
@@ -63,7 +64,7 @@ def check(ctx: click.Context, folder: Path | None, league: str | None) -> None:
             raise AthcError(DIRECTORY_INVALID, folder)
         if not gametext.encodable(folder.name):
             raise AthcError(gametext.FOLDER_NAME_UNSTORABLE, folder)
-    pool = read_play_pool(folder, labels=labels)
+    pool = read_play_pool(folder, labels=labels, rollout_margin=margin)
 
     # The pool's issues are this command's findings: results, on stdout.
     for message in pool.issues:
@@ -88,13 +89,14 @@ def _league_pool(cfg: LeagueConfig) -> Path:
     return play_dir(play_path)
 
 
-def _folder_labels(league: str | None) -> CategoryLabels:
-    """The category labels a given folder's names go by: the league's when one
-    resolves, else none."""
+def _folder_settings(league: str | None) -> tuple[CategoryLabels, int]:
+    """The category labels and rollout margin a given folder is read with: the
+    league's when one resolves, else no labels and the default margin."""
     try:
-        return load_league_config(league).categories
+        cfg = load_league_config(league)
     except LeagueError:
         # A given folder needs no league, but a league the user named must exist.
         if league:
             raise
-        return CategoryLabels()
+        return CategoryLabels(), ROLLOUT_MARGIN
+    return cfg.categories, cfg.rollout_margin

@@ -13,7 +13,7 @@ Usage, the Slot columns, settings, lines and exit codes: [usage/convert-pdb.txt]
 ```
 src/athc/pdbtoexcel/       # tool logic (no Click)
 ├── __init__.py          # public API
-├── config.py            # play_path and labels from the league folder; [convert-pdb] from athc.toml under league.toml
+├── config.py            # play_path, rollout_margin and labels from the league folder; [convert-pdb] from athc.toml under league.toml
 ├── pdb.py               # PDB binary format (ctypes) + parser
 ├── excel_workbook.py    # ExcelPdbWorkbook — xlsxwriter layouts + row writers
 ├── workbook_creator.py  # PdbWorkbookCreator — joins PDB stats to the play pool
@@ -32,7 +32,8 @@ src/athc/cli/_team.py         # shared team layer: league files, team, file loca
 
 - Parses a WinLogStats `.pdb` into per-team per-play stats + down/distance tendencies.
 - Builds a `playpool.PlayPool` from the league's `play_path` (with the league's
-  category labels). Joins each PDB play to its pool record by name.
+  category labels and rollout margin). Joins each PDB play to its pool record by
+  name.
 - Groups / sorts plays by their category (`Play.category`), written as the
   league's label (`CategoryLabels.label`, the game name where the league has
   none). The row order within each team and the Options sheet lists are
