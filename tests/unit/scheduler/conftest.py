@@ -269,7 +269,7 @@ CONFERENCES_AMOUNTS = Phase2Config(
     max_consecutive_home_or_away=3,
     max_consecutive_conference_home_or_away=2,
     opening_nonconference_weeks=3,
-    require_home_balance_per_six_weeks=False,
+    require_home_balance_per_six_weeks=True,
     require_home_away_streak_caps=False,
     require_mixed_home_away_at_season_ends=False,
 )
@@ -389,7 +389,7 @@ DIVISIONS_EXPECTED = Expected(
 # values tests/integration/data/conferences.scheduler.toml sets, copied from it.
 CONFERENCES_HOME_AWAY = HomeAwayRules(
     max_consecutive_home_or_away=3,
-    home_balance=None,
+    home_balance=SixWeekHomeBalance(min_home_per_six_weeks=2, max_home_per_six_weeks=4),
     require_mixed_home_away_at_season_ends=False,
     streak_caps=None,
     max_consecutive_conference_home_or_away=2,

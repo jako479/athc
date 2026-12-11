@@ -49,8 +49,9 @@ max_consecutive_home_or_away = 3
 max_consecutive_conference_home_or_away = 2  # along the sequence of conference games
 opening_nonconference_weeks = 3              # weeks 1-3 are all non-conference
 
+require_home_balance_per_six_weeks = true   # 2-4 home games in any 6 straight weeks
+
 # PNFL home/away pattern rules, off for the PCFL
-require_home_balance_per_six_weeks = false
 require_home_away_streak_caps = false
 require_mixed_home_away_at_season_ends = false
 

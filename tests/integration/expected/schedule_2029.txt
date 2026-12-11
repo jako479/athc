@@ -1,113 +1,113 @@
 Week 1
-Arkansas#Washington
-Boston College#Oregon
-Clemson#Oklahoma
-Georgia#Colorado
-LSU#Notre Dame
-Miami#Michigan
-Ohio State#Tennessee
+Arkansas#Notre Dame
+Clemson#Colorado
+Miami#Oregon
+Michigan#Penn State
+Oklahoma#Boston College
+Tennessee#Ohio State
 Texas#UCLA
-USC#Penn State
-Week 2
-Colorado#Arkansas
-LSU#USC
-Notre Dame#Texas
-Ohio State#Boston College
-Oklahoma#Miami
-Oregon#Clemson
-Penn State#Michigan
-Tennessee#Washington
-UCLA#Georgia
-Week 3
-Arkansas#UCLA
-Boston College#Oklahoma
-Colorado#Clemson
-Georgia#USC
-Michigan#LSU
-Oregon#Miami
-Tennessee#Notre Dame
-Texas#Ohio State
-Washington#Penn State
-Week 4
-Arkansas#Texas
-Boston College#Clemson
-Colorado#Washington
-LSU#Penn State
-Miami#Georgia
-Michigan#UCLA
-Oklahoma#Ohio State
-Oregon#Notre Dame
-USC#Tennessee
-Week 5
-Arkansas#Boston College
-Clemson#Tennessee
-Miami#LSU
-Notre Dame#Michigan
-Ohio State#Colorado
-Oklahoma#UCLA
-Penn State#Oregon
-Texas#Georgia
-USC#Washington
-Week 6
-Boston College#Texas
-Georgia#Arkansas
-Miami#Colorado
-Ohio State#USC
-Oregon#Oklahoma
-Penn State#Clemson
-Tennessee#LSU
-UCLA#Notre Dame
-Washington#Michigan
-Week 7
-Clemson#Arkansas
-Colorado#USC
-Georgia#Penn State
-Michigan#Oregon
-Notre Dame#Oklahoma
-Tennessee#Boston College
-Texas#Miami
-UCLA#Ohio State
+USC#Georgia
 Washington#LSU
-Week 8
-Arkansas#Miami
-Clemson#Georgia
+Week 2
+Boston College#UCLA
+Colorado#Arkansas
+Georgia#Michigan
+LSU#USC
+Miami#Oklahoma
+Ohio State#Clemson
+Penn State#Oregon
+Texas#Notre Dame
+Washington#Tennessee
+Week 3
+Arkansas#Washington
+Clemson#Oklahoma
+Colorado#Miami
+LSU#Michigan
+Notre Dame#Tennessee
+Ohio State#Texas
+Oregon#Boston College
+UCLA#Georgia
+USC#Penn State
+Week 4
+Arkansas#Georgia
+Boston College#Miami
+Ohio State#Notre Dame
+Oklahoma#UCLA
+Oregon#Clemson
+Penn State#LSU
+Tennessee#Texas
+USC#Colorado
+Washington#Michigan
+Week 5
+Boston College#Ohio State
+Colorado#Washington
+LSU#Georgia
+Miami#Arkansas
+Michigan#USC
+Oregon#Oklahoma
+Tennessee#Penn State
+Texas#Clemson
+UCLA#Notre Dame
+Week 6
+Boston College#Tennessee
+Clemson#LSU
 Colorado#Michigan
-LSU#Texas
+Georgia#Miami
+Notre Dame#USC
 Ohio State#Oregon
-Oklahoma#Washington
-Penn State#Tennessee
-UCLA#Boston College
-USC#Notre Dame
+Penn State#Texas
+UCLA#Arkansas
+Washington#Oklahoma
+Week 7
+Georgia#Clemson
+Miami#LSU
+Michigan#UCLA
+Oklahoma#Notre Dame
+Oregon#Colorado
+Penn State#Washington
+Tennessee#Arkansas
+Texas#Boston College
+USC#Ohio State
+Week 8
+Arkansas#Boston College
+Clemson#Penn State
+Georgia#Colorado
+LSU#Tennessee
+Miami#Texas
+Notre Dame#Michigan
+Ohio State#Washington
+Oklahoma#USC
+UCLA#Oregon
 Week 9
+Boston College#Clemson
+Colorado#Ohio State
+Michigan#Oklahoma
+Notre Dame#LSU
+Penn State#Georgia
+Tennessee#Miami
+Texas#Arkansas
+UCLA#Washington
+USC#Oregon
+Week 10
+Arkansas#Penn State
+Clemson#Tennessee
+Colorado#Oklahoma
+Georgia#Boston College
+LSU#Texas
+Michigan#Miami
+Ohio State#UCLA
+Oregon#Notre Dame
+Washington#USC
+Week 11
+Arkansas#Clemson
 Boston College#LSU
 Miami#Penn State
-Michigan#Georgia
-Notre Dame#Ohio State
-Oklahoma#USC
-Oregon#Colorado
-Tennessee#Arkansas
-Texas#Clemson
-Washington#UCLA
-Week 10
-Boston College#Georgia
-Colorado#Oklahoma
-LSU#Clemson
-Notre Dame#Arkansas
-Ohio State#Washington
-Penn State#Texas
-Tennessee#Miami
-UCLA#Oregon
-USC#Michigan
-Week 11
-Arkansas#Penn State
-Clemson#Ohio State
-Georgia#LSU
-Miami#Boston College
-Michigan#Oklahoma
-Oregon#USC
-Texas#Tennessee
+Notre Dame#Washington
+Oklahoma#Ohio State
+Oregon#Michigan
+Tennessee#USC
+Texas#Georgia
 UCLA#Colorado
-Washington#Notre Dame
 Week 12
 Clemson#Miami
 Georgia#Tennessee

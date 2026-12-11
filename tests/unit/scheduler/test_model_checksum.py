@@ -32,7 +32,7 @@ PINNED = [
     pytest.param(
         "conferences",
         "4d2bd7043892fdacbbf14aeaecdc4fe0b418e376725e6c6ea15629d0d4c866ee",
-        "f53c3b57a8efce4e75941a4146ab6d69747dc61a900fbbd17e36d9854496faa7",
+        "10dfc27e774dfc7910542a4d6e650206eb5181eb3dd65e5e46cdbec348e95f74",
         id="conferences",
     ),
 ]

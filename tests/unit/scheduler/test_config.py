@@ -894,6 +894,6 @@ def test_shipped_conference_league_rules_match_the_test_league() -> None:
         assert config.phase1.random_nonconference is False
         assert config.phase2.max_consecutive_conference_home_or_away == 2
         assert config.phase2.opening_nonconference_weeks == 3
-        assert config.phase2.require_home_balance_per_six_weeks is False
+        assert config.phase2.require_home_balance_per_six_weeks is True
         assert config.phase2.require_home_away_streak_caps is False
         assert config.phase2.require_mixed_home_away_at_season_ends is False

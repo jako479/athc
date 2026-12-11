@@ -23,7 +23,7 @@ Phase 2 takes the fixed inventory from phase 1 (`weeks` × 9 pairings) and uses 
 | No cap + 1 straight home or away *conference* games, counted along the conference games only | `max_consecutive_conference_home_or_away` (0 = off) |
 | Rivalry week: every `[rivalries]` pair meets in the last week; `rotate_home_by_season` makes the first-listed team host in even seasons and the second in odd | `[rivalries]` present |
 
-A league without divisions uses the first three rows plus the last three; its rules file turns the three `require_*` toggles off.
+A league without divisions uses the first three rows plus the last three, and any `require_*` toggle its rules file turns on; the PCFL turns on only the 6-week home balance.
 
 ## Constraints
 
