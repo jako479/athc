@@ -74,15 +74,15 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
   with its subcommands. No guide lists the lines a command prints.
 - `docs/usage/` (2026-12-10): README.txt (install, setup with `athc config
   set`, getting started, the four status words, exit codes, settings,
-  upgrade, uninstall, troubleshooting, getting help), one file per command
-  and CHANGELOG.txt. Patterned on the pdf-converter release docs, Keep a
-  Changelog and clig.dev.
+  upgrade, uninstall, troubleshooting, getting help) and one file per
+  command. Patterned on the pdf-converter release docs and clig.dev.
 - No per-message reference in the README: every message names its file and
   says the problem itself (clig.dev), so it explains only OK, SKIP, WARN and
   FAIL.
-- One changelog (2026-12-11): `docs/usage/CHANGELOG.txt`, plain text,
-  written for coaches, one entry per version; it ships. CHANGELOG.md is
-  gone.
+- No changelog in 0.1.0 (2026-12-11): a first release has nothing to
+  compare against. `docs/usage/CHANGELOG.txt` starts with 0.2.0: plain
+  text, written for coaches, one entry per version, shipped; the steps are
+  in [release.md](docs/release.md). CHANGELOG.md is gone.
 - USAGE_ORIGINAL.txt is gone (help from a version never released).
 
 ### CLI and help (1.0.0)
