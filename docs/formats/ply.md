@@ -3,7 +3,7 @@
 - **Owner:** FBPro98 Play Library
 - **Encoding:** Integers little-endian; coordinates signed; block IDs ASCII. Not masked.
 
-A `.ply` holds one play: its categories and, for each of the 11 players, a position and the logic the coach set in the game's play editor. This spec covers the layout and the parts of the logic athc reads (section 5).
+A `.ply` holds one play: its categories and, for each of the 11 players, a position and the logic the coach set in the game's play editor. This spec covers the layout and the parts of the logic that show a play's type and personnel (section 5).
 
 ---
 
@@ -95,7 +95,7 @@ Size = 2 + 2 × n. Read n from every command: one code can take a different coun
 
 ### 2.5 Command Codes
 
-Only the codes athc reads are listed. Skip any other command by its argument count (section 2.4).
+These codes show a play's type. Skip any other command by its argument count (section 2.4).
 
 | Code | Name            | Arguments | Description               |
 | :--- | :-------------- | :-------- | :------------------------ |
@@ -140,25 +140,27 @@ The QB drops back from (-11, -210) to (-11, -380) and throws a timed pass. The t
 
 Starts at 0x001E.
 
-The three category bytes at 0x001E–0x0020 classify a play. The play category is the game's own classification of the play; the user category is the category the coach picks in the Save Play dialog. The two may hold different codes for one play (section 3.5).
+The three category bytes at 0x001E–0x0020 classify a play. The play category is the game's own classification of the play; the user category is the category the coach picks in the Save Play dialog. The two may hold different codes for one play (section 3.4).
 
-| Offset | Size | Type | Name             | Description                                                                              |
-| -----: | ---: | :--- | :--------------- | :--------------------------------------------------------------------------------------- |
-| 0x001E |    1 | u8   | Play category    | Category code in bits 5–0 (sections 3.1, 3.2); bits 7–6 shared with 0x0020 (section 3.4) |
-| 0x001F |    1 | u8   | Special category | Special code (section 3.3); bits 7–6 always `00`                                         |
-| 0x0020 |    1 | u8   | User category    | Category code in bits 5–0 (sections 3.1, 3.2); bits 7–6 shared with 0x001E (section 3.4) |
+| Offset | Size | Type | Name             | Description                                                                |
+| -----: | ---: | :--- | :--------------- | :------------------------------------------------------------------------- |
+| 0x001E |    1 | u8   | Play category    | Category code in bits 5–0 (sections 3.1, 3.2); bits 7–6 shared with 0x0020 |
+| 0x001F |    1 | u8   | Special category | Special code (section 3.3); bits 7–6 always `00`                           |
+| 0x0020 |    1 | u8   | User category    | Category code in bits 5–0 (sections 3.1, 3.2); bits 7–6 shared with 0x001E |
 
 Play category and user category bits:
 
 | Bit(s) | Mask | Field     | Description                                            |
 | -----: | ---: | :-------- | :----------------------------------------------------- |
-|    7–6 | 0xC0 | —         | Not part of the category code (section 3.4)            |
+|    7–6 | 0xC0 | —         | Unknown                         |
 |    5–4 | 0x30 | distance  | `00` Short, `01` Medium, `10` Long, `11` Goal Line     |
 |    3–2 | 0x0C | direction | `00` Right, `01` Left, `10` Middle, `11` Razzle Dazzle |
 |      1 | 0x02 | run/pass  | `0` Run, `1` Pass                                      |
 |      0 | 0x01 | side      | `0` Defense, `1` Offense                               |
 
 Bits 5–0 are the category code: mask with 0x3F before looking a byte up in section 3.1 or 3.2. Bit 0 is the side of ball in both bytes: odd = offense / kicking side, even = defense / receiving side, special plays included.
+
+Bits 7–6 hold the same pair in the play category and user category bytes. Game plans copy the pair unchanged (pln.md section 2.3).
 
 ### 3.1 Offensive Categories (bit 0 = 1)
 
@@ -182,7 +184,7 @@ Bits 5–0 are the category code: mask with 0x3F before looking a byte up in sec
 | `0x33` | Goal Line Pass     |
 | `0xFF` | User Specific      |
 
-Not seen in the PNFL pool (2,579 offensive files): `0x0D` in either byte, `0x27` and `0x2B` as the user category, and `0xFF`.
+`0xFF` (User Specific) is a play saved as Custom + Special; it is a full-byte value, not a bits 5–0 code.
 
 ### 3.2 Defensive Categories (bit 0 = 0)
 
@@ -200,9 +202,7 @@ Not seen in the PNFL pool (2,579 offensive files): `0x0D` in either byte, `0x27`
 | `0x32` | Goal Line Pass     |
 | `0xFE` | User Specific      |
 
-Not seen in the PNFL pool (2,267 defensive files): `0x0C`, `0x30` and `0x32` as the play category, and `0xFE`.
-
-`0xFF` / `0xFE` (User Specific) is a play saved as Custom + Special; it is a full-byte value, not a bits 5–0 code.
+`0xFE` (User Specific) is a play saved as Custom + Special; it is a full-byte value, not a bits 5–0 code.
 
 ### 3.3 Special Categories
 
@@ -225,13 +225,9 @@ Special category: `0x00` = normal play; otherwise:
 
 Both sides of the same special category share the same value. Defense has no clock plays.
 
-In a special play the play category and user category are both `0x01` (offense) or `0x00` (defense), with bits 7–6 = `00`. `0x0B` and `0x0C` exist only as offensive stock records in `.pln` game plans ([pln.md section 2.3](pln.md#23-play-record-variable-size)); no `.ply` in the PNFL pool carries them (309 special files, all `0x01`–`0x0A`).
+In a special play the play category and user category are both `0x01` (offense) or `0x00` (defense), with bits 7–6 = `00`.
 
-### 3.4 Bits 7–6
-
-Bits 7–6 hold the same pair in the play category and user category bytes. They are not part of the category code. Game plans copy the pair unchanged (pln.md section 2.3).
-
-### 3.5 Sample Files
+### 3.4 Sample Files
 
 Plays saved under one user category carry different play category codes and different bits 7–6. The four offensive plays are from `Offense\PML`, all saved as Pass Medium Left (`0x17`); the two defensive plays are from `Defense\R&SDefs\PassDazzle`, both saved as Razzle Dazzle Pass (`0x0E`).
 
