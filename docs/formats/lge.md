@@ -123,7 +123,7 @@ Byte 0 is the team number, in clear. Bytes 1-170 are masked (section 8); offsets
 |   0x92 |   15 | u8[15]    | Zero            |                                                                                 |
 |   0xA1 |    9 | char[9]   | Draft profile   | Draft Profile Name, e.g. `"DEFAULT4"`: the game folder's `DEFAULT4.DP`          |
 
-The city id names a city in `CITIES.DAT` ([cities.md](cities.md)). The stadium type appears to come from that city's stadium type, set when the game saves the team; third-party tools may set other values. `1` plays on artificial turf, with snow still possible below 33°F in precipitation; `2` plays on turf with the temperature fixed at 70°F whatever the weather settings say; any other value plays as `2`.
+The city id names a city in `CITIES.DAT` ([cities.md](cities.md)). The stadium type appears to come from that city's stadium type, set when the game saves the team; third-party tools may set other values.
 
 Color slots:
 

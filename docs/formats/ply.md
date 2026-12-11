@@ -9,7 +9,7 @@ A `.ply` holds one play: its categories and, for each of the 11 players, a posit
 
 ## 1. File Layout
 
-A `.ply` is a single P95 block: an 8-byte header (ID + size) followed by size bytes of data. Total file length = 8 + size. The game reads size as 4 bytes but sizes its buffer from the low 16 bits taken as signed, so the data must be at most 32,767 bytes.
+A `.ply` is a single P95 block: an 8-byte header (ID + size) followed by size bytes of data. Total file length = 8 + size. Sierra's source loads the data into a buffer sized by a signed 16-bit count, so the data must be at most 32,767 bytes.
 
 ```
 P95  play

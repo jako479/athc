@@ -38,8 +38,8 @@ Where things stand now: [STATUS.md](STATUS.md).
   its Play Editor names special 0x01 "Field Goal/PAT", so the specs do
   too; every repo `.pln` shows the J95 counts are custom plays in normal
   slots, stock plays in normal slots and custom plays in special slots;
-  the play-call screen shows a situation's number plus 1; and the game
-  sizes a play's buffer from the low 16 bits of its size, taken as signed.
+  the play-call screen shows a situation's number plus 1; and Sierra's
+  source sizes a play's buffer with a signed 16-bit count.
 - 2026-12-10 — **Config messages**: the branch from 2026-10-15 that gives
   every settings and rules problem one plain form (`Unknown section`,
   `Unknown key`, `Invalid 'key=value'`, `Invalid TOML`) merged after main

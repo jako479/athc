@@ -39,7 +39,7 @@ Starts at 0x0000.
 | 0x001C |   26 | u8[26]   | Zero    | All `0x00`                                                                                                                               |
 | 0x0036 |    6 | u8[6]    | Unknown | `0` in `PNFL.pyr`; `00 FF FF 00 00 00` in most stock files; `FF FF 00 00 00 00` in `1994.PYR`, `1995.PYR`, `1996.PYR` and `NFLPI96E.PYR` |
 
-The header is laid out like a player record: the key sits where the id goes, the name where the last name goes, and its unknown bytes where the record's are (section 4). The header is not coded. The game writes only the key when it creates a file and never touches the rest of the header, so the name and tail bytes of the stock files came from Sierra's own tools.
+The header is laid out like a player record: the key sits where the id goes, the name where the last name goes, and its unknown bytes where the record's are (section 4). The header is not coded.
 
 ---
 
@@ -90,16 +90,16 @@ Starts at 0x003C + 60 × (id − 100).
 |   0x32 |    1 | u8       | Years      | Years in the league                                                                                                                                                                                                                                                                      |
 |   0x33 |    1 | u8       | Height     | Inches; filled only for the newest draft class, else `0`                                                                                                                                                                                                                                 |
 |   0x34 |    2 | u16      | Weight     | Pounds; filled only for the newest draft class, else `0`                                                                                                                                                                                                                                 |
-|   0x36 |    1 | u8       | Unknown    | Never read by the game; Sierra's `Fb98 File Formats.txt` calls it skin colour (below)                                                                                                                                                                                                    |
+|   0x36 |    1 | u8       | Unknown    | Sierra's `Fb98 File Formats.txt` calls it skin colour (below)                                                                                                                                                                                                                            |
 |   0x37 |    1 | u8       | NFL team   | The real NFL team of a 1997 stock player, `1`-`30` (below); `0xFF` = none, `0` reads as none                                                                                                                                                                                             |
 |   0x38 |    1 | u8       | NFL jersey | The real NFL jersey number of a 1997 stock player; `0xFF` = none                                                                                                                                                                                                                         |
-|   0x39 |    3 | u8[3]    | Flags      | Never read by the game; Sierra's `Fb98 File Formats.txt` lists picture, player-card and audio flags here (below)                                                                                                                                                                         |
+|   0x39 |    3 | u8[3]    | Flags      | Sierra's `Fb98 File Formats.txt` lists picture, player-card and audio flags here (below)                                                                                                                                                                                                 |
 
 Potential is at or above actual in every rating, in all but one `PNFL.pyr` record (Blake Watson, 7302: agility 81 potential, 83 actual).
 
-NFL team and jersey are read in two places: the announcer says the player's name in play-by-play (the audio files are named by team and jersey), and the draft screens show his picture. Both need a team of `1`-`30`, in this order: Bills, Colts, Dolphins, Patriots, Jets, Bengals, Ravens, Oilers, Jaguars, Steelers, Broncos, Chiefs, Raiders, Chargers, Seahawks, Cowboys, Giants, Eagles, Cardinals, Redskins, Bears, Lions, Packers, Vikings, Buccaneers, Rams, Falcons, Panthers, Saints, 49ers (the game's picture lookup stops at `29`, so 49ers players get no picture). Only `NFLPI97.PYR` and `NFLPI97R.PYR` hold real values, and only they set the flags.
+NFL team and jersey name the audio files the announcer uses for the player's name in play-by-play. The teams are numbered `1`-`30`, in this order: Bills, Colts, Dolphins, Patriots, Jets, Bengals, Ravens, Oilers, Jaguars, Steelers, Broncos, Chiefs, Raiders, Chargers, Seahawks, Cowboys, Giants, Eagles, Cardinals, Redskins, Bears, Lions, Packers, Vikings, Buccaneers, Rams, Falcons, Panthers, Saints, 49ers. Only `NFLPI97.PYR` and `NFLPI97R.PYR` hold real values, and only they set the flags.
 
-The game's player generator (draft classes, free agents) writes `00 FF FF 00 00 00` into bytes 0x36-0x3B, and every other path keeps the six bytes as loaded; so the PNFL's newest draft class and the generated players of the stock files hold that. `FF FF 00 00 00 00` in `1994.PYR`, `1995.PYR`, `1996.PYR` and `NFLPI96E.PYR` matches an earlier layout in Sierra's notes (one-byte weight, team at 0x36, jersey at 0x37) and reads as "none". All zeros, as in most `PNFL.pyr` records, is not written by the game, so those came from another tool; they read as "none" too.
+Bytes 0x36-0x3B hold `00 FF FF 00 00 00` for the PNFL's newest draft class and the generated players of the stock files. `FF FF 00 00 00 00` in `1994.PYR`, `1995.PYR`, `1996.PYR` and `NFLPI96E.PYR` matches an earlier layout in Sierra's notes (one-byte weight, team at 0x36, jersey at 0x37) and reads as "none". Most `PNFL.pyr` records hold all zeros, which read as "none" too.
 
 Not in the record: draft year, team and pick, age, league jersey number, league team, depth, roster status. Jersey numbers, teams, depth and status (Assigned, Open, Inactive) come from the league's rosters: a player's slot in the `.lge` roster sets them ([lge.md](lge.md), section 6).
 
@@ -177,7 +177,7 @@ Checked against Denver's injury screen:
 
 Other values seen: `25 0 11 5`, `0 0 1 3`, `202 1 32 3`.
 
-The level sets how the game plays the player:
+The level sets how the game plays the player (the bands from Sierra's source, the cuts from the manual and the substitution screen):
 
 | Level       | In the game                                 |
 | ----------: | :------------------------------------------ |
@@ -185,7 +185,7 @@ The level sets how the game plays the player:
 | `1`-`150`   | Plays with AC, AG, EN, HA, SP and ST at 90% |
 | `151`-`300` | At 60%                                      |
 | `301`-`450` | At 30%                                      |
-| `451`+      | Out; not loaded onto the game roster        |
+| `451`+      | Out                                         |
 
 DI and IN are never reduced. The screen's P-1 (15, 64) and Q-2 (167) are consistent with these bands.
 
@@ -193,8 +193,8 @@ DI and IN are never reduced. The screen's P-1 (15, 64) and Q-2 (167) are consist
 
 ## 7. Open Questions
 
-- Byte 0x36 and the three flags at 0x39-0x3B: Sierra's notes name seven fields for the six bytes, and the game never reads these four
-- Which tool wrote the zeros in bytes 0x36-0x3B of the older `PNFL.pyr` records
+- Byte 0x36 and the three flags at 0x39-0x3B: Sierra's notes name seven fields for the six bytes
+- Why the older `PNFL.pyr` records hold zeros in bytes 0x36-0x3B
 - Why height and weight are blank for all but the newest draft class
 
 ---

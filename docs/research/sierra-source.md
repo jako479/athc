@@ -306,6 +306,7 @@ Injury names, by type (`ROSPLYR.CPP:117-163`):
 
 - Old format: a first offset of 24 means an old stock play with no user-category byte; user category = play category (`PLAY.CPP:206-209`).
 - Old play blocks are converted, auto-categorized and rewritten on disk (`PLAY.CPP:3184-3209`).
+- A play loads into a buffer sized by a signed 16-bit count, so its data is at most 32,767 bytes (`PLAY.CPP:181-199`).
 - Role flags (`PLAY.CPP:273-285, 639-649`):
   - The game finds the snap taker by role bit 1 on whatever slot holds it, not by slot 0.
   - Only one slot keeps each flag; on load the last flagged slot wins.
@@ -457,7 +458,9 @@ From `LeagueDiskDataF` (`LEAGUE.CPP:155-171`), `fbcode.h:25-41` and Formats.txt:
 
 - `CITIES.DAT` (`CITY.H:27-80`; `CITY.CPP:35-39, 537-608`):
   - 0x11 is base wind in mph; each game rolls ±8, minimum 0 (`CITY.CPP:319-329`).
-  - Weather table byte 8 is the temperature level 'A'-'G'; byte 9 is base humidity: 100 in rain, otherwise ±10 or ±20 (`CITY.CPP:246-305`).
+  - Weather table byte 8 is the temperature level 'A'-'G'; byte 9 is base humidity: 100 in rain, otherwise −20 on a roll of 1-8, −10 on 9-28, +10 on 74-92, +20 on 93-100 (`CITY.CPP:246-305`).
+  - The month picks the weather table: September to January are tables 0 to 4 (`CITY.CPP:448-473`).
+  - The city list starts at id 2 (`CITY.CPP:132-138`).
   - Rain beyond the first three ranges; snow is never returned here (`CITY.CPP:215-232`).
   - The heat-index and wind-chill tables are disabled (`CITY.CPP:338-339, 386-387`).
   - Stadium type: 0 outdoor grass, 1 outdoor turf, 2 indoor turf (`TEAM.H:78-81`).

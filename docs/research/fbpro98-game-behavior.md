@@ -1,9 +1,7 @@
 # FbPro98 game behavior
 
-How the game behaves, learned from league files, play and the game's code.
-Source: PNFL 2049, weeks 1-7, unless noted. Sections that start with "From the
-engine" were read from the decompiled game engine; the full write-up is
-`docs\player-ratings.md` in the FbPro98 Reverse Engineering project.
+How the game behaves, learned from league files and play.
+Source: PNFL 2049, weeks 1-7, unless noted.
 
 ## Injuries
 
@@ -83,13 +81,11 @@ injury level is above 120 and below 1.5 × EN:
 ### Ratings while injured
 
 The game cuts an injured player's ratings by his status: P to 90%, Q to 60%,
-D to 30%; an O player is not loaded into a game at all. SP, AC, AG, ST, HA and
-EN are cut; IN and DI are not. The substitution screen shows the cut ratings
-and the engine plays with them (from the engine; the manual's 10/40/70/100%
-agrees).
+D to 30%; an O player cannot play. SP, AC, AG, ST, HA and EN are cut; IN and
+DI are not. The substitution screen shows the cut ratings; the manual's
+10/40/70/100% agrees.
 
-The cut is rating × 90, 60 or 30, ÷ 100, with the fraction dropped (see
-[Whole numbers](#whole-numbers)):
+The cut is rating × 90, 60 or 30, ÷ 100, with the fraction dropped:
 
 - Morgan (P), HA 62: 62 × 90 ÷ 100 = 55.8, played as 55.
 - Tuipulotu (D), ST 97: 97 × 30 ÷ 100 = 29.1, played as 29.
@@ -102,208 +98,27 @@ The cut is rating × 90, 60 or 30, ÷ 100, with the fraction dropped (see
 | Tuipulotu (DT) | D      | Normal  | 59 | 54 | 63 | 97 | 55 | 88 | 86 | 88 |
 |                |        | Shown   | 17 | 16 | 18 | 29 | 16 | 26 | 86 | 88 |
 
-### How injuries happen
-
-From the engine. Only when injuries are on; never in practice mode.
-
-- Every play has a 2% chance of an injury, 4% on turf or in a dome, plus a
-  weather term: below 37°F +3, 37-49 +1, 72-84 +1, 85 and up +2.
-- The player hurt is one of those in contact on the play, weighted by how
-  hard he was involved; if his position has no healthy replacement left,
-  nobody is hurt that play.
-- Severity is a roll from 0 to 1000 + 35 × EN. The top five results are a
-  9999-point injury, out for the season: one in 550 at EN 50, one in 830 at
-  EN 90. Every other result is scaled to 0-100 and mapped to a points band,
-  from 1 point (under 17) up to 676-1275 points (97-100). EN changes only the
-  9999 odds; the bands do not depend on EN.
-- After a seriously injured result in a half (240 points or more, or the
-  9999), later injuries in that half are capped at 12 points.
-- In the game the player is announced as shaken up, injured or seriously
-  injured by severity (240 points and up is serious) and comes back after a
-  countdown in game seconds; 9999 never returns.
-- At the end of the game each injured player's remaining countdown value goes
-  back to the league through game.out, and the league shows it as the injury
-  level above (the last step inferred); a 9999 injury therefore arrives below
-  9999.
-- Rules that exist only for a human-controlled player are left out; none of
-  them fires in a league game.
-
-## Whole numbers
-
-From the engine. All rating math is done in whole numbers; nothing is kept in
-tenths. Every division drops the fraction at once and never rounds up, at
-every step of a formula. That is where the tiers come from:
-
-- Acceleration: frames to top speed = 1 + (100 − AC) × 9 ÷ 100. AC 89 gives
-  1 + 99 ÷ 100 = 1 + 0 = 1 frame; AC 88 gives 1 + 108 ÷ 100 = 1 + 1 = 2. So
-  AC works in tiers of 11 points: 89-100, 78-88, 67-77 and so on.
-- Top speed = 45 + SP × 45 ÷ 100 units a frame. SP 80, 81 and 82 all give
-  45 + 36 = 81; SP 83 gives 82. Speed moves in steps of about 2 points.
-- Injured ratings: 55 × 30 ÷ 100 = 16.5 is played as 16.
-- Energy percent = energy ÷ 30: 2879 energy is 95%, not 96.
-
-Formulas that only add or compare ratings count every point.
-
-## Endurance
-
-From the engine. EN drives fatigue and the odds of a season-ending injury (see
-[How injuries happen](#how-injuries-happen)); it does nothing else on the
-field. Practice mode has no fatigue. All math is whole numbers (see
-[Whole numbers](#whole-numbers)).
-
-### Energy
-
-Every player starts a game with 3000 energy points, 100%. His energy percent is
-energy ÷ 30, fraction dropped. The visitor's players use EN − 5 in everything
-below (see [Home and visitor](#home-and-visitor)).
-
-### Drain
-
-Each play on the field costs (100 − EN) × base ÷ 100 points, fraction dropped,
-plus 8 in heat of 72-84°F or 15 at 85°F and up. The base depends on the
-position, and a computer-coached team first takes a quarter off it (base −
-base ÷ 4, fraction dropped).
-
-| Position       | Base | Computer team | Recovery per play off the field |
-| :------------- | ---: | ------------: | ------------------------------: |
-| QB             |   24 |            18 |                              18 |
-| FB, HB, TE, WR |  126 |            95 |                              84 |
-| C, G, T        |   72 |            54 |                              48 |
-| DE, DT         |   90 |            68 |                              60 |
-| LB, CB, S      |  108 |            81 |                              72 |
-| K, P           |    0 |             0 |                               0 |
-
-Halfback on a computer team, no heat:
-
-- EN 95: 5 × 95 ÷ 100 = 4.75, drains 4 a play.
-- EN 90: 10 × 95 ÷ 100 = 9.5, drains 9 a play.
-- EN 80: 20 × 95 ÷ 100 = 19 a play.
-- EN 90 as the visitor plays as EN 85: 15 × 95 ÷ 100 = 14.25, drains 14.
-
-### Recovery
-
-Off the field a player regains the recovery value every play, 8 times it at a
-quarter break and 20 times at halftime, never above his cap.
-
-A player already at his cap gets no recovery that play, but the on-field step
-still takes the recovery value back off him, so a play that starts at the cap
-costs the drain plus the recovery value (84 for a halfback). That happens on
-the first play of the game and whenever a rest has brought him back to his
-cap.
-
-### The cap
-
-Each player also has a cap, the most energy he can hold. It starts at 3000 and
-only falls during a game, except for a small fixed rise at halftime (QB 3%, FB
-and HB 5%, TE and WR 6%, OL 5%, DL 4%, LB 5%, CB and S 7%). Each play on the
-field takes (100 − EN) × 30 ÷ divisor off it, fraction dropped; the divisor
-depends on the position and shrinks when the player did something on the play.
-Halfback, EN 80: an idle play 20 × 30 ÷ 140 = 4.28, takes 4; a carry
-600 ÷ 90 = 6.67, takes 6; carried and tackled 600 ÷ 50 = 12. The cap has a
-floor each quarter, 72-98% by position and quarter.
-
-### Ratings while tired
-
-SP, AC, AG, ST and HA are played at rating × energy ÷ 3000, fraction dropped;
-EN, IN and DI are not affected. Because the fraction is dropped, a rating
-loses its first point as soon as any energy is gone: SP 80 at 2999 energy is
-80 × 2999 ÷ 3000 = 79.97, played as 79. At 95% (2879 energy) it is 76.77,
-played as 76; at 90% (2700) it is 72.
-
-### Substitution
-
-After every play, a player on the field is benched when his energy percent is
-at or below the profile's out percent, and stays benched while it is below the
-in percent.
-
-With 95 out and 98 in, a halfback with EN 90 on a computer team is benched
-after 4 plays: the first play costs 2 of cap decay plus 84 plus 9, the next
-three 9 each, 2878 energy, 95%. He needs 2940 (98%) to come back, one play on
-the bench (84 points). Meanwhile his cap falls; once it is below
-2940, 60 points of decay, he can never reach 98% again until halftime, so the
-next time he hits 95% he stays benched. That takes an EN 90 halfback about ten
-tackled carries and an EN 80 halfback about six, or sixteen idle plays. With
-the game's default 75 out and 90 in the cap has to fall 300 points, most of a
-half.
-
-Plays before the first benching with 95 out, computer team, home, no heat:
-
-| EN  | HB, FB, WR, TE | OL | DL | LB, DB |
-| --: | -------------: | -: | -: | -----: |
-| 95  |              9 | 37 | 20 |     12 |
-| 90  |              4 | 15 | 10 |      6 |
-| 85  |              3 |  9 |  6 |      4 |
-| 80  |              2 |  7 |  5 |      3 |
-| 75  |              2 |  6 |  4 |      3 |
-| 70  |              2 |  5 |  3 |      2 |
-| 60  |              1 |  4 |  2 |      2 |
-
-A visitor reads one row lower.
-
-## Hot and cold streaks
-
-From the engine. After every play each team has about a 5% chance to start a
-streak on one player on the field, never an OL, DL or injured player, at most
-three at a time. His AC, AG, HA, SP and ST move 4 a play, up to 20, and back
-down over ten plays. The home team's streaks are hot 69% of the time, the
-visitor's only 39%.
-
-## Home and visitor
-
-From the engine. The visitor's players play with EN 5 lower than their rating,
-after any injury cut, and draw cold streaks about twice as often as the home
-team (see [Hot and cold streaks](#hot-and-cold-streaks)); nothing else favours
-either side. Which side is the visitor is inferred from the shell's team
-order, not proven.
-
-## Penalties
-
-From the engine. Only when penalties are on, and at most one a play.
-
-- Before the snap one team rolls each play, the offense 65/50/35/60 percent
-  of the time by down and otherwise the defense, on the average DI of its 11,
-  fraction dropped: n = (105 − average) ÷ 10, and the chance of a flag is
-  n ÷ 2 percent, fractions dropped. That gives steps: average 86 and up never,
-  66-85 1%, 46-65 2%, 26-45 3%, 6-25 4%, 0-5 5%. A human-coached team leading
-  by 14 or more adds n ÷ 4 to n. The player flagged is one of the three lowest
-  DI on the field (lowest HA for holding).
-- Offensive holding is rolled once at the end of a play in which the ball
-  stayed behind the line for more than 40 frames (about 6 seconds):
-  ((frames − 40) ÷ 2 + 100 − average HA of the offensive linemen) ÷ 4
-  percent; the flagged player is one of the three lowest-HA linemen.
-- A defender who sheds a block is called for holding with 140 − DI percent.
-- Pass interference on a contact near the ball: (100 − DI + 10 to 30, by how
-  tight the coverage is) ÷ 16 percent. Fair-catch interference on a contact
-  with the returner: (100 − DI) ÷ 10 percent.
-- Field goals: accuracy loses (100 − DI) ÷ 6 percentage points.
-
 ## Weather
 
-From the game's code and `CITIES.DAT`
-([cities spec](../formats/cities.md)). A game's weather is rolled from the
-home team's city, by the month the game is played in.
+From Sierra's source code
+([sierra-source.md](sierra-source.md#97-cities-calendar-and-schedule-templates))
+and `CITIES.DAT` ([cities spec](../formats/cities.md)). A game's weather is
+rolled from the home team's city, by the month the game is played in.
 
 ### How a game's weather is rolled
 
-- Dome: when the home team's stadium type in the league file is a dome,
-  nothing is rolled: clear, 70°F, humidity 20, wind 1.
 - Month: each city has five sets of odds, for September, October, November,
-  December and January. A game in another month borrows one: February uses
-  November's, March December's, April January's, May September's, June
-  October's, July November's and August December's. The weather screen calls
-  the first set Aug/Sept; an August game was not checked in the game itself.
+  December and January. The weather screen calls the first set Aug/Sept; an
+  August game was not checked in the game itself.
 - Sky: one roll of 1-100 against the city's odds gives clear, partly cloudy,
   cloudy, or rain or snow.
 - Temperature: the city's temperature level for the month, A (hottest) to G
   (coldest), sets the odds of five bands (table below); the degrees are
   random within the band.
-- Snow: rain or snow is snow when the temperature is below 33°F, which only
-  the very cold band reaches.
 - Humidity: 100 in rain or snow. Otherwise the city's base for the month,
   lowered by 20 (8% of games) or 10 (20%), raised by 10 (19%) or 20 (8%), or
   left alone (45%).
-- Wind: the city's base speed plus a random −8 to +8 mph, never below 0, from
-  a random direction.
+- Wind: the city's base speed plus a random −8 to +8 mph, never below 0.
 
 Percent chance of each temperature band, by level:
 
@@ -316,9 +131,6 @@ Percent chance of each temperature band, by level:
 | E     |                  2 |            60 |             38 |            0 |                  0 |
 | F     |                 44 |            55 |              1 |            0 |                  0 |
 | G     |                 99 |             1 |              0 |            0 |                  0 |
-
-The temperature feeds injuries and fatigue: see
-[How injuries happen](#how-injuries-happen) and [Drain](#drain).
 
 ### City odds
 
@@ -679,8 +491,7 @@ Notes specific to each position.
 #### EN
 
 Weekly injury healing: 120 points at EN 84-90, 150 at EN 91; 15 more on
-IR/PS. In a game: fatigue and the season-ending injury odds, see
-[Endurance](#endurance).
+IR/PS.
 
 ## Play editor
 

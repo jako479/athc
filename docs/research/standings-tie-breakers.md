@@ -5,7 +5,7 @@ The game's, the NFL's, the PNFL's and the scheduler's rules for ordering teams, 
 ## Sources
 
 - **Manual**: the FbPro98 manual, pages 123, 129 and 136 ([fbpro98-tie-breaking.md](../specs/fbpro98-tie-breaking.md)).
-- **Game regular season**, **Game end of season**: what the game's code does, read from `ShellW.dll`: its standings sort before the playoffs start, and from then on, which also picks and seeds the playoff teams. Teams are compared two at a time; net wins are wins minus losses; a tie counts a quarter of a win. "Not checked" marks code not read yet.
+- **Game regular season**, **Game end of season**: what Sierra's source code does ([fbpro98-tie-breaking.md](../specs/fbpro98-tie-breaking.md#what-the-games-code-does-sierra-source)): its standings sort before the playoffs start, and from then on, which also picks and seeds the playoff teams. Teams are compared two at a time; net wins are wins minus losses; a tie counts a quarter of a win. "Not checked" marks what has not been looked up.
 - **NFL**: [NFL Tiebreaking Procedures](https://www.nfl.com/standings/tie-breaking-procedures): division, wild card, draft order ([nfl-tie-breaking.md](../specs/nfl-tie-breaking.md)).
 - **PNFL**: the league's own ranking, stated by the league.
 - **Scheduler**: the standings library's `scheduler` method, built to reproduce generate-schedule's ranking of the season just finished ([scheduler.md](../design/scheduler.md#the-standings)); generate-schedule's own code differs in one cell, overall tie-breaker 2, where it compares division place across divisions (a 1.0.0 TODO).
@@ -14,7 +14,7 @@ Every record and every step counts regular-season games only; the playoff round 
 
 ## Overall standings
 
-Every team, 1 to 18, best to worst, by one ranking used all season: the playoff round reached first, which is level until a playoff game is played, so through the regular season it is the record and the tie-breakers, and within a conference the seeding. The manual has no such ranking; the Manual column is its standings rules applied to every team, and the two Game columns are the code's comparison applied the same way.
+Every team, 1 to 18, best to worst, by one ranking used all season: the playoff round reached first, which is level until a playoff game is played, so through the regular season it is the record and the tie-breakers, and within a conference the seeding. The manual has no such ranking; the Manual column is its standings rules applied to every team, and the two Game columns are the source's comparison applied the same way.
 
 Order:
 

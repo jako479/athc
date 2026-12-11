@@ -122,47 +122,6 @@ struct Weather {
     u8 humidity [[comment("Base humidity percent")]];
 };
 
-// Index into the game's built-in list of stadium art.
-fn stadium_id_format(u8 v) {
-    match (v) {
-        (0): return "0 (arrowhd)";
-        (1): return "1 (vetrans)";
-        (2): return "2 (astrdme)";
-        (3): return "3 (cinergy)";
-        (4): return "4 (ericsson)";
-        (5): return "5 (foxboro)";
-        (6): return "6 (genericc)";
-        (7): return "7 (georgia)";
-        (8): return "8 (giants)";
-        (9): return "9 (jkmrph)";
-        (10): return "10 (jksnvl)";
-        (11): return "11 (kingdome)";
-        (12): return "12 (lambeau)";
-        (13): return "13 (memorl)";
-        (14): return "14 (metrodme)";
-        (15): return "15 (milehigh)";
-        (16): return "16 (oakland)";
-        (17): return "17 (pontiac)";
-        (18): return "18 (proplay)";
-        (19): return "19 (rca)";
-        (20): return "20 (jckntck)";
-        (21): return "21 (rich)";
-        (22): return "22 (soldier)";
-        (23): return "23 (sundev)";
-        (24): return "24 (superdme)";
-        (25): return "25 (tampa)";
-        (26): return "26 (texas)";
-        (27): return "27 (3rivers)";
-        (28): return "28 (trnswrld)";
-        (29): return "29 (3com)";
-        (30): return "30 (generico)";
-        (31): return "31 (liberty)";
-        (32): return "32 (aloha)";
-        (33): return "33 (jets)";
-        (_): return std::format("{}", v);
-    }
-};
-
 fn stadium_type_format(u8 v) {
     match (v) {
         (0): return "0 (outdoor/grass)";
@@ -183,7 +142,7 @@ struct City {
     Weather november;
     Weather december;
     Weather january;
-    u8 stadiumId [[format("stadium_id_format")]];
+    u8 stadiumId [[comment("The stadium art the game draws")]];
     u8 stadiumType [[format("stadium_type_format")]];
     Text<32> stadium;
     std::assert(tag == "CTY:", "CTY chunk expected");

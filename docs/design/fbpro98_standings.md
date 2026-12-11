@@ -138,7 +138,7 @@ Where a source is silent, athc chose:
 - The manual never says what a tie is worth: athc counts it as half a win, as the NFL does.
 - The manual does not say how a level group goes on once a step separates some of its teams: athc regroups, as above (the `fbpro98_lge` library reads it the same way).
 - The manual gives no tie-breaker after strength of schedule in the league order: athc goes straight to the coin toss.
-- The manual's list is one list for every tie and says only that division champions advance and wild cards are the best of the rest: athc seeds the division winners first in conference standings, as the game's code and its playoff bracket do.
+- The manual's list is one list for every tie and says only that division champions advance and wild cards are the best of the rest: athc seeds the division winners first in conference standings, as Sierra's source code and the game's playoff bracket do.
 - The manual's "each division opponent counted once" in strength of schedule is read as every opponent counted once.
 - The NFL's "lowest-ranked" team of a division or a conference is the last of its level teams ranked best first by that list.
 

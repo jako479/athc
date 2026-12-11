@@ -182,10 +182,10 @@ struct Player {
     CU8 years [[comment("Years in the league")]];
     CU8 height [[comment("Inches; filled only for the newest draft class")]];
     CU16 weight [[comment("Pounds; filled only for the newest draft class")]];
-    CU8 unknown36 [[comment("Never read by the game")]];
+    CU8 unknown36 [[comment("Skin colour in Sierra's Fb98 File Formats.txt")]];
     CU8 nflTeam [[comment("Real NFL team of a 1997 stock player, 1-30; 0xFF or 0 = none")]];
     CU8 nflJersey [[comment("Real NFL jersey number of a 1997 stock player; 0xFF = none")]];
-    CBytes<3> flags [[comment("Never read by the game")]];
+    CBytes<3> flags [[comment("Picture, player-card and audio flags in Sierra's Fb98 File Formats.txt")]];
 } [[format("player_format")]];
 
 fn player_format(ref auto p) {
