@@ -4,6 +4,9 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-11 — **Exact substitution limits tested**: an exact substitution
+  percent was tested only at its value and 10 off; it is now also tested one
+  below and one above, like every other limit.
 - 2026-12-11 — **Standings: one rule set**: athc ranked a league three
   ways (the game's, the NFL's, generate-schedule's) and generate-schedule
   ranked again with its own copy, which compared division place across

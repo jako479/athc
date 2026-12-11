@@ -223,6 +223,24 @@ def test_substitution_exact_matched_side_is_silent() -> None:
 @pytest.mark.parametrize(
     "actual,expected",
     [
+        (69, ["Quarterbacks out_percent must be 70, got 69."]),
+        (70, []),  # at the exact value
+        (71, ["Quarterbacks out_percent must be 70, got 71."]),
+    ],
+)
+def test_substitution_exact_at_the_value_and_one_past(
+    actual: int, expected: list[str]
+) -> None:
+    """An exact value passes only at that value; one below or above is flagged."""
+    rules = make_rules(
+        substitutions={"QB": SubstitutionRule(out_percent=PercentBound(exact=70))}
+    )
+    assert _sub_messages(_qb_profile(actual, 90), rules) == expected
+
+
+@pytest.mark.parametrize(
+    "actual,expected",
+    [
         (69, ["Quarterbacks out_percent must be >= 70, got 69."]),
         (70, []),  # at min
         (80, []),  # at max

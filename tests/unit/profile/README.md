@@ -116,6 +116,7 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | Substitution skipped on opposite side, every group | built + make | no violation | `test_substitution_skipped_on_other_side` `[P]` | ☑ |
 | Exact: each unmet side is its own violation | built + make | "Quarterbacks out_percent must be 70, got 80." + in line | `test_substitution_exact_reports_each_side` | ☑ |
 | Exact: matched side silent | built + make | in line only | `test_substitution_exact_matched_side_is_silent` | ☑ |
+| Exact: value-1, value, value+1 | built + make | "must be 70, got 69" / none at 70 / "must be 70, got 71" | `test_substitution_exact_at_the_value_and_one_past` `[P]` | ☑ |
 | Range bounds: min-1, min, max, max+1 | built + make | ">= 70" at 69 / none at 70 and 80 / "<= 80" at 81 | `test_substitution_range_bounds_inclusive` `[P]` | ☑ |
 | Min only / max only, at the bound and one past | built + make | fires at 84 / 86; clean at 85 | `test_substitution_min_only` / `_max_only` | ☑ |
 | Unchecked side accepts any value | built + make | no violation | `test_substitution_unchecked_side_accepts_any_value` | ☑ |
