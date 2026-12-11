@@ -1,88 +1,109 @@
 athc config
 ===========
 
+Shows and changes athc's settings.
 
-config  --  show or change athc settings (athc.toml, league.toml)
-   --------------------------------------------------------------
 
-   Show, open, read or change the athc settings files, so you don't have to
-   hunt for the hidden %LOCALAPPDATA%\athc folder: athc.toml holds the
-   league in use ([athc] league) and each tool's app-wide settings; a
-   league's leagues\<NAME>\league.toml holds its path, play_path, team and
-   ppp_path.
+USAGE
+-----
 
-   `path`, `edit` and `reveal` take FILE, athc.toml (the default) or
-   league.toml, in any case, and --league NAME (which makes league.toml the
-   default). `path` prints the file's full path (the file need not exist);
-   `edit` opens it in its default app (a missing athc.toml is created empty
-   first; a missing league.toml is a FAIL, and nothing is created);
-   `reveal` shows the file in File Explorer (selected), or opens its folder
-   if the file doesn't exist yet. These three never check athc.toml's
-   names, so they still work for fixing it.
+   athc config [OPTIONS] COMMAND [ARGS]...
 
-   `get KEY` prints a setting: league from athc.toml, checked against the
-   league folders; path, play_path, team and ppp_path from the league's
-   league.toml, a relative path resolved against the league folder
-   (--league NAME picks another league). `set KEY VALUE` writes one: league
-   to athc.toml (the value must be a folder under leagues\), the other four
-   to the league's league.toml, as supplied. It keeps your comments in both
-   files and prints an OK line naming the file it wrote, e.g.
-   OK   <league.toml>: team = Denver. --league is not valid with set league.
 
-   KEY is league, path, play_path, team or ppp_path, in any case. --league
-   NAME on every verb picks the league; without it, the league in use. A
-   named league must have a folder under leagues\.
+COMMANDS
+--------
 
-   Show help:
-      athc config --help
+   get      show a setting
+   set      change a setting
+   path     show where a settings file is
+   edit     open a settings file
+   reveal   show a settings file in File Explorer
 
-   Example terminal calls:
-      athc config path [FILE]          print the path of athc.toml or league.toml
-      athc config edit [FILE]          open it in its default app
-      athc config reveal [FILE]        show it in File Explorer
-      athc config get KEY              print a setting
-      athc config set KEY VALUE        change a setting, keeping the file's comments
 
-      athc config path
-      athc config edit league.toml
+DESCRIPTION
+-----------
+
+Your settings are in %LOCALAPPDATA%\athc, a hidden folder. These commands
+find it for you.
+
+Every command also takes these options:
+
+   --league NAME   use another league
+   -h, --help      show the help
+
+
+GET AND SET
+-----------
+
+   athc config get [OPTIONS] KEY
+   athc config set [OPTIONS] KEY VALUE
+
+   KEY     the setting
+   VALUE   its new value
+
+   league      the league in use
+   path        the folder with the league's files
+   play_path   the folder with the league's plays
+   team        your team's name or nickname
+   ppp_path    optional: the folder you keep your profiles and game plans
+               in
+
+Examples:
+
+   athc config set team Denver
+   athc config set play_path C:\SIERRA\FBPRO98\PNFL
+   athc config get play_path
+
+
+PATH, EDIT AND REVEAL
+---------------------
+
+   athc config path [OPTIONS] [FILE]
+   athc config edit [OPTIONS] [FILE]
+   athc config reveal [OPTIONS] [FILE]
+
+   FILE   athc.toml or league.toml (default: athc.toml, or league.toml
+          when --league is given)
+
+Examples:
+
+   athc config edit                 open athc.toml
+   athc config edit league.toml     open the league's settings
+   athc config reveal               show athc.toml in File Explorer
+
+
+EXIT CODES
+----------
+
+   0   done
+   2   could not do it (see IF SOMETHING GOES WRONG)
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+
+"League 'X' not found."
+   The league needs a folder under leagues\ in the settings folder. To
+   add a league, copy a league folder and rename it. To open the
+   settings folder:
       athc config reveal
-      athc config get play_path
-      athc config set league PNFL
-      athc config set play_path C:\SIERRA\FBPRO98\PNFL
-      athc config set team Denver
 
-   Lines and exit codes:
+"... is not set."
+   Set it:
+      athc config set KEY VALUE
 
-      path, get done:
-         the path or value (stdout), 0
-      edit, reveal done:
-         nothing, 0
-      set done:
-         OK   <file>: <key> = <value>, 0
-      get ppp_path, not set:
-         WARN <league.toml>: Game plan and profile folder is not set. The
-         folders the league file names are used., 0
-      get path, play_path or team, not set:
-         FAIL <league.toml>: ... is not set. Run 'athc config set <key>
-         ...'., 2
-      no league set, or no folder for it:
-         FAIL League is not set. ... or FAIL League 'X' not found. ..., 2
-      league.toml missing or without [league] (set, edit):
-         FAIL <league.toml>: The system cannot find the file specified., 2
-      a malformed athc.toml or league.toml:
-         FAIL <file>: Invalid TOML: ... or Invalid TOML: Not UTF-8., 2
-      an unknown name or a bad value in athc.toml or league.toml (get;
-      set of a league.toml key checks athc.toml's names when no --league
-      is given), a line each:
-         FAIL <file>: Unknown section 'x'., Unknown key 'x' in section
-         'y'. or Invalid 'key=value' in section 'y'., 2
-      edit, a file Windows cannot open:
-         FAIL <file>: <Windows' text>, 2
-      unknown KEY or FILE, a set league name with no folder, any other
-      usage error:
-         Click's Error: line, 2
+"Invalid TOML: ..."
+   The file has a typing mistake. Open it and fix the line named:
+      athc config edit
+      athc config edit league.toml
 
-      The shared scheme: EXIT CODES in README.txt. The files are found
-      through the settings folder (see README.txt); there is no --config
-      flag.
+"Unknown section ...", "Unknown key ..." or "Invalid ..."
+   Fix that name or value in the file named. To open it:
+      athc config edit
+      athc config edit league.toml
 
+
+SEE ALSO
+--------
+
+README.txt: setup, settings, and the exit codes every command shares.

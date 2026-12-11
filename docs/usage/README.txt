@@ -22,14 +22,17 @@ INSTALLING
 ----------
 
 1. Run athc-<version>-setup.exe.
-2. Open a new Command Prompt or PowerShell window and run:  athc --help
+2. Open a new Command Prompt or PowerShell window and run:
+
+      athc --help
 
 athc installs to %LOCALAPPDATA%\Programs\Assistant to the Head Coach,
 with these files beside it:
 
    README.txt               this file
    <command>.txt            one file per command: what it does, examples,
-                            options, settings, messages and exit codes
+                            options, settings, exit codes and what to do
+                            when something goes wrong
                             (autocontinue, check-ppp, config, convert-pdb,
                             gameplan, playpool, profile, standings, and
                             generate-schedule for the league commissioner)
@@ -53,8 +56,10 @@ it where your game is and which team is yours:
    play_path   the folder with the league's plays (.ply files)
    team        your team's name or nickname
 
-Skip path and play_path if the game is in C:\SIERRA\FBPRO98.
-athc config get play_path shows a setting.
+Skip path and play_path if the game is in C:\SIERRA\FBPRO98. To see a
+setting:
+
+   athc config get play_path
 
 athc also comes with the PCFL. To switch league, run the line below, then
 set the PCFL's path, play_path and team the same way:
@@ -71,12 +76,34 @@ GETTING STARTED
    athc <command> --help        help for one command, with examples
    athc --version               show the installed version
 
-A few to try:
+Every command:
 
    athc check-ppp               check your team's profiles and game plans
-   athc gameplan check off1     check your 1st-half offense game plan
-   athc convert-pdb 49W6.pdb    make an Excel workbook from a PDB
+
+   athc gameplan check          check game plans against the league's rules
+   athc gameplan list-normals   list the 64 normal plays in a game plan
+   athc gameplan list-specials  list the special plays in a game plan
+   athc gameplan find-play      find plays by name in game plans
+   athc gameplan set-normals    replace all 64 normal plays from a list
+   athc gameplan set-specials   replace only the listed special plays
+   athc gameplan replace-play   replace one play with another
+
+   athc profile check           check profiles against the league's rules
+   athc profile copy            copy settings from one profile to others
+   athc profile diff            show the differences between two profiles
+
+   athc playpool check          check the league's play pool
+   athc convert-pdb             make an Excel workbook from a PDB
    athc standings               show the league's standings
+   athc autocontinue            click the game's Continue button for you
+
+   athc config get              show a setting
+   athc config set              change a setting
+   athc config path             show where a settings file is
+   athc config edit             open a settings file
+   athc config reveal           show a settings file in File Explorer
+
+   athc generate-schedule       build a season schedule (Commissioner only)
 
 off1, def1, off2 and def2 stand for your team's 1st-half offense,
 1st-half defense, 2nd-half offense and 2nd-half defense file.
@@ -123,7 +150,7 @@ and > nul hides all but the problems.
 SETTINGS
 --------
 
-Your settings live in %LOCALAPPDATA%\athc (athc config reveal opens it):
+Your settings live in %LOCALAPPDATA%\athc ("athc config reveal" opens it):
 
    athc.toml              the league in use, and the autocontinue and
                           convert-pdb settings
@@ -137,8 +164,10 @@ Your settings live in %LOCALAPPDATA%\athc (athc config reveal opens it):
    leagues\PCFL\          the PCFL, same files
    Logs\athc.log          the run log
 
-Each file explains its settings in comments. athc config edit opens
-athc.toml; athc config edit league.toml opens the league's league.toml.
+Each file explains its settings in comments. To open them:
+
+   athc config edit                opens athc.toml
+   athc config edit league.toml    opens the league's league.toml
 
 
 UPGRADING
@@ -169,12 +198,16 @@ TROUBLESHOOTING
    install does not see athc. If it still fails, run setup again.
 
 A setting seems ignored
-   athc reads the league set with athc config set league; athc config get
-   league shows it, and athc config path league.toml shows its file.
+   athc reads the league in use. To see which league that is, and where
+   its league.toml is:
+      athc config get league
+      athc config path league.toml
 
 Every play "is not in the play pool"
-   play_path is not your league's play folder. Check it with
-   athc config get play_path; fix it with athc config set play_path.
+   play_path is not your league's play folder. Check it, then set the
+   right one:
+      athc config get play_path
+      athc config set play_path FOLDER
 
 "The system cannot find the file specified."
    The file at the start of the line is not there. For off1, def1, off2
@@ -183,9 +216,10 @@ Every play "is not in the play pool"
 "Unknown section ...", "Unknown key ..." or "Invalid ..."
    The file at the start of the line holds a name athc does not know
    (often a typo) or a value it does not take. Every problem in the file
-   is listed. Fix each in that file (athc config edit opens athc.toml;
-   athc config edit league.toml the league's file); the comments in the
-   shipped files say what each key takes.
+   is listed. Fix each in that file; the comments in the shipped files
+   say what each key takes. To open the files:
+      athc config edit
+      athc config edit league.toml
 
 "Unexpected error"
    Something went wrong inside athc. See GETTING HELP.
@@ -197,5 +231,5 @@ GETTING HELP
 Send these:
 
    - the command you ran and what it printed (a screenshot is fine)
-   - what athc --version prints
+   - what "athc --version" prints
    - the run log, %LOCALAPPDATA%\athc\Logs\athc.log

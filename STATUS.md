@@ -4,11 +4,11 @@ Where things stand now, per component: what is in, how it is laid out, what
 is open, and the decisions behind it. The details of a change live here, not
 in CHANGELOG.
 
-Updated 2026-10-26. Task list: [TODO.md](TODO.md). History:
+Updated 2026-12-11. Task list: [TODO.md](TODO.md). History:
 [WORKLOG.md](WORKLOG.md). Detail: [docs/](docs).
 
 Game plan, profile and league tools for Front Page Sports Football Pro '98.
-Nine commands are in. Nothing has been released.
+Nine commands are in. 0.1.0 (2026-12-11) is the first release.
 
 All non-scheduler work was committed in one batch on 2026-07-19, so git dates
 for it are not when the work happened.
@@ -68,17 +68,22 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
   exists only there.
 ### Release docs
 
+- Command guides (2026-12-11): each follows the usual command-page order:
+  usage, description, arguments, options, examples, settings, exit codes,
+  what to do when something goes wrong, see also. A group's guide starts
+  with its subcommands. No guide lists the lines a command prints.
 - `docs/usage/` (2026-12-10): README.txt (install, setup with `athc config
   set`, getting started, the four status words, exit codes, settings,
   upgrade, uninstall, troubleshooting, getting help), one file per command
-  (what it does, examples, options, settings, lines and exit codes) and a
-  user-facing CHANGELOG.txt. Patterned on the pdf-converter release docs,
-  Keep a Changelog and clig.dev.
+  and CHANGELOG.txt. Patterned on the pdf-converter release docs, Keep a
+  Changelog and clig.dev.
 - No per-message reference in the README: every message names its file and
   says the problem itself (clig.dev), so it explains only OK, SKIP, WARN and
   FAIL.
-- CHANGELOG.md is the repo's own record and no longer ships;
-  USAGE_ORIGINAL.txt is gone (help from a version never released).
+- One changelog (2026-12-11): `docs/usage/CHANGELOG.txt`, plain text,
+  written for coaches, one entry per version; it ships. CHANGELOG.md is
+  gone.
+- USAGE_ORIGINAL.txt is gone (help from a version never released).
 
 ### CLI and help (1.0.0)
 
@@ -210,8 +215,8 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
 - The installer seeds the tree below once; an upgrade never overwrites a file
   in it, only adds missing ones.
 - Unreadable config files, blank or unknown league names and a missing league
-  each stop with a one-line message. No old-layout compatibility code: nothing
-  has been released.
+  each stop with a one-line message. No old-layout compatibility code: the
+  layout predates the first release.
 
 Config tree, identical in `config\dev\`, `config\release\` and the installed
 `%LOCALAPPDATA%\athc\`:
@@ -244,8 +249,6 @@ leagues\
 - Agent instructions live in [AGENTS.md](AGENTS.md); `.claude/CLAUDE.md` points
   at it. New STATUS, WORKLOG, CHANGELOG and TODO entries go at the top of their
   section.
-- CHANGELOG is grouped by component, alphabetically, with `config:` and other
-  umbrella topics under athc.
 - Setup is `uv sync` and commands run through `uv run`. Dev tools sit in a
   `dev` dependency group and `uv.lock` is committed.
 - Coverage runs with every test run and fails below 92%. Ruff gained the

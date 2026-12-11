@@ -1,61 +1,72 @@
 athc standings
 ==============
 
+Shows the league's standings, as played so far.
 
-standings  --  show the league's standings as played so far
-   --------------------------------------------------------
 
-   Reads the league's .lge and .dat from the folder path names in its
-   league.toml. The league comes from --league NAME, or from [athc] league
-   in athc.toml; its .lge and .dat, named after the league, are read from
-   the folder path names in its league.toml. --view game (the default)
-   shows the game's standings screen; --view league, conference or division
-   shows ESPN's tab of that name, with home, away, division and conference
-   records, point difference and streak. --method picks the tie-breakers:
-   scheduler (the default), game or nfl.
+USAGE
+-----
 
-   Show help:
-      athc standings -h
+   athc standings [OPTIONS]
 
-   Example terminal calls:
-      athc standings
-      athc standings --view league
-      athc standings --view division --method nfl --league PCFL
 
-   Views:
+DESCRIPTION
+-----------
 
-      game (default)   the game's standings screen. One column per
-                       conference, its divisions stacked down it; each
-                       division under a header like AFC EAST; W, L, T, PF,
-                       PA; city names.
-      league           ESPN's League tab. The league's name, then every team
-                       numbered from 1.
-      conference       ESPN's Conference tab. Each conference's teams,
-                       numbered from 1.
-      division         ESPN's Division tab. Each conference, then each
-                       division under its header.
+Shows the league's standings from its .lge and .dat files, in the folder
+set as path in league.toml. Only regular-season games count.
 
-      The ESPN views show W, L, T, PCT, HOME, AWAY, DIV, CONF, PF, PA, DIFF
-      and STRK, with full team names. A record reads 2-1, or 0-1-1 with
-      ties; STRK is - when the latest game was a tie or none was played.
-      A conference the file leaves unnamed shows as AFC (first) or NFC
-      (second).
 
-   Order:
+OPTIONS
+-------
 
-      --method picks the tie-breakers: scheduler (default), game or nfl.
-      Net touchdowns, read from the .dat, are the last step before the
-      coin toss in the game's division and conference orders and in every
-      nfl order; the scheduler's orders do not use them. Teams still level
-      at the end are ordered by one fixed coin toss, so the same files
-      always show the same order. Only regular-season games count.
+   --view game|league|conference|division
+                     which standings to show (default: game)
+   --method scheduler|game|nfl
+                     which tie-breakers to use (default: scheduler)
+   --league NAME     use another league
+   -h, --help        show the help
 
-   Output and exit codes:
 
-      The view goes to stdout. Exit 0; 2 on an error: no league, no path in
-      league.toml, a missing or broken .lge or .dat (FAIL <file>: The
-      system cannot find the file specified.), a .dat that is not the
-      league's (FAIL <dat>: Touchdown record for team 19: Not a team in the
-      file (18 teams).), a bad option. The shared scheme: EXIT CODES in
-      README.txt.
+EXAMPLES
+--------
 
+   athc standings
+   athc standings --view league
+   athc standings --view division --method nfl
+
+
+VIEWS
+-----
+
+   game         the game's own standings screen
+   league       ESPN's League tab: every team, ranked
+   conference   ESPN's Conference tab: each conference's teams, ranked
+   division     ESPN's Division tab: each division's teams
+
+Teams still tied after the tie-breakers are ordered by a fixed coin toss.
+
+
+EXIT CODES
+----------
+
+   0   done
+   2   could not do it (see IF SOMETHING GOES WRONG)
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+
+"The system cannot find the file specified."
+   The .lge or .dat is missing. See what path is set to:
+      athc config get path
+
+"Touchdown record for team ...: Not a team in the file ..."
+   The .dat isn't from the same league as the .lge. Use the two files
+   from the same league folder.
+
+
+SEE ALSO
+--------
+
+README.txt: setup, settings, and the exit codes every command shares.

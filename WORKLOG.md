@@ -4,6 +4,18 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-11 — **0.1.0, the first release**: the command guides were
+  rewritten first. They listed every line a command prints, in long
+  paragraphs, which no coach needs; each now follows the usual command-page
+  order (usage, description, arguments, options, examples, settings, exit
+  codes, what to do when something goes wrong, see also), checked against
+  man pages, git, gh and winget. README.txt gained a list of every command,
+  one line each, for coaches who are not technical. The two changelogs had
+  come to say the same thing, so CHANGELOG.md went:
+  `docs/usage/CHANGELOG.txt` is the only one, plain text like the other
+  shipped docs, since a coach's copy of a Markdown file would show its
+  marks. A first release names only the top-level commands, as other tools'
+  first entries do.
 - 2026-12-10 — **Play file cache removed**: the slow first run of the day
   came from Windows Defender scanning the play files, not from reading them,
   so the cache (2026-10-15) went: every run reads the play pool directly

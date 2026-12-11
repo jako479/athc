@@ -1,141 +1,117 @@
 athc generate-schedule (Commissioner only)
 ==========================================
 
-Builds a league's season schedule. This tool is for the league Commissioner.
-
-The scheduler uses the OR-Tools solver, which the installer already includes.
-(If a broken install is missing it, athc says so; re-run the setup.)
+Builds a league's season schedule. This tool is for the league
+Commissioner.
 
 
-generate-schedule  --  build the season schedule
-   ----------------------------------------------
+USAGE
+-----
 
-   Reads two of the league's game files, solves the schedule, and writes a
-   .txt and .html schedule plus a sortable HTML report (per-team strength of
-   schedule; click a column header to sort) to the output folder given,
-   else the current folder; a missing folder is created. Files are named
-   schedule_<season>_<timestamp>; the report adds a _report.html suffix.
-   A rerun in the same minute replaces them.
-
-   The previous season's .lge file (saved after its last playoff game)
-   gives the standings: each team's record and playoff finish. The upcoming
-   season's .lge file gives the conferences, divisions and team names.
-   Teams are matched by name; list a team that changed its name under
-   [renames.<season>] in the league's scheduler.toml.
-
-   Show help:
-      athc generate-schedule -h
-
-   Example terminal calls:
-      athc generate-schedule --season 2050 --previous E:\PNFL\2049\PNFL.lge
-      athc generate-schedule --season 2050 --previous E:\PNFL\2049\PNFL.lge --seed 7
-      athc generate-schedule --season 2050 --previous E:\PNFL\2049\PNFL.lge E:\PNFL\Schedules
-      athc generate-schedule --season 2030 --league PCFL --previous D:\PCFL\2029\PCFL.lge --upcoming D:\PCFL\2030\PCFL.lge
-      athc generate-schedule --season 2050 --previous E:\PNFL\2049\PNFL.lge --phase2-time-limit 900
-
-   Options:
-      --season YEAR        (required) season to schedule, e.g. 2048
-      --previous FILE      previous season's .lge file, saved after its last
-                           playoff game; default: the --upcoming file, which
-                           then gives the standings too ([renames.<season>]
-                           is ignored)
-      --upcoming FILE      upcoming season's .lge file; default: the league's
-                           .lge in path in league.toml
-      --seed NUMBER        seed for a repeatable run, 0 to 2147483647;
-                           default: random (0 to 1,000,000), and the last
-                           line shows it
-      --phase2-time-limit LIMIT
-                           solver budget for placing games into weeks, 1 or
-                           more, in the solver's own time units, not seconds;
-                           default: phase2_time_limit in scheduler.toml
-      --league NAME        league to use; default: the one set with
-                           athc config set league
-
-   With no --upcoming and no path in league.toml:
-      FAIL <league.toml>: League files folder is not set. Run 'athc config
-      set path FOLDER' or pass --upcoming.
-
-   An output folder that is a file:
-      FAIL <path>: The directory name is invalid.
-
-   A file's season cannot be read from it, so a --previous of the wrong
-   season shows only through its team names (Team(s) not in <file>: ...).
-
-   Progress prints as it runs (Generating the <season> schedule,
-   Phase 1: ..., Phase 2: ..., on stderr); each file written gets an OK
-   line, then "Generated <n> games (seed <s>)". Exit 0 = written, 2 = bad
-   arguments or an error (FAIL <why>: league, config, a league file, no
-   feasible schedule, I/O, Missing ortools. Reinstall athc.), 130 = Ctrl+C.
-   The shared scheme: EXIT CODES in README.txt.
-
-   Ctrl+C stops the run: FAIL Interrupted., and nothing is written; during
-   a solve the search stops at the press. A press while the three files are
-   written takes effect once all three are written.
-
-   An unfinished season (games not played) is a warning, WARN <file>:
-   Season not finished. <n> game(s) not played., and the run goes on with
-   the games played; a new league with no game played is ordered by the
-   coin toss. Teams rank by playoff finish (champion, runner-up, then the
-   round each team went out in, then the teams that missed the playoffs),
-   then record, then strength of schedule (opponents' combined record,
-   tougher first), then their previous season's division finish, then
-   point differential, then a coin toss drawn from the seed; this
-   reproduces the PNFL's own published order. Each division's finish order
-   ranks its upcoming members by their previous season the way the game
-   ranks a finished season (record, then the manual's tie-breakers under
-   the previous season's divisions), with the same coin toss last, so a
-   division whose membership changed still gets an order. The coin toss is
-   one shuffle of the previous season's teams drawn from the run's seed; no
-   file's team order breaks a tie.
-
-   A team that moved keeps its previous season. Renamed in the same
-   division: list it under [renames.<season>] and it keeps its place under
-   the new name. Placed in a different division: that division's finish
-   order ranks its new members on their previous records, so the others
-   shift around it; the overall order is unchanged. 2047 AFC East: Miami
-   (11-5 as Houston) and Jacksonville (5-11) came over from the West,
-   Buffalo (10-6) and New England (3-13) stayed, so the East's order became
-   Miami, Buffalo, Jacksonville, New England.
-
-   League shapes:
-
-                             with divisions (PNFL)     conferences only (PCFL)
-      League file            two or more divisions     one division per
-                             in a conference           conference
-      Weeks                  16 ([league] weeks, the   12
-                             default)
-      Same-conference games  division rivals twice,    every conference team
-                             rest of the conference    once
-                             once
-      Non-conference         same-place pairs fixed,   the cross-conference
-                             rest by the difficulty    rivalry fixed, rest by
-                             line                      the line or at random
-      Season shape           NFL-style rules           opening non-conference
-                                                       weeks, conference-
-                                                       sequence cap, rivalry
-                                                       week last
-
-      Conferences and divisions go by their position in the league file
-      (names may be empty or repeat); division sizes are their team counts.
-      athc ships leagues\PNFL\ and leagues\PCFL\, each with its
-      scheduler.toml.
+   athc generate-schedule [OPTIONS] [OUTPUT_FOLDER]
 
 
-CONFIG FILES (in %LOCALAPPDATA%\athc\leagues\<NAME>\)
-   ---------------------------------------------------
+DESCRIPTION
+-----------
 
-   league.toml -- path names the folder that holds the league's files; the
-   league's .lge there is the default upcoming-season file.
+Builds the season schedule from last season's standings, and writes it as
+.txt and .html, plus a strength-of-schedule report.
 
-   scheduler.toml -- optional tuning (weeks, solver time limits, the
-   difficulty slope or random non-conference games, rule amounts and
-   toggles, rivalries) and the renamed teams:
+Use last season's .lge saved after its last playoff game. The same seed
+gives the same schedule.
 
-      [renames.2048]
-      Baltimore = "Los Angeles"      previous name = "new name"
 
-   Every other key defaults if absent; edit only to change a default.
-   phase1_time_limit and phase2_time_limit must be positive numbers; a
-   [rivalries] section without pairs means no rivalries. See the comments in
-   the shipped PNFL and PCFL files. Find the folder with athc config path.
+ARGUMENTS
+---------
 
+   OUTPUT_FOLDER   where to write the files (default: the current folder)
+
+
+OPTIONS
+-------
+
+   --season YEAR               the season to schedule (required)
+   --previous FILE             last season's .lge
+   --upcoming FILE             the upcoming season's .lge (default: the
+                               league's .lge in path)
+   --seed NUMBER               repeat a run exactly
+   --phase2-time-limit LIMIT   how long the solver tries (default: in
+                               scheduler.toml)
+   --league NAME               use another league
+   -h, --help                  show the help
+
+
+EXAMPLES
+--------
+
+   athc generate-schedule --season 2050 --previous E:\PNFL\2049\PNFL.lge
+   athc generate-schedule --season 2050 --previous E:\PNFL\2049\PNFL.lge --seed 7
+
+
+HOW TEAMS ARE RANKED
+--------------------
+
+   1. playoff finish
+   2. record
+   3. strength of schedule
+   4. division finish
+   5. point differential
+   6. a coin toss, drawn from the seed
+
+
+SETTINGS
+--------
+
+In the league's folder. To open the settings folder:
+
+   athc config reveal
+
+   league.toml      path: the folder with the league's files
+   scheduler.toml   weeks, time limits, rivalries and renamed teams
+
+A team that changed its name goes under [renames.<season>] in
+scheduler.toml, old name first:
+
+   [renames.2048]
+   Baltimore = "Los Angeles"
+
+
+EXIT CODES
+----------
+
+   0     done
+   2     could not do it (see IF SOMETHING GOES WRONG)
+   130   stopped with Ctrl+C; nothing is written
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+
+"Team(s) not in ..."
+   The two league files have different teams. Check that --previous is
+   last season's file. For a renamed team, add it under
+   [renames.<season>] in scheduler.toml.
+
+"Season not finished."
+   Last season's .lge was saved before its last playoff game. Use one
+   saved after it. The run still goes on, with the games played.
+
+"League files folder is not set."
+   Set the folder that holds the league's files, or pass --upcoming FILE:
+      athc config set path FOLDER
+
+"... UNKNOWN - no feasible ..."
+   The solver ran out of time. Raise the time limits in scheduler.toml.
+
+"... INFEASIBLE - no feasible ..."
+   No schedule can meet the rules in scheduler.toml. Relax a rule.
+
+"Missing ortools. Reinstall athc."
+   Run the athc setup again.
+
+
+SEE ALSO
+--------
+
+standings.txt: the standings the ranking starts from.
+README.txt: setup, settings, and the exit codes every command shares.
