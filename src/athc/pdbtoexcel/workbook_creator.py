@@ -11,7 +11,6 @@ from collections.abc import Callable, Iterator
 from os import PathLike
 
 from athc import gametext
-from athc.cache import cache_dir
 from athc.fbpro98_gameplan import GamePlan
 from athc.fbpro98_play import PlayCategory
 from athc.pdbtoexcel.config import Config
@@ -60,14 +59,12 @@ class PdbWorkbookCreator:
         pln_defense_2: GamePlan | None = None,
         pln_offense_2: GamePlan | None = None,
     ) -> PdbWorkbookCreator:
-        """Read the play pool, through athc's cache, and the PDB; the game
-        plans come already read. Tests call `__init__` with fakes.
+        """Read the play pool and the PDB; the game plans come already read.
+        Tests call `__init__` with fakes.
 
         Each play-pool issue and each PDB notice lands in the creator's
         `warnings`."""
-        play_pool = read_play_pool(
-            config.play_path, labels=config.categories, cache_dir=cache_dir()
-        )
+        play_pool = read_play_pool(config.play_path, labels=config.categories)
         notices = list(play_pool.issues)
         pdb = PDB(str(pdb_filename))
         notices.extend(pdb.warnings)

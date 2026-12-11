@@ -4,6 +4,10 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-10 — **Play file cache removed**: the slow first run of the day
+  came from Windows Defender scanning the play files, not from reading them,
+  so the cache (2026-10-15) went: every run reads the play pool directly
+  again.
 - 2026-12-10 — **Review of the nine merges**: the stats file's database
   layer kept frozen tuples from before the mutable-model rule, so it is a
   mutable model with lists now and the slots test covers it; an

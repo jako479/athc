@@ -11,8 +11,7 @@ contradicts its file. Category folders are named by the league's labels
 
 from __future__ import annotations
 
-import os
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePath
 
@@ -26,7 +25,6 @@ from athc.fbpro98_play import (
     PlayFile,
     read_play,
 )
-from athc.playpool.cache import PlayCache
 from athc.playpool.model import (
     DefensivePlay,
     OffensivePlay,
@@ -177,44 +175,7 @@ def _offensive(name: str, play_file: PlayFile, *, screen: bool) -> OffensivePlay
     )
 
 
-def _ply_entries(folder: str) -> Iterator[os.DirEntry[str]]:
-    """Every entry under `folder` that `Path.glob("**/*.ply")` matches: a file
-    or folder whose name ends in `.ply` by the platform's case rules, in every
-    subfolder but symlinked ones; a folder that cannot be listed is skipped, as
-    glob skips it. On Windows the listing carries each file's size and modified
-    time, so listing opens no play file."""
-    try:
-        with os.scandir(folder) as it:
-            entries = list(it)
-    except OSError:
-        return
-    for entry in entries:
-        if os.path.normcase(entry.name).endswith(".ply"):
-            yield entry
-        try:
-            is_dir = entry.is_dir(follow_symlinks=False)
-        except OSError:  # glob too treats an entry it can't check as no folder
-            is_dir = False
-        if is_dir:
-            yield from _ply_entries(entry.path)
-
-
-def _stat(entry: os.DirEntry[str]) -> os.stat_result | None:
-    """The entry's size and modified time; None when they can't be had (a
-    broken symlink), so the file is read without the cache."""
-    try:
-        return entry.stat()
-    except OSError:
-        return None
-
-
-def _read_play_file(
-    pool: PlayPool,
-    file_path: Path,
-    entry: os.DirEntry[str],
-    labels: CategoryLabels,
-    cache: PlayCache | None,
-) -> None:
+def _read_play_file(pool: PlayPool, file_path: Path, labels: CategoryLabels) -> None:
     """Parse one .ply, classify it from its file and folders, and add it to
     `pool`; a play whose path inside the pool the game cannot store, like an
     invalid or unreadable file, is skipped and noted as an issue."""
@@ -227,10 +188,7 @@ def _read_play_file(
         )
         return
     try:
-        if cache is None:
-            play_file = read_play(file_path)
-        else:
-            play_file = cache.read(rel.as_posix(), file_path, _stat(entry))
+        play_file = read_play(file_path)
     except InvalidPlayFileError as exc:
         _warn(pool, f"{exc} Skipped.")
         return
@@ -259,10 +217,7 @@ def _read_play_file(
 
 
 def read_play_pool(
-    root_dir: StrPath,
-    *,
-    labels: CategoryLabels | None = None,
-    cache_dir: StrPath | None = None,
+    root_dir: StrPath, *, labels: CategoryLabels | None = None
 ) -> PlayPool:
     """Scan `root_dir` for .ply files, in sorted path order, and classify them;
     invalid and unreadable files, and a play whose path inside the pool the
@@ -271,20 +226,12 @@ def read_play_pool(
 
     Each play's side, category and attributes come from the file itself. With
     no `labels`, no folder name means a category (the fixed side and screen
-    folders still apply). With a `cache_dir`, a play file whose size and
-    modified time match the cache there is not read again (`playpool.cache`).
+    folders still apply).
     """
     pool = PlayPool(root_dir)
     labels = labels if labels is not None else CategoryLabels()
-    cache = PlayCache(cache_dir, pool.root_dir) if cache_dir is not None else None
-    files = sorted(
-        ((Path(entry.path), entry) for entry in _ply_entries(str(pool.root_dir))),
-        key=lambda file: file[0],
-    )
-    for file_path, entry in files:
-        _read_play_file(pool, file_path, entry, labels, cache)
-    if cache is not None:
-        cache.save()
+    for file_path in sorted(pool.root_dir.glob("**/*.ply")):
+        _read_play_file(pool, file_path, labels)
     return pool
 
 

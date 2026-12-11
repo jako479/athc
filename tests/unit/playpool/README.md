@@ -43,32 +43,6 @@ One row per behavior. `[P]` = parametrized. Input: `make` = constructed `PlayFil
 | Issues in path order | tmp, glob | duplicate (`a/`, `b/`) before the `Offense/PML` mismatch | `test_issues_keep_path_order` | ☑ |
 | The reader never logs | tmp | no log records; both problems are issues | `test_reader_never_logs` | ☑ |
 
-## cache.py — the play pool cache (`read_play_pool(..., cache_dir=...)`)
-
-A run reads only new or changed play files; the pool is the same with or without the cache. "Changed" = size or modified time differs. Input: `built` plays of one size (a run, a pass), rewritten with their time set back by `os.utime`.
-
-| Case | Input | Expected | Test | Status |
-|---|---|---|---|---|
-| Same pool and issues without, filling and using the cache | tree copy + a folder named `.ply` + a misfiled play | all three equal; invalid and unreadable still issues | `test_pool_is_the_same_with_and_without_the_cache` | ☑ |
-| Relative pool folder | cached from the absolute path, then read as `plays` from the current folder | relative play paths and issue paths, both relative runs | `test_a_relative_pool_folder_keeps_relative_paths` | ☑ |
-| No `cache_dir` | built | no cache folder | `test_no_cache_dir_writes_nothing` | ☑ |
-| Same size, time unchanged / +100 ns / −100 ns | built | cached play / read again / read again | `test_a_play_is_read_again_only_when_its_time_changed` `[P]` | ☑ |
-| Same time, size changed | built → real play | read again | `test_a_play_is_read_again_when_its_size_changed` | ☑ |
-| New play | built | in the pool and the cache | `test_a_new_play_is_read` | ☑ |
-| Deleted play | built | gone from the pool and the cache | `test_a_deleted_play_leaves_the_pool_and_the_cache` | ☑ |
-| Unchanged pool | built | cache file not rewritten | `test_an_unchanged_pool_does_not_rewrite_the_cache` | ☑ |
-| Unusable cache: corrupt, empty, other decoder, other folder, holds a class not allowed, bad entry, plays not a dict, not a dict | a cache claiming a pass with matching size and time | ignored; the run play shows; rebuilt | `test_an_unusable_cache_is_ignored_and_rebuilt` `[P]` | ☑ |
-| The same claiming cache, valid | as above | used: the pass shows | `test_the_stale_cache_is_used_when_nothing_is_wrong` | ☑ |
-| Decoder key | a source file changed, a source missing | new key; missing counts as empty; stable per run | `test_the_decoder_key_follows_the_decoders_source` | ☑ |
-| Cache folder can't be created | a file in its place | full pool | `test_a_cache_folder_that_cannot_be_written_still_gives_the_pool` | ☑ |
-| Rename fails (another run holds the file) | `Path.replace` raises | full pool; no temp file left | `test_a_failed_write_leaves_no_temp_file` | ☑ |
-| One cache file per pool folder | two folders | two files; each pool its own | `test_each_pool_folder_has_its_own_cache_file` | ☑ |
-| Listing equals `sorted(glob("**/*.ply"))`, absolute and `.` | built tree: nested, `x.PLY`, `.ply`, `odd.ply/`, non-plays, a symlinked folder when one can be made | the same paths | `test_listing_matches_glob` `[P]` | ☑ |
-| Listing: any-case `.PLY`, a folder named `x.ply` recursed | built | both found; the folder an issue | `test_listing_matches_any_case_and_recurses_into_ply_named_folders` | ☑ |
-| Broken symlink | symlink (skipped without Developer Mode) | the not-found issue, as before | `test_a_broken_symlink_is_an_issue_as_before` | ☑ |
-| No size and time | `PlayCache.read(..., None)` | the decoded play; not cached | `test_a_play_without_size_and_time_is_read_and_not_cached` | ☑ |
-| Missing pool folder | — | empty pool; no cache file | `test_a_missing_pool_folder_is_an_empty_pool` | ☑ |
-
 ## reader.py — `folder_warnings` (recognized league folder vs the play file)
 
 Warning = `<path-from-pool-root>: <reason>`. Wrong side reported alone; category checked only when the side matches; unrecognized folders never warn. Category folders are the league's labels (`CategoryLabels`); the play's own side is looked up first.

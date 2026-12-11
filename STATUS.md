@@ -4,7 +4,7 @@ Where things stand now, per component: what is in, how it is laid out, what
 is open, and the decisions behind it. The details of a change live here, not
 in CHANGELOG.
 
-Updated 2026-12-10. Task list: [TODO.md](TODO.md). History:
+Updated 2026-10-26. Task list: [TODO.md](TODO.md). History:
 [WORKLOG.md](WORKLOG.md). Detail: [docs/](docs).
 
 Game plan, profile and league tools for Front Page Sports Football Pro '98.
@@ -627,13 +627,6 @@ Docs: [playpool.md](docs/design/playpool.md)
   game cannot store is skipped with an issue line, like an invalid file;
   `play_dir()` and `playpool check` refuse a pool folder whose name the game
   cannot store.
-- Cache (2026-10-15): each play decoded, in
-  `%LOCALAPPDATA%\athc\Cache\playpool\`, one file per pool folder
-  (`ATHC_CACHE_DIR` overrides the folder), tied to the decoder's source; a run
-  reads only the plays whose size or modified time changed. The PNFL's first
-  run of the day read 5,159 files in 16.5 s; with the cache, a run loads the
-  pool in under a second. The pool and its issues are the same either way.
-  Open: commands to show or clear the cache.
 - A `34`/`43` folder is a defense folder only when the rest of its name is a
   defense label.
 - Only a pass play in a `Screens` folder is a screen.
@@ -788,6 +781,10 @@ construction, never pruned · then the quirk budget in
 
 ## Decisions
 
+- **The play files are not cached.** The slow first run through the plays
+  is most likely Windows Defender scanning them, not athc reading them, so a
+  cache does not help; every run reads the play pool directly. Decided
+  2026-12-10.
 - **Game text is in the Windows ANSI code page, strict both ways.** The game
   stores names one byte per character in the machine's ANSI code page and
   shows É from a file; athc reads and writes those fields with Python's

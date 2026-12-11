@@ -136,9 +136,6 @@ Your settings live in %LOCALAPPDATA%\athc (athc config reveal opens it):
       scheduler.toml        the schedule builder's settings
    leagues\PCFL\          the PCFL, same files
    Logs\athc.log          the run log
-   Cache\                 athc's saved reading of your play files, so
-                          commands that read the play pool start fast;
-                          safe to delete
 
 Each file explains its settings in comments. athc config edit opens
 athc.toml; athc config edit league.toml opens the league's league.toml.

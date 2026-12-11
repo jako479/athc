@@ -27,7 +27,6 @@ high-level change completed alongside it gets its own line.
 - profile: tests also cover the other side's labels in a rules section, a missing rules file among several, each situation filter, rules staying on their own side, and every copy option at once
 - profile: `copy` skips only a real profile of the other side; a broken target fails instead of being skipped as the other side
 - athc: the release README rewritten short and plain: setup, getting started, the status words, exit codes and getting help; a user-facing CHANGELOG.txt ships in place of this file; USAGE_ORIGINAL.txt is gone
-- playpool: commands that read the play pool read only the play files that are new or changed since the last run, so the first run of the day no longer waits on every file
 - athc: the installer test's newer-version check works for any setup.exe it tests, not only athc's own version
 - athc: `resolve_team`, `team_not_set` and `TEAM_KEY` are public in `athc.cli`
 - fbpro98_lge: reads each team's roster from the league's .lge: its players by id and jersey number in the four status groups, the training camp table, and which team holds a player

@@ -83,7 +83,6 @@ In [test_gameplan_check.py](test_gameplan_check.py). Inputs: real `data/offense.
 | No PATH given | cwd + league | current directory checked; `-r` recurses; empty dir: exit 0, stderr `WARN .: No .pln files.`, stdout the tally | `test_cli_no_path_checks_current_directory` / `test_cli_no_path_recursive` / `test_cli_no_path_empty_directory` | ☑ |
 | Removed options rejected | `--play-path`, `--playpool-rules`, `--rules` | exit 2; stderr: Click's "No such option" | `test_cli_removed_options_are_rejected` `[P]` | ☑ |
 | Violations | data + league | exit 1; stdout: headline, details, "1 file(s) checked" tally | `test_cli_violations_exit_1` | ☑ |
-| Pool read through the cache | data + league | the pool's cache file in `ATHC_CACHE_DIR` | `test_cli_reads_the_pool_through_the_cache` | ☑ |
 | Multiple files | data + league | exit 1; stdout: "2 file(s) checked" tally | `test_cli_multiple_files` | ☑ |
 | Directory / `-r` | tmp + league | exit 1; stdout tally | `test_cli_directory` / `test_cli_recursive` | ☑ |
 | Wildcard PATH | `Off*.pln` in tmp + league | athc expands it: the two matches only; exit 1; "2 file(s) checked" | `test_cli_wildcard_path` | ☑ |
@@ -823,7 +822,6 @@ In [test_playpool_check.py](test_playpool_check.py). Loads the pool the way the 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Clean tree | folder | exit 0; stdout: "<folder>: 1 play(s) checked, 0 issue(s)" | `test_clean_exit_0` | ☑ |
-| Pool read through the cache | folder | the folder's cache file in `ATHC_CACHE_DIR` | `test_reads_the_pool_through_the_cache` | ☑ |
 | Issues printed word for word | `labeled_league` + misfiled + duplicate | exit 1; stdout: both lines, blank, summary | `test_issues_print_word_for_word_exit_1` | ☑ |
 | Named league must exist | folder + `--league NOPE` | exit 2; stderr: `FAIL League 'NOPE' not found ...` | `test_dir_with_unknown_league_option_exit_2` | ☑ |
 | Malformed league.toml with a folder | bad TOML + folder | exit 2; stderr: `FAIL` naming the file | `test_dir_with_malformed_league_toml_exit_2` | ☑ |
@@ -880,7 +878,6 @@ In [test_convert_pdb.py](test_convert_pdb.py). Input: a real week's `.pdb` (`48W
 | Workbook can't be written | a folder holds the default name | exit 2; last stderr line `FAIL <file>: Access is denied.`; no "Unexpected error" | `test_unwritable_workbook_is_a_fail_line_not_a_bug` | ☑ |
 | Invalid PDB content | tmp | exit 2; stderr: `FAIL <file>: invalid data type ...` | `test_invalid_pdb_content_exit_2` | ☑ |
 | Produces `.xlsx` + sheets + tendencies | `2045-2047.pdb` + dir | exit 0; 5 sheets; 23x16 tendency rows | `test_produces_xlsx_with_sheets` | ☑ |
-| Pool read through the cache | one play in `play_path` | the pool's cache file in `ATHC_CACHE_DIR` | `test_reads_the_pool_through_the_cache` | ☑ |
 | Produces `.xlsm` | data + dir | exit 0; file written | `test_produces_xlsm` | ☑ |
 | Default output | `GameLogs\49W6.pdb` alone | exit 0; `GameLogs\49W6.xlsm` written; `Creating` and `OK` name it | `test_default_output_is_beside_the_pdb` | ☑ |
 | Default output replaced | `49W6.xlsm` already there | exit 0; a workbook again | `test_default_output_replaces_an_existing_one` | ☑ |

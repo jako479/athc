@@ -15,7 +15,6 @@ from click.testing import Result
 
 from athc.cli import cli
 from athc.cli.playpool.check import check
-from athc.playpool.cache import cache_file
 from tests.conftest import (
     DIRECTORY_INVALID,
     LEAGUE,
@@ -70,14 +69,6 @@ def test_clean_exit_0(runner, tmp_path: Path) -> None:
     result = run(runner, root)
     assert result.exit_code == 0
     assert result.stdout == f"{root}: 1 play(s) checked, 0 issue(s)\n"
-
-
-def test_reads_the_pool_through_the_cache(
-    runner, tmp_path: Path, cache_dir: Path
-) -> None:
-    root = clean_tree(tmp_path / "plays")
-    run(runner, root)
-    assert cache_file(cache_dir, root).is_file()
 
 
 @pytest.mark.usefixtures("labeled_league")
@@ -332,7 +323,7 @@ def test_league_play_path_name_the_game_cannot_store_gets_the_hint(
 def test_read_error_exit_2(
     runner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def fail(root: Path, *, labels: object, cache_dir: object) -> None:
+    def fail(root: Path, *, labels: object) -> None:
         raise PermissionError("access denied")
 
     monkeypatch.setattr("athc.cli.playpool.check.read_play_pool", fail)

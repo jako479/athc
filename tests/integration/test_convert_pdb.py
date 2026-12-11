@@ -24,7 +24,6 @@ from athc.cli.convert_pdb import convert_pdb
 from athc.config import play_dir
 from athc.errors import ConfigFileError
 from athc.pdbtoexcel import config as pdbtoexcel_config
-from athc.playpool.cache import cache_file
 from tests.conftest import (
     ACCESS_DENIED,
     ALREADY_EXISTS,
@@ -46,7 +45,6 @@ from tests.integration.conftest import (
     EXPECTED,
     GP_DEFENSE,
     GP_OFFENSE,
-    PLAYS,
     TEAM_NAMES,
     BuildLeague,
     at_league,
@@ -387,16 +385,6 @@ def test_produces_xlsx_with_sheets(runner, tmp_path: Path) -> None:
     )
     # Tendencies come straight from the PDB (no pool needed): 23 teams x 16 rows + header.
     assert len(list(wb["Tendencies"].iter_rows(values_only=True))) == 1 + 23 * 16
-
-
-@pytest.mark.usefixtures("league")
-def test_reads_the_pool_through_the_cache(
-    runner, tmp_path: Path, cache_dir: Path
-) -> None:
-    plays = tmp_path / "plays"  # the league's play_path
-    shutil.copy(next(PLAYS.glob("**/*.ply")), plays)
-    run(runner, PDB, tmp_path / "out.xlsx")
-    assert cache_file(cache_dir, plays).is_file()
 
 
 @pytest.mark.usefixtures("league")

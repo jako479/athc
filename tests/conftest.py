@@ -1,7 +1,6 @@
 """Shared fixtures for the whole suite.
 
-`config_dir` isolates config lookup (env `ATHC_CONFIG_DIR`) for every test, and
-`log_dir` and `cache_dir` do the same for the run log and the caches; `write_config`
+`config_dir` isolates config lookup (env `ATHC_CONFIG_DIR`) for every test; `write_config`
 writes raw TOML into that dir. Tests that exercise the platformdirs default must
 `monkeypatch.delenv("ATHC_CONFIG_DIR", raising=False)` themselves.
 """
@@ -172,14 +171,6 @@ def log_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Keep every run log in the test's temp dir, never the machine's."""
     d = tmp_path / "athc-logs"
     monkeypatch.setenv("ATHC_LOG_DIR", str(d))
-    return d
-
-
-@pytest.fixture(autouse=True)
-def cache_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Keep every cache in the test's temp dir, never the machine's."""
-    d = tmp_path / "athc-cache"
-    monkeypatch.setenv("ATHC_CACHE_DIR", str(d))
     return d
 
 
