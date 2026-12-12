@@ -4,6 +4,12 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-11 — **Profile rules match the forum**: a check of the PNFL and
+  PCFL profile rules against the league's forum found 1st and 0-1 limited
+  all over the field, where the forum limits it only inside the DEF 5, and
+  three forum rules missing: no Pass Dazzle on offense on 4th and 1, and on
+  defense Pass Long and Pass Dazzle only with more than 10 to go on 1st and
+  2nd down, and no Pass Dazzle on 3rd and 1.
 - 2026-12-11 — **Exact substitution limits tested**: an exact substitution
   percent was tested only at its value and 10 off; it is now also tested one
   below and one above, like every other limit.
