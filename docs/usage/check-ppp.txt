@@ -57,9 +57,12 @@ In league.toml. To open it:
 
    athc config edit league.toml
 
-   path       the folder with the league's files
-   team       your team's name or nickname
-   ppp_path   optional: the folder you keep your profiles and game plans in
+   path             the folder with the league's files
+   team             your team's name or nickname
+   ppp_path         optional: the folder you keep your profiles and game
+                    plans in
+   play_path        the folder with the league's plays
+   rollout_margin   how far outside the line a QB goes on a rollout
 
 The rules are in the league's profile.toml and gameplan.toml.
 

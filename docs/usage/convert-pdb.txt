@@ -66,7 +66,11 @@ In athc.toml, under [convert-pdb]. To open it:
    deleted_plays                      plays removed from the play pool
    [convert-pdb.category_order]       the order of the categories
 
-The slots come from team, path and ppp_path in league.toml.
+In league.toml:
+
+   path, team, ppp_path   where your team's game plans are, for the slots
+   play_path              the folder with the league's plays
+   rollout_margin         how far outside the line a QB goes on a rollout
 
 
 EXIT CODES
