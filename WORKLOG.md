@@ -4,6 +4,13 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-11 — **TODO cleanup**: finished items left TODO.md, with the
+  ones no longer valid: a release README listing every command's messages
+  (the guide rewrite chose what-to-do sections instead), PCFL schedules
+  (done), and a second copy of the replace-play list item. Finished work
+  with no entry of its own here: the October 1.0.0 command-line plans that
+  gave every tool its current command line, and the review of every
+  command's help text.
 - 2026-12-11 — **Keywords**: the help and the usage guides now call off1,
   off2, def1 and def2 keywords, a word coaches who are not technical
   understand, and README.txt says where athc finds their files and why to
