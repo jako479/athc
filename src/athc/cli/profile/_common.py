@@ -59,7 +59,7 @@ __all__ = [
     "team_profiles",
 ]
 
-TEAM_HELP = "Team the profile keys refer to"
+TEAM_HELP = "Team the profile keywords refer to"
 
 TEAM_REQUIRES_KEY = "--team requires a profile key (off1, def1, off2 or def2)."
 TEAM_NOT_SET = team_not_set("--team or a .prf file")
@@ -68,7 +68,7 @@ LEAGUE_LOCATION_HINT = location_hint("a .prf file")
 
 # The \b lines keep Click from joining each block's lines into one paragraph.
 _KEYS = """\b
-Profile keys, for your team's profiles:
+Profile keywords, for your team's profiles:
   off1  1st-half offense    def1  1st-half defense
   off2  2nd-half offense    def2  2nd-half defense
 """

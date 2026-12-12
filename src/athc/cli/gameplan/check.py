@@ -39,7 +39,8 @@ from athc.playpool import PlayPool
     "game_plan",
     nargs=-1,
     help=(
-        ".pln files, folders, wildcards or game plan keys (default: current folder)."
+        ".pln files, folders, wildcards or game plan keywords "
+        "(default: current folder)."
     ),
 )
 @click.option("-r", "--recursive", is_flag=True, help="Include subfolders.")

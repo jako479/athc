@@ -181,13 +181,13 @@ ARGUMENT_HELP = [
     (
         ("gameplan", "check"),
         "GAME_PLAN",
-        ".pln files, folders, wildcards or game plan keys (default: current folder).",
+        ".pln files, folders, wildcards or game plan keywords (default: current folder).",
     ),
     (("gameplan", "find-play"), "PLAY", "Plays to find (any case)."),
     (
         ("gameplan", "list-normals"),
         "GAME_PLAN",
-        "A .pln file or a game plan key.",
+        "A .pln file or a game plan keyword.",
     ),
     (
         ("gameplan", "list-normals"),
@@ -198,7 +198,7 @@ ARGUMENT_HELP = [
     (
         ("gameplan", "list-specials"),
         "GAME_PLAN",
-        "A .pln file or a game plan key.",
+        "A .pln file or a game plan keyword.",
     ),
     (
         ("gameplan", "list-specials"),
@@ -215,7 +215,7 @@ ARGUMENT_HELP = [
     (
         ("gameplan", "set-normals"),
         "GAME_PLAN",
-        "A .pln file or a game plan key.",
+        "A .pln file or a game plan keyword.",
     ),
     (
         ("gameplan", "set-normals"),
@@ -235,19 +235,19 @@ ARGUMENT_HELP = [
     (
         ("profile", "check"),
         "PROFILE",
-        ".prf files, folders, wildcards or profile keys (default: current folder).",
+        ".prf files, folders, wildcards or profile keywords (default: current folder).",
     ),
     (
         ("profile", "copy"),
         "SOURCE",
-        "Profile to copy from: a .prf file or a profile key.",
+        "Profile to copy from: a .prf file or a profile keyword.",
     ),
     (
         ("profile", "copy"),
         "TARGET",
-        "Profiles to copy into: .prf files, folders, wildcards or profile keys.",
+        "Profiles to copy into: .prf files, folders, wildcards or profile keywords.",
     ),
-    (("profile", "diff"), "PROFILE1", "A .prf file or a profile key."),
+    (("profile", "diff"), "PROFILE1", "A .prf file or a profile keyword."),
     (
         ("profile", "diff"),
         "PROFILE2",
@@ -341,12 +341,12 @@ def test_examples_close_the_help(
 # ── whole screens ─────────────────────────────────────────────────────────────
 
 GAME_PLAN_KEYS = """\
-  Game plan keys, for your team's game plans:
+  Game plan keywords, for your team's game plans:
     off1  1st-half offense    def1  1st-half defense
     off2  2nd-half offense    def2  2nd-half defense
 """
 TEAM_OPTION = """\
-  --team NAME      Team the game plan keys refer to (default: 'team' in
+  --team NAME      Team the game plan keywords refer to (default: 'team' in
                    league.toml).
   --league NAME    League to use (default: the one set with 'athc config set
                    league').
@@ -354,7 +354,7 @@ TEAM_OPTION = """\
 """
 # The same options beside `--path GAME_PLAN`, whose width moves the help over.
 TEAM_OPTION_BESIDE_PATH = """\
-  --team NAME       Team the game plan keys refer to (default: 'team' in
+  --team NAME       Team the game plan keywords refer to (default: 'team' in
                     league.toml).
   --league NAME     League to use (default: the one set with 'athc config set
                     league').
@@ -432,7 +432,7 @@ Usage: athc gameplan check [OPTIONS] [GAME_PLAN]...
   To check game plans with their profiles, run 'athc check-ppp'.
 
 Positional arguments:
-  GAME_PLAN  .pln files, folders, wildcards or game plan keys (default:
+  GAME_PLAN  .pln files, folders, wildcards or game plan keywords (default:
              current folder).
 
 Options:
@@ -457,7 +457,7 @@ Positional arguments:
 
 Options:
   --path GAME_PLAN  Game plans to search: a .pln file, a folder, a wildcard or
-                    a game plan key (default: your team's game plans).
+                    a game plan keyword (default: your team's game plans).
   -r, --recursive   Include subfolders.
 {TEAM_OPTION_BESIDE_PATH}
 {GAME_PLAN_KEYS}
@@ -481,7 +481,7 @@ Positional arguments:
 
 Options:
   --path GAME_PLAN  Game plans to edit: a .pln file, a folder, a wildcard or a
-                    game plan key (default: your team's game plans).
+                    game plan keyword (default: your team's game plans).
   -r, --recursive   Include subfolders.
 {TEAM_OPTION_BESIDE_PATH}
 {GAME_PLAN_KEYS}
@@ -502,7 +502,7 @@ Positional arguments:
 
 Options:
   --path GAME_PLAN  Game plans to edit: a .pln file, a folder, a wildcard or a
-                    game plan key (default: your team's game plans).
+                    game plan keyword (default: your team's game plans).
   -r, --recursive   Include subfolders.
 {TEAM_OPTION_BESIDE_PATH}
 {GAME_PLAN_KEYS}
@@ -519,13 +519,13 @@ Usage: athc gameplan list-normals [OPTIONS] GAME_PLAN [OUTPUT]
   An existing output file is replaced.
 
 Positional arguments:
-  GAME_PLAN  A .pln file or a game plan key.
+  GAME_PLAN  A .pln file or a game plan keyword.
   OUTPUT     File or folder for the list (default: <name>.normals.txt next to
              GAME_PLAN; use '-' for stdout).
 
 Options:
   --sort [slot|name|category]  Sort the list (default: slot).
-  --team NAME                  Team the game plan keys refer to (default:
+  --team NAME                  Team the game plan keywords refer to (default:
                                'team' in league.toml).
   --league NAME                League to use (default: the one set with 'athc
                                config set league').
@@ -545,12 +545,12 @@ Usage: athc gameplan list-specials [OPTIONS] GAME_PLAN [OUTPUT]
   Lists them in game plan order; an existing output file is replaced.
 
 Positional arguments:
-  GAME_PLAN  A .pln file or a game plan key.
+  GAME_PLAN  A .pln file or a game plan keyword.
   OUTPUT     File or folder for the list (default: <name>.specials.txt next to
              GAME_PLAN; use '-' for stdout).
 
 Options:
-  --team NAME    Team the game plan keys refer to (default: 'team' in
+  --team NAME    Team the game plan keywords refer to (default: 'team' in
                  league.toml).
   --league NAME  League to use (default: the one set with 'athc config set
                  league').
@@ -572,11 +572,11 @@ Usage: athc gameplan set-normals [OPTIONS] GAME_PLAN INPUT_FILE
   check' afterward.
 
 Positional arguments:
-  GAME_PLAN   A .pln file or a game plan key.
+  GAME_PLAN   A .pln file or a game plan keyword.
   INPUT_FILE  Play list, one name per line; use '-' for stdin.
 
 Options:
-  --team NAME    Team the game plan keys refer to (default: 'team' in
+  --team NAME    Team the game plan keywords refer to (default: 'team' in
                  league.toml).
   --league NAME  League to use (default: the one set with 'athc config set
                  league').

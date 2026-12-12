@@ -27,7 +27,7 @@ from athc.fbpro98_gameplan import read_gameplan
         "athc gameplan list-normals DEN-OGP1.pln plays.txt --sort category",
     ),
 )
-@click.argument("game_plan", help="A .pln file or a game plan key.")
+@click.argument("game_plan", help="A .pln file or a game plan keyword.")
 @click.argument(
     "output",
     required=False,

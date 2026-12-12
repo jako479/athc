@@ -25,12 +25,10 @@ COMMANDS
 DESCRIPTION
 -----------
 
-off1, def1, off2 and def2 stand for your team's 1st-half offense,
-1st-half defense, 2nd-half offense and 2nd-half defense game plans. Use
-them anywhere a game plan goes.
-
-athc finds your team's game plans at the paths in the league file. If you
-keep them in a folder of your own, set it once:
+off1, off2, def1 and def2 are keywords for your team's game plans: use
+them anywhere a game plan goes, so you don't have to keep entering full
+file paths. athc finds them at the paths in the league file. If you keep
+them in a folder of your own, under the same names, set it once:
 
    athc config set ppp_path FOLDER
 
@@ -48,8 +46,8 @@ CHECK
 
 Checks game plans against the league's rules.
 
-   GAME_PLAN         .pln files, folders, wildcards or keys (default: the
-                     current folder)
+   GAME_PLAN         .pln files, folders, wildcards or keywords (default:
+                     the current folder)
    -r, --recursive   include subfolders
 
 Examples:
@@ -66,7 +64,7 @@ LIST-NORMALS
 
 Writes a game plan's 64 normal plays to a text file.
 
-   GAME_PLAN                    a .pln file or a key
+   GAME_PLAN                    a .pln file or a keyword
    OUTPUT                       a file or folder, or - for the screen
                                 (default: <name>.normals.txt next to the
                                 game plan)
@@ -86,7 +84,7 @@ LIST-SPECIALS
 
 Writes a game plan's special plays to a text file.
 
-   GAME_PLAN   a .pln file or a key
+   GAME_PLAN   a .pln file or a keyword
    OUTPUT      a file or folder, or - for the screen (default:
                <name>.specials.txt next to the game plan)
 
@@ -105,7 +103,7 @@ Finds plays by name and shows the slots they are in.
 
    PLAY               one or more play names
    --path GAME_PLAN   game plans to search: a .pln file, a folder, a
-                      wildcard or a key (default: your team's)
+                      wildcard or a keyword (default: your team's)
    -r, --recursive    include subfolders
 
 Examples:
@@ -121,7 +119,7 @@ SET-NORMALS
 
 Replaces all 64 normal plays of a game plan with the plays in a list.
 
-   GAME_PLAN    a .pln file or a key
+   GAME_PLAN    a .pln file or a keyword
    INPUT_FILE   the list: one play per line, in slot order; - to paste
                 it in
 

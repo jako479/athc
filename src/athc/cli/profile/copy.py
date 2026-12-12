@@ -45,12 +45,14 @@ _ONTO_ITSELF = "The file cannot be copied onto itself."
         "athc profile copy new.prf off1 off2 --substitutions",
     ),
 )
-@click.argument("source", help="Profile to copy from: a .prf file or a profile key.")
+@click.argument(
+    "source", help="Profile to copy from: a .prf file or a profile keyword."
+)
 @click.argument(
     "target",
     nargs=-1,
     required=True,
-    help="Profiles to copy into: .prf files, folders, wildcards or profile keys.",
+    help="Profiles to copy into: .prf files, folders, wildcards or profile keywords.",
 )
 @click.option("-r", "--recursive", is_flag=True, help="Include subfolders.")
 @click.option(

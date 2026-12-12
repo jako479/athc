@@ -41,7 +41,7 @@ def _output_format(
         "athc profile diff off1 try.prf -o changes.csv",
     ),
 )
-@click.argument("profile1", help="A .prf file or a profile key.")
+@click.argument("profile1", help="A .prf file or a profile keyword.")
 @click.argument("profile2", help="The profile to compare it with, named the same way.")
 @click.option(
     "-o",

@@ -21,12 +21,10 @@ COMMANDS
 DESCRIPTION
 -----------
 
-off1, def1, off2 and def2 stand for your team's 1st-half offense,
-1st-half defense, 2nd-half offense and 2nd-half defense profiles. Use
-them anywhere a profile goes.
-
-athc finds your team's profiles at the paths in the league file. If you
-keep them in a folder of your own, set it once:
+off1, off2, def1 and def2 are keywords for your team's profiles: use them
+anywhere a profile goes, so you don't have to keep entering full file
+paths. athc finds them at the paths in the league file. If you keep them
+in a folder of your own, under the same names, set it once:
 
    athc config set ppp_path FOLDER
 
@@ -44,8 +42,8 @@ CHECK
 
 Checks profiles against the league's rules.
 
-   PROFILE           .prf files, folders, wildcards or keys (default: the
-                     current folder)
+   PROFILE           .prf files, folders, wildcards or keywords (default:
+                     the current folder)
    -r, --recursive   include subfolders
 
 Examples:
@@ -62,9 +60,10 @@ COPY
 
 Copies the settings you pick from one profile into others.
 
-   SOURCE               the profile to copy from: a .prf file or a key
+   SOURCE               the profile to copy from: a .prf file or a
+                        keyword
    TARGET               profiles to copy into: .prf files, folders,
-                        wildcards or keys
+                        wildcards or keywords
    -r, --recursive      include subfolders
    --stop-clock         copy every situation's stop-clock setting
    --substitutions      copy the substitution percentages
@@ -89,7 +88,7 @@ DIFF
 
 Shows what changed between two profiles of the same side.
 
-   PROFILE1, PROFILE2   .prf files or keys
+   PROFILE1, PROFILE2   .prf files or keywords
    -o, --output FILE    write the differences to a .txt or .csv file
 
 Examples:

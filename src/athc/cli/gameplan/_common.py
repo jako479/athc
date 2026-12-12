@@ -84,11 +84,11 @@ COMMENT_TOKEN = "::"
 
 # ── help ─────────────────────────────────────────────────────────────────────
 
-TEAM_HELP = "Team the game plan keys refer to"
+TEAM_HELP = "Team the game plan keywords refer to"
 
 # The \b lines keep Click from joining the lines of each block into one.
 _KEYS_BLOCK = """\b
-Game plan keys, for your team's game plans:
+Game plan keywords, for your team's game plans:
   off1  1st-half offense    def1  1st-half defense
   off2  2nd-half offense    def2  2nd-half defense
 """
@@ -108,7 +108,7 @@ def path_option(head: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]
         default=None,
         metavar="GAME_PLAN",
         help=(
-            f"{head}: a .pln file, a folder, a wildcard or a game plan key "
+            f"{head}: a .pln file, a folder, a wildcard or a game plan keyword "
             "(default: your team's game plans)."
         ),
     )

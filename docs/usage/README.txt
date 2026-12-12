@@ -105,8 +105,10 @@ Every command:
 
    athc generate-schedule       build a season schedule (Commissioner only)
 
-off1, def1, off2 and def2 stand for your team's 1st-half offense,
-1st-half defense, 2nd-half offense and 2nd-half defense file.
+Note: off1, off2, def1 and def2 are keywords that many commands accept for
+your team's game plans and profiles, using the file names and folder in
+the league file, or the same names in your "ppp_path" folder if you set
+one. This way you don't have to keep entering full file paths.
 
 Each command's file (gameplan.txt, profile.txt, ...) describes it in full.
 

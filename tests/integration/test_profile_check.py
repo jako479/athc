@@ -70,18 +70,18 @@ Usage: athc profile check [OPTIONS] [PROFILE]...
   To check a profile with its game plan, run 'athc check-ppp'.
 
 Positional arguments:
-  PROFILE  .prf files, folders, wildcards or profile keys (default: current
-           folder).
+  PROFILE  .prf files, folders, wildcards or profile keywords (default:
+           current folder).
 
 Options:
   -r, --recursive  Include subfolders.
-  --team NAME      Team the profile keys refer to (default: 'team' in
+  --team NAME      Team the profile keywords refer to (default: 'team' in
                    league.toml).
   --league NAME    League to use (default: the one set with 'athc config set
                    league').
   -h, --help       Show this message and exit.
 
-  Profile keys, for your team's profiles:
+  Profile keywords, for your team's profiles:
     off1  1st-half offense    def1  1st-half defense
     off2  2nd-half offense    def2  2nd-half defense
 

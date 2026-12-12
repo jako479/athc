@@ -36,7 +36,7 @@ NORMAL_COUNT = GamePlan.NUMBER_NORMAL_PLAYS
         "athc gameplan set-normals DEN-OGP1.pln -",
     ),
 )
-@click.argument("game_plan", help="A .pln file or a game plan key.")
+@click.argument("game_plan", help="A .pln file or a game plan keyword.")
 @click.argument(
     "input_file",
     type=click.Path(path_type=Path, allow_dash=True),

@@ -4,6 +4,10 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-11 — **Keywords**: the help and the usage guides now call off1,
+  off2, def1 and def2 keywords, a word coaches who are not technical
+  understand, and README.txt says where athc finds their files and why to
+  use them.
 - 2026-12-11 — **One usage style**: the help named the same kind of value
   three ways (`[PATH]...`, `GAME_PLAN`, `--path PATH`), so each placeholder
   is now named for the thing, repeated with `...` where it can repeat:

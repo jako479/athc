@@ -35,7 +35,9 @@ from athc.profile.config import load_config
 @click.argument(
     "profile",
     nargs=-1,
-    help=".prf files, folders, wildcards or profile keys (default: current folder).",
+    help=(
+        ".prf files, folders, wildcards or profile keywords (default: current folder)."
+    ),
 )
 @click.option("-r", "--recursive", is_flag=True, help="Include subfolders.")
 @team_option(TEAM_HELP)

@@ -43,19 +43,19 @@ Usage: athc profile diff [OPTIONS] PROFILE1 PROFILE2
   Shows only what changed; both profiles must be the same side.
 
 Positional arguments:
-  PROFILE1  A .prf file or a profile key.
+  PROFILE1  A .prf file or a profile keyword.
   PROFILE2  The profile to compare it with, named the same way.
 
 Options:
   -o, --output FILE  Write the report to FILE instead of stdout (.txt, or .csv
                      for Excel).
-  --team NAME        Team the profile keys refer to (default: 'team' in
+  --team NAME        Team the profile keywords refer to (default: 'team' in
                      league.toml).
   --league NAME      League to use (default: the one set with 'athc config set
                      league').
   -h, --help         Show this message and exit.
 
-  Profile keys, for your team's profiles:
+  Profile keywords, for your team's profiles:
     off1  1st-half offense    def1  1st-half defense
     off2  2nd-half offense    def2  2nd-half defense
 
