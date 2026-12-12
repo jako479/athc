@@ -101,7 +101,7 @@ Each league's rule set is `config/release/leagues/<NAME>/gameplan.toml` — data
 
 ### check
 
-`athc gameplan check [PATH]...` walks the PATHs (`.pln` files, folders, wildcards or the four names; the current folder when none is given), builds one `PlayPool` from `play_path`, loads the gameplan `Rules`, and runs `validate_gameplan(read_gameplan(file), rules, pool)` per `.pln`. A name's missing game plan is a failed item. Exit `0` = clean, `1` = violations, `2` = usage/config error. `athc check-ppp` checks your team's game plans with their profiles.
+`athc gameplan check [GAME_PLAN]...` walks the GAME_PLANs (`.pln` files, folders, wildcards or the four names; the current folder when none is given), builds one `PlayPool` from `play_path`, loads the gameplan `Rules`, and runs `validate_gameplan(read_gameplan(file), rules, pool)` per `.pln`. A name's missing game plan is a failed item. Exit `0` = clean, `1` = violations, `2` = usage/config error. `athc check-ppp` checks your team's game plans with their profiles.
 
 ### list-normals / list-specials
 

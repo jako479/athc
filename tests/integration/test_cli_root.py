@@ -191,18 +191,18 @@ def test_short_help_option_on_every_command(runner, path: tuple[str, ...]) -> No
         ),
         (
             ("gameplan", "check"),
-            ["[PATH]...", "--team NAME"],
-            ["[path]", "PATHS"],
+            ["[GAME_PLAN]...", "--team NAME"],
+            ["[PATH]...", "[game_plan]", "GAME_PLANS"],
         ),
         (
             ("gameplan", "find-play"),
-            ["PLAY...", "--path PATH", "--team NAME", "--league NAME"],
-            ["PLAYS", "[PATH]"],
+            ["PLAY...", "--path GAME_PLAN", "--team NAME", "--league NAME"],
+            ["PLAYS", "[GAME_PLAN]", "--path PATH"],
         ),
         (
             ("gameplan", "replace-play"),
-            ["PLAY REPLACEMENT...", "--path PATH", "--team NAME"],
-            ["PATH]"],
+            ["PLAY REPLACEMENT...", "--path GAME_PLAN", "--team NAME"],
+            ["GAME_PLAN]", "--path PATH"],
         ),
         (
             ("gameplan", "list-normals"),
@@ -216,8 +216,8 @@ def test_short_help_option_on_every_command(runner, path: tuple[str, ...]) -> No
         ),
         (
             ("gameplan", "set-specials"),
-            ["INPUT_FILE", "--path PATH", "--team NAME"],
-            ["PATH INPUT_FILE"],
+            ["INPUT_FILE", "--path GAME_PLAN", "--team NAME"],
+            ["GAME_PLAN INPUT_FILE", "--path PATH"],
         ),
         (
             ("generate-schedule",),
@@ -234,8 +234,8 @@ def test_short_help_option_on_every_command(runner, path: tuple[str, ...]) -> No
         (("playpool", "check"), ["[FOLDER]"], ["PLAY_DIR", "play_dir"]),
         (
             ("profile", "check"),
-            ["[PATH]...", "--team NAME"],
-            ["[path]", "PATHS"],
+            ["[PROFILE]...", "--team NAME"],
+            ["[PATH]...", "[profile]", "PROFILES"],
         ),
         (
             ("profile", "copy"),
@@ -249,8 +249,8 @@ def test_short_help_option_on_every_command(runner, path: tuple[str, ...]) -> No
         ),
         (
             ("check-ppp",),
-            ["[PATH]...", "--team NAME"],
-            ["path [path]", "PATH [PATH]", "FIRST", "SECOND", "--team name"],
+            ["[FOLDER | FILE FILE]", "--team NAME"],
+            ["[PATH]...", "PROFILE GAMEPLAN", "FIRST", "SECOND", "--team name"],
         ),
     ],
     ids=lambda v: " ".join(v) if isinstance(v, tuple) else "",
@@ -275,13 +275,15 @@ USAGE_CASES = [
         ("gameplan", "list-normals"),
         "athc gameplan list-normals [OPTIONS] GAME_PLAN [OUTPUT]",
     ),
+    (("gameplan", "check"), "athc gameplan check [OPTIONS] [GAME_PLAN]..."),
     (("gameplan", "find-play"), "athc gameplan find-play [OPTIONS] PLAY..."),
+    (("profile", "check"), "athc profile check [OPTIONS] [PROFILE]..."),
     (("profile", "diff"), "athc profile diff [OPTIONS] PROFILE1 PROFILE2"),
     (("generate-schedule",), "athc generate-schedule [OPTIONS] [OUTPUT_FOLDER]"),
     (("autocontinue",), "athc autocontinue [OPTIONS]"),
     (("playpool",), "athc playpool [OPTIONS] COMMAND [ARGS]..."),
     (("playpool", "check"), "athc playpool check [OPTIONS] [FOLDER]"),
-    (("check-ppp",), "athc check-ppp [OPTIONS] [PATH]..."),
+    (("check-ppp",), "athc check-ppp [OPTIONS] [FOLDER | FILE FILE]"),
     (("convert-pdb",), "athc convert-pdb [OPTIONS] PDB_FILE [OUTPUT]"),
     (("standings",), "athc standings [OPTIONS]"),
 ]

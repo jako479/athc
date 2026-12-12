@@ -44,11 +44,11 @@ Every command also takes these options:
 CHECK
 -----
 
-   athc gameplan check [OPTIONS] [PATH]...
+   athc gameplan check [OPTIONS] [GAME_PLAN]...
 
 Checks game plans against the league's rules.
 
-   PATH              .pln files, folders, wildcards or keys (default: the
+   GAME_PLAN         .pln files, folders, wildcards or keys (default: the
                      current folder)
    -r, --recursive   include subfolders
 
@@ -103,10 +103,10 @@ FIND-PLAY
 
 Finds plays by name and shows the slots they are in.
 
-   PLAY              one or more play names
-   --path PATH       game plans to search: a .pln file, a folder, a
-                     wildcard or a key (default: your team's)
-   -r, --recursive   include subfolders
+   PLAY               one or more play names
+   --path GAME_PLAN   game plans to search: a .pln file, a folder, a
+                      wildcard or a key (default: your team's)
+   -r, --recursive    include subfolders
 
 Examples:
 
@@ -141,9 +141,9 @@ SET-SPECIALS
 Replaces the special plays named in a list; other categories keep their
 plays.
 
-   INPUT_FILE        the list; - to paste it in
-   --path PATH       game plans to change (default: your team's)
-   -r, --recursive   include subfolders
+   INPUT_FILE         the list; - to paste it in
+   --path GAME_PLAN   game plans to change (default: your team's)
+   -r, --recursive    include subfolders
 
 Game plans of the other side are skipped. No backup is made.
 
@@ -160,10 +160,10 @@ REPLACE-PLAY
 
 Replaces one play with another everywhere it appears.
 
-   PLAY              the play to replace
-   REPLACEMENT       the play to put in; list more as backups
-   --path PATH       game plans to change (default: your team's)
-   -r, --recursive   include subfolders
+   PLAY               the play to replace
+   REPLACEMENT        the play to put in; list more as backups
+   --path GAME_PLAN   game plans to change (default: your team's)
+   -r, --recursive    include subfolders
 
 Each game plan gets the first replacement that still passes
 "athc gameplan check". No backup is made.

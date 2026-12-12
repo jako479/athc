@@ -24,7 +24,7 @@ The batch commands' shared path handling (`collect_files`: file / folder / tree 
 | Violations | data + league | exit 1; stdout: headline, details, "1 file(s) checked" tally | `test_cli_violations_exit_1` | ☑ |
 | Multiple files | data + league | exit 1; stdout: "2 file(s) checked" tally | `test_cli_multiple_files` | ☑ |
 | Directory / `-r` | tmp + league | exit 1; stdout tally | `test_cli_directory` / `test_cli_recursive` | ☑ |
-| Wildcard PATH | `Off*.prf` in tmp + league | athc expands it: the two matches only; exit 1; "2 file(s) checked" | `test_cli_wildcard_path` | ☑ |
+| Wildcard PROFILE | `Off*.prf` in tmp + league | athc expands it: the two matches only; exit 1; "2 file(s) checked" | `test_cli_wildcard_path` | ☑ |
 | Clean | data + league with an empty `profile.toml` | exit 0; stdout: `OK   <file>: offense, FG range 36` and the tally; stderr empty | `test_cli_clean_exit_0` | ☑ |
 | Missing path | tmp | exit 2; stderr: `FAIL <path>: The system cannot find the file specified.`; stdout: the tally | `test_cli_missing_path` | ☑ |
 | Malformed `.prf` | tmp + league | exit 2; stderr: `FAIL <file>: ...` | `test_cli_malformed_prf` | ☑ |
@@ -34,11 +34,11 @@ The batch commands' shared path handling (`collect_files`: file / folder / tree 
 | Help screens | `--help` on `profile check` / `profile`; bare `profile` | stdout == the plan's screen (78 columns); bare group: its help on stderr, exit 2 | `test_help_screen` / `test_group_help_screen` / `test_bare_group_shows_its_help_on_stderr` | ☑ |
 | A profile key | `off2`, `team = 'Denver'` | that file checked; "1 file(s) checked" | `test_cli_key_checks_that_file` | ☑ |
 | Two keys | `off1 def1` | exit 1; both files, in order; "2 file(s) checked, 2 with violations, 0 failed" | `test_cli_two_keys` | ☑ |
-| Key among paths | DEF1, `off1`, OFF1 | reports in PATH order | `test_cli_key_keeps_path_order` | ☑ |
+| Key among paths | DEF1, `off1`, OFF1 | reports in PROFILE order | `test_cli_key_keeps_path_order` | ☑ |
 | Missing key file | `off2 off1`, DEN-OFF2 deleted | exit 2; stderr: `FAIL <file>: The system cannot find the file specified. Run 'athc config set ppp_path FOLDER' or pass a .prf file.`; off1 checked; "1 failed" | `test_cli_missing_key_file_counts_failed` | ☑ |
-| No PATH, `team` set | cwd + league | the current folder, not the team's files | `test_cli_no_path_with_team_set` | ☑ |
+| No PROFILE, `team` set | cwd + league | the current folder, not the team's files | `test_cli_no_path_with_team_set` | ☑ |
 | `--team` with a key | `def1 --team Raiders` | Las Vegas's file | `test_cli_team_option_with_a_key` | ☑ |
-| `--team` with no PATH | `--team Denver` | exit 2; stderr ends `Error: --team requires a profile key (off1, def1, off2 or def2).` | `test_cli_team_option_without_path` | ☑ |
+| `--team` with no PROFILE | `--team Denver` | exit 2; stderr ends `Error: --team requires a profile key (off1, def1, off2 or def2).` | `test_cli_team_option_without_path` | ☑ |
 
 The "league" input is a selected league folder whose `profile.toml` is the test rules file. The key rows use `build_teams` from [conftest.py](conftest.py): Denver and Las Vegas with their four profiles at their league locations, run from an empty folder.
 
@@ -80,12 +80,12 @@ In [test_gameplan_check.py](test_gameplan_check.py). Inputs: real `data/offense.
 ## command (CliRunner)
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| No PATH given | cwd + league | current directory checked; `-r` recurses; empty dir: exit 0, stderr `WARN .: No .pln files.`, stdout the tally | `test_cli_no_path_checks_current_directory` / `test_cli_no_path_recursive` / `test_cli_no_path_empty_directory` | ☑ |
+| No GAME_PLAN given | cwd + league | current directory checked; `-r` recurses; empty dir: exit 0, stderr `WARN .: No .pln files.`, stdout the tally | `test_cli_no_path_checks_current_directory` / `test_cli_no_path_recursive` / `test_cli_no_path_empty_directory` | ☑ |
 | Removed options rejected | `--play-path`, `--playpool-rules`, `--rules` | exit 2; stderr: Click's "No such option" | `test_cli_removed_options_are_rejected` `[P]` | ☑ |
 | Violations | data + league | exit 1; stdout: headline, details, "1 file(s) checked" tally | `test_cli_violations_exit_1` | ☑ |
 | Multiple files | data + league | exit 1; stdout: "2 file(s) checked" tally | `test_cli_multiple_files` | ☑ |
 | Directory / `-r` | tmp + league | exit 1; stdout tally | `test_cli_directory` / `test_cli_recursive` | ☑ |
-| Wildcard PATH | `Off*.pln` in tmp + league | athc expands it: the two matches only; exit 1; "2 file(s) checked" | `test_cli_wildcard_path` | ☑ |
+| Wildcard GAME_PLAN | `Off*.pln` in tmp + league | athc expands it: the two matches only; exit 1; "2 file(s) checked" | `test_cli_wildcard_path` | ☑ |
 | Clean | data + league with an empty `gameplan.toml` | exit 0; stdout: `OK   <file>: offense, 64 normal` and the tally; stderr empty | `test_cli_clean_exit_0` | ☑ |
 | Play-pool issue | a pool copy with a Run Left play in the `RM` folder | exit 0; stderr: `WARN Offense/RM/MISFILE.ply: Run Left play in a Run Middle folder.` | `test_cli_pool_issue_is_a_warning` | ☑ |
 | Missing path | tmp + league | exit 2; stderr: `FAIL <path>: The system cannot find the file specified.`; stdout: the tally | `test_cli_missing_path` | ☑ |
@@ -123,7 +123,7 @@ The "team" input is a built league (`lg2_league`) whose one team, Denver, names 
 | A key's game plan missing | `off2 off1` | exit 2; stderr ends `FAIL <folder>\OFF2.pln: The system cannot find the file specified. Run 'athc config set ppp_path FOLDER' or pass a .pln file.`; tally `1 failed` | `test_cli_key_missing_is_a_failed_item` | ☑ |
 | `--team` with a key | `off1 --team Broncos`, no `team` | that game plan checked | `test_cli_key_team_option` | ☑ |
 | A key, no team | `off1`, no `team` | exit 2; stderr: `FAIL <league.toml>: Team is not set. Run 'athc config set team NAME' or pass --team or a .pln file.` | `test_cli_key_team_not_set` | ☑ |
-| `--team` without a key | no PATH / a file / a folder | exit 2; stderr ends `Error: --team requires a game plan key (off1, def1, off2 or def2).`; stdout empty | `test_cli_team_without_a_key_is_a_usage_error` `[P]` | ☑ |
+| `--team` without a key | no GAME_PLAN / a file / a folder | exit 2; stderr ends `Error: --team requires a game plan key (off1, def1, off2 or def2).`; stdout empty | `test_cli_team_without_a_key_is_a_usage_error` `[P]` | ☑ |
 | Folder / file named `off1` | in the cwd | the folder searched / exit 2, `FAIL off1: Not a .pln file.`, the tally | `test_cli_folder_named_like_a_key_is_searched` / `test_cli_file_named_like_a_key_is_that_file` | ☑ |
 | Four keys only | `def1` / `off3` | that game plan / exit 2, `FAIL off3: The system cannot find the file specified.` | `test_cli_four_keys_only` `[P]` | ☑ |
 
@@ -629,7 +629,7 @@ In [test_team.py](test_team.py). `build_teams` in [conftest.py](conftest.py) bui
 ## --team and --league
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| `--team` with no key | check: no PATH / a path / a wildcard; diff; copy | exit 2; stderr ends `Error: --team requires a profile key (off1, def1, off2 or def2).`; stdout empty | `test_team_option_needs_a_key` `[P]` | ☑ |
+| `--team` with no key | check: no PROFILE / a path / a wildcard; diff; copy | exit 2; stderr ends `Error: --team requires a profile key (off1, def1, off2 or def2).`; stdout empty | `test_team_option_needs_a_key` `[P]` | ☑ |
 | `--league NOPE` | plain and key runs of check / diff / copy | exit 2; the league-not-found line | `test_unknown_league` `[P]` | ☑ |
 | No league, plain files | no athc.toml, no league folder | diff and copy run, exit 0 | `test_plain_files_need_no_league` | ☑ |
 | The team layer's names on `athc.cli` | `resolve_team`, `team_not_set`, `TEAM_KEY` | the same objects as the private module's | `test_team_layer_names_are_public` | ☑ |
@@ -651,7 +651,8 @@ In [test_check_ppp.py](test_check_ppp.py). Same real `.prf` / `.pln` / pool as `
 | `--team` with `--all-teams` | both flags | exit 2; `Error: --team and --all-teams cannot be used together.` | `test_cli_team_and_all_teams_together` | ☑ |
 | A team flag with two files | `--team` / `--all-teams` + a pair | exit 2; `Error: --team and --all-teams cannot be used with files.` | `test_cli_team_flag_with_two_files` `[P]` | ☑ |
 | Help screen | `--help` | the whole help screen (in [test_cli_help.py](test_cli_help.py)) | `test_help_screen` `[P]` | ☑ |
-| Usage line | `-h` | `[OPTIONS] [PATH]...` | `test_usage_is_clicks_own` (test_cli_root.py) | ☑ |
+| Usage line | `-h` | `[OPTIONS] [FOLDER \| FILE FILE]` | `test_usage_is_clicks_own` (test_cli_root.py) | ☑ |
+| Usage line on a usage error | three paths | stderr opens with `Usage: athc check-ppp [OPTIONS] [FOLDER \| FILE FILE]` | `test_cli_usage_error_shows_the_usage_line` | ☑ |
 | Examples | `--help` | `athc check-ppp`, `athc check-ppp handed-in` | `test_examples_close_the_help` (test_cli_help.py) | ☑ |
 
 ## both files
@@ -1072,7 +1073,7 @@ In [test_cli_help.py](test_cli_help.py). The ranges are checked on constructed t
 | Examples close the help | `--help` on `check-ppp` and the gameplan subcommands but `check` | stdout ends with `Examples:` and its lines; count in range | `test_examples_close_the_help` `[P]` | ☑ |
 | Every summary fits the command list | each command and group | 55 characters or fewer | `test_summary_fits_the_command_list` `[P]` | ☑ |
 | Every description and example count in range | each leaf command | 1 to 4 description lines; 1 to 6 examples | `test_description_fits_the_range` / `test_examples_fit_the_range` `[P]` | ☑ |
-| Argument help lines | `--help` | each argument's help in "Positional arguments", under its bare name (`PATH`, `FOLDER`) | `test_argument_help_line` `[P]` | ☑ |
+| Argument help lines | `--help` | each argument's help in "Positional arguments", under its bare name (`GAME_PLAN`, `FOLDER`); check-ppp's two rows `FOLDER` and `FILE` | `test_argument_help_line` `[P]` | ☑ |
 | Whole help screens | `--help` on `autocontinue`, `check-ppp`, `standings`, `gameplan` and each of its subcommands, 80-column console | stdout equals the screen exactly | `test_help_screen` `[P]` | ☑ |
 | Windows words | `--help` on each command and group | no "directory", "glob", "config dir", "CTRL-C", "file manager" | `test_help_uses_windows_words` `[P]` | ☑ |
 | Defaults one way | `--help` on each command and group | no `[default:` or "by default" | `test_help_writes_defaults_one_way` `[P]` | ☑ |

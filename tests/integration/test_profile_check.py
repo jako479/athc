@@ -63,15 +63,15 @@ BROKEN = "[athc\nbroken\n"
 Lg2League = Callable[..., Path]
 
 HELP = """\
-Usage: athc profile check [OPTIONS] [PATH]...
+Usage: athc profile check [OPTIONS] [PROFILE]...
 
   Check profiles against the league's rules.
 
   To check a profile with its game plan, run 'athc check-ppp'.
 
 Positional arguments:
-  PATH  .prf files, folders, wildcards or profile keys (default: current
-        folder).
+  PROFILE  .prf files, folders, wildcards or profile keys (default: current
+           folder).
 
 Options:
   -r, --recursive  Include subfolders.
@@ -411,7 +411,7 @@ def test_cli_missing_key_file_counts_failed(runner, lg2_league: Lg2League) -> No
 
 
 def test_cli_no_path_with_team_set(runner, lg2_league: Lg2League, work: Path) -> None:
-    """No PATH is still the current folder, `team` or not."""
+    """No PROFILE is still the current folder, `team` or not."""
     build_teams(lg2_league, team="Denver")
     shutil.copy2(OFF1, work / "mine.prf")
     result = runner.invoke(check, [])

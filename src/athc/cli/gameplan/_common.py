@@ -101,12 +101,12 @@ def epilog(*examples: str) -> str:
 
 
 def path_option(head: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """`--path PATH` on the three batch commands; `head` says what the game
-    plans are for."""
+    """`--path GAME_PLAN` on the three batch commands; `head` says what the
+    game plans are for."""
     return click.option(
         "--path",
         default=None,
-        metavar="PATH",
+        metavar="GAME_PLAN",
         help=(
             f"{head}: a .pln file, a folder, a wildcard or a game plan key "
             "(default: your team's game plans)."

@@ -110,13 +110,29 @@ class Seen:
     gameplans: set[Path] = field(default_factory=set)
 
 
+class CheckPppCommand(AthcCommand):
+    """check-ppp's one argument is a folder or two files, so its "Positional
+    arguments" section has a row for each form."""
+
+    def format_arguments(
+        self, ctx: click.Context, formatter: click.HelpFormatter
+    ) -> None:
+        with formatter.section("Positional arguments"):
+            formatter.write_dl(
+                [
+                    ("FOLDER", "A folder to search for your team's files."),
+                    ("FILE", "A .prf and a .pln, in either order."),
+                ]
+            )
+
+
 @click.command(
     name="check-ppp",
-    cls=AthcCommand,
+    cls=CheckPppCommand,
     context_settings=CONTEXT_SETTINGS,
     epilog=EXAMPLES,
 )
-@click.argument("path", nargs=-1, help="A .prf, a .pln, or a folder.")
+@click.argument("path", nargs=-1, metavar="[FOLDER | FILE FILE]")
 @click.option("-r", "--recursive", is_flag=True, help="Include subfolders.")
 @team_option("Team to check")
 @click.option(
@@ -137,8 +153,8 @@ def check_ppp(
 ) -> None:
     """Check profiles against their game plans.
 
-    With no PATH, checks your team's files; a folder is searched for them, and
-    one .prf and one .pln are checked as a pair.
+    With no folder or files given, checks your team's files at the paths in the
+    league file.
     """
     if len(path) > 2:
         extra = " ".join(path[2:])

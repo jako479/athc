@@ -33,7 +33,7 @@ from athc.profile.config import load_config
     ),
 )
 @click.argument(
-    "path",
+    "profile",
     nargs=-1,
     help=".prf files, folders, wildcards or profile keys (default: current folder).",
 )
@@ -43,7 +43,7 @@ from athc.profile.config import load_config
 @click.pass_context
 def check(
     ctx: click.Context,
-    path: tuple[str, ...],
+    profile: tuple[str, ...],
     recursive: bool,
     team: str | None,
     league: str | None,
@@ -52,7 +52,7 @@ def check(
 
     To check a profile with its game plan, run 'athc check-ppp'.
     """
-    paths = path or (".",)
+    paths = profile or (".",)
     profiles = team_profiles(paths, team=team, league=league)
     config = load_config(league)
     rules = load_rules_or_raise(config.rule_files, config.categories)

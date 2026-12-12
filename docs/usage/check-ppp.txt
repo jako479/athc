@@ -8,7 +8,7 @@ Checks your team's coaching profiles (.prf) together with their game plans
 USAGE
 -----
 
-   athc check-ppp [OPTIONS] [FOLDER | PROFILE GAMEPLAN]
+   athc check-ppp [OPTIONS] [FOLDER | FILE FILE]
 
 
 DESCRIPTION
@@ -26,8 +26,8 @@ you keep them in a folder of your own, set it once:
 ARGUMENTS
 ---------
 
-   FOLDER             check the files in this folder instead
-   PROFILE GAMEPLAN   check just this profile and game plan
+   FOLDER   a folder to search for your team's files
+   FILE     a .prf and a .pln, in either order
 
 
 OPTIONS

@@ -40,11 +40,11 @@ Every command also takes these options:
 CHECK
 -----
 
-   athc profile check [OPTIONS] [PATH]...
+   athc profile check [OPTIONS] [PROFILE]...
 
 Checks profiles against the league's rules.
 
-   PATH              .prf files, folders, wildcards or keys (default: the
+   PROFILE           .prf files, folders, wildcards or keys (default: the
                      current folder)
    -r, --recursive   include subfolders
 

@@ -93,16 +93,16 @@ commands share):
   key's file is located, and whether it exists decided, before anything reads
   it.
 - `expand_names(operands, profiles)`: keys replaced by their files for
-  `collect_files` (`check` PATH, `copy` TARGET); a missing one becomes a
+  `collect_files` (`check` PROFILE, `copy` TARGET); a missing one becomes a
   `FAIL` line counted failed, never a path.
 - `one_profile(raw, profiles)`: one file (`diff`, `copy` SOURCE): `named_file`
   for a path, the located file for a key, AthcError when it is missing.
 
 ### Check
 
-`athc profile check [PATH]... [-r] [--team NAME]` — each PATH a `.prf` file,
-folder, wildcard or profile key (`-r` takes a folder's tree; no PATH means the
-current folder). Reads each via `fbpro98_profile.read_profile`, runs
+`athc profile check [PROFILE]... [-r] [--team NAME]` — each PROFILE a `.prf`
+file, folder, wildcard or profile key (`-r` takes a folder's tree; no PROFILE
+means the current folder). Reads each via `fbpro98_profile.read_profile`, runs
 `validate_profile`, prints a head line plus one line per violation. Exit 0 clean
 / 1 violations / 2 I/O or no rules. Continues past per-file parse errors.
 

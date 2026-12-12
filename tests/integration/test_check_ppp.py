@@ -195,6 +195,16 @@ def test_cli_path_count(
         assert result.stderr.endswith(f"Error: {line}\n")
 
 
+def test_cli_usage_error_shows_the_usage_line(runner, full_league: Path) -> None:
+    """A third path's usage error opens with the usage line: a folder, or two
+    files."""
+    result = run(runner, OFF1, GP_OFFENSE, DEF1, prog_name="athc check-ppp")
+    assert result.exit_code == 2
+    assert result.stderr.startswith(
+        "Usage: athc check-ppp [OPTIONS] [FOLDER | FILE FILE]\n"
+    )
+
+
 @pytest.mark.parametrize(
     ("path", "line"),
     [
@@ -1794,7 +1804,7 @@ def test_team_option_without_your_team(
     assert heads(result) == denver_heads(at_league(tmp_path, "Denver (Brian)"))
 
 
-# ── where the files come from: PATH, ppp_path, the league locations ──────────
+# ── where the files come from: a folder, ppp_path, the league locations ──────
 
 
 def test_source_ppp_path(runner, pnfl_league: Path) -> None:

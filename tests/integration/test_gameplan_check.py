@@ -614,7 +614,7 @@ def test_cli_key_team_not_set(runner, lg2_league, config_dir: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "args", [[], [str(GP_OFFENSE)], ["."]], ids=["no PATH", "a file", "a folder"]
+    "args", [[], [str(GP_OFFENSE)], ["."]], ids=["no GAME_PLAN", "a file", "a folder"]
 )
 def test_cli_team_without_a_key_is_a_usage_error(runner, args: list[str]) -> None:
     result = runner.invoke(check, [*args, "--team", "Denver"])

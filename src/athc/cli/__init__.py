@@ -103,9 +103,9 @@ class _OnePlace(click.Command):
         self, ctx: click.Context, formatter: click.HelpFormatter
     ) -> None:
         """Click's "Positional arguments" section, each argument under its bare
-        name (`PATH`, not `[PATH]...`): the usage line already says which are
-        optional or repeat. The usage line and Click's error hints keep its own
-        form."""
+        name (`GAME_PLAN`, not `[GAME_PLAN]...`): the usage line already says
+        which are optional or repeat. The usage line and Click's error hints keep
+        its own form."""
         rows = [
             (param.human_readable_name, record[1])
             for param in self.get_params(ctx)

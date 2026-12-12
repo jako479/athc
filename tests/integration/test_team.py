@@ -132,7 +132,7 @@ def test_an_extension_or_a_separator_makes_a_path(
 def test_a_file_named_like_a_key_is_that_file(
     runner, lg2_league: Lg2League, work: Path, args: list[str], line: str
 ) -> None:
-    """On check's PATH and among copy's targets it is not a .prf; on diff and
+    """On check's PROFILE and among copy's targets it is not a .prf; on diff and
     as copy's source the reader gives its own line."""
     build_teams(lg2_league, team="Denver")
     (work / "off1").write_bytes(b"\x00\x01\x02")
@@ -445,7 +445,7 @@ def test_team_array(runner, lg2_league: Lg2League, config_dir: Path) -> None:
         ["diff", "a.prf", "b.prf"],
         ["copy", "a.prf", "b.prf", "--stop-clock"],
     ],
-    ids=["check no PATH", "check a path", "check a wildcard", "diff", "copy"],
+    ids=["check no PROFILE", "check a path", "check a wildcard", "diff", "copy"],
 )
 def test_team_option_needs_a_key(runner, args: list[str]) -> None:
     result = run(runner, *args, "--team", "Denver")

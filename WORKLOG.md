@@ -4,6 +4,13 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-11 — **One usage style**: the help named the same kind of value
+  three ways (`[PATH]...`, `GAME_PLAN`, `--path PATH`), so each placeholder
+  is now named for the thing, repeated with `...` where it can repeat:
+  `gameplan check [GAME_PLAN]...`, `profile check [PROFILE]...` and
+  `--path GAME_PLAN`. check-ppp takes a folder or two files in either
+  order, so it shows `[FOLDER | FILE FILE]` with a help row for each; the
+  usage guides match the help.
 - 2026-12-11 — **Profile rules match the forum**: a check of the PNFL and
   PCFL profile rules against the league's forum found 1st and 0-1 limited
   all over the field, where the forum limits it only inside the DEF 5, and

@@ -158,7 +158,8 @@ def test_examples_fit_the_range(path: tuple[str, ...], command: click.Command) -
 # ── argument help ─────────────────────────────────────────────────────────────
 
 ARGUMENT_HELP = [
-    (("check-ppp",), "PATH", "A .prf, a .pln, or a folder."),
+    (("check-ppp",), "FOLDER", "A folder to search for your team's files."),
+    (("check-ppp",), "FILE", "A .prf and a .pln, in either order."),
     (
         ("config", "get"),
         "KEY",
@@ -179,7 +180,7 @@ ARGUMENT_HELP = [
     ),
     (
         ("gameplan", "check"),
-        "PATH",
+        "GAME_PLAN",
         ".pln files, folders, wildcards or game plan keys (default: current folder).",
     ),
     (("gameplan", "find-play"), "PLAY", "Plays to find (any case)."),
@@ -233,7 +234,7 @@ ARGUMENT_HELP = [
     ),
     (
         ("profile", "check"),
-        "PATH",
+        "PROFILE",
         ".prf files, folders, wildcards or profile keys (default: current folder).",
     ),
     (
@@ -351,6 +352,14 @@ TEAM_OPTION = """\
                    league').
   -h, --help       Show this message and exit.
 """
+# The same options beside `--path GAME_PLAN`, whose width moves the help over.
+TEAM_OPTION_BESIDE_PATH = """\
+  --team NAME       Team the game plan keys refer to (default: 'team' in
+                    league.toml).
+  --league NAME     League to use (default: the one set with 'athc config set
+                    league').
+  -h, --help        Show this message and exit.
+"""
 
 SCREENS = {
     ("autocontinue",): """\
@@ -374,15 +383,16 @@ Options:
     athc autocontinue --dry-run
 """,
     ("check-ppp",): """\
-Usage: athc check-ppp [OPTIONS] [PATH]...
+Usage: athc check-ppp [OPTIONS] [FOLDER | FILE FILE]
 
   Check profiles against their game plans.
 
-  With no PATH, checks your team's files; a folder is searched for them, and
-  one .prf and one .pln are checked as a pair.
+  With no folder or files given, checks your team's files at the paths in the
+  league file.
 
 Positional arguments:
-  PATH  A .prf, a .pln, or a folder.
+  FOLDER  A folder to search for your team's files.
+  FILE    A .prf and a .pln, in either order.
 
 Options:
   -r, --recursive  Include subfolders.
@@ -415,15 +425,15 @@ Commands:
   set-specials   Replace only the listed special plays.
 """,
     ("gameplan", "check"): f"""\
-Usage: athc gameplan check [OPTIONS] [PATH]...
+Usage: athc gameplan check [OPTIONS] [GAME_PLAN]...
 
   Check game plans against the league's rules.
 
   To check game plans with their profiles, run 'athc check-ppp'.
 
 Positional arguments:
-  PATH  .pln files, folders, wildcards or game plan keys (default: current
-        folder).
+  GAME_PLAN  .pln files, folders, wildcards or game plan keys (default:
+             current folder).
 
 Options:
   -r, --recursive  Include subfolders.
@@ -446,10 +456,10 @@ Positional arguments:
   PLAY  Plays to find (any case).
 
 Options:
-  --path PATH      Game plans to search: a .pln file, a folder, a wildcard or
-                   a game plan key (default: your team's game plans).
-  -r, --recursive  Include subfolders.
-{TEAM_OPTION}
+  --path GAME_PLAN  Game plans to search: a .pln file, a folder, a wildcard or
+                    a game plan key (default: your team's game plans).
+  -r, --recursive   Include subfolders.
+{TEAM_OPTION_BESIDE_PATH}
 {GAME_PLAN_KEYS}
   Examples:
 
@@ -470,10 +480,10 @@ Positional arguments:
                pool.
 
 Options:
-  --path PATH      Game plans to edit: a .pln file, a folder, a wildcard or a
-                   game plan key (default: your team's game plans).
-  -r, --recursive  Include subfolders.
-{TEAM_OPTION}
+  --path GAME_PLAN  Game plans to edit: a .pln file, a folder, a wildcard or a
+                    game plan key (default: your team's game plans).
+  -r, --recursive   Include subfolders.
+{TEAM_OPTION_BESIDE_PATH}
 {GAME_PLAN_KEYS}
   Examples:
 
@@ -491,10 +501,10 @@ Positional arguments:
   INPUT_FILE  Play list, one name per line; use '-' for stdin.
 
 Options:
-  --path PATH      Game plans to edit: a .pln file, a folder, a wildcard or a
-                   game plan key (default: your team's game plans).
-  -r, --recursive  Include subfolders.
-{TEAM_OPTION}
+  --path GAME_PLAN  Game plans to edit: a .pln file, a folder, a wildcard or a
+                    game plan key (default: your team's game plans).
+  -r, --recursive   Include subfolders.
+{TEAM_OPTION_BESIDE_PATH}
 {GAME_PLAN_KEYS}
   Examples:
 

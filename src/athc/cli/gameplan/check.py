@@ -36,7 +36,7 @@ from athc.playpool import PlayPool
     ),
 )
 @click.argument(
-    "path",
+    "game_plan",
     nargs=-1,
     help=(
         ".pln files, folders, wildcards or game plan keys (default: current folder)."
@@ -48,7 +48,7 @@ from athc.playpool import PlayPool
 @click.pass_context
 def check(
     ctx: click.Context,
-    path: tuple[str, ...],
+    game_plan: tuple[str, ...],
     recursive: bool,
     team: str | None,
     league: str | None,
@@ -57,11 +57,11 @@ def check(
 
     To check game plans with their profiles, run 'athc check-ppp'.
     """
-    require_a_key(team, path)
+    require_a_key(team, game_plan)
     if league is not None:
         resolve_league(league)  # a league that does not exist fails first
     # A key reads the team and the league files before the rules and the pool.
-    collected = collect_entries(path or (".",), team, league, recursive=recursive)
+    collected = collect_entries(game_plan or (".",), team, league, recursive=recursive)
     config = load_config(league)
     rules = load_rules_or_raise(config.rule_files, config.categories)
     pool = build_pool(
