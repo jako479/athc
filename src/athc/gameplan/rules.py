@@ -29,6 +29,7 @@ from athc.errors import (
     toml_reason,
     unknown_names,
 )
+from athc.fbpro98_gameplan import GamePlan
 from athc.fbpro98_play import (
     CategoryLabels,
     DefensiveCategory,
@@ -119,9 +120,13 @@ class _SectionLabels:
         )
 
 
-# Special-category name -> code byte.
+# Special-category name -> code byte. Every game plan already holds a stock play
+# in each special category, so a required one needs a custom play; the clock
+# categories have no custom slot and can't be required.
 _SPECIAL_CATEGORY_BY_NAME: Final[Mapping[str, int]] = {
-    c.long: c.code for c in SpecialOffensiveCategory
+    c.long: c.code
+    for c in SpecialOffensiveCategory
+    if c.code in GamePlan.CUSTOM_SPECIAL_CATEGORIES
 }
 
 # Each capped attribute takes exactly one of these three mutually exclusive forms.

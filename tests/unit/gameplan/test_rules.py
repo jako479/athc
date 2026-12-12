@@ -129,10 +129,11 @@ def test_game_name_label_on_wrong_side_is_rejected(tmp_path: Path) -> None:
     assert problems(tmp_path, text) == ["Unknown section 'defense.Pass Long Left'."]
 
 
-def test_required_special_accepts_clock_categories(tmp_path: Path) -> None:
-    text = 'required_special_categories = ["Run Clock", "Stop Clock"]\n'
-    rules = load_rules([write(tmp_path, text)])
-    assert rules.required_special_categories == frozenset({11, 12})
+@pytest.mark.parametrize("name", ["Run Clock", "Stop Clock"])
+def test_required_special_rejects_clock_categories(tmp_path: Path, name: str) -> None:
+    """The clock categories have no custom slot, so they can't be required."""
+    text = f'required_special_categories = ["{name}"]\n'
+    assert problems(tmp_path, text) == ["Invalid 'required_special_categories'."]
 
 
 def test_required_special_rejects_unknown_name(tmp_path: Path) -> None:
@@ -141,16 +142,17 @@ def test_required_special_rejects_unknown_name(tmp_path: Path) -> None:
     assert problems(tmp_path, text) == ["Invalid 'required_special_categories'."]
 
 
-def test_required_special_accepts_all_twelve_names(tmp_path: Path) -> None:
+def test_required_special_accepts_all_ten_names(tmp_path: Path) -> None:
+    """Field Goal/PAT is the first category with a custom slot, Squib Kick the last."""
     names = (
         "Field Goal/PAT", "Kickoff", "Punt", "Onside Kick", "Fake FG Run",
         "Fake FG Pass", "Fake Punt Run", "Fake Punt Pass", "Free Kick",
-        "Squib Kick", "Run Clock", "Stop Clock",
+        "Squib Kick",
     )  # fmt: skip
     listed = ", ".join(f'"{name}"' for name in names)
     text = f"required_special_categories = [{listed}]\n"
     rules = load_rules([write(tmp_path, text)])
-    assert rules.required_special_categories == frozenset(range(1, 13))
+    assert rules.required_special_categories == frozenset(range(1, 11))
 
 
 def test_required_special_must_be_list(tmp_path: Path) -> None:

@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping
 from fractions import Fraction
 
 from athc.fbpro98_gameplan import GamePlan
-from athc.fbpro98_play import UNKNOWN_CATEGORY, DefensiveFront, resolve_category
+from athc.fbpro98_play import DefensiveFront, resolve_category
 from athc.gameplan.model import RuleName, RuleViolation
 from athc.gameplan.rules import DefenseCategoryRule, OffenseCategoryRule, Rules
 from athc.playpool import (
@@ -54,7 +54,9 @@ def validate_gameplan(
         _validate_special_categories(gameplan, rules.required_special_categories)
     )
     if rules.custom_special_play_required:
-        violations.extend(_validate_custom_special_plays(gameplan))
+        violations.extend(
+            _validate_custom_special_plays(gameplan, rules.required_special_categories)
+        )
 
     return tuple(violations)
 
@@ -307,27 +309,32 @@ def _validate_allowed(
 def _validate_special_categories(
     gameplan: GamePlan, required: frozenset[int]
 ) -> list[RuleViolation]:
-    """Each required special category (1-12) must have a custom or stock play."""
+    """Each required special category (1-10) must have a custom play; the stock
+    play is always there, so it never counts."""
     violations: list[RuleViolation] = []
     for category in sorted(required):
-        slot = gameplan.special_plays[category - 1]
-        if slot.custom is None and slot.stock is None:
+        if gameplan.special_plays[category - 1].custom is None:
             name = _special_name(gameplan, category)
             violations.append(
                 RuleViolation(
                     RuleName.SPECIAL_CATEGORY_REQUIRED,
-                    f"Required special category '{name}' has no play",
+                    f"Required special category '{name}' has no custom play",
                     name,
                 )
             )
     return violations
 
 
-def _validate_custom_special_plays(gameplan: GamePlan) -> list[RuleViolation]:
+def _validate_custom_special_plays(
+    gameplan: GamePlan, required: frozenset[int]
+) -> list[RuleViolation]:
     """A populated special category must use its custom slot. Only categories
-    that have one are checked; the clock categories are stock-only."""
+    that have one are checked; the clock categories are stock-only. A required
+    category is skipped: the required-special rule already reports it."""
     violations: list[RuleViolation] = []
     for category in GamePlan.CUSTOM_SPECIAL_CATEGORIES:
+        if category in required:
+            continue
         slot = gameplan.special_plays[category - 1]
         if slot.stock is not None and slot.custom is None:
             name = _special_name(gameplan, category)
@@ -344,12 +351,8 @@ def _validate_custom_special_plays(gameplan: GamePlan) -> list[RuleViolation]:
 
 def _special_name(gameplan: GamePlan, category: int) -> str:
     """The gameplan's side's game name for special slot `category` (offense
-    "Kickoff", defense "Kick Return"). Defense has no clock categories, so 11 and
-    12 fall back to the offense names the rules file uses."""
-    side = resolve_category(1 if gameplan.is_offense else 0, category, 0)
-    if side is UNKNOWN_CATEGORY:
-        side = resolve_category(1, category, 0)
-    return side.long
+    "Kickoff", defense "Kick Return")."""
+    return resolve_category(1 if gameplan.is_offense else 0, category, 0).long
 
 
 def _group_by_category(

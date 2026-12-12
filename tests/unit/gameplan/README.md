@@ -22,9 +22,9 @@ One row per behavior. Input: `tmp` = constructed TOML; `shipped` = every `league
 | Game-name labels load | tmp | `[offense."Pass Long Left"]` etc. (3) | `test_offense_game_name_label_loads` `[P]` | ☑ |
 | `User Specific` on both sides | tmp | offense and defense rules both load | `test_user_specific_label_loads_on_each_side` | ☑ |
 | Game-name label on wrong side | tmp | "Unknown section 'defense.Pass Long Left'." | `test_game_name_label_on_wrong_side_is_rejected` | ☑ |
-| Clock names in `required_special_categories` | tmp | → `{11, 12}` | `test_required_special_accepts_clock_categories` | ☑ |
+| Clock names in `required_special_categories` | tmp | "Invalid 'required_special_categories'." | `test_required_special_rejects_clock_categories` `[P]` | ☑ |
 | Unknown name in `required_special_categories` | tmp | "Invalid 'required_special_categories'." | `test_required_special_rejects_unknown_name` | ☑ |
-| All twelve special names | tmp | → `{1..12}` | `test_required_special_accepts_all_twelve_names` | ☑ |
+| All ten special names with a custom slot | tmp | → `{1..10}` | `test_required_special_accepts_all_ten_names` | ☑ |
 | `required_special_categories` not a list | tmp | "Invalid 'required_special_categories=Punt'." | `test_required_special_must_be_list` | ☑ |
 | `required_special_categories` entry not a string | tmp | "Invalid 'required_special_categories'." | `test_required_special_entries_must_be_strings` | ☑ |
 | `custom_special_play_required` omitted / `true` | tmp | False / True | `test_custom_special_play_required_defaults_false` / `..._parses` | ☑ |
@@ -204,14 +204,14 @@ Constructed records, pool and gameplan: the gameplan's slots hold the pool's pla
 ### Special
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Required special missing, defense / offense | make | "Required special category 'Kick Return' has no play" / "'Punt'" | `test_special_category_required_fires` `[P]` | ☑ |
-| Required special met by a custom or a stock play | make | no violation | `test_special_category_required_met_by_either_play` `[P]` | ☑ |
+| Required special missing, defense / offense | make | "Required special category 'Kick Return' has no custom play" / "'Punt'" | `test_special_category_required_fires` `[P]` | ☑ |
+| Required special with only its stock play, first / last category with a custom slot | make | "Required special category 'Field Goal/PAT Defense' has no custom play" / "'Squib Return'" | `test_special_category_required_stock_only_fires` `[P]` | ☑ |
+| Required special met by a custom play, with or without the stock one | make | no violation | `test_special_category_required_met_by_custom_play` `[P]` | ☑ |
 | Stock-only special, first / last category with a custom slot | make | "Special category 'Field Goal/PAT Defense' uses a stock play; a custom play is required" / "'Squib Return'" | `test_custom_special_play_required_fires` `[P]` | ☑ |
 | Custom, stock and custom, or empty slot | make | no violation | `test_custom_special_play_required_clean` `[P]` | ☑ |
 | Stock-only special, rule not set | make | no violation | `test_custom_special_play_not_required_by_default` | ☑ |
-| Required clock category on offense | make | no violation (stock clock plays present) | `test_required_clock_category_satisfied_on_offense` | ☑ |
-| Required clock category on defense | make | "Required special category 'Stop Clock' has no play" (the rules-file name) | `test_required_clock_category_fires_on_defense` | ☑ |
 | Clock categories exempt from custom-required | make | no violation | `test_custom_special_play_required_ignores_clock_categories` | ☑ |
+| Required stock-only special with both rules on | make | one line: "Required special category 'Field Goal/PAT Defense' has no custom play" | `test_required_stock_only_special_reported_once_with_both_rules` | ☑ |
 
 ### Resolution (both sides)
 | Case | Input | Expected | Test | Status |

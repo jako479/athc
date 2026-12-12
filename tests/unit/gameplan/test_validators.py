@@ -741,14 +741,34 @@ STOCK_FG = StockPlayRef("STOCK1", 0, 0, 0x00, 1, 0x00)
 def test_special_category_required_fires(
     offense: bool, category: int, name: str
 ) -> None:
-    """A required special category with no custom or stock play; the message
-    carries the side's game name for the slot, not its number."""
+    """A required special category with no custom play; the message carries
+    the side's game name for the slot, not its number."""
     gp = offense_gameplan([]) if offense else defense_gameplan([])
     rules = Rules(required_special_categories=frozenset({category}))
     assert validate_gameplan(gp, rules, make_pool([])) == (
         RuleViolation(
             RuleName.SPECIAL_CATEGORY_REQUIRED,
-            f"Required special category '{name}' has no play",
+            f"Required special category '{name}' has no custom play",
+            name,
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "category,name",
+    [(1, "Field Goal/PAT Defense"), (10, "Squib Return")],
+    ids=["first", "last"],
+)
+def test_special_category_required_stock_only_fires(category: int, name: str) -> None:
+    """The stock play doesn't count, in the first and the last category that
+    has a custom slot."""
+    stock = StockPlayRef(f"STOCK{category}", 0, 0, 0x00, category, 0x00)
+    gp = special_gameplan(SpecialSlot(stock=stock), category=category)
+    rules = Rules(required_special_categories=frozenset({category}))
+    assert validate_gameplan(gp, rules, make_pool([])) == (
+        RuleViolation(
+            RuleName.SPECIAL_CATEGORY_REQUIRED,
+            f"Required special category '{name}' has no custom play",
             name,
         ),
     )
@@ -756,10 +776,10 @@ def test_special_category_required_fires(
 
 @pytest.mark.parametrize(
     "slot",
-    [SpecialSlot(custom=CUSTOM_FG), SpecialSlot(stock=STOCK_FG)],
-    ids=["custom", "stock"],
+    [SpecialSlot(custom=CUSTOM_FG), SpecialSlot(stock=STOCK_FG, custom=CUSTOM_FG)],
+    ids=["custom", "stock and custom"],
 )
-def test_special_category_required_met_by_either_play(slot: SpecialSlot) -> None:
+def test_special_category_required_met_by_custom_play(slot: SpecialSlot) -> None:
     rules = Rules(required_special_categories=frozenset({1}))
     assert validate_gameplan(special_gameplan(slot), rules, make_pool([])) == ()
 
@@ -805,29 +825,24 @@ def test_custom_special_play_not_required_by_default() -> None:
     assert validate_gameplan(gp, Rules(), make_pool([])) == ()
 
 
-def test_required_clock_category_satisfied_on_offense() -> None:
-    """Every offense gameplan carries both stock clock plays, so requiring them passes."""
-    gp = offense_gameplan([])
-    rules = Rules(required_special_categories=frozenset({11, 12}))
-    assert validate_gameplan(gp, rules, make_pool([])) == ()
-
-
-def test_required_clock_category_fires_on_defense() -> None:
-    """Defense has no clock plays, nor clock categories of its own; a league
-    requiring Stop Clock is told so by the rules-file name."""
-    gp = defense_gameplan([])
-    rules = Rules(required_special_categories=frozenset({12}))
-    assert validate_gameplan(gp, rules, make_pool([])) == (
-        RuleViolation(
-            RuleName.SPECIAL_CATEGORY_REQUIRED,
-            "Required special category 'Stop Clock' has no play",
-            "Stop Clock",
-        ),
-    )
-
-
 def test_custom_special_play_required_ignores_clock_categories() -> None:
     """Clock categories are stock-only, so their stock plays never trip the rule."""
     gp = offense_gameplan([])
     rules = Rules(custom_special_play_required=True)
     assert validate_gameplan(gp, rules, make_pool([])) == ()
+
+
+def test_required_stock_only_special_reported_once_with_both_rules() -> None:
+    """A required category with only its stock play breaks both special rules;
+    it gets one line, the required one."""
+    gp = special_gameplan(SpecialSlot(stock=STOCK_FG))
+    rules = Rules(
+        required_special_categories=frozenset({1}), custom_special_play_required=True
+    )
+    assert validate_gameplan(gp, rules, make_pool([])) == (
+        RuleViolation(
+            RuleName.SPECIAL_CATEGORY_REQUIRED,
+            "Required special category 'Field Goal/PAT Defense' has no custom play",
+            "Field Goal/PAT Defense",
+        ),
+    )

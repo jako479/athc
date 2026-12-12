@@ -1,8 +1,8 @@
 # Gameplan rules for the integration tests (a full, realistic rule set).
 
-# Special categories that must each have a play assigned. Valid names:
+# Special categories that must each have a custom play. Valid names:
 #   "Field Goal/PAT" "Kickoff" "Punt" "Onside Kick" "Fake FG Run" "Fake FG Pass"
-#   "Fake Punt Run" "Fake Punt Pass" "Free Kick" "Squib Kick" "Run Clock" "Stop Clock"
+#   "Fake Punt Run" "Fake Punt Pass" "Free Kick" "Squib Kick"
 required_special_categories = [
     "Field Goal/PAT",
     "Kickoff",

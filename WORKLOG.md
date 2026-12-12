@@ -4,6 +4,13 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-11 — **Required specials need a custom play**: the forum lists six
+  special plays each game plan must have, and every game plan already holds
+  a stock play in each, so a required special category with only its stock
+  play passed and the rule never fired. It now needs a custom play, and the
+  clock categories, which have no custom slot, can't be required. With both
+  special rules on, a required special with only its stock play is listed
+  once.
 - 2026-12-11 — **TODO cleanup**: finished items left TODO.md, with the
   ones no longer valid: a release README listing every command's messages
   (the guide rewrite chose what-to-do sections instead), PCFL schedules

@@ -561,8 +561,10 @@ Working. Validates and edits `.pln` game plans. Docs:
 - The game plan keys `off1`, `def1`, `off2`, `def2` name your team's game
   plans on every subcommand; `--team NAME` picks another team.
 - Rules can name every category: the five without a league abbreviation use
-  their quoted game name (`[offense."Pass Long Left"]`), and Run Clock / Stop
-  Clock may be required specials.
+  their quoted game name (`[offense."Pass Long Left"]`).
+- A required special category needs a custom play: every game plan already
+  has the stock one, which never counts. Run Clock and Stop Clock have no
+  custom slot, so they can't be required.
 - A written play path starts with the play pool's folder name, so each league's
   gameplans point at its own plays.
 - Rules and the play pool come from the league folder (`gameplan.toml`,
