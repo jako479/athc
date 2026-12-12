@@ -168,6 +168,6 @@ def test_a_missing_team_move_is_an_error():
     current = real_lge("PNFL-2048-after-week1.lge")
     with pytest.raises(
         StandingsError,
-        match=re.escape("Team(s) not in the current file: Baltimore."),
+        match=re.escape("Team not in the current file: Baltimore."),
     ):
         Standings(current, previous)

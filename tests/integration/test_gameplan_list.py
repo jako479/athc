@@ -262,7 +262,7 @@ def test_normals_file_sort_category_counts_plays_not_headers(
         list_normals, [str(GP_OFFENSE), str(out), "--sort", "category"]
     )
     assert result.exit_code == 0
-    assert result.stdout == f"OK   {out}: 64 normal play(s)\n"
+    assert result.stdout == f"OK   {out}: 64 normal plays\n"
 
 
 def test_normals_file_writes_header_and_plays(runner, tmp_path: Path) -> None:
@@ -287,7 +287,7 @@ def test_normals_file_logs_count(runner, tmp_path: Path) -> None:
     out = tmp_path / "plays.txt"
     result = runner.invoke(list_normals, [str(GP_OFFENSE), str(out)])
     assert result.exit_code == 0
-    assert result.stdout == f"OK   {out}: 64 normal play(s)\n"
+    assert result.stdout == f"OK   {out}: 64 normal plays\n"
 
 
 def test_normals_missing_gameplan(runner, tmp_path: Path) -> None:
@@ -387,7 +387,7 @@ def test_specials_file_logs_count(runner, tmp_path: Path) -> None:
     out = tmp_path / "spec.txt"
     result = runner.invoke(list_specials, [str(GP_OFFENSE), str(out)])
     assert result.exit_code == 0
-    assert result.stdout == f"OK   {out}: 6 special play(s)\n"
+    assert result.stdout == f"OK   {out}: 6 special plays\n"
 
 
 def test_specials_malformed_file_mode_no_output(runner, tmp_path: Path) -> None:
@@ -559,7 +559,7 @@ def test_normals_key_writes_beside_the_game_plan(
     result = runner.invoke(list_normals, [key])
     assert result.exit_code == 0
     out = folder / name.replace(".pln", ".normals.txt")
-    assert result.stdout == f"OK   {out}: {count} normal play(s)\n"
+    assert result.stdout == f"OK   {out}: {count} normal plays\n"
     assert str((folder / name).resolve()) in out.read_text(encoding="utf-8")
 
 
@@ -577,7 +577,7 @@ def test_two_keys_one_shared_game_plan_write_one_file_twice(
     first = runner.invoke(list_normals, ["off1"])
     second = runner.invoke(list_normals, ["off2"])
     out = folder / "OFF.normals.txt"
-    assert first.stdout == second.stdout == f"OK   {out}: 64 normal play(s)\n"
+    assert first.stdout == second.stdout == f"OK   {out}: 64 normal plays\n"
 
 
 def test_key_from_ppp_path(runner, league: Path, tmp_path: Path) -> None:
@@ -589,7 +589,7 @@ def test_key_from_ppp_path(runner, league: Path, tmp_path: Path) -> None:
     team_league(league, tmp_path, team="Denver", ppp_path=mine)
     result = runner.invoke(list_normals, ["off1"])
     assert result.exit_code == 0
-    assert result.stdout == f"OK   {mine / 'off1.normals.txt'}: 64 normal play(s)\n"
+    assert result.stdout == f"OK   {mine / 'off1.normals.txt'}: 64 normal plays\n"
 
 
 def test_key_team_option_names_another_team(

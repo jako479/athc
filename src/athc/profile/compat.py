@@ -11,7 +11,8 @@ that first. Rules are not consulted here; this only compares categories to plays
 
 `check_gameplan_compatibility` reports profile categories the gameplan does not
 back; `gameplan_extra_categories` reports the reverse — gameplan custom plays the
-profile never weights. Both are `CompatIssue`s.
+profile never weights. Both are `CompatIssue`s, each with its subject (the
+category's name) and message apart.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from enum import StrEnum
 from athc.fbpro98_gameplan import GamePlan, PlayRef
 from athc.fbpro98_play import resolve_category
 from athc.fbpro98_profile import CategoryWeights, Profile
-from athc.profile.display import category_label
+from athc.profile.display import category_name
 from athc.profile.rules import (
     FAKE_FIELD_GOAL_PASS,
     FAKE_FIELD_GOAL_RUN,
@@ -102,15 +103,8 @@ _SPECIAL_SLOT_BY_CODE: dict[int, int] = {
     FAKE_PUNT_PASS: 8,
 }
 
-# Readable names for the special category codes a profile can reference.
-_SPECIAL_NAME: dict[int, str] = {
-    FIELD_GOAL_PAT: "Field Goal/PAT",
-    PUNT: "Punt",
-    FAKE_FIELD_GOAL_RUN: "Fake FG Run",
-    FAKE_FIELD_GOAL_PASS: "Fake FG Pass",
-    FAKE_PUNT_RUN: "Fake Punt Run",
-    FAKE_PUNT_PASS: "Fake Punt Pass",
-}
+_MISSING = "No custom play in the game plan."
+_EXTRA = "Custom play in the game plan, but the profile never calls it."
 
 
 class CompatKind(StrEnum):
@@ -124,12 +118,14 @@ class CompatKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class CompatIssue:
-    """One profile/gameplan incompatibility. `category_code` is the .prf category
-    byte at fault; it is None for an extra normal category, where defense pass
-    directions collapse to one gameplan category spanning several codes."""
+    """One profile/gameplan incompatibility: the category's name (`subject`) and
+    the message, apart. `category_code` is the .prf category byte at fault; it
+    is None for an extra normal category, where defense pass directions collapse
+    to one gameplan category spanning several codes."""
 
     kind: CompatKind
     category_code: int | None
+    subject: str
     message: str
 
 
@@ -140,22 +136,23 @@ def check_gameplan_compatibility(
 
     Profile and gameplan must already be the same side. Normal categories are
     checked against the 64 normal slots, special categories against the 10
-    custom special slots; clock/random categories are ignored.
+    custom special slots; clock/random categories are ignored. A missing normal
+    category is reported once per name, by its first code: defense names one
+    pass group for its three directions.
     """
     used = _used_categories(profile)
     issues: list[CompatIssue] = []
 
     name_codes = _OFFENSE_NORMAL_CODES if profile.is_offense else _DEFENSE_NORMAL_CODES
     present = _present_normal_codes(gameplan, name_codes)
+    reported: set[str] = set()
     for code in sorted((used & _NORMAL_CODES) - present):
-        label = category_label(code, profile.profile_type)
+        name = category_name(code, profile.profile_type)
+        if name in reported:
+            continue
+        reported.add(name)
         issues.append(
-            CompatIssue(
-                CompatKind.MISSING_NORMAL_CATEGORY,
-                code,
-                f"play category {label} (0x{code:02X}) has no custom play "
-                f"in the game plan",
-            )
+            CompatIssue(CompatKind.MISSING_NORMAL_CATEGORY, code, name, _MISSING)
         )
 
     for code in sorted(used & _SPECIAL_SLOT_BY_CODE.keys()):
@@ -165,8 +162,8 @@ def check_gameplan_compatibility(
                 CompatIssue(
                     CompatKind.MISSING_SPECIAL_CATEGORY,
                     code,
-                    f"special category {_SPECIAL_NAME[code]} has no custom "
-                    f"special play in the game plan",
+                    category_name(code, profile.profile_type),
+                    _MISSING,
                 )
             )
 
@@ -190,12 +187,7 @@ def gameplan_extra_categories(
     for name in sorted(present, key=lambda n: min(name_codes[n])):
         if not (name_codes[name] & used):
             issues.append(
-                CompatIssue(
-                    CompatKind.EXTRA_NORMAL_CATEGORY,
-                    None,
-                    f"play category {name} is in the game plan "
-                    f"but not used by the profile",
-                )
+                CompatIssue(CompatKind.EXTRA_NORMAL_CATEGORY, None, name, _EXTRA)
             )
 
     for code in sorted(_SPECIAL_SLOT_BY_CODE):
@@ -205,8 +197,8 @@ def gameplan_extra_categories(
                 CompatIssue(
                     CompatKind.EXTRA_SPECIAL_CATEGORY,
                     code,
-                    f"special category {_SPECIAL_NAME[code]} "
-                    f"is in the game plan but not used by the profile",
+                    category_name(code, profile.profile_type),
+                    _EXTRA,
                 )
             )
 

@@ -4,7 +4,7 @@ Where things stand now, per component: what is in, how it is laid out, what
 is open, and the decisions behind it. The details of a change live here, not
 in CHANGELOG.
 
-Updated 2026-12-11. Task list: [TODO.md](TODO.md). History:
+Updated 2026-12-12. Task list: [TODO.md](TODO.md). History:
 [WORKLOG.md](WORKLOG.md). Detail: [docs/](docs).
 
 Game plan, profile and league tools for Front Page Sports Football Pro '98.
@@ -117,6 +117,10 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
 
 ### Console, run log and errors
 
+- Check lines (2026-12-12): every line under a file in `profile check`,
+  `gameplan check` and `check-ppp` reads subject, `error` or `warning`,
+  message, columns lined up per file (`athc/cli/_findings.py`). Every count
+  in athc's output reads singular or plural (`athc/plural.py`), never `(s)`.
 - Config messages (2026-10-15): every settings and rules file reports each
   unknown section or key and each bad value in one plain form
   (`Unknown section 'x'.`, `Unknown key 'x' in section 'y'.`,
@@ -311,6 +315,9 @@ Working. Docs: [autocontinue.md](docs/design/autocontinue.md)
 Working. Checks profiles with their gameplans, and how they fit. Docs:
 [check_ppp.md](docs/design/check_ppp.md)
 
+- Cross-check lines (2026-12-12): a missing custom play is an `error`; a
+  custom play the profile never calls is a `warning` that doesn't count,
+  unless the league requires it.
 - With no path, checks your team's files (`team` in `league.toml`) where the
   league file puts them, or in `ppp_path`; `--team NAME` picks another team,
   `-a/--all-teams` every team. A folder (`.` the current one, `-r` for a
@@ -542,6 +549,8 @@ season and career, and the honors. Docs:
 Working. Validates and edits `.pln` game plans. Docs:
 [gameplan.md](docs/design/gameplan.md) · [rules](config/release/leagues/PNFL/gameplan.toml)
 
+- Caps (2026-12-12) show the plays allowed, whether set as a count, a
+  fraction or a percent; `replace-play` lists slots as `in slots 1-3, 4-2`.
 - Unit tests reviewed 2026-10-23: every rule limit and cap is tested at its
   ends, every violation is pinned whole, and the shipped rules load with each
   league's own labels.
@@ -672,6 +681,9 @@ Open: count plays by file name type (TODO).
 Working. Validates and compares `.prf` coaching profiles. Docs:
 [profile.md](docs/design/profile.md) · [rules](config/release/leagues/PNFL/profile.toml)
 
+- Names (2026-12-12): checks and `diff` name categories instead of hex
+  codes (hex only where two defense pass directions share a name); `diff`
+  headers read `Profile: N changed` and settings read as a coach knows them.
 - `copy` reads each target before judging it: only a valid profile of the
   other side is skipped, and a broken file of any size is a `FAIL`.
 - Tests reviewed 2026-10-23: rules that match together, every filter value,

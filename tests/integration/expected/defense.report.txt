@@ -1,3 +1,3 @@
-defense.pln: 2 violation(s) (defense, 50 normal)
-  Duplicate play 'MN31PL02' at slot 48 (12-4) (already at slot 44 (11-4))
-  [Field Goal/PAT Defense] Required special category 'Field Goal/PAT Defense' has no custom play
+defense.pln: 2 violations (defense, 50 normal)
+  MN31PL02                error    Duplicate in slot 48 (12-4); already in slot 44 (11-4).
+  Field Goal/PAT Defense  error    Required, but has no custom play.

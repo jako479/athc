@@ -113,7 +113,7 @@ gameplan's custom plays — normal codes (0x00–0x0F) to the 64 normal slots
 (resolved by `category_name`, defense collapsing pass directions), special codes
 (FG/PAT, punt, fakes) to the 10 custom special slots; clock/random codes are
 skipped, and rules are not consulted here. A category with no custom play is a
-`CompatIssue`. The reverse, `gameplan_extra_categories`, reports gameplan
+`CompatIssue`, one per name (a defense pass group under its first code). The reverse, `gameplan_extra_categories`, reports gameplan
 custom-play categories the profile never weights, per gameplan category (defense
 pass directions stay collapsed, so those carry no `category_code`).
 
@@ -124,9 +124,13 @@ file or a profile key (`one_profile`); reads both (no rules), refuses a
 cross-side compare (exit 2), then `diff_profiles` builds a `ProfileDiff` by
 aligning the fixed records (2520 situations, 60 PAT, 8 subs, FG, audibles) and
 keeping only changes. The model (`diff.py`) is separate from rendering (`cli`):
-the console gets `[profile]`/`[situations]`/`[pat]` sections, one dense line
-per change, under `<file> -> <file>` (a key shown as its file); `--output FILE`
-writes `.txt` (same text) or `.csv` (one row per change), format from the
+the console gets `Profile: N changed` / `Situations: N changed` / `PAT: N
+changed` sections, one dense line per change, under `<file> -> <file>` (a key
+shown as its file). Settings read as a coach knows them (`FG range`,
+`Offensive linemen out/in`, `Stop clock`) and categories by name, hex codes
+only where two defense pass directions share one name. `--output FILE`
+writes `.txt` (same text) or `.csv` (one row per change, columns in words:
+`Situation`, `Minutes`, ..., `Category 3 new`), format from the
 extension (another extension is a usage error from the option's callback, exit
 2). Exit 0 identical / 1 differs / 2 error.
 

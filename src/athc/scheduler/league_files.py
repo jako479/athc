@@ -24,6 +24,7 @@ from athc.fbpro98_standings import (
     touchdown_records,
 )
 from athc.fbpro98_stats import parse_stats
+from athc.plural import count_noun, noun
 from athc.scheduler.domain.league import (
     Conference,
     Division,
@@ -59,7 +60,7 @@ def load_league(
         season: The season being scheduled; names the `[renames]` table.
         seed: The run's seed; draws the coin toss.
         rules_path: The `scheduler.toml` the renames came from, for errors.
-        warn: Hears `<previous_file>: Season not finished. <n> game(s) not played.`
+        warn: Hears `<previous_file>: Season not finished. <n> games not played.`
             when the previous season has games not played; the League is built
             from the games played.
 
@@ -114,7 +115,7 @@ def league_from_files(
     if previous.unplayed_games:
         warn(
             f"{previous_path}: Season not finished. "
-            f"{previous.unplayed_games} game(s) not played."
+            f"{count_noun(previous.unplayed_games, 'game')} not played."
         )
     previous_teams = _teams(previous)
     previous_by_name = _by_name(previous_teams, previous_path)
@@ -137,7 +138,8 @@ def league_from_files(
     missing = [old for old, new in new_names.items() if new not in upcoming_by_name]
     if missing:
         raise SchedulerError(
-            f"Team(s) not in {upcoming_path}: {', '.join(missing)}. "
+            f"{noun(len(missing), 'Team')} not in {upcoming_path}: "
+            f"{', '.join(missing)}. "
             f"List renamed teams under {table} in {rules_path}.",
             previous_path,
         )
@@ -145,7 +147,8 @@ def league_from_files(
     extra = [name for name in upcoming_by_name if name not in matched]
     if extra:
         raise SchedulerError(
-            f"Team(s) not in {previous_path}: {', '.join(extra)}.", upcoming_path
+            f"{noun(len(extra), 'Team')} not in {previous_path}: {', '.join(extra)}.",
+            upcoming_path,
         )
     _check_playoffs(previous, previous_path)
     try:

@@ -147,7 +147,7 @@ play, 0x01 (kicking) or 0x00 (receiving) for a special play.
 | Defensive special play in an offense game plan | make | "'DEFKICK' is a defensive special play, but the game plan is offensive." | `test_defensive_special_play_in_an_offense_game_plan_is_rejected` | ☑ |
 | Offensive special play in a defense game plan | make | "'OFFKICK' is an offensive special play, but the game plan is defensive." | `test_offensive_special_play_in_a_defense_game_plan_is_rejected` | ☑ |
 | Normal name in another case | make | the pool's play placed; the plan otherwise unchanged | `test_normal_play_name_matches_any_case` | ☑ |
-| Several bad normal lines | make | each named by its line and slot; "2 invalid play(s)." | `test_every_bad_normal_line_is_reported_at_once` | ☑ |
+| Several bad normal lines | make | each named by its line and slot; "2 invalid plays." | `test_every_bad_normal_line_is_reported_at_once` | ☑ |
 | 64th line | make | read: a bad play there is reported (slot 16-4) | `test_normal_plays_fill_all_64_slots` | ☑ |
 | 65th line | make | dropped, never read | `test_normal_plays_past_64_are_dropped` | ☑ |
 | Special play listed twice, any case | make | "Duplicate special play 'kickply', already used for special category 2." | `test_duplicate_special_play_is_rejected_any_case` | ☑ |
@@ -161,42 +161,46 @@ Constructed records, pool and gameplan: the gameplan's slots hold the pool's pla
 ### Offense
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| `min_count` one short (2 of 3) | make | "Offensive category 'Run Middle' has 2 plays; requires at least 3." | `test_offense_min_count_fires` | ☑ |
+| `min_count` one short (2 of 3) | make | `Run Middle`: "2 plays; requires at least 3." | `test_offense_min_count_fires` | ☑ |
 | `min_count` met exactly | make | no violation | `test_offense_min_count_clean_at_limit` | ☑ |
-| Required category absent | make | "Required offensive category 'Run Middle' has no plays" | `test_offense_required_fires` | ☑ |
-| `max_count` one past (3 of 2) | make | "Offensive category 'Run Middle' has 3 plays; allows at most 2." | `test_offense_max_count_fires` | ☑ |
+| Required category absent | make | `Run Middle`: "Required, but has no plays." | `test_offense_required_fires` | ☑ |
+| `max_count` one past (3 of 2) | make | `Run Middle`: "3 plays; allows at most 2." | `test_offense_max_count_fires` | ☑ |
 | `max_count` met exactly | make | no violation | `test_offense_max_count_clean_at_limit` | ☑ |
-| `max_count` of 0, one play | make | "Offensive category 'Run Middle' has 1 plays; allows at most 0." | `test_offense_max_count_of_zero_fires` | ☑ |
-| Category outside the allowed list | make | "Offensive category 'Run Right' is not allowed; has 1 play(s)." | `test_offense_not_allowed_fires` | ☑ |
+| `max_count` of 0, one play | make | `Run Middle`: "1 play; allows at most 0." | `test_offense_max_count_of_zero_fires` | ☑ |
+| Category outside the allowed list | make | `Run Right`: "Not allowed; has 1 play." | `test_offense_not_allowed_fires` | ☑ |
 | Defense rules and allowed list | make | ignored | `test_offense_gameplan_ignores_defense_rules` | ☑ |
-| `max_qb_runs_count` one past (2 of cap 1) | make | "... has 2 of 2 QB runs; allows at most 1." | `test_offense_max_qb_runs_count_fires` | ☑ |
+| `max_qb_runs_count` one past (2 of cap 1) | make | "2 of 2 QB runs; allows at most 1." | `test_offense_max_qb_runs_count_fires` | ☑ |
 | `max_qb_runs_count` met exactly (1 of cap 1) | make | no violation | `test_offense_max_qb_runs_count_clean` | ☑ |
-| `max_rollouts_count` one past (2 of cap 1) | make | "... has 2 of 2 rollouts; allows at most 1." | `test_offense_max_rollouts_count_fires` | ☑ |
+| `max_rollouts_count` one past (2 of cap 1) | make | "2 of 2 rollouts; allows at most 1." | `test_offense_max_rollouts_count_fires` | ☑ |
 | `max_rollouts_count` met exactly (1 of cap 1) | make | no violation | `test_offense_max_rollouts_count_clean` | ☑ |
-| `max_timed_ratio` exceeded (2/2 > 1/2) | make | "... has 2 of 2 timed passes; allows at most 1/2." | `test_offense_max_timed_ratio_fires` | ☑ |
+| `max_timed_ratio` exceeded (2/2 > 1/2) | make | "2 of 2 timed passes; allows at most 1." | `test_offense_max_timed_ratio_fires` | ☑ |
 | `max_timed_ratio` exactly at cap (1/2) | make | no violation | `test_offense_max_timed_ratio_clean` | ☑ |
-| `max_timed_percent` exceeded (2/3 > 50%) | make | "... has 2 of 3 timed passes; allows at most 50%." | `test_offense_max_timed_percent_fires` | ☑ |
+| `max_timed_percent` exceeded (2/3 > 50%) | make | "2 of 3 timed passes; allows at most 1." | `test_offense_max_timed_percent_fires` | ☑ |
 | `max_timed_percent` exactly at cap (1/2 = 50%) | make | no violation | `test_offense_max_timed_percent_clean_at_cap` | ☑ |
+| Ratio cap shows the plays it allows (3 of 5, cap 1/2) | make | "3 of 5 timed passes; allows at most 2." | `test_ratio_cap_shows_allowed_plays` | ☑ |
+| Percent cap shows the plays it allows (3 of 5, cap 50%) | make | "3 of 5 timed passes; allows at most 2." | `test_percent_cap_shows_allowed_plays` | ☑ |
+| Ratio cap at its limit (2 of 5, cap 1/2) | make | no violation | `test_ratio_cap_at_limit_passes` | ☑ |
+| Cap that allows no plays (1 of 1, cap 1/2) | make | "1 of 1 timed passes; allows at most 0." | `test_cap_allows_zero_plays` | ☑ |
 
 ### Defense
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| `min_count` one short (2 of 3), required or optional | make | "Defensive category 'Run Left' has 2 plays; requires at least 3." | `test_min_count_fires` `[P]` | ☑ |
+| `min_count` one short (2 of 3), required or optional | make | `Run Left`: "2 plays; requires at least 3." | `test_min_count_fires` `[P]` | ☑ |
 | `min_count` met exactly | make | no violation | `test_min_count_clean_at_limit` | ☑ |
-| Required category absent | make | "Required defensive category 'Pass Short' has no plays" | `test_defense_required_names_the_category` | ☑ |
+| Required category absent | make | `Pass Short`: "Required, but has no plays." | `test_defense_required_names_the_category` | ☑ |
 | Optional empty category | make | no violation | `test_min_count_not_checked_when_category_empty` | ☑ |
-| `max_count` one past (3 of 2) | make | "Defensive category 'Run Left' has 3 plays; allows at most 2." | `test_max_count_fires` | ☑ |
+| `max_count` one past (3 of 2) | make | `Run Left`: "3 plays; allows at most 2." | `test_max_count_fires` | ☑ |
 | `max_count` met exactly | make | no violation | `test_max_count_clean_at_limit` | ☑ |
-| `max_count` of 0, one play | make | "Defensive category 'Run Left' has 1 plays; allows at most 0." | `test_max_count_of_zero_fires` | ☑ |
-| Category outside the allowed list | make | "Defensive category 'User Specific' is not allowed; has 1 play(s)." | `test_not_allowed_names_the_category` | ☑ |
+| `max_count` of 0, one play | make | `Run Left`: "1 play; allows at most 0." | `test_max_count_of_zero_fires` | ☑ |
+| Category outside the allowed list | make | `User Specific`: "Not allowed; has 1 play." | `test_not_allowed_names_the_category` | ☑ |
 | Several categories outside the list | make | reported in name order | `test_not_allowed_reports_categories_in_name_order` | ☑ |
 | Every category allowed | make | no violation | `test_allowed_clean_when_every_category_is_allowed` | ☑ |
 | Empty allowed list | make | no violation | `test_allowed_empty_is_not_enforced` | ☑ |
 | Offense rules and allowed list | make | ignored | `test_defense_gameplan_ignores_offense_rules` | ☑ |
-| 2-DL front over cap (ratio) | make | "... has 2 of 2 2-DL plays; allows at most 1/2." | `test_two_dl_cap_fires` | ☑ |
-| 2-DL front over cap (percent) | make | "... has 2 of 3 2-DL plays; allows at most 50%." | `test_two_dl_percent_cap_names_the_percent` | ☑ |
+| 2-DL front over cap (ratio) | make | "2 of 2 2-DL plays; allows at most 1." | `test_two_dl_cap_fires` | ☑ |
+| 2-DL front over cap (percent) | make | "2 of 3 2-DL plays; allows at most 1." | `test_two_dl_percent_cap_shows_allowed_plays` | ☑ |
 | 2-DL front exactly at cap (1 of 2 = 1/2) | make | no violation | `test_two_dl_cap_clean_with_other_front` | ☑ |
-| 2-DL cap of 0 (count, ratio, percent), one 2-DL play | make | "... has 1 of 1 2-DL plays; allows at most 0." (`0%` for percent) | `test_two_dl_cap_of_zero_fires` `[P]` | ☑ |
+| 2-DL cap of 0 (count, ratio, percent), one 2-DL play | make | "1 of 1 2-DL plays; allows at most 0." for each | `test_two_dl_cap_of_zero_fires` `[P]` | ☑ |
 | 2-DL cap of 0, no 2-DL play | make | no violation | `test_two_dl_cap_of_zero_clean_without_a_two_dl_play` `[P]` | ☑ |
 | 2-DL cap of 1 or 100%, every play 2-DL | make | no violation | `test_two_dl_cap_at_its_highest_allows_every_play` `[P]` | ☑ |
 | All issues reported | make | max_count, required, not allowed, in that order; the empty required category not also short of its minimum | `test_all_issues_reported_including_not_allowed` | ☑ |
@@ -204,19 +208,19 @@ Constructed records, pool and gameplan: the gameplan's slots hold the pool's pla
 ### Special
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Required special missing, defense / offense | make | "Required special category 'Kick Return' has no custom play" / "'Punt'" | `test_special_category_required_fires` `[P]` | ☑ |
-| Required special with only its stock play, first / last category with a custom slot | make | "Required special category 'Field Goal/PAT Defense' has no custom play" / "'Squib Return'" | `test_special_category_required_stock_only_fires` `[P]` | ☑ |
+| Required special missing, defense / offense | make | `Kick Return` / `Punt`: "Required, but has no custom play." | `test_special_category_required_fires` `[P]` | ☑ |
+| Required special with only its stock play, first / last category with a custom slot | make | `Field Goal/PAT Defense` / `Squib Return`: "Required, but has no custom play." | `test_special_category_required_stock_only_fires` `[P]` | ☑ |
 | Required special met by a custom play, with or without the stock one | make | no violation | `test_special_category_required_met_by_custom_play` `[P]` | ☑ |
-| Stock-only special, first / last category with a custom slot | make | "Special category 'Field Goal/PAT Defense' uses a stock play; a custom play is required" / "'Squib Return'" | `test_custom_special_play_required_fires` `[P]` | ☑ |
+| Stock-only special, first / last category with a custom slot | make | `Field Goal/PAT Defense` / `Squib Return`: "Uses a stock play; a custom play is required." | `test_custom_special_play_required_fires` `[P]` | ☑ |
 | Custom, stock and custom, or empty slot | make | no violation | `test_custom_special_play_required_clean` `[P]` | ☑ |
 | Stock-only special, rule not set | make | no violation | `test_custom_special_play_not_required_by_default` | ☑ |
 | Clock categories exempt from custom-required | make | no violation | `test_custom_special_play_required_ignores_clock_categories` | ☑ |
-| Required stock-only special with both rules on | make | one line: "Required special category 'Field Goal/PAT Defense' has no custom play" | `test_required_stock_only_special_reported_once_with_both_rules` | ☑ |
+| Required stock-only special with both rules on | make | one line: `Field Goal/PAT Defense`: "Required, but has no custom play." | `test_required_stock_only_special_reported_once_with_both_rules` | ☑ |
 
 ### Resolution (both sides)
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Unresolved play | make | "Play 'GHOST' at slot 1 (1-1) is not in the play pool"; no category | `test_unresolved_play_message_names_the_play_and_its_slot` | ☑ |
+| Unresolved play | make | `GHOST`: "In slot 1 (1-1) but not in the play pool." | `test_unresolved_play_message_names_the_play_and_its_slot` | ☑ |
 | Unresolved play not counted | make, `max_count = 1` | only `UNRESOLVED_PLAY` | `test_unresolved_play_is_not_counted_in_its_category` | ☑ |
-| Repeated play, any case, slots 5 and 64 | make | "Duplicate play 'rl0' at slot 5 (2-1) (already at slot 1 (1-1))", then slot 64 (16-4); the first not flagged | `test_duplicate_play_names_both_slots_any_case` | ☑ |
+| Repeated play, any case, slots 5 and 64 | make | `rl0`: "Duplicate in slot 5 (2-1); already in slot 1 (1-1).", then `Rl0` in slot 64 (16-4); the first not flagged | `test_duplicate_play_names_both_slots_any_case` | ☑ |
 | Different plays | make | no violation | `test_different_plays_are_not_duplicates` | ☑ |

@@ -205,7 +205,7 @@ def test_writes_no_backup(runner, tmp_path: Path) -> None:
     )
     assert result.exit_code == 0
     assert list(tmp_path.glob("*.bak")) == []
-    assert "; backup " not in result.stdout  # the old "(N special play(s); backup X)"
+    assert "; backup " not in result.stdout  # the old "(...; backup X)" suffix
 
 
 def test_skips_and_strips_comments(runner, tmp_path: Path) -> None:
@@ -323,7 +323,7 @@ def test_other_side_play_fails_the_game_plan(runner, tmp_path: Path) -> None:
         f"FAIL {p}: 'SKINPRW6' is a defensive special play, but the game plan is "
         f"offensive ({inp} line 2).\n"
     )
-    assert result.stdout == "\n1 file(s) processed, 0 updated, 0 skipped, 1 failed\n"
+    assert result.stdout == "\n1 file processed, 0 updated, 0 skipped, 1 failed\n"
     assert p.read_bytes() == original
 
 
@@ -374,7 +374,7 @@ def test_missing_target(runner, tmp_path: Path) -> None:
     result = runner.invoke(set_specials, ["--path", str(missing), str(inp)])
     assert result.exit_code == 2
     assert result.stderr == f"FAIL {missing}: {FILE_NOT_FOUND}\n"
-    assert result.stdout == "\n0 file(s) processed, 0 updated, 0 skipped, 1 failed\n"
+    assert result.stdout == "\n0 files processed, 0 updated, 0 skipped, 1 failed\n"
 
 
 def test_missing_play_list(runner, tmp_path: Path) -> None:
@@ -416,7 +416,7 @@ def test_directory_top_level_only(runner, tmp_path: Path) -> None:
         set_specials, ["--path", str(plans), str(_input(tmp_path, SPECIAL + "\n"))]
     )
     assert result.exit_code == 0
-    assert "2 file(s) processed" in result.stdout and "2 updated" in result.stdout
+    assert "2 files processed" in result.stdout and "2 updated" in result.stdout
     assert deep.read_bytes() == deep_pre
 
 
@@ -431,7 +431,7 @@ def test_directory_recursive(runner, tmp_path: Path) -> None:
         ["--path", str(plans), str(_input(tmp_path, SPECIAL + "\n")), "-r"],
     )
     assert result.exit_code == 0
-    assert "2 file(s) processed" in result.stdout
+    assert "2 files processed" in result.stdout
 
 
 def test_offense_input_skips_defense_files(runner, tmp_path: Path) -> None:
@@ -444,7 +444,7 @@ def test_offense_input_skips_defense_files(runner, tmp_path: Path) -> None:
     )
     assert result.exit_code == 0
     assert f"SKIP {deff}: defense game plan" in result.stdout
-    assert "2 file(s) processed, 1 updated, 1 skipped, 0 failed" in result.stdout
+    assert "2 files processed, 1 updated, 1 skipped, 0 failed" in result.stdout
     assert deff.read_bytes() == def_pre
 
 
@@ -458,10 +458,10 @@ def test_defense_input_skips_offense_files(runner, tmp_path: Path) -> None:
     )
     assert result.exit_code == 0
     assert result.stdout == (
-        f"OK   {deff}: updated (9 special play(s))\n"
+        f"OK   {deff}: updated (9 special plays)\n"
         f"SKIP {off}: offense game plan\n"
         "\n"
-        "2 file(s) processed, 1 updated, 1 skipped, 0 failed\n"
+        "2 files processed, 1 updated, 1 skipped, 0 failed\n"
     )
     # Every other slot keeps defense.pln's record.
     expected = _records(GP_DEFENSE)
@@ -494,9 +494,9 @@ def test_bug_in_one_file_keeps_the_batch_going(
         f"FAIL {doomed}: Unexpected error. See {log_dir / 'athc.log'} for details.\n"
     )
     assert result.stdout == (
-        f"OK   {good}: updated (6 special play(s))\n"
+        f"OK   {good}: updated (6 special plays)\n"
         "\n"
-        "2 file(s) processed, 1 updated, 0 skipped, 1 failed\n"
+        "2 files processed, 1 updated, 0 skipped, 1 failed\n"
     )
     assert doomed.read_bytes() == original
 
@@ -513,7 +513,7 @@ def test_continues_past_failed_file(runner, tmp_path: Path) -> None:
     assert f"OK   {good}: updated" in result.stdout
     assert f"FAIL {bad}: Invalid header" in result.stderr
     assert result.stderr.count(str(bad)) == 1
-    assert "2 file(s) processed, 1 updated, 0 skipped, 1 failed" in result.stdout
+    assert "2 files processed, 1 updated, 0 skipped, 1 failed" in result.stdout
 
 
 def test_wildcard_path(runner, tmp_path: Path) -> None:
@@ -528,9 +528,9 @@ def test_wildcard_path(runner, tmp_path: Path) -> None:
     )
     assert result.exit_code == 0
     assert result.stdout == (
-        f"OK   {off}: updated (6 special play(s))\n"
+        f"OK   {off}: updated (6 special plays)\n"
         "\n"
-        "1 file(s) processed, 1 updated, 0 skipped, 0 failed\n"
+        "1 file processed, 1 updated, 0 skipped, 0 failed\n"
     )
     assert other.read_bytes() == other_pre
 
@@ -578,10 +578,10 @@ def team_league(
 @pytest.mark.parametrize(
     ("names", "tally"),
     [
-        (TEAM_PLANS, "4 file(s) processed, 2 updated, 2 skipped, 0 failed"),
+        (TEAM_PLANS, "4 files processed, 2 updated, 2 skipped, 0 failed"),
         (
             ("OFF.pln", "DEF.pln", "OFF.pln", "DEF.pln"),
-            "2 file(s) processed, 1 updated, 1 skipped, 0 failed",
+            "2 files processed, 1 updated, 1 skipped, 0 failed",
         ),
     ],
     ids=["four game plans", "one per side"],
@@ -597,7 +597,7 @@ def test_default_scope_is_your_teams_game_plans(
     lines = []
     for name in dict.fromkeys(names):
         if name.startswith("OFF"):
-            lines.append(f"OK   {folder / name}: updated (6 special play(s))")
+            lines.append(f"OK   {folder / name}: updated (6 special plays)")
             assert _records(folder / name) == _with_lionkick(GP_OFFENSE)
         else:
             lines.append(f"SKIP {folder / name}: defense game plan")
@@ -612,9 +612,9 @@ def test_key_keeps_its_tally(runner, league: Path, tmp_path: Path) -> None:
     )
     assert result.exit_code == 0
     assert result.stdout == (
-        f"OK   {folder / 'OFF2.pln'}: updated (6 special play(s))\n"
+        f"OK   {folder / 'OFF2.pln'}: updated (6 special plays)\n"
         "\n"
-        "1 file(s) processed, 1 updated, 0 skipped, 0 failed\n"
+        "1 file processed, 1 updated, 0 skipped, 0 failed\n"
     )
 
 
@@ -629,7 +629,7 @@ def test_ppp_path_with_no_game_plans(runner, league: Path, tmp_path: Path) -> No
         f"WARN {mine}: No Denver game plans. The league file names "
         f"{', '.join(TEAM_PLANS)}.\n"
     )
-    assert result.stdout == "\n0 file(s) processed, 0 updated, 0 skipped, 0 failed\n"
+    assert result.stdout == "\n0 files processed, 0 updated, 0 skipped, 0 failed\n"
 
 
 def test_league_location_missing_game_plan_counts_as_failed(
@@ -641,7 +641,7 @@ def test_league_location_missing_game_plan_counts_as_failed(
     assert result.exit_code == 2
     assert result.stderr.endswith(f"FAIL {folder / 'DEF2.pln'}: {FILE_NOT_FOUND}\n")
     assert result.stdout.endswith(
-        "\n3 file(s) processed, 2 updated, 1 skipped, 1 failed\n"
+        "\n3 files processed, 2 updated, 1 skipped, 1 failed\n"
     )
 
 

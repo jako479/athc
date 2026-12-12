@@ -7,13 +7,13 @@ from pathlib import Path
 import click
 
 from athc.cli import CONTEXT_SETTINGS, league_option, team_option
+from athc.cli._findings import finding_lines
 from athc.cli.gameplan import gameplan
 from athc.cli.gameplan._common import (
     TEAM_HELP,
     build_pool,
     collect_entries,
     epilog,
-    format_violation,
     load_rules_or_raise,
     require_a_key,
 )
@@ -24,6 +24,7 @@ from athc.fbpro98_gameplan import read_gameplan
 from athc.gameplan import Rules, validate_gameplan
 from athc.gameplan.config import load_config
 from athc.playpool import PlayPool
+from athc.plural import count_noun
 
 
 @gameplan.command(
@@ -98,8 +99,8 @@ def check(
 
     console.print()
     console.result(
-        f"{len(collected.files)} file(s) checked, {findings} with violations, "
-        f"{failed} failed"
+        f"{count_noun(len(collected.files), 'file')} checked, "
+        f"{findings} with violations, {failed} failed"
     )
     ctx.exit(2 if failed else 1 if findings else 0)
 
@@ -115,6 +116,6 @@ def check_file(path: Path, rules: Rules, pool: PlayPool) -> tuple[int, str]:
     summary = f"{side}, {normal} normal"
     if not violations:
         return 0, f"{path}: {summary}"
-    lines = [f"{path}: {len(violations)} violation(s) ({summary})"]
-    lines.extend(f"  {format_violation(v)}" for v in violations)
+    lines = [f"{path}: {count_noun(len(violations), 'violation')} ({summary})"]
+    lines.extend(finding_lines(violations))
     return len(violations), "\n".join(lines)

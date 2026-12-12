@@ -331,7 +331,7 @@ def test_no_category_order_exports_nothing(
     out = tmp_path / "o.xlsx"
     result = runner.invoke(convert_pdb, [str(PDB), str(out)])
     assert result.exit_code == 0
-    assert result.stdout == f"OK   {out}: 0 play(s)\n"
+    assert result.stdout == f"OK   {out}: 0 plays\n"
     workbook = openpyxl.load_workbook(out)
     for name in ("Run Plays", "Pass Plays", "Def Plays"):
         rows = workbook[name].iter_rows(min_row=2, values_only=True)
@@ -418,7 +418,7 @@ def test_default_output_is_beside_the_pdb(runner, tmp_path: Path) -> None:
     assert result.exit_code == 0
     assert out.is_file()
     assert result.stderr.splitlines()[0] == f"Creating {out}"
-    assert result.stdout == f"OK   {out}: 0 play(s)\n"
+    assert result.stdout == f"OK   {out}: 0 plays\n"
 
 
 @pytest.mark.usefixtures("league")
@@ -440,7 +440,7 @@ def test_bare_pdb_name_writes_into_the_current_folder(
     result = run(runner, "49W6.pdb")
     assert result.exit_code == 0
     assert (tmp_path / "GameLogs" / "49W6.xlsm").is_file()
-    assert result.stdout == "OK   49W6.xlsm: 0 play(s)\n"
+    assert result.stdout == "OK   49W6.xlsm: 0 plays\n"
 
 
 @pytest.mark.usefixtures("league")
@@ -461,7 +461,7 @@ def test_output_folder_gets_the_default_name(runner, tmp_path: Path) -> None:
     result = run(runner, pdb, reports)
     assert result.exit_code == 0
     assert (reports / "49W6.xlsm").is_file()
-    assert result.stdout == f"OK   {reports / '49W6.xlsm'}: 0 play(s)\n"
+    assert result.stdout == f"OK   {reports / '49W6.xlsm'}: 0 plays\n"
 
 
 @pytest.mark.usefixtures("league")
@@ -543,7 +543,7 @@ def test_entry_point_subprocess(
         env=env,
     )
     assert result.returncode == 0 and out.is_file()
-    assert result.stdout == f"OK   {out}: 0 play(s)\n"
+    assert result.stdout == f"OK   {out}: 0 plays\n"
     lines = result.stderr.splitlines()
     assert lines[0] == f"Creating {out}"
     assert lines[1:] and all(line.startswith("WARN ") for line in lines[1:])
@@ -829,7 +829,7 @@ def test_progress_on_stderr_and_ok_line(
     assert result.exit_code == 0
     assert result.stderr == f"Creating {out}\n"
     # The (team, play) rows of WEEK_PLAY_ROWS: 109 + 202 + 262.
-    assert result.stdout == f"OK   {out}: 573 play(s)\n"
+    assert result.stdout == f"OK   {out}: 573 plays\n"
 
 
 @pytest.mark.usefixtures("league")
@@ -844,7 +844,7 @@ def test_empty_pool_warns_per_play_and_writes_no_play_rows(
         line.startswith("WARN Play '") and line.endswith(" is not in the play pool.")
         for line in warnings
     )
-    assert result.stdout == f"OK   {out}: 0 play(s)\n"
+    assert result.stdout == f"OK   {out}: 0 plays\n"
 
 
 def test_play_path_not_a_directory_is_a_config_error(
@@ -1553,7 +1553,7 @@ def test_league_team_counts_differ(
     write_config_file(config_dir, athc_toml() + CONVERT_PDB_TOML)
     result = run(runner, PDB, tmp_path / "w.xlsx")
     assert result.exit_code == 2
-    assert result.stderr == f"FAIL {lg2}: Lists 2 team(s), but {LEAGUE}.lge has 1.\n"
+    assert result.stderr == f"FAIL {lg2}: Lists 2 teams, but {LEAGUE}.lge has 1.\n"
 
 
 if __name__ == "__main__":

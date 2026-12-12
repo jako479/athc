@@ -15,7 +15,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
-from athc.fbpro98_profile import CategoryWeights, Profile
+from athc.fbpro98_profile import CategoryWeights, Profile, ProfileType
+from athc.plural import count_noun
+from athc.profile.display import category_name
 from athc.profile.model import RuleName, RuleViolation
 from athc.profile.rules import (
     DEFENSE_LIST_SCOPE,
@@ -55,7 +57,9 @@ def validate_profile(
 def _validate_audibles(profile: Profile, rules: ProfileRules) -> list[RuleViolation]:
     if rules.audibles_allowed or not profile.use_audibles:
         return []
-    return [RuleViolation(RuleName.AUDIBLES_UNCHECKED, "Audibles must be unchecked.")]
+    return [
+        RuleViolation(RuleName.AUDIBLES_UNCHECKED, "Audibles", "Must be unchecked.")
+    ]
 
 
 # Substitution position label -> the SubstitutionSettings attribute it checks.
@@ -85,15 +89,16 @@ def _validate_substitutions(
             continue
         actual = getattr(profile.substitutions, _SUBSTITUTION_ATTR[position])
         for key, bound, value in (
-            ("out_percent", required.out_percent, actual.out_percent),
-            ("in_percent", required.in_percent, actual.in_percent),
+            ("Out percent", required.out_percent, actual.out_percent),
+            ("In percent", required.in_percent, actual.in_percent),
         ):
             unmet = _unmet_bound(bound, value)
             if unmet is not None:
                 violations.append(
                     RuleViolation(
                         RuleName.SUBSTITUTION,
-                        f"{display} {key} must be {unmet}, got {value}.",
+                        display,
+                        f"{key} must be {unmet}, got {value}.",
                     )
                 )
     return violations
@@ -166,7 +171,16 @@ def _validate_situations(profile: Profile, rules: ProfileRules) -> list[RuleViol
             )
         ]
         violations.extend(
-            _check_situation(number, cats, matching, disallowed, exempt, names, rules)
+            _check_situation(
+                number,
+                cats,
+                matching,
+                disallowed,
+                exempt,
+                names,
+                rules,
+                profile.profile_type,
+            )
         )
     return violations
 
@@ -179,17 +193,20 @@ def _check_situation(
     exempt: frozenset[int],
     names: _SideRuleNames,
     rules: ProfileRules,
+    profile_type: ProfileType,
 ) -> list[RuleViolation]:
     violations: list[RuleViolation] = []
+    subject = f"Situation {n}"
 
     disallowed = disallowed.union(*(rule.disallowed_categories for rule in matching))
-    used_disallowed = sorted(cats & disallowed)
+    used_disallowed = cats & disallowed
     if used_disallowed:
-        codes = ", ".join(f"0x{c:02X}" for c in used_disallowed)
         violations.append(
             RuleViolation(
                 names.disallowed,
-                f"Situation {n} uses banned categories: {codes}",
+                subject,
+                "Uses banned categories: "
+                f"{_category_list(used_disallowed, profile_type)}.",
                 situation_number=n,
             )
         )
@@ -201,13 +218,13 @@ def _check_situation(
     ]
     if allowed_sets:
         effective = frozenset.intersection(*allowed_sets)
-        bad = sorted(cats - effective)
+        bad = cats - effective
         if bad:
-            codes = ", ".join(f"0x{c:02X}" for c in bad)
             violations.append(
                 RuleViolation(
                     names.allowed,
-                    f"Situation {n} uses disallowed categories: {codes}",
+                    subject,
+                    f"Uses disallowed categories: {_category_list(bad, profile_type)}.",
                     situation_number=n,
                 )
             )
@@ -219,12 +236,12 @@ def _check_situation(
                 continue
             seen.add(alternative)
             if not (cats & alternative):
-                choices = ", ".join(f"0x{c:02X}" for c in sorted(alternative))
                 violations.append(
                     RuleViolation(
                         names.mandatory,
-                        f"Situation {n} is missing a mandatory category "
-                        f"(one of: {choices})",
+                        subject,
+                        "Missing a mandatory category "
+                        f"(one of: {_category_list(alternative, profile_type)}).",
                         situation_number=n,
                     )
                 )
@@ -238,12 +255,20 @@ def _check_situation(
         violations.append(
             RuleViolation(
                 names.min_categories,
-                f"Situation {n} has {len(cats)} category(ies) with non-zero "
+                subject,
+                f"{count_noun(len(cats), 'category', 'categories')} with non-zero "
                 f"weight; requires {side_min}.",
                 situation_number=n,
             )
         )
     return violations
+
+
+def _category_list(codes: frozenset[int], profile_type: ProfileType) -> str:
+    """The categories' names in code order, each name once: defense names one
+    pass group for its three directions."""
+    names = [category_name(code, profile_type) for code in sorted(codes)]
+    return ", ".join(dict.fromkeys(names))
 
 
 def _categories_with_weight(weights: CategoryWeights) -> frozenset[int]:

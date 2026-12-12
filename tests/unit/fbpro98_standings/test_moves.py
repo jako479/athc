@@ -79,14 +79,14 @@ def test_team_moves_may_swap_names():
             [[["A", "B"]]],
             [[["A", "C"]]],
             {},
-            "Team(s) not in the current file: B. "
+            "Team not in the current file: B. "
             "List each team whose name changed in the team moves.",
         ),
         (
             [[["A", "B"]]],
             [[["A", "B", "C"]]],
             {},
-            "Team(s) not in the previous file: C.",
+            "Team not in the previous file: C.",
         ),
     ],
 )

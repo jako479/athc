@@ -9,6 +9,7 @@ playpool sets on each record from its play file: offense `qb_run` / `rollout`
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Mapping
 from fractions import Fraction
 
@@ -23,6 +24,7 @@ from athc.playpool import (
     Play,
     PlayPool,
 )
+from athc.plural import count_noun
 
 
 def validate_gameplan(
@@ -38,16 +40,12 @@ def validate_gameplan(
     if gameplan.is_offense:
         violations.extend(_validate_offense(by_category, rules.offense_categories))
         violations.extend(
-            _validate_allowed(
-                by_category, rules.allowed_offensive_categories, "Offensive"
-            )
+            _validate_allowed(by_category, rules.allowed_offensive_categories)
         )
     else:
         violations.extend(_validate_defense(by_category, rules.defense_categories))
         violations.extend(
-            _validate_allowed(
-                by_category, rules.allowed_defensive_categories, "Defensive"
-            )
+            _validate_allowed(by_category, rules.allowed_defensive_categories)
         )
 
     violations.extend(
@@ -77,11 +75,10 @@ def _resolve_normal_plays(
         if upper in seen:
             violations.append(
                 RuleViolation(
-                    rule_name=RuleName.DUPLICATE_PLAY,
-                    message=(
-                        f"Duplicate play '{play.name}' at {_slot_label(slot)} "
-                        f"(already at {_slot_label(seen[upper])})"
-                    ),
+                    RuleName.DUPLICATE_PLAY,
+                    play.name,
+                    f"Duplicate in {_slot_label(slot)}; "
+                    f"already in {_slot_label(seen[upper])}.",
                 )
             )
         else:
@@ -91,9 +88,9 @@ def _resolve_normal_plays(
         if record is None:
             violations.append(
                 RuleViolation(
-                    rule_name=RuleName.UNRESOLVED_PLAY,
-                    message=f"Play '{play.name}' at {_slot_label(slot)} "
-                    "is not in the play pool",
+                    RuleName.UNRESOLVED_PLAY,
+                    play.name,
+                    f"In {_slot_label(slot)} but not in the play pool.",
                 )
             )
             continue
@@ -115,8 +112,8 @@ def _validate_offense(
                 violations.append(
                     RuleViolation(
                         RuleName.CATEGORY_REQUIRED,
-                        f"Required offensive category '{category}' has no plays",
                         category,
+                        "Required, but has no plays.",
                     )
                 )
             continue
@@ -125,9 +122,9 @@ def _validate_offense(
             violations.append(
                 RuleViolation(
                     RuleName.CATEGORY_MIN_COUNT,
-                    f"Offensive category '{category}' has {len(plays)} plays; "
-                    f"requires at least {rule.min_count}.",
                     category,
+                    f"{count_noun(len(plays), 'play')}; "
+                    f"requires at least {rule.min_count}.",
                 )
             )
 
@@ -135,9 +132,9 @@ def _validate_offense(
             violations.append(
                 RuleViolation(
                     RuleName.CATEGORY_MAX_COUNT,
-                    f"Offensive category '{category}' has {len(plays)} plays; "
-                    f"allows at most {rule.max_count}.",
                     category,
+                    f"{count_noun(len(plays), 'play')}; "
+                    f"allows at most {rule.max_count}.",
                 )
             )
 
@@ -153,9 +150,8 @@ def _validate_offense(
             violations.append(
                 RuleViolation(
                     RuleName.CATEGORY_MAX_QB_RUNS,
-                    f"Offensive category '{category}' has {qb_runs} of "
-                    f"{len(plays)} QB runs; allows at most {cap}.",
                     category,
+                    f"{qb_runs} of {len(plays)} QB runs; allows at most {cap}.",
                 )
             )
 
@@ -171,9 +167,8 @@ def _validate_offense(
             violations.append(
                 RuleViolation(
                     RuleName.CATEGORY_MAX_ROLLOUTS,
-                    f"Offensive category '{category}' has {rollouts} of "
-                    f"{len(plays)} rollouts; allows at most {cap}.",
                     category,
+                    f"{rollouts} of {len(plays)} rollouts; allows at most {cap}.",
                 )
             )
 
@@ -193,9 +188,8 @@ def _validate_offense(
             violations.append(
                 RuleViolation(
                     RuleName.CATEGORY_MAX_TIMED,
-                    f"Offensive category '{category}' has {timed} of "
-                    f"{len(plays)} timed passes; allows at most {cap}.",
                     category,
+                    f"{timed} of {len(plays)} timed passes; allows at most {cap}.",
                 )
             )
 
@@ -215,8 +209,8 @@ def _validate_defense(
                 violations.append(
                     RuleViolation(
                         RuleName.CATEGORY_REQUIRED,
-                        f"Required defensive category '{category}' has no plays",
                         category,
+                        "Required, but has no plays.",
                     )
                 )
             continue
@@ -225,9 +219,9 @@ def _validate_defense(
             violations.append(
                 RuleViolation(
                     RuleName.CATEGORY_MIN_COUNT,
-                    f"Defensive category '{category}' has {len(plays)} plays; "
-                    f"requires at least {rule.min_count}.",
                     category,
+                    f"{count_noun(len(plays), 'play')}; "
+                    f"requires at least {rule.min_count}.",
                 )
             )
 
@@ -235,9 +229,9 @@ def _validate_defense(
             violations.append(
                 RuleViolation(
                     RuleName.CATEGORY_MAX_COUNT,
-                    f"Defensive category '{category}' has {len(plays)} plays; "
-                    f"allows at most {rule.max_count}.",
                     category,
+                    f"{count_noun(len(plays), 'play')}; "
+                    f"allows at most {rule.max_count}.",
                 )
             )
 
@@ -258,9 +252,8 @@ def _validate_defense(
             violations.append(
                 RuleViolation(
                     RuleName.CATEGORY_MAX_TWO_DL,
-                    f"Defensive category '{category}' has {two_dl} of "
-                    f"{len(plays)} 2-DL plays; allows at most {cap}.",
                     category,
+                    f"{two_dl} of {len(plays)} 2-DL plays; allows at most {cap}.",
                 )
             )
 
@@ -273,23 +266,24 @@ def _cap_exceeded(
     max_count: int | None,
     max_ratio: Fraction | None,
     max_percent: int | None,
-) -> str | None:
-    """Apply whichever cap form the rules file set (at most one), and return it
-    formatted for the message when it is exceeded. Ratio and percent compare the
-    exact play ratio, so nothing rounds."""
-    if max_count is not None and matched > max_count:
-        return str(max_count)
-    if max_ratio is not None and Fraction(matched, total) > max_ratio:
-        return str(max_ratio)
-    if max_percent is not None and Fraction(matched, total) > Fraction(
-        max_percent, 100
-    ):
-        return f"{max_percent}%"
-    return None
+) -> int | None:
+    """Apply whichever cap form the rules file set (at most one), and return the
+    number of plays it allows when `matched` is over it, else None. A ratio or
+    percent allows the whole plays it covers of `total`; the comparison is exact,
+    so nothing rounds up."""
+    if max_count is not None:
+        allowed = max_count
+    elif max_ratio is not None:
+        allowed = math.floor(total * max_ratio)
+    elif max_percent is not None:
+        allowed = total * max_percent // 100
+    else:
+        return None
+    return allowed if matched > allowed else None
 
 
 def _validate_allowed(
-    by_category: Mapping[str, list[Play]], allowed: frozenset[str], side: str
+    by_category: Mapping[str, list[Play]], allowed: frozenset[str]
 ) -> list[RuleViolation]:
     """When the rules list the allowed categories, a gameplan may contain plays
     in no other category. An empty list allows every category."""
@@ -298,8 +292,8 @@ def _validate_allowed(
     return [
         RuleViolation(
             RuleName.CATEGORY_NOT_ALLOWED,
-            f"{side} category '{category}' is not allowed; has {len(plays)} play(s).",
             category,
+            f"Not allowed; has {count_noun(len(plays), 'play')}.",
         )
         for category, plays in sorted(by_category.items())
         if category not in allowed
@@ -318,8 +312,8 @@ def _validate_special_categories(
             violations.append(
                 RuleViolation(
                     RuleName.SPECIAL_CATEGORY_REQUIRED,
-                    f"Required special category '{name}' has no custom play",
                     name,
+                    "Required, but has no custom play.",
                 )
             )
     return violations
@@ -341,9 +335,8 @@ def _validate_custom_special_plays(
             violations.append(
                 RuleViolation(
                     RuleName.CUSTOM_SPECIAL_PLAY_REQUIRED,
-                    f"Special category '{name}' uses a stock play; "
-                    "a custom play is required",
                     name,
+                    "Uses a stock play; a custom play is required.",
                 )
             )
     return violations

@@ -116,7 +116,7 @@ def test_check_file_offense_format(rules: ProfileRules) -> None:
     head, *rest = line.splitlines()
     assert count > 0
     assert head.startswith(str(OFF1))
-    assert "violation(s)" in head and "offense" in head and "FG range" in head
+    assert "violation" in head and "offense" in head and "FG range" in head
     assert all(detail.startswith("  ") for detail in rest)
 
 
@@ -162,7 +162,7 @@ def test_cli_no_path_checks_current_directory(
     monkeypatch.chdir(profiles)
     result = runner.invoke(check, [])
     assert result.exit_code == 1
-    assert "2 file(s) checked" in result.stdout
+    assert "2 files checked" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
@@ -175,7 +175,7 @@ def test_cli_no_path_recursive(
     monkeypatch.chdir(profiles)
     result = runner.invoke(check, ["-r"])
     assert result.exit_code == 1
-    assert "1 file(s) checked" in result.stdout
+    assert "1 file checked" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
@@ -189,7 +189,7 @@ def test_cli_no_path_empty_directory(
     result = runner.invoke(check, [])
     assert result.exit_code == 0
     assert result.stderr == "WARN .: No .prf files.\n"
-    assert result.stdout == "\n0 file(s) checked, 0 with violations, 0 failed\n"
+    assert result.stdout == "\n0 files checked, 0 with violations, 0 failed\n"
 
 
 def test_cli_rules_option_removed(runner) -> None:
@@ -202,14 +202,14 @@ def test_cli_rules_option_removed(runner) -> None:
 def test_cli_violations_exit_1(runner) -> None:
     result = runner.invoke(check, [str(OFF1)])
     assert result.exit_code == 1
-    assert "violation(s)" in result.stdout and "1 file(s) checked" in result.stdout
+    assert "violation" in result.stdout and "1 file checked" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
 def test_cli_multiple_files(runner) -> None:
     result = runner.invoke(check, [str(OFF1), str(DEF1)])
     assert result.exit_code == 1
-    assert "2 file(s) checked, 2 with violations, 0 failed" in result.stdout
+    assert "2 files checked, 2 with violations, 0 failed" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
@@ -218,7 +218,7 @@ def test_cli_directory(runner, tmp_path: Path) -> None:
     shutil.copy2(DEF1, tmp_path / "def.prf")
     result = runner.invoke(check, [str(tmp_path)])
     assert result.exit_code == 1
-    assert "2 file(s) checked" in result.stdout
+    assert "2 files checked" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
@@ -228,7 +228,7 @@ def test_cli_recursive(runner, tmp_path: Path) -> None:
     shutil.copy2(OFF1, sub / "off.prf")
     result = runner.invoke(check, [str(tmp_path), "-r"])
     assert result.exit_code == 1
-    assert "1 file(s) checked" in result.stdout
+    assert "1 file checked" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
@@ -246,7 +246,7 @@ def test_cli_wildcard_path(
     assert result.exit_code == 1
     assert f"{Path('Off1.prf')}: " in result.stdout
     assert f"{Path('Off2.prf')}: " in result.stdout
-    assert "2 file(s) checked, 2 with violations, 0 failed" in result.stdout
+    assert "2 files checked, 2 with violations, 0 failed" in result.stdout
 
 
 def test_cli_clean_exit_0(runner, league: Path) -> None:
@@ -257,7 +257,7 @@ def test_cli_clean_exit_0(runner, league: Path) -> None:
     assert result.stdout == (
         f"OK   {OFF1}: offense, FG range 36\n"
         "\n"
-        "1 file(s) checked, 0 with violations, 0 failed\n"
+        "1 file checked, 0 with violations, 0 failed\n"
     )
     assert result.stderr == ""
 
@@ -268,7 +268,7 @@ def test_cli_missing_path(runner) -> None:
     result = runner.invoke(check, [str(missing)])
     assert result.exit_code == 2
     assert result.stderr == f"FAIL {missing}: {FILE_NOT_FOUND}\n"
-    assert result.stdout == "\n0 file(s) checked, 0 with violations, 1 failed\n"
+    assert result.stdout == "\n0 files checked, 0 with violations, 1 failed\n"
 
 
 @pytest.mark.usefixtures("league")
@@ -306,7 +306,7 @@ def test_cli_bug_in_one_file_keeps_the_batch_going(
         f"FAIL {doomed}: Unexpected error. See {log_dir / 'athc.log'} for details.\n"
     )
     assert f"{good}: " in result.stdout
-    assert "2 file(s) checked, 1 with violations, 1 failed" in result.stdout
+    assert "2 files checked, 1 with violations, 1 failed" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
@@ -319,7 +319,7 @@ def test_cli_continues_past_bad(runner, tmp_path: Path) -> None:
     assert result.exit_code == 2
     assert result.stderr == f"FAIL {bad}: File too small to contain F95 block.\n"
     assert f"{good}:" in result.stdout
-    assert "2 file(s) checked, 1 with violations, 1 failed" in result.stdout
+    assert "2 files checked, 1 with violations, 1 failed" in result.stdout
 
 
 # ── help ──────────────────────────────────────────────────────────────────────
@@ -371,7 +371,7 @@ def test_cli_key_checks_that_file(runner, lg2_league: Lg2League) -> None:
     folder = location(build_teams(lg2_league, team="Denver"), DENVER)
     result = runner.invoke(check, ["off2"])
     assert heads(result) == [str(profile_file(folder, DENVER, "off2"))]
-    assert "\n1 file(s) checked, " in result.stdout
+    assert "\n1 file checked, " in result.stdout
 
 
 @pytest.mark.usefixtures("work")
@@ -383,7 +383,7 @@ def test_cli_two_keys(runner, lg2_league: Lg2League) -> None:
         str(profile_file(folder, DENVER, "off1")),
         str(profile_file(folder, DENVER, "def1")),
     ]
-    assert "2 file(s) checked, 2 with violations, 0 failed" in result.stdout
+    assert "2 files checked, 2 with violations, 0 failed" in result.stdout
 
 
 @pytest.mark.usefixtures("work")
@@ -407,7 +407,7 @@ def test_cli_missing_key_file_counts_failed(runner, lg2_league: Lg2League) -> No
     assert result.exit_code == 2
     assert result.stderr == f"FAIL {missing}: {FILE_NOT_FOUND} {HINT}\n"
     assert heads(result) == [str(profile_file(folder, DENVER, "off1"))]
-    assert "1 file(s) checked, 1 with violations, 1 failed" in result.stdout
+    assert "1 file checked, 1 with violations, 1 failed" in result.stdout
 
 
 def test_cli_no_path_with_team_set(runner, lg2_league: Lg2League, work: Path) -> None:
@@ -473,13 +473,13 @@ def test_cli_allowed_lists_use_the_league_labels(
     result = runner.invoke(check, [str(OFF1)])
     assert result.exit_code == 1
     banned = "".join(
-        f"  [situation {n}] Situation {n} uses banned categories: 0x05\n"
+        f"  {f'Situation {n}':<13}  error    Uses banned categories: Goal Line Pass.\n"
         for n in GLP_SITUATIONS
     )
     assert result.stdout == (
-        f"{OFF1}: 42 violation(s) (offense, FG range 36)\n"
+        f"{OFF1}: 42 violations (offense, FG range 36)\n"
         + banned
-        + "\n1 file(s) checked, 1 with violations, 0 failed\n"
+        + "\n1 file checked, 1 with violations, 0 failed\n"
     )
 
 
@@ -513,7 +513,7 @@ def test_cli_rules_layering(runner, make_league: MakeLeague) -> None:
     result = runner.invoke(check, [str(OFF1), "--league", LEAGUE])
     assert result.exit_code == 1
     assert result.stdout == (
-        f"{report}\n\n1 file(s) checked, 1 with violations, 0 failed\n"
+        f"{report}\n\n1 file checked, 1 with violations, 0 failed\n"
     )
 
 
@@ -580,5 +580,5 @@ def test_entry_point_subprocess(config_dir: Path, log_dir: Path) -> None:
         env=env,
     )
     assert result.returncode == 1
-    assert "violation(s)" in result.stdout
+    assert "violation" in result.stdout
     assert result.stderr == ""

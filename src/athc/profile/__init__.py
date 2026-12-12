@@ -13,7 +13,12 @@ from athc.profile.diff import (
     SlotChange,
     diff_profiles,
 )
-from athc.profile.display import category_label, pat_label, situation_label
+from athc.profile.display import (
+    category_label,
+    category_name,
+    pat_label,
+    situation_label,
+)
 from athc.profile.errors import ProfileTypeMismatchError
 from athc.profile.model import RuleName, RuleViolation
 from athc.profile.rules import (
@@ -48,6 +53,7 @@ __all__ = [
     "SlotChange",
     "SubstitutionRule",
     "category_label",
+    "category_name",
     "check_gameplan_compatibility",
     "diff_profiles",
     "gameplan_extra_categories",

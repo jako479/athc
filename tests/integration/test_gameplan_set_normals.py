@@ -210,7 +210,7 @@ def test_writes_no_backup(runner, tmp_path: Path) -> None:
     p = _copy(tmp_path)
     result = runner.invoke(set_normals, [str(p), str(_input(tmp_path, NORMAL + "\n"))])
     assert result.exit_code == 0
-    assert result.stdout == f"OK   {p}: updated (1 normal play(s))\n"
+    assert result.stdout == f"OK   {p}: updated (1 normal play)\n"
     assert list(tmp_path.glob("*.bak")) == []
 
 
@@ -255,7 +255,7 @@ def test_blank_lines_leave_their_slots_empty(
     inp.write_bytes((newline.join(lines) + newline).encode("utf-8"))
     result = runner.invoke(set_normals, [str(p), str(inp)])
     assert result.exit_code == 0
-    assert result.stdout == f"OK   {p}: updated (3 normal play(s))\n"
+    assert result.stdout == f"OK   {p}: updated (3 normal plays)\n"
     _normals_are(p, {0: OR45RL01, 2: DN28RM01, 5: AT21DRAW})
 
 
@@ -264,7 +264,7 @@ def test_only_blank_lines_clear_every_slot(runner, tmp_path: Path) -> None:
     inp = _input(tmp_path, "\n\n:: none\n")
     result = runner.invoke(set_normals, [str(p), str(inp)])
     assert result.exit_code == 0
-    assert result.stdout == f"OK   {p}: updated (0 normal play(s))\n"
+    assert result.stdout == f"OK   {p}: updated (0 normal plays)\n"
     _normals_are(p, {})
     assert _tail(p) in (_offense_tail(0), _offense_tail(0) + b"\x00")
     assert p.stat().st_size % 2 == 0
@@ -293,7 +293,7 @@ def test_trailing_blank_lines_after_64_plays_accepted(runner, tmp_path: Path) ->
     inp = _input(tmp_path, (NORMAL + "\n") * 64 + "\n\n  \n")
     result = runner.invoke(set_normals, [str(p), str(inp)])
     assert result.exit_code == 0
-    assert result.stdout == f"OK   {p}: updated (64 normal play(s))\n"
+    assert result.stdout == f"OK   {p}: updated (64 normal plays)\n"
 
 
 def test_slot_listing_reads_back_to_the_same_slots(
@@ -512,7 +512,7 @@ def test_as_many_plays_as_slots_accepted(runner, tmp_path: Path) -> None:
     inp = _input(tmp_path, (NORMAL + "\n") * 64)
     result = runner.invoke(set_normals, [str(p), str(inp)])
     assert result.exit_code == 0
-    assert result.stdout == f"OK   {p}: updated (64 normal play(s))\n"
+    assert result.stdout == f"OK   {p}: updated (64 normal plays)\n"
 
 
 def test_missing_pln(runner, tmp_path: Path) -> None:
@@ -572,7 +572,7 @@ def test_key_sets_your_game_plan(runner, league: Path, tmp_path: Path) -> None:
     inp = _input(tmp_path, NORMAL + "\n")
     result = runner.invoke(set_normals, ["off1", str(inp)])
     assert result.exit_code == 0
-    assert result.stdout == f"OK   {folder / 'OFF1.pln'}: updated (1 normal play(s))\n"
+    assert result.stdout == f"OK   {folder / 'OFF1.pln'}: updated (1 normal play)\n"
     _normals_are(folder / "OFF1.pln", {0: OR45RL01})
 
 

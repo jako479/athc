@@ -7,6 +7,7 @@ from pathlib import Path
 import click
 
 from athc.cli import CONTEXT_SETTINGS, league_option, team_option
+from athc.cli._findings import finding_lines
 from athc.cli.profile import profile
 from athc.cli.profile._common import (
     TEAM_HELP,
@@ -19,7 +20,8 @@ from athc.cli.profile._common import (
 from athc.console import console
 from athc.errors import AthcError, error_line
 from athc.fbpro98_profile import read_profile
-from athc.profile import ProfileRules, RuleViolation, validate_profile
+from athc.plural import count_noun
+from athc.profile import ProfileRules, validate_profile
 from athc.profile.config import load_config
 
 
@@ -91,8 +93,8 @@ def check(
 
     console.print()
     console.result(
-        f"{len(collected.files)} file(s) checked, {findings} with violations, "
-        f"{failed} failed"
+        f"{count_noun(len(collected.files), 'file')} checked, "
+        f"{findings} with violations, {failed} failed"
     )
     ctx.exit(2 if failed else 1 if findings else 0)
 
@@ -107,13 +109,6 @@ def check_file(path: Path, rules: ProfileRules) -> tuple[int, str]:
     summary = f"{side}, FG range {prof.field_goal_range}"
     if not violations:
         return 0, f"{path}: {summary}"
-    lines = [f"{path}: {len(violations)} violation(s) ({summary})"]
-    lines.extend(f"  {_format_violation(v)}" for v in violations)
+    lines = [f"{path}: {count_noun(len(violations), 'violation')} ({summary})"]
+    lines.extend(finding_lines(violations))
     return len(violations), "\n".join(lines)
-
-
-def _format_violation(v: RuleViolation) -> str:
-    prefix = (
-        f"[situation {v.situation_number}] " if v.situation_number is not None else ""
-    )
-    return f"{prefix}{v.message}"

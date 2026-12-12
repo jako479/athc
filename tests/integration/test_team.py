@@ -95,7 +95,7 @@ def test_each_key_in_any_case(
     lg2_dir = build_teams(lg2_league, team="Denver")
     result = runner.invoke(check, [word])
     assert heads(result) == [str(profile_file(location(lg2_dir, DENVER), DENVER, key))]
-    assert result.stdout.endswith("\n1 file(s) checked, 1 with violations, 0 failed\n")
+    assert result.stdout.endswith("\n1 file checked, 1 with violations, 0 failed\n")
 
 
 @pytest.mark.parametrize("word", ["off", "o1", "off0", "off3"])
@@ -172,7 +172,7 @@ def test_copy_into_a_folder_named_like_a_key(
     result = run(runner, "copy", "new.prf", "off1", "--stop-clock")
     assert result.exit_code == 0
     assert f"OK   {Path('off1') / 'a.prf'}: updated (stop-clock)" in result.stdout
-    assert "1 file(s) processed, 1 updated" in result.stdout
+    assert "1 file processed, 1 updated" in result.stdout
 
 
 @pytest.mark.parametrize(
@@ -475,7 +475,7 @@ def test_plain_files_need_no_league(runner, work: Path) -> None:
     assert run(runner, "diff", str(OFF1), str(OFF1)).exit_code == 0
     result = run(runner, "copy", str(OFF1), str(target), "--stop-clock")
     assert result.exit_code == 0
-    assert "1 file(s) processed, 1 updated" in result.stdout
+    assert "1 file processed, 1 updated" in result.stdout
 
 
 def test_team_layer_names_are_public() -> None:

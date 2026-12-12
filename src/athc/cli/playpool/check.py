@@ -28,6 +28,7 @@ from athc.errors import (
 from athc.fbpro98_play import CategoryLabels
 from athc.playpool import read_play_pool
 from athc.playpool.reader import ROLLOUT_MARGIN
+from athc.plural import count_noun
 
 EXAMPLES = """Examples:
 
@@ -74,7 +75,8 @@ def check(ctx: click.Context, folder: Path | None, league: str | None) -> None:
     plays = (
         len(pool.offensive_plays) + len(pool.defensive_plays) + len(pool.special_plays)
     )
-    console.result(f"{folder}: {plays} play(s) checked, {len(pool.issues)} issue(s)")
+    issues = count_noun(len(pool.issues), "issue")
+    console.result(f"{folder}: {count_noun(plays, 'play')} checked, {issues}")
     ctx.exit(1 if pool.issues else 0)
 
 

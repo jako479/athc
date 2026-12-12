@@ -13,11 +13,13 @@ from athc.errors import StrPath
 from athc.fbpro98_profile import CategoryWeights, Profile, ProfileType
 from athc.profile.display import SUB_GROUPS, pat_label, situation_label, sub_label
 from athc.profile.errors import ProfileTypeMismatchError
+from athc.profile.rules import SUBSTITUTION_POSITIONS
 
 
 @dataclass(frozen=True, slots=True)
 class ScalarChange:
-    """One changed scalar field, pre-formatted for display."""
+    """One changed scalar field, pre-formatted for display: `path` is the
+    setting's name as a coach knows it (`FG range`, `Offensive linemen out/in`)."""
 
     path: str
     old: str
@@ -86,13 +88,11 @@ def _scalar_changes(a: Profile, b: Profile) -> tuple[ScalarChange, ...]:
     changes: list[ScalarChange] = []
     if a.field_goal_range != b.field_goal_range:
         changes.append(
-            ScalarChange(
-                "field_goal_range", str(a.field_goal_range), str(b.field_goal_range)
-            )
+            ScalarChange("FG range", str(a.field_goal_range), str(b.field_goal_range))
         )
     if a.use_audibles != b.use_audibles:
         changes.append(
-            ScalarChange("audibles", _on_off(a.use_audibles), _on_off(b.use_audibles))
+            ScalarChange("Audibles", _on_off(a.use_audibles), _on_off(b.use_audibles))
         )
     for group in SUB_GROUPS:
         pa = getattr(a.substitutions, group)
@@ -100,7 +100,7 @@ def _scalar_changes(a: Profile, b: Profile) -> tuple[ScalarChange, ...]:
         if (pa.out_percent, pa.in_percent) != (pb.out_percent, pb.in_percent):
             changes.append(
                 ScalarChange(
-                    f"sub.{sub_label(group)}",
+                    f"{SUBSTITUTION_POSITIONS[sub_label(group)][0]} out/in",
                     f"{pa.out_percent}/{pa.in_percent}",
                     f"{pb.out_percent}/{pb.in_percent}",
                 )
@@ -113,7 +113,9 @@ def _situation_changes(a: Profile, b: Profile) -> tuple[SituationChange, ...]:
     for (number, state, sa), sb in zip(a.iter_situations(), b.situations, strict=True):
         stop = None
         if sa.stop_clock != sb.stop_clock:
-            stop = ScalarChange("stop", _no_yes(sa.stop_clock), _no_yes(sb.stop_clock))
+            stop = ScalarChange(
+                "Stop clock", _no_yes(sa.stop_clock), _no_yes(sb.stop_clock)
+            )
         slots = _slot_changes(sa.category_weights, sb.category_weights)
         if stop is not None or slots:
             out.append(SituationChange(number, situation_label(state), stop, slots))

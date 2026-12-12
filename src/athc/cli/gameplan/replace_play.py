@@ -39,6 +39,7 @@ from athc.gameplan import Rules, load_rules, validate_gameplan
 from athc.gameplan.config import load_config
 from athc.gameplan.writer import build_custom_play
 from athc.playpool import PlayPool
+from athc.plural import count_noun, noun
 
 Hits = list[tuple[int, PlayRef]]
 
@@ -61,20 +62,22 @@ def format_replacement_lines(
     entry: CustomPlayRef,
     labels: CategoryLabels,
 ) -> list[str]:
-    """Lines for the replaced play. Normal hits collapse to one line, slots bracketed
-    in order at the end: `<file>: 'OLD' (cat) replaced with 'NEW' (cat) [1-3][4-2]`
-    (a play can fill many normal slots). Special: `<file>: Replaced 'OLD' (cat) in
-    special slot N with 'NEW' (cat)` (a play fills only one special slot)."""
+    """Lines for the replaced play. Normal hits collapse to one line, slots listed
+    in order at the end: `<file>: Replaced 'OLD' (cat) with 'NEW' (cat) in slots
+    1-3, 4-2` (a play can fill many normal slots). Special: `<file>: Replaced 'OLD'
+    (cat) with 'NEW' (cat) in special slot N` (a play fills only one special
+    slot)."""
     new = f"'{entry.name}' ({_label(entry, labels)})"
     lines: list[str] = []
     if normal_hits:
-        slots = "".join(f"[{_slot_label(i)}]" for i, _ in normal_hits)
+        slots = ", ".join(_slot_label(i) for i, _ in normal_hits)
+        word = noun(len(normal_hits), "slot")
         old = normal_hits[0][1]  # same play in every hit; first is representative
         old_desc = f"'{old.name}' ({_label(old, labels)})"
-        lines.append(f"{path}: {old_desc} replaced with {new} {slots}")
+        lines.append(f"{path}: Replaced {old_desc} with {new} in {word} {slots}")
     lines += [
-        f"{path}: Replaced '{old.name}' ({_label(old, labels)}) in special slot {n} "
-        f"with {new}"
+        f"{path}: Replaced '{old.name}' ({_label(old, labels)}) with {new} "
+        f"in special slot {n}"
         for n, old in special_hits
     ]
     return lines
@@ -298,7 +301,8 @@ def replace_play(
         console.print()
         names = ", ".join(f"'{name}'" for name in replacements)
         console.result(
-            f"'{play}' -> {names}: replaced {replaced_total} instance(s) "
-            f"in {updated} game plan(s), {failed} failed, {not_replaced} not replaced"
+            f"'{play}' -> {names}: replaced {count_noun(replaced_total, 'instance')} "
+            f"in {count_noun(updated, 'game plan')}, {failed} failed, "
+            f"{not_replaced} not replaced"
         )
     ctx.exit(2 if failed else 1 if replaced_total == 0 or not_replaced else 0)

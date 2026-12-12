@@ -107,14 +107,14 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 ## validators.py — `validate_profile`
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Audibles fires when on | OFF-AUD + make | only "Audibles must be unchecked." | `test_audibles_fires` | ☑ |
+| Audibles fires when on | OFF-AUD + make | only `Audibles`: "Must be unchecked." | `test_audibles_fires` | ☑ |
 | Audibles clean when off | OFF1 + make | no `AUDIBLES_UNCHECKED` | `test_audibles_passes_when_off` | ☑ |
 | Audibles allowed → skip | OFF-AUD + make | no violation | `test_audibles_allowed_never_fires` | ☑ |
 | Audibles omitted → no check either state | OFF1/OFF-AUD + tmp | no `AUDIBLES_UNCHECKED` | `test_audibles_omitted_allows_either_state` | ☑ |
 | Substitution fires when mismatched, every group | built + make | `SUBSTITUTION` | `test_substitution_fires_when_mismatched` `[P]` | ☑ |
 | Substitution clean when matched, every group | built + make | no violation | `test_substitution_passes_when_matched` `[P]` | ☑ |
 | Substitution skipped on opposite side, every group | built + make | no violation | `test_substitution_skipped_on_other_side` `[P]` | ☑ |
-| Exact: each unmet side is its own violation | built + make | "Quarterbacks out_percent must be 70, got 80." + in line | `test_substitution_exact_reports_each_side` | ☑ |
+| Exact: each unmet side is its own violation | built + make | `Quarterbacks`: "Out percent must be 70, got 80." + in line | `test_substitution_exact_reports_each_side` | ☑ |
 | Exact: matched side silent | built + make | in line only | `test_substitution_exact_matched_side_is_silent` | ☑ |
 | Exact: value-1, value, value+1 | built + make | "must be 70, got 69" / none at 70 / "must be 70, got 71" | `test_substitution_exact_at_the_value_and_one_past` `[P]` | ☑ |
 | Range bounds: min-1, min, max, max+1 | built + make | ">= 70" at 69 / none at 70 and 80 / "<= 80" at 81 | `test_substitution_range_bounds_inclusive` `[P]` | ☑ |
@@ -142,28 +142,30 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | Multiple `mandatory` each required | built + make | situations 8-14 each flagged once, for the missing category only | `test_multiple_mandatory_categories_each_required` | ☑ |
 | Defense `mandatory` met by any direction | built + make | no violation | `test_defense_mandatory_met_by_any_direction` | ☑ |
 | Same `mandatory` in two matching rules | built + make | one violation per situation | `test_mandatory_category_of_two_matching_rules_reported_once` | ☑ |
-| Two matching rules' `allowed` intersect | built + make | RM+PSL and RM+PML → "uses disallowed categories: 0x0A, 0x0D", every situation | `test_two_matching_rules_allowed_intersect` | ☑ |
-| Category outside the allowed list banned | built + make | "Situation N uses banned categories: 0x03", every situation | `test_category_outside_allowed_list_is_banned` | ☑ |
+| Two matching rules' `allowed` intersect | built + make | RM+PSL and RM+PML → "Uses disallowed categories: Pass Medium Left, Pass Short Left.", every situation | `test_two_matching_rules_allowed_intersect` | ☑ |
+| Category outside the allowed list banned | built + make | `Situation N`: "Uses banned categories: Run Middle.", every situation | `test_category_outside_allowed_list_is_banned` | ☑ |
 | Allowed list clean when every used category listed | built + make | no violation | `test_allowed_list_clean_when_every_used_category_is_listed` | ☑ |
 | Empty allowed list enforces nothing, both sides | built + make | no violation | `test_empty_allowed_list_enforces_nothing` `[P]` | ☑ |
 | Allowed list scope, every code of each side | built + make | offense 0x00-0x0F and 0x17-0x1A banned, 0x10-0x16 not; defense 0x00-0x0F banned, 0x10-0x15 not; under the side's rule name | `test_allowed_list_scope` `[P]` | ☑ |
 | Rule `disallowed` fires only where the rule matches | built + make | sit 11 flagged, sit 515 not | `test_rule_disallowed_fires_only_where_the_rule_matches` | ☑ |
 | Rule `disallowed` leaves unlabeled categories alone | built + make | Pass Long Left not flagged | `test_rule_disallowed_leaves_unlabeled_categories_alone` | ☑ |
-| Rule `disallowed` + allowed list → one violation | built + make | "Situation 11 uses banned categories: 0x03, 0x0D" | `test_rule_disallowed_combines_with_allowed_list` | ☑ |
-| Two matching rules' `disallowed` union | built + make | one violation listing both codes | `test_two_matching_rules_disallowed_union` | ☑ |
+| Rule `disallowed` + allowed list → one violation | built + make | `Situation 11`: "Uses banned categories: Run Middle, Pass Short Left." | `test_rule_disallowed_combines_with_allowed_list` | ☑ |
+| Two matching rules' `disallowed` union | built + make | one violation listing both names | `test_two_matching_rules_disallowed_union` | ☑ |
+| Defense pass group named once | built + make | Pass Long Left and Middle banned → "Uses banned categories: Pass Long." | `test_banned_category_names_each_once` | ☑ |
+| A code with no name stays hex | built + make | defense 0x16 outside a rule's `allowed` → "Uses disallowed categories: 0x16." | `test_unnamed_code_stays_hex` | ☑ |
 | All issues reported, under the profile's side | built + make | the side's disallowed, allowed, mandatory and min rule names | `test_all_issues_reported_under_the_profiles_side` `[P]` | ☑ |
 | Full offense rules | OFF1 + data | 18, each situation and rule pinned | `test_offense_full_rules` | ☑ |
-| Full defense rules | DEF1 + data | DL, LB, DB "out_percent must be <= 95, got 96." + 7 min-categories | `test_defense_full_rules` | ☑ |
+| Full defense rules | DEF1 + data | DL, LB, DB "Out percent must be <= 95, got 96." + 7 min-categories | `test_defense_full_rules` | ☑ |
 
 ## compat.py — `check_gameplan_compatibility` (constructed `Profile` + `GamePlan`)
 One row per behavior. Input: `built` = `Profile`/`GamePlan` constructed in-test.
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | A custom play of each category backs exactly its codes | built, profile using every normal code | the rest missing; defense pass plays cover all three directions | `test_custom_play_backs_exactly_its_categorys_codes` `[P]` | ☑ |
-| Offense normal missing | built | "play category GLR (0x00) has no custom play in the game plan" | `test_offense_normal_missing` | ☑ |
-| Each special code needs a custom play in its own slot | built | covered by its slot only; else "special category <name> has no custom special play …" | `test_special_category_needs_a_custom_play_in_its_slot` `[P]` | ☑ |
+| Offense normal missing | built | subject `Goal Line Run`, "No custom play in the game plan." | `test_offense_normal_missing` | ☑ |
+| Each special code needs a custom play in its own slot | built | covered by its slot only; else subject the special's name, "No custom play in the game plan." | `test_special_category_needs_a_custom_play_in_its_slot` `[P]` | ☑ |
 | Stock-only special not enough | built | missing (custom required) | `test_special_stock_only_is_not_enough` | ☑ |
-| Defense: each unbacked pass direction its own issue | built | PassLong 0x07 and 0x09 | `test_defense_each_unbacked_direction_is_its_own_issue` | ☑ |
+| Defense: a pass group missing in several directions is one issue | built, 0x07 + 0x08 | one issue `Pass Long`, code 0x07 | `test_missing_defense_pass_group_reported_once` | ☑ |
 | Defense normal / special missing | built | `MISSING_NORMAL` (GLpass) / `MISSING_SPECIAL` (FG/PAT) | `test_defense_normal_missing` / `test_defense_special_missing` | ☑ |
 | User Specific play covers nothing | built | RM still flagged | `test_user_specific_normal_play_covers_nothing` | ☑ |
 | Clock / random skipped | built | no issues | `test_clock_and_random_categories_are_skipped` | ☑ |
@@ -176,7 +178,7 @@ One row per behavior. Input: `built` = `Profile`/`GamePlan` constructed in-test.
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Extra normal / special category reported | built | `EXTRA_NORMAL` (Goal Line Run, no code) / `EXTRA_SPECIAL` (FG/PAT), whole issue | `test_extra_offense_normal_category_reported` / `test_extra_special_category_reported` | ☑ |
-| Extra defense normal reported | built | "play category Pass Long is in the game plan but not used by the profile" | `test_extra_defense_normal_category_reported` | ☑ |
+| Extra defense normal reported | built | subject `Pass Long`, "Custom play in the game plan, but the profile never calls it." | `test_extra_defense_normal_category_reported` | ☑ |
 | User Specific play is not an extra | built | empty | `test_user_specific_play_is_not_an_extra` | ☑ |
 | Used categories not reported | built | empty | `test_used_categories_are_not_reported` | ☑ |
 | Defense direction collapse not false-flagged | built | one used dir ⇒ category not extra | `test_defense_direction_collapse_not_falsely_reported` | ☑ |
@@ -189,8 +191,8 @@ One row per behavior. Input: `built` = `Profile`/`GamePlan` constructed in-test.
 |---|---|---|---|---|
 | Identical → empty | built | `is_empty` | `test_identical_profiles_have_empty_diff` | ☑ |
 | Profile type recorded, both sides | built | side preserved | `test_profile_type_recorded` `[P]` | ☑ |
-| FG range / audibles / sub change | built | one `ScalarChange` each | `test_field_goal_range_change` / `test_audibles_change` / `test_substitution_change` | ☑ |
-| Stop-clock change | built | the one `SituationChange`: number 8, label `>5 1st 0-1 DEF5-35 Ahd8+`, `stop` | `test_situation_stop_clock_change` | ☑ |
+| FG range / audibles / sub change | built | one `ScalarChange` each: `FG range` / `Audibles` / `Quarterbacks out/in` | `test_field_goal_range_change` / `test_audibles_change` / `test_substitution_change` | ☑ |
+| Stop-clock change | built | the one `SituationChange`: number 8, label `>5 1st 0-1 DEF5-35 Ahd8+`, `stop` `Stop clock` No -> Yes | `test_situation_stop_clock_change` | ☑ |
 | Weight-only / category / multi-slot | built | the one `SituationChange` with its `SlotChange`s | `test_situation_weight_only_change` / `_category_change` / `_multiple_slot_changes` | ☑ |
 | Unchanged excluded | built | only changed kept | `test_unchanged_situations_excluded` | ☑ |
 | PAT change | built | the one PAT `SituationChange`: number 7, label `>5 Ahd1`, no `stop` | `test_pat_change` | ☑ |
@@ -201,7 +203,8 @@ One row per behavior. Input: `built` = `Profile`/`GamePlan` constructed in-test.
 ## display.py — labels
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Category label, every code of each side | code | offense caps, defense words with the pass directions collapsed; a code without a label → `0xNN` | `test_category_label_of_every_code` `[P]` | ☑ |
+| Category label, every code of each side | code | offense caps, defense words with the pass directions collapsed; a code without a label → its name | `test_category_label_of_every_code` `[P]` | ☑ |
+| Category name, every code of each side | code | the profile's names; defense names one pass group for its three directions; defense 0x16 and up → `0xNN` | `test_category_name_of_every_code` `[P]` | ☑ |
 | Situation label, every situation | every walked game state | its five bucket labels in order | `test_situation_label_of_every_situation` | ☑ |
 | PAT label, every PAT situation | every walked PAT game state | its two bucket labels | `test_pat_label_of_every_pat_situation` | ☑ |
 | Sub label, every group | str | `OL` … `K` | `test_sub_label_of_every_group` | ☑ |

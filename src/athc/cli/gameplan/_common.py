@@ -51,6 +51,7 @@ from athc.fbpro98_play import (
 from athc.gameplan import Rules, RuleViolation, load_rules
 from athc.gameplan.writer import PlayLine
 from athc.playpool import PlayPool, read_play_pool
+from athc.plural import count_noun
 
 __all__ = [
     "COMMENT_TOKEN",
@@ -413,10 +414,9 @@ def find_in_gameplan(
 
 
 def format_violation(v: RuleViolation) -> str:
-    """One violation as `check` prints it: `[category] message`, or just the
-    message when it has no category."""
-    prefix = f"[{v.category}] " if v.category else ""
-    return f"{prefix}{v.message}"
+    """One violation on one line, as `replace-play`'s skip line gives it:
+    `<subject>: <message>`."""
+    return f"{v.subject}: {v.message}"
 
 
 def load_rules_or_raise(rule_files: Iterable[Path], labels: CategoryLabels) -> Rules:
@@ -500,4 +500,4 @@ def emit_play_list(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(text, encoding="utf-8")
     count = sum(1 for n in lines if n and not n.startswith(COMMENT_TOKEN))
-    console.ok(f"{out_path}: {count} {noun} play(s)")
+    console.ok(f"{out_path}: {count_noun(count, noun + ' play')}")

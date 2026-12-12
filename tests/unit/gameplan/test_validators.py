@@ -118,8 +118,8 @@ def test_max_count_fires() -> None:
     assert validate_gameplan(gp, rules, pool) == (
         RuleViolation(
             RuleName.CATEGORY_MAX_COUNT,
-            "Defensive category 'Run Left' has 3 plays; allows at most 2.",
             "Run Left",
+            "3 plays; allows at most 2.",
         ),
     )
 
@@ -141,8 +141,8 @@ def test_max_count_of_zero_fires() -> None:
     assert validate_gameplan(gp, rules, pool) == (
         RuleViolation(
             RuleName.CATEGORY_MAX_COUNT,
-            "Defensive category 'Run Left' has 1 plays; allows at most 0.",
             "Run Left",
+            "1 play; allows at most 0.",
         ),
     )
 
@@ -156,8 +156,8 @@ def test_not_allowed_names_the_category() -> None:
     assert validate_gameplan(defense_gameplan(records), rules, make_pool(records)) == (
         RuleViolation(
             RuleName.CATEGORY_NOT_ALLOWED,
-            "Defensive category 'User Specific' is not allowed; has 1 play(s).",
             "User Specific",
+            "Not allowed; has 1 play.",
         ),
     )
 
@@ -169,7 +169,7 @@ def test_not_allowed_reports_categories_in_name_order() -> None:
     ]
     rules = Rules(allowed_defensive_categories=frozenset({"Run Left"}))
     violations = validate_gameplan(defense_gameplan(records), rules, make_pool(records))
-    assert [v.category for v in violations] == ["Pass Short", "User Specific"]
+    assert [v.subject for v in violations] == ["Pass Short", "User Specific"]
 
 
 def test_allowed_clean_when_every_category_is_allowed() -> None:
@@ -199,15 +199,14 @@ def test_two_dl_cap_fires() -> None:
     assert validate_gameplan(gp, rules, pool) == (
         RuleViolation(
             RuleName.CATEGORY_MAX_TWO_DL,
-            "Defensive category 'Pass Short' has 2 of 2 2-DL plays; "
-            "allows at most 1/2.",
             "Pass Short",
+            "2 of 2 2-DL plays; allows at most 1.",
         ),
     )
 
 
-def test_two_dl_percent_cap_names_the_percent() -> None:
-    """2 of 3 is over 50%; the message gives the cap as the rules file does."""
+def test_two_dl_percent_cap_shows_allowed_plays() -> None:
+    """2 of 3 is over 50%; the message gives the plays the cap allows, 1."""
     pool, gp = pass_short(
         [DefensiveFront.TWO_DL, DefensiveFront.TWO_DL, DefensiveFront.THREE_FOUR]
     )
@@ -217,9 +216,8 @@ def test_two_dl_percent_cap_names_the_percent() -> None:
     assert validate_gameplan(gp, rules, pool) == (
         RuleViolation(
             RuleName.CATEGORY_MAX_TWO_DL,
-            "Defensive category 'Pass Short' has 2 of 3 2-DL plays; "
-            "allows at most 50%.",
             "Pass Short",
+            "2 of 3 2-DL plays; allows at most 1.",
         ),
     )
 
@@ -237,33 +235,32 @@ def test_two_dl_cap_clean_with_other_front() -> None:
     assert validate_gameplan(gp, rules, pool) == ()
 
 
-# Each cap form at its lowest value, and the cap as the message gives it.
+# Each cap form at its lowest value.
 ZERO_CAPS = {
-    "count": (DefenseCategoryRule(max_two_dl_count=0), "0"),
-    "ratio": (DefenseCategoryRule(max_two_dl_ratio=Fraction(0)), "0"),
-    "percent": (DefenseCategoryRule(max_two_dl_percent=0), "0%"),
+    "count": DefenseCategoryRule(max_two_dl_count=0),
+    "ratio": DefenseCategoryRule(max_two_dl_ratio=Fraction(0)),
+    "percent": DefenseCategoryRule(max_two_dl_percent=0),
 }
 
 
 @pytest.mark.parametrize("form", ZERO_CAPS)
 def test_two_dl_cap_of_zero_fires(form: str) -> None:
-    """The lowest cap: one 2-DL play is one past it."""
-    rule, shown = ZERO_CAPS[form]
+    """The lowest cap: one 2-DL play is one past it, and no play is allowed."""
+    rule = ZERO_CAPS[form]
     pool, gp = pass_short([DefensiveFront.TWO_DL])
     rules = Rules(defense_categories={"Pass Short": rule})
     assert validate_gameplan(gp, rules, pool) == (
         RuleViolation(
             RuleName.CATEGORY_MAX_TWO_DL,
-            "Defensive category 'Pass Short' has 1 of 1 2-DL plays; "
-            f"allows at most {shown}.",
             "Pass Short",
+            "1 of 1 2-DL plays; allows at most 0.",
         ),
     )
 
 
 @pytest.mark.parametrize("form", ZERO_CAPS)
 def test_two_dl_cap_of_zero_clean_without_a_two_dl_play(form: str) -> None:
-    rule, _ = ZERO_CAPS[form]
+    rule = ZERO_CAPS[form]
     pool, gp = pass_short([DefensiveFront.THREE_FOUR])
     rules = Rules(defense_categories={"Pass Short": rule})
     assert validate_gameplan(gp, rules, pool) == ()
@@ -307,18 +304,18 @@ def test_all_issues_reported_including_not_allowed() -> None:
     assert validate_gameplan(defense_gameplan(records), rules, make_pool(records)) == (
         RuleViolation(
             RuleName.CATEGORY_MAX_COUNT,
-            "Defensive category 'Run Left' has 3 plays; allows at most 2.",
             "Run Left",
+            "3 plays; allows at most 2.",
         ),
         RuleViolation(
             RuleName.CATEGORY_REQUIRED,
-            "Required defensive category 'Pass Short' has no plays",
             "Pass Short",
+            "Required, but has no plays.",
         ),
         RuleViolation(
             RuleName.CATEGORY_NOT_ALLOWED,
-            "Defensive category 'User Specific' is not allowed; has 1 play(s).",
             "User Specific",
+            "Not allowed; has 1 play.",
         ),
     )
 
@@ -339,8 +336,8 @@ def test_min_count_fires(required: bool) -> None:
     assert validate_gameplan(gp, rules, pool) == (
         RuleViolation(
             RuleName.CATEGORY_MIN_COUNT,
-            "Defensive category 'Run Left' has 2 plays; requires at least 3.",
             "Run Left",
+            "2 plays; requires at least 3.",
         ),
     )
 
@@ -359,8 +356,8 @@ def test_defense_required_names_the_category() -> None:
     assert validate_gameplan(gp, rules, make_pool([])) == (
         RuleViolation(
             RuleName.CATEGORY_REQUIRED,
-            "Required defensive category 'Pass Short' has no plays",
             "Pass Short",
+            "Required, but has no plays.",
         ),
     )
 
@@ -385,7 +382,8 @@ def test_unresolved_play_message_names_the_play_and_its_slot() -> None:
     assert validate_gameplan(gp, Rules(), make_pool([])) == (
         RuleViolation(
             RuleName.UNRESOLVED_PLAY,
-            "Play 'GHOST' at slot 1 (1-1) is not in the play pool",
+            "GHOST",
+            "In slot 1 (1-1) but not in the play pool.",
         ),
     )
 
@@ -413,11 +411,13 @@ def test_duplicate_play_names_both_slots_any_case() -> None:
     assert validate_gameplan(gp, Rules(), make_pool([rl0])) == (
         RuleViolation(
             RuleName.DUPLICATE_PLAY,
-            "Duplicate play 'rl0' at slot 5 (2-1) (already at slot 1 (1-1))",
+            "rl0",
+            "Duplicate in slot 5 (2-1); already in slot 1 (1-1).",
         ),
         RuleViolation(
             RuleName.DUPLICATE_PLAY,
-            "Duplicate play 'Rl0' at slot 64 (16-4) (already at slot 1 (1-1))",
+            "Rl0",
+            "Duplicate in slot 64 (16-4); already in slot 1 (1-1).",
         ),
     )
 
@@ -515,8 +515,8 @@ def test_offense_min_count_fires() -> None:
     assert validate_gameplan(gp, rules, pool) == (
         RuleViolation(
             RuleName.CATEGORY_MIN_COUNT,
-            "Offensive category 'Run Middle' has 2 plays; requires at least 3.",
             "Run Middle",
+            "2 plays; requires at least 3.",
         ),
     )
 
@@ -538,8 +538,8 @@ def test_offense_required_fires() -> None:
     assert validate_gameplan(gp, rules, make_pool([])) == (
         RuleViolation(
             RuleName.CATEGORY_REQUIRED,
-            "Required offensive category 'Run Middle' has no plays",
             "Run Middle",
+            "Required, but has no plays.",
         ),
     )
 
@@ -551,8 +551,8 @@ def test_offense_max_count_fires() -> None:
     assert validate_gameplan(gp, rules, pool) == (
         RuleViolation(
             RuleName.CATEGORY_MAX_COUNT,
-            "Offensive category 'Run Middle' has 3 plays; allows at most 2.",
             "Run Middle",
+            "3 plays; allows at most 2.",
         ),
     )
 
@@ -570,8 +570,8 @@ def test_offense_max_count_of_zero_fires() -> None:
     assert validate_gameplan(gp, rules, pool) == (
         RuleViolation(
             RuleName.CATEGORY_MAX_COUNT,
-            "Offensive category 'Run Middle' has 1 plays; allows at most 0.",
             "Run Middle",
+            "1 play; allows at most 0.",
         ),
     )
 
@@ -582,8 +582,8 @@ def test_offense_not_allowed_fires() -> None:
     assert validate_gameplan(offense_gameplan(records), rules, make_pool(records)) == (
         RuleViolation(
             RuleName.CATEGORY_NOT_ALLOWED,
-            "Offensive category 'Run Right' is not allowed; has 1 play(s).",
             "Run Right",
+            "Not allowed; has 1 play.",
         ),
     )
 
@@ -608,8 +608,8 @@ def test_offense_max_qb_runs_count_fires() -> None:
     assert validate_gameplan(gp, rules, pool) == (
         RuleViolation(
             RuleName.CATEGORY_MAX_QB_RUNS,
-            "Offensive category 'Run Middle' has 2 of 2 QB runs; allows at most 1.",
             "Run Middle",
+            "2 of 2 QB runs; allows at most 1.",
         ),
     )
 
@@ -635,9 +635,8 @@ def test_offense_max_rollouts_count_fires() -> None:
     assert validate_gameplan(offense_gameplan(records), rules, make_pool(records)) == (
         RuleViolation(
             RuleName.CATEGORY_MAX_ROLLOUTS,
-            "Offensive category 'Pass Short Right' has 2 of 2 rollouts; "
-            "allows at most 1.",
             "Pass Short Right",
+            "2 of 2 rollouts; allows at most 1.",
         ),
     )
 
@@ -665,9 +664,8 @@ def test_offense_max_timed_ratio_fires() -> None:
     assert validate_gameplan(gp, rules, pool) == (
         RuleViolation(
             RuleName.CATEGORY_MAX_TIMED,
-            "Offensive category 'Pass Medium Right' has 2 of 2 timed passes; "
-            "allows at most 1/2.",
             "Pass Medium Right",
+            "2 of 2 timed passes; allows at most 1.",
         ),
     )
 
@@ -695,9 +693,8 @@ def test_offense_max_timed_percent_fires() -> None:
     assert validate_gameplan(gp, rules, pool) == (
         RuleViolation(
             RuleName.CATEGORY_MAX_TIMED,
-            "Offensive category 'Pass Medium Right' has 2 of 3 timed passes; "
-            "allows at most 50%.",
             "Pass Medium Right",
+            "2 of 3 timed passes; allows at most 1.",
         ),
     )
 
@@ -711,6 +708,63 @@ def test_offense_max_timed_percent_clean_at_cap() -> None:
         }
     )
     assert RuleName.CATEGORY_MAX_TIMED not in fired(gp, rules, pool)
+
+
+def _timed(total: int, timed: int) -> tuple[PlayPool, GamePlan]:
+    """`total` Pass Medium Right plays, the first `timed` of them timed."""
+    return pass_medium_right(
+        [PassLogic.TIMED] * timed + [PassLogic.CHECK_RECEIVERS] * (total - timed)
+    )
+
+
+def _timed_violations(
+    total: int, timed: int, rule: OffenseCategoryRule
+) -> tuple[RuleViolation, ...]:
+    pool, gp = _timed(total, timed)
+    rules = Rules(offense_categories={"Pass Medium Right": rule})
+    return validate_gameplan(gp, rules, pool)
+
+
+def test_ratio_cap_shows_allowed_plays() -> None:
+    """A ratio cap reads as the plays it allows: 1/2 of 5 allows 2."""
+    rule = OffenseCategoryRule(max_timed_ratio=Fraction(1, 2))
+    assert _timed_violations(5, 3, rule) == (
+        RuleViolation(
+            RuleName.CATEGORY_MAX_TIMED,
+            "Pass Medium Right",
+            "3 of 5 timed passes; allows at most 2.",
+        ),
+    )
+
+
+def test_percent_cap_shows_allowed_plays() -> None:
+    """A percent cap reads as the plays it allows: 50% of 5 allows 2."""
+    rule = OffenseCategoryRule(max_timed_percent=50)
+    assert _timed_violations(5, 3, rule) == (
+        RuleViolation(
+            RuleName.CATEGORY_MAX_TIMED,
+            "Pass Medium Right",
+            "3 of 5 timed passes; allows at most 2.",
+        ),
+    )
+
+
+def test_ratio_cap_at_limit_passes() -> None:
+    """2 of 5 is the most a 1/2 cap allows."""
+    rule = OffenseCategoryRule(max_timed_ratio=Fraction(1, 2))
+    assert _timed_violations(5, 2, rule) == ()
+
+
+def test_cap_allows_zero_plays() -> None:
+    """A 1/2 cap on one play allows none."""
+    rule = OffenseCategoryRule(max_timed_ratio=Fraction(1, 2))
+    assert _timed_violations(1, 1, rule) == (
+        RuleViolation(
+            RuleName.CATEGORY_MAX_TIMED,
+            "Pass Medium Right",
+            "1 of 1 timed passes; allows at most 0.",
+        ),
+    )
 
 
 # ── special categories ────────────────────────────────────────────────────────
@@ -748,8 +802,8 @@ def test_special_category_required_fires(
     assert validate_gameplan(gp, rules, make_pool([])) == (
         RuleViolation(
             RuleName.SPECIAL_CATEGORY_REQUIRED,
-            f"Required special category '{name}' has no custom play",
             name,
+            "Required, but has no custom play.",
         ),
     )
 
@@ -768,8 +822,8 @@ def test_special_category_required_stock_only_fires(category: int, name: str) ->
     assert validate_gameplan(gp, rules, make_pool([])) == (
         RuleViolation(
             RuleName.SPECIAL_CATEGORY_REQUIRED,
-            f"Required special category '{name}' has no custom play",
             name,
+            "Required, but has no custom play.",
         ),
     )
 
@@ -798,8 +852,8 @@ def test_custom_special_play_required_fires(category: int, name: str) -> None:
     assert validate_gameplan(gp, rules, make_pool([])) == (
         RuleViolation(
             RuleName.CUSTOM_SPECIAL_PLAY_REQUIRED,
-            f"Special category '{name}' uses a stock play; a custom play is required",
             name,
+            "Uses a stock play; a custom play is required.",
         ),
     )
 
@@ -842,7 +896,7 @@ def test_required_stock_only_special_reported_once_with_both_rules() -> None:
     assert validate_gameplan(gp, rules, make_pool([])) == (
         RuleViolation(
             RuleName.SPECIAL_CATEGORY_REQUIRED,
-            "Required special category 'Field Goal/PAT Defense' has no custom play",
             "Field Goal/PAT Defense",
+            "Required, but has no custom play.",
         ),
     )

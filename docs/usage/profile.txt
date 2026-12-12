@@ -133,8 +133,9 @@ IF SOMETHING GOES WRONG
    Pick a target other than the source.
 
 Violations from check
-   Each line under the file names the rule broken. Fix the profile in the
-   game, then check again.
+   Each line under the file names what it is about (a situation or a
+   setting), "error", and the rule broken. Fix the profile in the game,
+   then check again.
 
 
 SEE ALSO

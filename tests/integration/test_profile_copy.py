@@ -191,7 +191,7 @@ def test_cli_takes_one_or_more_targets(
     result = runner.invoke(copy, [str(OFF1), *[str(target)][:targets], "--stop-clock"])
     if error is None:
         assert result.exit_code == 0
-        assert "1 file(s) processed, 1 updated" in result.stdout
+        assert "1 file processed, 1 updated" in result.stdout
     else:
         assert result.exit_code == 2
         assert result.stderr.endswith(f"Error: {error}\n")
@@ -281,7 +281,7 @@ def test_cli_updated_line_names_every_copy_in_order(runner, tmp_path: Path) -> N
     assert result.stdout == (
         f"OK   {target}: updated (stop-clock, substitutions, field-goal-range, "
         "fourth-down, goal-line, pat-logic)\n"
-        "\n1 file(s) processed, 1 updated, 0 skipped, 0 failed\n"
+        "\n1 file processed, 1 updated, 0 skipped, 0 failed\n"
     )
 
 
@@ -332,7 +332,7 @@ def test_cli_prints_updated_line_and_summary(runner, tmp_path: Path) -> None:
     result = runner.invoke(copy, [str(source), str(target), "--stop-clock"])
     assert result.exit_code == 0
     assert f"OK   {target}: updated (stop-clock)" in result.stdout
-    assert "1 file(s) processed, 1 updated, 0 skipped, 0 failed" in result.stdout
+    assert "1 file processed, 1 updated, 0 skipped, 0 failed" in result.stdout
 
 
 def test_cli_wildcard_target(
@@ -347,7 +347,7 @@ def test_cli_wildcard_target(
     monkeypatch.chdir(targets)
     result = runner.invoke(copy, [str(source), "Off*.prf", "--stop-clock"])
     assert result.exit_code == 0
-    assert "2 file(s) processed, 2 updated, 0 skipped, 0 failed" in result.stdout
+    assert "2 files processed, 2 updated, 0 skipped, 0 failed" in result.stdout
     expected = _with_stop_clocks(OFF1.read_bytes(), OFF2.read_bytes())
     assert (targets / "Off1.prf").read_bytes() == expected
     assert (targets / "Off2.prf").read_bytes() == expected
@@ -389,7 +389,7 @@ def test_cli_directory_top_level_only(runner, tmp_path: Path) -> None:
     shutil.copy2(OFF1, targets / "sub" / "deep.prf")
     result = runner.invoke(copy, [str(source), str(targets), "--stop-clock"])
     assert result.exit_code == 0
-    assert "2 file(s) processed" in result.stdout and "2 updated" in result.stdout
+    assert "2 files processed" in result.stdout and "2 updated" in result.stdout
 
 
 def test_cli_directory_recursive(runner, tmp_path: Path) -> None:
@@ -401,7 +401,7 @@ def test_cli_directory_recursive(runner, tmp_path: Path) -> None:
     shutil.copy2(OFF1, targets / "sub" / "deep.prf")
     result = runner.invoke(copy, [str(source), str(targets), "--stop-clock", "-r"])
     assert result.exit_code == 0
-    assert "2 file(s) processed" in result.stdout
+    assert "2 files processed" in result.stdout
 
 
 def test_cli_offense_source_skips_defense_targets(runner, tmp_path: Path) -> None:
@@ -414,7 +414,7 @@ def test_cli_offense_source_skips_defense_targets(runner, tmp_path: Path) -> Non
     result = runner.invoke(copy, [str(source), str(targets), "--stop-clock"])
     assert result.exit_code == 0
     assert f"SKIP {targets / 'def.prf'}: defense profile" in result.stdout
-    assert "2 file(s) processed, 1 updated, 1 skipped, 0 failed" in result.stdout
+    assert "2 files processed, 1 updated, 1 skipped, 0 failed" in result.stdout
     assert (targets / "def.prf").read_bytes() == pre_def
 
 
@@ -425,7 +425,7 @@ def test_cli_single_wrong_side_target_skipped(runner, tmp_path: Path) -> None:
     result = runner.invoke(copy, [str(source), str(target), "--stop-clock"])
     assert result.exit_code == 0
     assert f"SKIP {target}: defense profile" in result.stdout
-    assert "1 file(s) processed, 0 updated, 1 skipped, 0 failed" in result.stdout
+    assert "1 file processed, 0 updated, 1 skipped, 0 failed" in result.stdout
     assert target.read_bytes() == pre
 
 
@@ -436,7 +436,7 @@ def test_cli_defense_source_skips_offense_target(runner, tmp_path: Path) -> None
     result = runner.invoke(copy, [str(source), str(target), "--stop-clock"])
     assert result.exit_code == 0
     assert f"SKIP {target}: offense profile" in result.stdout
-    assert "1 file(s) processed, 0 updated, 1 skipped, 0 failed" in result.stdout
+    assert "1 file processed, 0 updated, 1 skipped, 0 failed" in result.stdout
     assert target.read_bytes() == pre
 
 
@@ -465,7 +465,7 @@ def test_cli_target_of_the_wrong_size_fails(
     result = runner.invoke(copy, [str(src), str(target), "--stop-clock"])
     assert result.exit_code == 2
     assert result.stderr == f"FAIL {target}: {reason}\n"
-    assert "1 file(s) processed, 0 updated, 0 skipped, 1 failed" in result.stdout
+    assert "1 file processed, 0 updated, 0 skipped, 1 failed" in result.stdout
     assert target.read_bytes() == pre
 
 
@@ -481,7 +481,7 @@ def test_cli_continues_past_failed_file(runner, tmp_path: Path) -> None:
     assert result.exit_code == 2
     assert f"OK   {good}: updated" in result.stdout
     assert result.stderr == f"FAIL {bad}: Invalid header '\x00\x00\x00\x00' at 0x0.\n"
-    assert "2 file(s) processed, 1 updated, 0 skipped, 1 failed" in result.stdout
+    assert "2 files processed, 1 updated, 0 skipped, 1 failed" in result.stdout
 
 
 def test_cli_bug_in_one_file_keeps_the_batch_going(
@@ -509,7 +509,7 @@ def test_cli_bug_in_one_file_keeps_the_batch_going(
     )
     assert result.stdout == (
         f"OK   {good}: updated (stop-clock)\n"
-        "\n2 file(s) processed, 1 updated, 0 skipped, 1 failed\n"
+        "\n2 files processed, 1 updated, 0 skipped, 1 failed\n"
     )
     assert doomed.read_bytes() == OFF1.read_bytes()
     assert good.read_bytes() == _with_stop_clocks(OFF1.read_bytes(), OFF2.read_bytes())
@@ -563,7 +563,7 @@ def test_cli_folder_holding_source_skips_it(runner, tmp_path: Path) -> None:
     assert result.stdout == (
         f"OK   {other}: updated (stop-clock)\n"
         f"SKIP {source}: the source profile\n"
-        "\n2 file(s) processed, 1 updated, 1 skipped, 0 failed\n"
+        "\n2 files processed, 1 updated, 1 skipped, 0 failed\n"
     )
 
 
@@ -573,7 +573,7 @@ def test_cli_missing_target_exit_2(runner, tmp_path: Path) -> None:
     result = runner.invoke(copy, [str(source), str(target), "--stop-clock"])
     assert result.exit_code == 2
     assert result.stderr == f"FAIL {target}: {FILE_NOT_FOUND}\n"
-    assert result.stdout == "\n0 file(s) processed, 0 updated, 0 skipped, 1 failed\n"
+    assert result.stdout == "\n0 files processed, 0 updated, 0 skipped, 1 failed\n"
 
 
 def test_cli_missing_target_folder_not_created_exit_2(runner, tmp_path: Path) -> None:
@@ -597,7 +597,7 @@ def test_cli_key_to_key(runner, denver: Path) -> None:
     assert result.exit_code == 0
     assert result.stdout == (
         f"OK   {off2}: updated (stop-clock)\n"
-        "\n1 file(s) processed, 1 updated, 0 skipped, 0 failed\n"
+        "\n1 file processed, 1 updated, 0 skipped, 0 failed\n"
     )
     assert off2.read_bytes() == expected
 
@@ -613,7 +613,7 @@ def test_cli_file_to_two_keys(runner, denver: Path, tmp_path: Path) -> None:
     assert result.stdout == (
         f"OK   {off1}: updated (substitutions)\n"
         f"OK   {off2}: updated (substitutions)\n"
-        "\n2 file(s) processed, 2 updated, 0 skipped, 0 failed\n"
+        "\n2 files processed, 2 updated, 0 skipped, 0 failed\n"
     )
     assert [off1.read_bytes(), off2.read_bytes()] == expected
 
@@ -625,9 +625,9 @@ def test_cli_offense_key_to_defense_keys(runner, denver: Path, keys: list[str]) 
     result = runner.invoke(copy, ["off1", *keys, "--stop-clock"])
     assert result.exit_code == 0
     skips = "".join(f"SKIP {_key_file(denver, key)}: defense profile\n" for key in keys)
+    files = "1 file" if len(keys) == 1 else f"{len(keys)} files"
     assert result.stdout == (
-        f"{skips}\n{len(keys)} file(s) processed, 0 updated, {len(keys)} skipped, "
-        "0 failed\n"
+        f"{skips}\n{files} processed, 0 updated, {len(keys)} skipped, 0 failed\n"
     )
     assert {key: _key_file(denver, key).read_bytes() for key in keys} == before
 
@@ -651,7 +651,7 @@ def test_cli_key_onto_itself_and_another(runner, denver: Path) -> None:
     assert result.stdout == (
         f"SKIP {off1}: the source profile\n"
         f"OK   {off2}: updated (stop-clock)\n"
-        "\n2 file(s) processed, 1 updated, 1 skipped, 0 failed\n"
+        "\n2 files processed, 1 updated, 1 skipped, 0 failed\n"
     )
 
 
@@ -667,7 +667,7 @@ def test_cli_folder_and_key(runner, denver: Path, tmp_path: Path) -> None:
     updated = [folder / "a.prf", folder / "b.prf", _key_file(denver, "off2")]
     assert result.stdout == (
         "".join(f"OK   {path}: updated (stop-clock)\n" for path in updated)
-        + "\n3 file(s) processed, 3 updated, 0 skipped, 0 failed\n"
+        + "\n3 files processed, 3 updated, 0 skipped, 0 failed\n"
     )
 
 
@@ -677,7 +677,7 @@ def test_cli_key_repeated_once(runner, denver: Path, tmp_path: Path) -> None:
     assert result.exit_code == 0
     assert result.stdout == (
         f"OK   {_key_file(denver, 'off2')}: updated (stop-clock)\n"
-        "\n1 file(s) processed, 1 updated, 0 skipped, 0 failed\n"
+        "\n1 file processed, 1 updated, 0 skipped, 0 failed\n"
     )
 
 
@@ -692,7 +692,7 @@ def test_cli_missing_key_target_counts_failed(
     assert result.exit_code == 2
     assert result.stderr == f"FAIL {missing}: {FILE_NOT_FOUND} {HINT}\n"
     assert f"OK   {_key_file(denver, 'off1')}: updated (stop-clock)" in result.stdout
-    assert "1 file(s) processed, 1 updated, 0 skipped, 1 failed" in result.stdout
+    assert "1 file processed, 1 updated, 0 skipped, 1 failed" in result.stdout
 
 
 def test_cli_missing_key_source_touches_nothing(runner, denver: Path) -> None:

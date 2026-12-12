@@ -214,10 +214,7 @@ def test_pick_skips_play_breaking_a_rule(pool: PlayPool) -> None:
     assert picked.skipped == (
         Skipped(
             NORMAL_REPL,
-            (
-                "fails check: [Run Middle] Offensive category 'Run Middle' "
-                "has 1 plays; allows at most 0.",
-            ),
+            ("fails check: Run Middle: 1 play; allows at most 0.",),
         ),
     )
     assert picked.entry is not None and picked.entry.name == NORMAL_TARGET
@@ -251,10 +248,7 @@ def test_pick_plan_still_failing_check_is_not_replaced(pool: PlayPool) -> None:
     assert picked.skipped == (
         Skipped(
             OTHER_RM,
-            (
-                "fails check: [Run Middle] Offensive category 'Run Middle' "
-                "has 2 plays; allows at most 0.",
-            ),
+            ("fails check: Run Middle: 2 plays; allows at most 0.",),
         ),
     )
 
@@ -461,11 +455,24 @@ def test_format_lines_normal_slot() -> None:
         offense_normal("NEWRUN", 0x09),
         PNFL_LABELS,
     )
-    assert line == ["OFF.pln: 'OLDRUN' (RL) replaced with 'NEWRUN' (RM) [1-1]"]
+    assert line == ["OFF.pln: Replaced 'OLDRUN' (RL) with 'NEWRUN' (RM) in slot 1-1"]
+
+
+def test_replace_one_normal_slot_says_slot() -> None:
+    """One normal hit reads `in slot`, singular."""
+    old = offense_normal("OLD", 0x09)
+    line = format_replacement_lines(
+        Path("OFF.pln"),
+        [(2, old)],
+        [],
+        offense_normal("NEW", 0x09),
+        PNFL_LABELS,
+    )
+    assert line == ["OFF.pln: Replaced 'OLD' (RM) with 'NEW' (RM) in slot 1-3"]
 
 
 def test_format_lines_multiple_normal_slots() -> None:
-    """Many normal hits collapse to one line, slots bracketed in order."""
+    """Many normal hits collapse to one line, slots listed in order."""
     dup = offense_normal("DUP", 0x09)
     line = format_replacement_lines(
         Path("OFF.pln"),
@@ -474,7 +481,7 @@ def test_format_lines_multiple_normal_slots() -> None:
         offense_normal("NEW", 0x09),
         PNFL_LABELS,
     )
-    assert line == ["OFF.pln: 'DUP' (RM) replaced with 'NEW' (RM) [1-3][4-2]"]
+    assert line == ["OFF.pln: Replaced 'DUP' (RM) with 'NEW' (RM) in slots 1-3, 4-2"]
 
 
 def test_format_lines_special_slot() -> None:
@@ -486,8 +493,8 @@ def test_format_lines_special_slot() -> None:
         PNFL_LABELS,
     )
     assert line == [
-        "OFF.pln: Replaced 'OLDFG' (Field Goal/PAT) in special slot 1 "
-        "with 'NEWFG' (Field Goal/PAT)"
+        "OFF.pln: Replaced 'OLDFG' (Field Goal/PAT) with 'NEWFG' (Field Goal/PAT) "
+        "in special slot 1"
     ]
 
 
@@ -530,7 +537,7 @@ def test_cli_repeated_replacement_tried_once(runner, tmp_path: Path) -> None:
     assert result.exit_code == 0
     assert result.stdout == (  # one SKIP: the repeat is not tried again
         f"SKIP {p}: '{NORMAL_REPL}' already in the game plan\n"
-        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{RL_REPL}' (RL) [1-1]\n"
+        f"OK   {p}: Replaced '{NORMAL_TARGET}' (RL) with '{RL_REPL}' (RL) in slot 1-1\n"
     )
 
 
@@ -543,8 +550,8 @@ def test_cli_repeated_replacement_named_once_in_the_tally(
         [NORMAL_TARGET, RM_REPL, RM_REPL.lower(), "--path", str(tmp_path)],
     )
     assert result.stdout.endswith(
-        f"\n'{NORMAL_TARGET}' -> '{RM_REPL}': replaced 1 instance(s) in "
-        "1 game plan(s), 0 failed, 0 not replaced\n"
+        f"\n'{NORMAL_TARGET}' -> '{RM_REPL}': replaced 1 instance in "
+        "1 game plan, 0 failed, 0 not replaced\n"
     )
 
 
@@ -625,7 +632,7 @@ def test_cli_single_file_replaces_normal(runner, tmp_path: Path) -> None:
     assert _tail(p) in (_tail(GP_OFFENSE), _tail(GP_OFFENSE) + b"\x00")
     assert p.stat().st_size % 2 == 0  # even: an offense game plan
     assert result.stdout == (
-        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{RM_REPL}' (RM) [1-1]\n"
+        f"OK   {p}: Replaced '{NORMAL_TARGET}' (RL) with '{RM_REPL}' (RM) in slot 1-1\n"
     )
 
 
@@ -639,8 +646,8 @@ def test_cli_play_in_several_slots_not_replaced(runner, tmp_path: Path) -> None:
     )
     assert result.exit_code == 1
     assert result.stdout == (
-        f"SKIP {p}: '{PASS_LONG_DEFENSE}' fails check: Duplicate play "
-        f"'{PASS_LONG_DEFENSE}' at slot 48 (12-4) (already at slot 44 (11-4))\n"
+        f"SKIP {p}: '{PASS_LONG_DEFENSE}' fails check: {PASS_LONG_DEFENSE}: "
+        "Duplicate in slot 48 (12-4); already in slot 44 (11-4).\n"
         f"{p}: 'MN31PL02' not replaced, no valid replacement\n"
     )
     assert p.read_bytes() == GP_DEFENSE.read_bytes()
@@ -656,8 +663,8 @@ def test_cli_output_uses_game_names_without_league_labels(
     result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(p)])
     assert result.exit_code == 0
     assert result.stdout == (
-        f"OK   {p}: '{NORMAL_TARGET}' (Run Left) replaced with '{RM_REPL}' "
-        "(Run Middle) [1-1]\n"
+        f"OK   {p}: Replaced '{NORMAL_TARGET}' (Run Left) with '{RM_REPL}' "
+        "(Run Middle) in slot 1-1\n"
     )
 
 
@@ -668,8 +675,8 @@ def test_cli_single_file_replaces_special(runner, tmp_path: Path) -> None:
     assert result.exit_code == 0
     assert _records(p) == _offense_with(KICKOFF_SLOT, KICKOFF_SWAP_RECORD)
     assert result.stdout == (
-        f"OK   {p}: Replaced '{KICKOFF_REPL}' (Kickoff) in special slot 2 "
-        f"with '{KICKOFF_SWAP}' (Kickoff)\n"
+        f"OK   {p}: Replaced '{KICKOFF_REPL}' (Kickoff) with '{KICKOFF_SWAP}' "
+        "(Kickoff) in special slot 2\n"
     )
 
 
@@ -702,7 +709,7 @@ def test_cli_backup_used_when_first_already_in_plan(runner, tmp_path: Path) -> N
     assert result.exit_code == 0
     assert result.stdout == (
         f"SKIP {p}: '{NORMAL_REPL}' already in the game plan\n"
-        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{RL_REPL}' (RL) [1-1]\n"
+        f"OK   {p}: Replaced '{NORMAL_TARGET}' (RL) with '{RL_REPL}' (RL) in slot 1-1\n"
     )
     assert _records(p)[TARGET_SLOT] == RL_REPL_RECORD
 
@@ -710,10 +717,7 @@ def test_cli_backup_used_when_first_already_in_plan(runner, tmp_path: Path) -> N
 # offense.pln holds 10 Run Middle plays (3-1 to 5-2), by the user category of
 # each play file: one more breaks this rule.
 RM_MAX_10 = "[offense.RM]\nmax_count = 10\n"
-RM_OVER = (
-    "fails check: [Run Middle] Offensive category 'Run Middle' has 11 plays; "
-    "allows at most 10.\n"
-)
+RM_OVER = "fails check: Run Middle: 11 plays; allows at most 10.\n"
 
 
 def test_cli_backup_used_when_first_breaks_rule(
@@ -727,7 +731,7 @@ def test_cli_backup_used_when_first_breaks_rule(
     assert result.exit_code == 0
     assert result.stdout == (
         f"SKIP {p}: '{RM_REPL}' {RM_OVER}"
-        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{RL_REPL}' (RL) [1-1]\n"
+        f"OK   {p}: Replaced '{NORMAL_TARGET}' (RL) with '{RL_REPL}' (RL) in slot 1-1\n"
     )
 
 
@@ -746,9 +750,9 @@ def test_cli_rollout_cap_uses_the_play_file(
     )
     assert result.exit_code == 0
     assert result.stdout == (
-        f"SKIP {p}: '{PSL_ROLLOUT}' fails check: [Pass Short Left] Offensive "
-        "category 'Pass Short Left' has 3 of 8 rollouts; allows at most 2.\n"
-        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{PSL_POCKET}' (PSL) [1-1]\n"
+        f"SKIP {p}: '{PSL_ROLLOUT}' fails check: Pass Short Left: "
+        "3 of 8 rollouts; allows at most 2.\n"
+        f"OK   {p}: Replaced '{NORMAL_TARGET}' (RL) with '{PSL_POCKET}' (PSL) in slot 1-1\n"
     )
 
 
@@ -771,7 +775,7 @@ def test_cli_cross_category_swap_within_limits(
     result = runner.invoke(replace_play, [PSL_TARGET, PML_SWAP, "--path", str(p)])
     assert result.exit_code == 0
     assert result.stdout == (
-        f"OK   {p}: '{PSL_TARGET}' (PSL) replaced with '{PML_SWAP}' (PML) [5-4]\n"
+        f"OK   {p}: Replaced '{PSL_TARGET}' (PSL) with '{PML_SWAP}' (PML) in slot 5-4\n"
     )
     assert _records(p) == _offense_with(PSL_TARGET_SLOT, PML_SWAP_RECORD)
 
@@ -788,8 +792,8 @@ def test_cli_cross_category_swap_leaves_losing_category_short(
     result = runner.invoke(replace_play, [PSL_TARGET, PML_SWAP, "--path", str(p)])
     assert result.exit_code == 1
     assert result.stdout == (
-        f"SKIP {p}: '{PML_SWAP}' fails check: [Pass Short Left] Offensive "
-        "category 'Pass Short Left' has 6 plays; requires at least 7.\n"
+        f"SKIP {p}: '{PML_SWAP}' fails check: Pass Short Left: "
+        "6 plays; requires at least 7.\n"
         f"{p}: '{PSL_TARGET}' not replaced, no valid replacement\n"
     )
     assert p.read_bytes() == GP_OFFENSE.read_bytes()
@@ -827,8 +831,8 @@ def test_cli_directory_counts_not_replaced(
     )
     assert result.exit_code == 1
     assert result.stdout.endswith(
-        f"\n'{NORMAL_TARGET}' -> '{RM_REPL}', '{RL_REPL}': replaced 1 instance(s) "
-        "in 1 game plan(s), 0 failed, 1 not replaced\n"
+        f"\n'{NORMAL_TARGET}' -> '{RM_REPL}', '{RL_REPL}': replaced 1 instance "
+        "in 1 game plan, 0 failed, 1 not replaced\n"
     )
     assert _records(a) == _offense_with(TARGET_SLOT, RL_REPL_RECORD)
     assert b.read_bytes() == (DENVER_2049 / "DEN-OGP1.pln").read_bytes()
@@ -857,10 +861,10 @@ def test_cli_wildcard_path_works_like_a_folder(runner, tmp_path: Path) -> None:
     result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL, "--path", pattern])
     assert result.exit_code == 0
     assert result.stdout == (
-        f"OK   {a}: '{NORMAL_TARGET}' (RL) replaced with '{RM_REPL}' (RM) [1-1]\n"
+        f"OK   {a}: Replaced '{NORMAL_TARGET}' (RL) with '{RM_REPL}' (RM) in slot 1-1\n"
         "\n"
-        f"'{NORMAL_TARGET}' -> '{RM_REPL}': replaced 1 instance(s) in "
-        "1 game plan(s), 0 failed, 0 not replaced\n"
+        f"'{NORMAL_TARGET}' -> '{RM_REPL}': replaced 1 instance in "
+        "1 game plan, 0 failed, 0 not replaced\n"
     )
 
 
@@ -884,7 +888,7 @@ def test_writes_no_backup(runner, tmp_path: Path) -> None:
     assert result.exit_code == 0
     assert list(tmp_path.glob("*.bak")) == []
     assert result.stdout == (  # no "<file>: backup <name>" line any more
-        f"OK   {p}: '{NORMAL_TARGET}' (RL) replaced with '{RM_REPL}' (RM) [1-1]\n"
+        f"OK   {p}: Replaced '{NORMAL_TARGET}' (RL) with '{RM_REPL}' (RM) in slot 1-1\n"
     )
 
 
@@ -907,7 +911,7 @@ def test_cli_directory_updates_matching_files(runner, tmp_path: Path) -> None:
         replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(tmp_path)]
     )
     assert result.exit_code == 0
-    assert "replaced 2 instance(s) in 2 game plan(s), 0 failed" in result.stdout
+    assert "replaced 2 instances in 2 game plans, 0 failed" in result.stdout
     for name in ("off1.pln", "off2.pln"):
         assert _records(tmp_path / name) == _offense_with(TARGET_SLOT, RM_REPL_RECORD)
 
@@ -921,7 +925,7 @@ def test_cli_directory_leaves_other_side_untouched(runner, tmp_path: Path) -> No
         replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(tmp_path)]
     )
     assert result.exit_code == 0
-    assert "in 1 game plan(s), 0 failed" in result.stdout
+    assert "in 1 game plan, 0 failed" in result.stdout
     assert def_pln.read_bytes() == original_def  # no OR45RL01 there → untouched
 
 
@@ -931,7 +935,7 @@ def test_cli_directory_no_hits_exit_1(runner, tmp_path: Path) -> None:
         replace_play, [MISSING, NORMAL_REPL, "--path", str(tmp_path)]
     )
     assert result.exit_code == 1
-    assert "replaced 0 instance(s) in 0 game plan(s), 0 failed" in result.stdout
+    assert "replaced 0 instances in 0 game plans, 0 failed" in result.stdout
 
 
 def test_cli_recursive_replaces_in_subdir(runner, tmp_path: Path) -> None:
@@ -1042,7 +1046,7 @@ def test_cli_continues_past_failed_file(runner, tmp_path: Path) -> None:
         replace_play, [NORMAL_TARGET, RM_REPL, "--path", str(tmp_path)]
     )
     assert result.exit_code == 2
-    assert "replaced 1 instance(s) in 1 game plan(s), 1 failed" in result.stdout
+    assert "replaced 1 instance in 1 game plan, 1 failed" in result.stdout
 
 
 def test_cli_bug_in_one_file_keeps_the_batch_going(
@@ -1067,10 +1071,10 @@ def test_cli_bug_in_one_file_keeps_the_batch_going(
         f"FAIL {doomed}: Unexpected error. See {log_dir / 'athc.log'} for details.\n"
     )
     assert result.stdout == (
-        f"OK   {good}: '{NORMAL_TARGET}' (RL) replaced with '{RM_REPL}' (RM) [1-1]\n"
+        f"OK   {good}: Replaced '{NORMAL_TARGET}' (RL) with '{RM_REPL}' (RM) in slot 1-1\n"
         "\n"
-        f"'{NORMAL_TARGET}' -> '{RM_REPL}': replaced 1 instance(s) in "
-        "1 game plan(s), 1 failed, 0 not replaced\n"
+        f"'{NORMAL_TARGET}' -> '{RM_REPL}': replaced 1 instance in "
+        "1 game plan, 1 failed, 0 not replaced\n"
     )
     assert _records(good) == _offense_with(TARGET_SLOT, RM_REPL_RECORD)
     assert doomed.read_bytes() == GP_OFFENSE.read_bytes()
@@ -1080,10 +1084,16 @@ def test_cli_bug_in_one_file_keeps_the_batch_going(
 
 # Denver's four game plans, named after their keys, in .lg2 order.
 TEAM_PLANS = ("OFF1.pln", "DEF1.pln", "OFF2.pln", "DEF2.pln")
-TALLY = (
-    "'OR45RL01' -> '{repl}': replaced {n} instance(s) in {n} game plan(s), "
-    "{failed} failed, 0 not replaced"
-)
+
+
+def tally(repl: str, n: int, failed: int) -> str:
+    """The summary line for `n` replacements of OR45RL01, one per game plan."""
+    instances = "1 instance" if n == 1 else f"{n} instances"
+    plans = "1 game plan" if n == 1 else f"{n} game plans"
+    return (
+        f"'OR45RL01' -> '{repl}': replaced {instances} in {plans}, "
+        f"{failed} failed, 0 not replaced"
+    )
 
 
 def team_league(
@@ -1115,7 +1125,7 @@ def write_team_plans(folder: Path, names: tuple[str, ...] = TEAM_PLANS) -> None:
 
 
 def replaced_line(path: Path) -> str:
-    return f"OK   {path}: '{NORMAL_TARGET}' (RL) replaced with '{RM_REPL}' (RM) [1-1]\n"
+    return f"OK   {path}: Replaced '{NORMAL_TARGET}' (RL) with '{RM_REPL}' (RM) in slot 1-1\n"
 
 
 def test_cli_default_scope_is_your_teams_game_plans(
@@ -1135,7 +1145,7 @@ def test_cli_default_scope_is_your_teams_game_plans(
         replaced_line(folder / "OFF1.pln")
         + replaced_line(folder / "OFF2.pln")
         + "\n"
-        + TALLY.format(repl=RM_REPL, n=2, failed=0)
+        + tally(RM_REPL, 2, 0)
         + "\n"
     )
     assert draft.read_bytes() == GP_OFFENSE.read_bytes()
@@ -1148,10 +1158,7 @@ def test_cli_shared_game_plan_once(runner, league: Path, tmp_path: Path) -> None
     result = runner.invoke(replace_play, [NORMAL_TARGET, RM_REPL])
     assert result.exit_code == 0
     assert result.stdout == (
-        replaced_line(folder / "OFF.pln")
-        + "\n"
-        + TALLY.format(repl=RM_REPL, n=1, failed=0)
-        + "\n"
+        replaced_line(folder / "OFF.pln") + "\n" + tally(RM_REPL, 1, 0) + "\n"
     )
 
 
@@ -1182,10 +1189,7 @@ def test_cli_league_location_missing_game_plan_counts_as_failed(
     assert result.exit_code == 2
     assert result.stderr.endswith(f"FAIL {folder / 'OFF2.pln'}: {FILE_NOT_FOUND}\n")
     assert result.stdout == (
-        replaced_line(folder / "OFF1.pln")
-        + "\n"
-        + TALLY.format(repl=RM_REPL, n=1, failed=1)
-        + "\n"
+        replaced_line(folder / "OFF1.pln") + "\n" + tally(RM_REPL, 1, 1) + "\n"
     )
 
 
@@ -1200,7 +1204,7 @@ def test_cli_ppp_path_with_no_game_plans(runner, league: Path, tmp_path: Path) -
         f"WARN {mine}: No Denver game plans. The league file names "
         f"{', '.join(TEAM_PLANS)}.\n"
     )
-    assert result.stdout == "\n" + TALLY.format(repl=RM_REPL, n=0, failed=0) + "\n"
+    assert result.stdout == "\n" + tally(RM_REPL, 0, 0) + "\n"
 
 
 def test_cli_team_typo_shows_before_the_pool(

@@ -60,29 +60,29 @@ def test_profile_type_recorded(ptype: ProfileType) -> None:
 def test_field_goal_range_change() -> None:
     a = _offense()
     b = edited(a, field_goal_range=40)
-    assert diff_profiles(a, b).profile == (
-        ScalarChange("field_goal_range", "20", "40"),
-    )
+    assert diff_profiles(a, b).profile == (ScalarChange("FG range", "20", "40"),)
 
 
 def test_audibles_change() -> None:
     a = _offense()
     b = edited(a, use_audibles=True)
-    assert diff_profiles(a, b).profile == (ScalarChange("audibles", "Off", "On"),)
+    assert diff_profiles(a, b).profile == (ScalarChange("Audibles", "Off", "On"),)
 
 
 def test_substitution_change() -> None:
     a = _offense()  # default subs: QB 80/90
     b = edited(a)
     b.substitutions.quarterbacks = SubstitutionPair(70, 85)
-    assert diff_profiles(a, b).profile == (ScalarChange("sub.QB", "80/90", "70/85"),)
+    assert diff_profiles(a, b).profile == (
+        ScalarChange("Quarterbacks out/in", "80/90", "70/85"),
+    )
 
 
 def test_situation_stop_clock_change() -> None:
     a = _offense()
     b = replace_situation(a, N, stop_clock=True)
     assert diff_profiles(a, b).situations == (
-        SituationChange(N, N_LABEL, ScalarChange("stop", "No", "Yes"), ()),
+        SituationChange(N, N_LABEL, ScalarChange("Stop clock", "No", "Yes"), ()),
     )
 
 

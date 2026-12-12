@@ -30,6 +30,7 @@ from athc.errors import (
 )
 from athc.fbpro98_lg2 import LeagueType, Lg2File, TeamFiles, read_lg2
 from athc.fbpro98_lge import LgeFile, Team, read_lge
+from athc.plural import count_noun
 
 __all__ = [
     "LEAGUE_PATH_KEY",
@@ -110,7 +111,8 @@ def load_league_files(league: str, league_dir: StrPath) -> LeagueFiles:
     lge = read_lge(league, league_dir)
     if len(lg2.teams) != len(lge.teams):
         raise AthcError(
-            f"Lists {len(lg2.teams)} team(s), but {league}.lge has {len(lge.teams)}.",
+            f"Lists {count_noun(len(lg2.teams), 'team')}, but {league}.lge has "
+            f"{len(lge.teams)}.",
             lg2_path,
         )
     return LeagueFiles(lg2, lge)

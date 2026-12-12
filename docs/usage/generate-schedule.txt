@@ -92,7 +92,7 @@ EXIT CODES
 IF SOMETHING GOES WRONG
 -----------------------
 
-"Team(s) not in ..."
+"Team not in ..." / "Teams not in ..."
    The two league files have different teams. Check that --previous is
    last season's file. For a renamed team, add it under
    [renames.<season>] in scheduler.toml.

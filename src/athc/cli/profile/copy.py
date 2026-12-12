@@ -19,6 +19,7 @@ from athc.cli.profile._common import (
 from athc.console import console
 from athc.errors import AthcError, error_line
 from athc.fbpro98_profile import read_profile, write_profile
+from athc.plural import count_noun
 from athc.profile.errors import ProfileTypeMismatchError
 from athc.profile.writer import ProfileWriter
 
@@ -162,7 +163,7 @@ def copy(
 
     console.print()
     console.result(
-        f"{len(collected.files)} file(s) processed, {updated} updated, "
+        f"{count_noun(len(collected.files), 'file')} processed, {updated} updated, "
         f"{skipped} skipped, {failed} failed"
     )
     ctx.exit(2 if failed else 0)

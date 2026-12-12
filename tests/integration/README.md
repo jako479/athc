@@ -21,10 +21,10 @@ The batch commands' shared path handling (`collect_files`: file / folder / tree 
 | No path given | cwd + league | current directory checked; `-r` recurses; empty dir: exit 0, stderr `WARN .: No .prf files.`, stdout the tally | `test_cli_no_path_checks_current_directory` / `test_cli_no_path_recursive` / `test_cli_no_path_empty_directory` | ☑ |
 | `--rules` removed | option | exit 2; stderr: Click's "No such option" | `test_cli_rules_option_removed` | ☑ |
 | `--gameplan` removed | option | exit 2; stderr: Click's "No such option" | `test_cli_gameplan_option_rejected` | ☑ |
-| Violations | data + league | exit 1; stdout: headline, details, "1 file(s) checked" tally | `test_cli_violations_exit_1` | ☑ |
-| Multiple files | data + league | exit 1; stdout: "2 file(s) checked" tally | `test_cli_multiple_files` | ☑ |
+| Violations | data + league | exit 1; stdout: headline, details, "1 file checked" tally | `test_cli_violations_exit_1` | ☑ |
+| Multiple files | data + league | exit 1; stdout: "2 files checked" tally | `test_cli_multiple_files` | ☑ |
 | Directory / `-r` | tmp + league | exit 1; stdout tally | `test_cli_directory` / `test_cli_recursive` | ☑ |
-| Wildcard PROFILE | `Off*.prf` in tmp + league | athc expands it: the two matches only; exit 1; "2 file(s) checked" | `test_cli_wildcard_path` | ☑ |
+| Wildcard PROFILE | `Off*.prf` in tmp + league | athc expands it: the two matches only; exit 1; "2 files checked" | `test_cli_wildcard_path` | ☑ |
 | Clean | data + league with an empty `profile.toml` | exit 0; stdout: `OK   <file>: offense, FG range 36` and the tally; stderr empty | `test_cli_clean_exit_0` | ☑ |
 | Missing path | tmp | exit 2; stderr: `FAIL <path>: The system cannot find the file specified.`; stdout: the tally | `test_cli_missing_path` | ☑ |
 | Malformed `.prf` | tmp + league | exit 2; stderr: `FAIL <file>: ...` | `test_cli_malformed_prf` | ☑ |
@@ -32,8 +32,8 @@ The batch commands' shared path handling (`collect_files`: file / folder / tree 
 | Continues past bad file | tmp + league | exit 2; stderr: `FAIL` for the bad file; stdout: the good file's line and the tally | `test_cli_continues_past_bad` | ☑ |
 | Bug in one file | reader raises for one of two (monkeypatched) | exit 2; stderr: `FAIL <file>: Unexpected error. See <log> for details.`; the other file checked; the traceback in the log | `test_cli_bug_in_one_file_keeps_the_batch_going` | ☑ |
 | Help screens | `--help` on `profile check` / `profile`; bare `profile` | stdout == the plan's screen (78 columns); bare group: its help on stderr, exit 2 | `test_help_screen` / `test_group_help_screen` / `test_bare_group_shows_its_help_on_stderr` | ☑ |
-| A profile key | `off2`, `team = 'Denver'` | that file checked; "1 file(s) checked" | `test_cli_key_checks_that_file` | ☑ |
-| Two keys | `off1 def1` | exit 1; both files, in order; "2 file(s) checked, 2 with violations, 0 failed" | `test_cli_two_keys` | ☑ |
+| A profile key | `off2`, `team = 'Denver'` | that file checked; "1 file checked" | `test_cli_key_checks_that_file` | ☑ |
+| Two keys | `off1 def1` | exit 1; both files, in order; "2 files checked, 2 with violations, 0 failed" | `test_cli_two_keys` | ☑ |
 | Key among paths | DEF1, `off1`, OFF1 | reports in PROFILE order | `test_cli_key_keeps_path_order` | ☑ |
 | Missing key file | `off2 off1`, DEN-OFF2 deleted | exit 2; stderr: `FAIL <file>: The system cannot find the file specified. Run 'athc config set ppp_path FOLDER' or pass a .prf file.`; off1 checked; "1 failed" | `test_cli_missing_key_file_counts_failed` | ☑ |
 | No PROFILE, `team` set | cwd + league | the current folder, not the team's files | `test_cli_no_path_with_team_set` | ☑ |
@@ -48,7 +48,7 @@ The "league" input is a selected league folder whose `profile.toml` is the test 
 | No league configured | empty config | exit 2; stderr: `FAIL League is not set ...` | `test_cli_no_league` | ☑ |
 | League folder without rules | `leagues/<NAME>/` | exit 2; stderr: `FAIL No rules configured ...` | `test_cli_no_rules_in_league_folder` | ☑ |
 | Rules from the league folder | `leagues/<NAME>/profile.toml` + `[athc] league` | exit 1 | `test_cli_rules_from_league_folder` | ☑ |
-| Allowed lists read with the league's labels | every PNFL offense label but GLP + league.toml labels | exit 1; whole stdout: the 42 `TST-OFF1.prf` situations that weight GLP (0x05), written by hand | `test_cli_allowed_lists_use_the_league_labels` | ☑ |
+| Allowed lists read with the league's labels | every PNFL offense label but GLP + league.toml labels | exit 1; whole stdout: the 42 `TST-OFF1.prf` situations that weight Goal Line Pass, written by hand | `test_cli_allowed_lists_use_the_league_labels` | ☑ |
 | `--league` picks the folder | two leagues | exit 1 | `test_cli_league_flag_picks_folder` | ☑ |
 | `profile_rules` list | relative to the league folder | exit 1 | `test_cli_profile_rules_list_relative_to_league_folder` | ☑ |
 | `profile_rules` layering | base + overlay with `min_categories = 4` | exit 1; the overlay read last: the report `check_file` gives with both files in order | `test_cli_rules_layering` | ☑ |
@@ -82,14 +82,14 @@ In [test_gameplan_check.py](test_gameplan_check.py). Inputs: real `data/offense.
 |---|---|---|---|---|
 | No GAME_PLAN given | cwd + league | current directory checked; `-r` recurses; empty dir: exit 0, stderr `WARN .: No .pln files.`, stdout the tally | `test_cli_no_path_checks_current_directory` / `test_cli_no_path_recursive` / `test_cli_no_path_empty_directory` | ☑ |
 | Removed options rejected | `--play-path`, `--playpool-rules`, `--rules` | exit 2; stderr: Click's "No such option" | `test_cli_removed_options_are_rejected` `[P]` | ☑ |
-| Violations | data + league | exit 1; stdout: headline, details, "1 file(s) checked" tally | `test_cli_violations_exit_1` | ☑ |
-| Multiple files | data + league | exit 1; stdout: "2 file(s) checked" tally | `test_cli_multiple_files` | ☑ |
+| Violations | data + league | exit 1; stdout: headline, details, "1 file checked" tally | `test_cli_violations_exit_1` | ☑ |
+| Multiple files | data + league | exit 1; stdout: "2 files checked" tally | `test_cli_multiple_files` | ☑ |
 | Directory / `-r` | tmp + league | exit 1; stdout tally | `test_cli_directory` / `test_cli_recursive` | ☑ |
-| Wildcard GAME_PLAN | `Off*.pln` in tmp + league | athc expands it: the two matches only; exit 1; "2 file(s) checked" | `test_cli_wildcard_path` | ☑ |
+| Wildcard GAME_PLAN | `Off*.pln` in tmp + league | athc expands it: the two matches only; exit 1; "2 files checked" | `test_cli_wildcard_path` | ☑ |
 | Clean | data + league with an empty `gameplan.toml` | exit 0; stdout: `OK   <file>: offense, 64 normal` and the tally; stderr empty | `test_cli_clean_exit_0` | ☑ |
 | Play-pool issue | a pool copy with a Run Left play in the `RM` folder | exit 0; stderr: `WARN Offense/RM/MISFILE.ply: Run Left play in a Run Middle folder.` | `test_cli_pool_issue_is_a_warning` | ☑ |
 | Missing path | tmp + league | exit 2; stderr: `FAIL <path>: The system cannot find the file specified.`; stdout: the tally | `test_cli_missing_path` | ☑ |
-| Locked file, batch goes on | two files; the reader raises `PermissionError` for one | exit 2; stderr: `FAIL <file>: Access is denied.`; tally `2 file(s) checked, 1 with violations, 1 failed` | `test_cli_locked_file_is_access_denied_and_the_batch_goes_on` | ☑ |
+| Locked file, batch goes on | two files; the reader raises `PermissionError` for one | exit 2; stderr: `FAIL <file>: Access is denied.`; tally `2 files checked, 1 with violations, 1 failed` | `test_cli_locked_file_is_access_denied_and_the_batch_goes_on` | ☑ |
 | Bug in one file, batch goes on | two files; the reader raises `RuntimeError` for one | exit 2; stderr: `FAIL <file>: Unexpected error. See <log> for details.`; the other checked; the log holds the line at `ERROR`, then the traceback | `test_cli_bug_in_one_file_keeps_the_batch_going` | ☑ |
 | Malformed `.pln` | tmp + league | exit 2; stderr: `FAIL <file>: ...` | `test_cli_malformed_pln` | ☑ |
 | Continues past bad file | tmp + league | exit 2; stderr: `FAIL` for the bad file; stdout: the good file's line and the tally | `test_cli_continues_past_bad` | ☑ |
@@ -118,8 +118,8 @@ The "team" input is a built league (`lg2_league`) whose one team, Denver, names 
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| A key | `off1`, `team = Denver` | that game plan checked; `1 file(s) checked` | `test_cli_key_checks_that_game_plan` | ☑ |
-| A key and a path | `DEF1`, a `.pln`, `def1` | left to right, each file once; `2 file(s) checked` | `test_cli_key_and_a_path` | ☑ |
+| A key | `off1`, `team = Denver` | that game plan checked; `1 file checked` | `test_cli_key_checks_that_game_plan` | ☑ |
+| A key and a path | `DEF1`, a `.pln`, `def1` | left to right, each file once; `2 files checked` | `test_cli_key_and_a_path` | ☑ |
 | A key's game plan missing | `off2 off1` | exit 2; stderr ends `FAIL <folder>\OFF2.pln: The system cannot find the file specified. Run 'athc config set ppp_path FOLDER' or pass a .pln file.`; tally `1 failed` | `test_cli_key_missing_is_a_failed_item` | ☑ |
 | `--team` with a key | `off1 --team Broncos`, no `team` | that game plan checked | `test_cli_key_team_option` | ☑ |
 | A key, no team | `off1`, no `team` | exit 2; stderr: `FAIL <league.toml>: Team is not set. Run 'athc config set team NAME' or pass --team or a .pln file.` | `test_cli_key_team_not_set` | ☑ |
@@ -157,12 +157,12 @@ In [test_gameplan_list.py](test_gameplan_list.py). Reads `data/offense.pln` / `d
 | Output file: header + plays | data + out | line 1 `::`, rest match | `test_normals_file_writes_header_and_plays` | ☑ |
 | Output file: `--sort name` | data + out | rest match name fixture | `test_normals_file_sort_name` | ☑ |
 | Output file: `--sort category` | data + out | rest match category fixture | `test_normals_file_sort_category` | ☑ |
-| `--sort category` count skips headers | data + out | stdout: `OK   <file>: 64 normal play(s)` | `test_normals_file_sort_category_counts_plays_not_headers` | ☑ |
+| `--sort category` count skips headers | data + out | stdout: `OK   <file>: 64 normal plays` | `test_normals_file_sort_category_counts_plays_not_headers` | ☑ |
 | Existing file replaced | existing out | exit 0; rewritten | `test_normals_overwrites_existing_file` | ☑ |
 | Missing folder created | `lists\plays.txt`, no `lists\` | exit 0; file written | `test_normals_creates_missing_folder` | ☑ |
 | Missing folders created in full | `lists\2049\plays.txt`, no `lists\` | exit 0; whole chain created | `test_normals_creates_missing_folders_in_full` | ☑ |
 | Output folder is a file | `lists` is a file | exit 2; stderr: `FAIL` naming the folder | `test_normals_output_folder_is_a_file_exit_2` | ☑ |
-| Logs count + path | data + out | stdout: `OK   <file>: 64 normal play(s)` | `test_normals_file_logs_count` | ☑ |
+| Logs count + path | data + out | stdout: `OK   <file>: 64 normal plays` | `test_normals_file_logs_count` | ☑ |
 | Missing gameplan | tmp | exit 2; stderr: `FAIL <path>: The system cannot find the file specified.`; stdout empty | `test_normals_missing_gameplan` | ☑ |
 | Malformed, output file | tmp | exit 2; stderr: `FAIL ...`; no file written | `test_normals_malformed_file_mode_no_output` | ☑ |
 
@@ -176,7 +176,7 @@ In [test_gameplan_list.py](test_gameplan_list.py). Reads `data/offense.pln` / `d
 | Existing file replaced | existing out | exit 0; rewritten | `test_specials_overwrites_existing_file` | ☑ |
 | Missing folder created | `lists\spec.txt`, no `lists\` | exit 0; file written | `test_specials_creates_missing_folder` | ☑ |
 | Missing folders created in full | `lists\2049\spec.txt`, no `lists\` | exit 0; whole chain created | `test_specials_creates_missing_folders_in_full` | ☑ |
-| Logs count + path | data + out | stdout: `OK   <file>: 6 special play(s)` | `test_specials_file_logs_count` | ☑ |
+| Logs count + path | data + out | stdout: `OK   <file>: 6 special plays` | `test_specials_file_logs_count` | ☑ |
 | Missing gameplan | tmp | exit 2; stderr: `FAIL <path>: The system cannot find the file specified.`; stdout empty | `test_specials_missing_gameplan` | ☑ |
 | Malformed, output file | tmp | exit 2; stderr: `FAIL ...`; no file written | `test_specials_malformed_file_mode_no_output` | ☑ |
 
@@ -193,7 +193,7 @@ In [test_gameplan_list.py](test_gameplan_list.py). Reads `data/offense.pln` / `d
 | list-specials `--league NOPE` with a path | — | exit 2; stderr: `FAIL League 'NOPE' not found ...`; stdout empty | `test_specials_league_that_does_not_exist_fails_even_with_a_path` | ☑ |
 | list-specials, a path, no athc.toml | — | exit 0 | `test_specials_path_without_any_settings` | ☑ |
 | list-specials, a key, no league selected | `off1` | exit 2; stderr: `FAIL League is not set ...` | `test_specials_key_needs_a_league` | ☑ |
-| Each key, any case | `off1` / `def1` / `off2` / `DEF2` | `<name>.normals.txt` beside the game plan; stdout `OK   <full path>: N normal play(s)` | `test_normals_key_writes_beside_the_game_plan` `[P]` | ☑ |
+| Each key, any case | `off1` / `def1` / `off2` / `DEF2` | `<name>.normals.txt` beside the game plan; stdout `OK   <full path>: N normal plays` | `test_normals_key_writes_beside_the_game_plan` `[P]` | ☑ |
 | A key to the console | `list-specials def1 -` | stdout: the defense fixture | `test_specials_key_to_the_console` | ☑ |
 | Two keys, one shared game plan | `off1`, then `off2` (both `OFF.pln`) | the same `OFF.normals.txt` written twice | `test_two_keys_one_shared_game_plan_write_one_file_twice` | ☑ |
 | A key from `ppp_path` | `off1`; `ppp_path` holds `off1.PLN` | found without case; `off1.normals.txt` in `ppp_path` | `test_key_from_ppp_path` | ☑ |
@@ -229,15 +229,15 @@ In [test_gameplan_find_play.py](test_gameplan_find_play.py). Pure helpers (`find
 | Every argument is a play | two plays + `--path .` | exit 0; both found in the cwd file | `test_cli_every_argument_is_a_play` | ☑ |
 | `--verbose` (removed) | data | usage error on stderr, exit 2 | `test_cli_verbose_option_is_rejected` | ☑ |
 | Wildcard `--path` | `Off*.pln` in tmp | athc expands it: the two matches, then the tally, as a folder; exit 0 | `test_cli_wildcard_path_works_like_a_folder` | ☑ |
-| Single file hit (normal / special) | data | stdout: slot(s); special adds category; no summary | `test_cli_single_file_hit` / `test_cli_finds_custom_special` | ☑ |
+| Single file hit (normal / special) | data | stdout: the slots; special adds category; no summary | `test_cli_single_file_hit` / `test_cli_finds_custom_special` | ☑ |
 | Single file miss | data | exit 1; stdout: `<file>: 'play' not found` | `test_cli_single_file_miss_exit_1` | ☑ |
 | Case-insensitive | data | hit | `test_cli_single_file_case_insensitive` | ☑ |
-| Several plays over a dir; one play in 2 slots of a gameplan that holds 2 of them; summary | copies of `defense.pln` (MN31PL02 @ 11-4, 12-4; NY31rlNS @ 1-2) and `empty_slots/defense.pln` (NY31rlNS @ 1-4) | exit 0; stdout: per-play "found N instance(s) in M game plan(s)": MN31PL02 2 in 1, NY31rlNS 2 in 2 | `test_cli_multiple_plays_all_hit` | ☑ |
+| Several plays over a dir; one play in 2 slots of a gameplan that holds 2 of them; summary | copies of `defense.pln` (MN31PL02 @ 11-4, 12-4; NY31rlNS @ 1-2) and `empty_slots/defense.pln` (NY31rlNS @ 1-4) | exit 0; stdout: per-play "found N instances in M game plans": MN31PL02 2 in 1, NY31rlNS 2 in 2 | `test_cli_multiple_plays_all_hit` | ☑ |
 | Multiple plays, one found (grep rule) | data | exit 0 | `test_cli_one_play_found_exit_0` | ☑ |
 | Multiple plays, none found | data | exit 1 | `test_cli_no_play_found_exit_1` | ☑ |
 | Directory: hit in one file, miss in the other | tmp | exit 0; stdout: hit line only; no `not found` line; footer | `test_cli_directory_reports_hits_only` | ☑ |
 | Directory: no hits | tmp | exit 1; stdout: the tally only | `test_cli_directory_with_no_hits_prints_only_the_tally` | ☑ |
-| Directory: instance/file counts | tmp | stdout: "found N instance(s) in M game plan(s)"; exit 0 when any play found | `test_cli_directory_summary_counts_multiple_hits` / `..._per_play_summary` | ☑ |
+| Directory: instance/file counts | tmp | stdout: "found N instances in M game plans"; exit 0 when any play found | `test_cli_directory_summary_counts_multiple_hits` / `..._per_play_summary` | ☑ |
 | Recursive subdir | tmp | exit 0; found | `test_cli_recursive_finds_in_subdir` | ☑ |
 | Missing path / malformed `.pln` | tmp | exit 2; stderr: `FAIL <path>: ...`; stdout empty (no tally) | `test_cli_missing_path_exit_2` / `test_cli_malformed_pln_exit_2` | ☑ |
 | Bug in one file, batch goes on | two files; the reader raises `RuntimeError` for one | exit 2 though found; stderr: `FAIL <file>: Unexpected error. See <log> for details.`; the other's hit and the tally | `test_cli_bug_in_one_file_keeps_the_batch_going` | ☑ |
@@ -304,10 +304,10 @@ In [test_gameplan_set_normals.py](test_gameplan_set_normals.py). Operates on a t
 | Slot path starts with the play pool's folder name | tmp | `<pool folder>\Offense\RL\<play>.ply` | `test_slot_path_starts_with_play_pool_folder` | ☑ |
 | No backup | tmp | stdout: `OK` line; no `.bak` | `test_writes_no_backup` | ☑ |
 | Skips `::` / strips ` ::` / `name::` fails | tmp | parsed / parsed / exit 2, `FAIL <list>: line 1: 'OR45RL01::comment' is not in the play pool (slot 1-1).` | `test_skips_comment_lines` / `test_strips_inline_comments` / `test_inline_comment_requires_space` | ☑ |
-| Blank lines leave their slots empty | A, blank, B, blank, blank, C; LF and CRLF | A, B and C in slots 1, 3 and 6; `OK   <file>: updated (3 normal play(s))` | `test_blank_lines_leave_their_slots_empty` `[P]` | ☑ |
-| Only blank and `::` lines | tmp | every slot cleared; `OK   <file>: updated (0 normal play(s))` | `test_only_blank_lines_clear_every_slot` | ☑ |
+| Blank lines leave their slots empty | A, blank, B, blank, blank, C; LF and CRLF | A, B and C in slots 1, 3 and 6; `OK   <file>: updated (3 normal plays)` | `test_blank_lines_leave_their_slots_empty` `[P]` | ☑ |
+| Only blank and `::` lines | tmp | every slot cleared; `OK   <file>: updated (0 normal plays)` | `test_only_blank_lines_clear_every_slot` | ☑ |
 | Last play on slot 64 / 65 | 63 / 64 blank lines, then a play | exit 0, slot 64 set / exit 2, `FAIL <list>: Too many plays (65). The most is 64.`, untouched | `test_last_play_on_slot_64_accepted` / `test_last_play_on_slot_65_rejected` | ☑ |
-| 64 plays, then blank lines | tmp | exit 0; `OK   <file>: updated (64 normal play(s))` | `test_trailing_blank_lines_after_64_plays_accepted` | ☑ |
+| 64 plays, then blank lines | tmp | exit 0; `OK   <file>: updated (64 normal plays)` | `test_trailing_blank_lines_after_64_plays_accepted` | ☑ |
 | A `list-normals` slot listing read back | `data/empty_slots/defense.pln` (saved by the game, 14 empty slots) with its plays in `data/empty_slots/plays/`; listed to `-`, set from `-` into a copy of `defense.pln` | the same slots | `test_slot_listing_reads_back_to_the_same_slots` | ☑ |
 | `-q` rejected; `-` reads the console | tmp | exit 2, stderr ends `Error: No such option '-q'.`, untouched / exit 0, set | `test_quiet_is_rejected` / `test_dash_reads_from_console` | ☑ |
 | `-` input errors name no file | tmp | exit 2; stderr: `FAIL line 1: ...`, no `- ` | `test_dash_input_errors_name_no_file` | ☑ |
@@ -320,9 +320,9 @@ In [test_gameplan_set_normals.py](test_gameplan_set_normals.py). Operates on a t
 | Malformed `.pln` | tmp | exit 2; stderr: `FAIL <pln>: File too small ...`; untouched | `test_malformed_game_plan` | ☑ |
 | `--league NOPE` | a missing game plan and list too | exit 2; stderr: `FAIL League 'NOPE' not found ...` only | `test_league_that_does_not_exist_fails_first` | ☑ |
 | >64 plays / league `play_path` missing | tmp | exit 2; stderr: `FAIL` | `test_too_many_plays_rejected` / `test_invalid_play_path` | ☑ |
-| 64 plays accepted; >64 from the console | tmp | exit 0, `OK   <file>: updated (64 normal play(s))` / exit 2, `FAIL Too many plays (65). The most is 64.` | `test_as_many_plays_as_slots_accepted` / `test_too_many_plays_from_the_console_names_no_file` | ☑ |
+| 64 plays accepted; >64 from the console | tmp | exit 0, `OK   <file>: updated (64 normal plays)` / exit 2, `FAIL Too many plays (65). The most is 64.` | `test_as_many_plays_as_slots_accepted` / `test_too_many_plays_from_the_console_names_no_file` | ☑ |
 | Missing `.pln` / missing play list | tmp | exit 2; stderr: `FAIL <path>: The system cannot find the file specified.` only | `test_missing_pln` / `test_missing_play_list` | ☑ |
-| A key | `off1 plays.txt`, `team = Denver` | Denver's `OFF1.pln` set; stdout `OK   <full path>: updated (1 normal play(s))` | `test_key_sets_your_game_plan` | ☑ |
+| A key | `off1 plays.txt`, `team = Denver` | Denver's `OFF1.pln` set; stdout `OK   <full path>: updated (1 normal play)` | `test_key_sets_your_game_plan` | ☑ |
 | A key's game plan missing | `off2 plays.txt` | exit 2; stderr: `FAIL <folder>\OFF2.pln: The system cannot find the file specified. Run 'athc config set ppp_path FOLDER' or pass a .pln file.` | `test_key_missing_names_the_game_plan` | ☑ |
 | Setup order: a path | `<pln>` + 65 plays, no league selected | the `Too many plays` line; no league read | `test_too_many_plays_with_a_path_fail_before_the_league` | ☑ |
 | Setup order: a key | `off1` + 65 plays, no `team` | `FAIL <league.toml>: Team is not set. ... or pass --team or a .pln file.`, before the list | `test_key_reads_the_league_before_the_list` | ☑ |
@@ -348,27 +348,27 @@ In [test_gameplan_set_specials.py](test_gameplan_set_specials.py). Tmp copies of
 | A defense play in an offense list (untouched) | `LIONKICK`, `SKINPRW6` | exit 2; `FAIL <pln>: 'SKINPRW6' is a defensive special play, but the game plan is offensive (<list> line 2).`; tally `1 failed` | `test_other_side_play_fails_the_game_plan` | ☑ |
 | 10 plays pass the count | `LIONKICK` 10 times (the pool has no ten offense specials of different categories) | past the count to the duplicate check: exit 2, a `FAIL <list>: line N: Duplicate play 'LIONKICK' (already on line 1).` for lines 2-10 | `test_as_many_plays_as_slots_pass_the_count` | ☑ |
 | 10 / 11 plays with a blank line after each | tmp | past the count (the duplicate lines, for lines 3-19) / exit 2, `FAIL <list>: Too many plays (11). The most is 10.` | `test_blank_lines_do_not_count_toward_the_limit` / `test_eleven_plays_between_blank_lines_rejected` | ☑ |
-| Missing target | tmp | exit 2; stderr: `FAIL <pln>: The system cannot find the file specified.`; tally `0 file(s) processed, ..., 1 failed` | `test_missing_target` | ☑ |
+| Missing target | tmp | exit 2; stderr: `FAIL <pln>: The system cannot find the file specified.`; tally `0 files processed, ..., 1 failed` | `test_missing_target` | ☑ |
 | League `play_path` missing | tmp | exit 2; stderr: `FAIL <play path>: The system cannot find the path specified. Run 'athc config set play_path FOLDER'.` | `test_invalid_play_path` | ☑ |
 | Missing play list | tmp | exit 2; stderr: `FAIL <path>: The system cannot find the file specified.` only | `test_missing_play_list` | ☑ |
-| Directory top-level / recursive | tmp | stdout: "2 file(s) processed" tally | `test_directory_top_level_only` / `test_directory_recursive` | ☑ |
-| Offense input skips defense files | tmp | "1 file(s) processed"; def untouched | `test_offense_input_skips_defense_files` | ☑ |
-| Defense input skips offense files | `CIN-KR` | `OK <def>: updated (9 special play(s))`, `SKIP <off>: offense game plan`; off untouched | `test_defense_input_skips_offense_files` | ☑ |
+| Directory top-level / recursive | tmp | stdout: "2 files processed" tally | `test_directory_top_level_only` / `test_directory_recursive` | ☑ |
+| Offense input skips defense files | tmp | "1 file processed"; def untouched | `test_offense_input_skips_defense_files` | ☑ |
+| Defense input skips offense files | `CIN-KR` | `OK <def>: updated (9 special plays)`, `SKIP <off>: offense game plan`; off untouched | `test_defense_input_skips_offense_files` | ☑ |
 | Continues past a failed file | tmp | exit 2; stderr: `FAIL` for the bad file; stdout tally: 1 updated, 1 failed | `test_continues_past_failed_file` | ☑ |
 | Bug in one file, batch goes on | two files; the reader raises `RuntimeError` for one | exit 2; stderr: `FAIL <file>: Unexpected error. See <log> for details.`; that file untouched, the other updated | `test_bug_in_one_file_keeps_the_batch_going` | ☑ |
-| Wildcard `--path` | `Off*.pln` in tmp | the match only; `1 file(s) processed, 1 updated, 0 skipped, 0 failed` | `test_wildcard_path` | ☑ |
+| Wildcard `--path` | `Off*.pln` in tmp | the match only; `1 file processed, 1 updated, 0 skipped, 0 failed` | `test_wildcard_path` | ☑ |
 | Setup order: the list before the league | 11 plays, no league selected | `FAIL <list>: Too many plays (11). The most is 10.` | `test_too_many_plays_fail_before_the_league` | ☑ |
-| Default scope: your team's four | offense list, `team = Denver`; four game plans / one per side | `OK` for the offense ones, `SKIP <file>: defense game plan` for the others, `.lg2` order; `4 file(s) processed, 2 updated, 2 skipped, 0 failed` / `2 file(s) processed, 1 updated, 1 skipped, 0 failed` | `test_default_scope_is_your_teams_game_plans` `[P]` | ☑ |
-| A key keeps its tally | `--path off2` | the `OK` line; `1 file(s) processed, 1 updated, 0 skipped, 0 failed` | `test_key_keeps_its_tally` | ☑ |
+| Default scope: your team's four | offense list, `team = Denver`; four game plans / one per side | `OK` for the offense ones, `SKIP <file>: defense game plan` for the others, `.lg2` order; `4 files processed, 2 updated, 2 skipped, 0 failed` / `2 files processed, 1 updated, 1 skipped, 0 failed` | `test_default_scope_is_your_teams_game_plans` `[P]` | ☑ |
+| A key keeps its tally | `--path off2` | the `OK` line; `1 file processed, 1 updated, 0 skipped, 0 failed` | `test_key_keeps_its_tally` | ☑ |
 | `ppp_path` with none of the four | empty `ppp_path` | exit 0; the scope `WARN`; zero tally | `test_ppp_path_with_no_game_plans` | ☑ |
-| League location: one missing | `DEF2.pln` removed | exit 2; `FAIL <folder>\DEF2.pln: ...`; `3 file(s) processed, 2 updated, 1 skipped, 1 failed` | `test_league_location_missing_game_plan_counts_as_failed` | ☑ |
+| League location: one missing | `DEF2.pln` removed | exit 2; `FAIL <folder>\DEF2.pln: ...`; `3 files processed, 2 updated, 1 skipped, 1 failed` | `test_league_location_missing_game_plan_counts_as_failed` | ☑ |
 | `--team` with a path | `--path <pln> --team Denver` | exit 2; stderr ends `Error: --team requires --path to be a game plan key (off1, def1, off2 or def2) or left out.` | `test_team_with_a_path_is_a_usage_error` | ☑ |
 
 ---
 
 # `athc gameplan replace-play`
 
-In [test_gameplan_replace_play.py](test_gameplan_replace_play.py). `pick_replacement`, `replace_in_gameplan` / `format_replacement_lines` helpers on constructed offense/defense gameplans; CLI tier on tmp copies of real game plans (`offense.pln`; `defense.pln` and Denver's `DEN-OGP1.pln` where noted), against `data/plays` plus `data/replace_play/plays`, real plays copied from `data/48W17-plays` that those game plans lack (a selected league whose `play_path` is that pool, built in tmp); results are read back by their bytes at pln.md's offsets; the team rows add a built `.lg2`/`.lge` (Denver's game plans named after their keys). The location is `--path`; nothing else is positional. Finds the target like `find-play` (normal + custom-special, case-insensitive), swaps each hit for the first replacement (each must be in the pool) not already in the game plan and with which it passes `check`. A play's normal hits collapse to one line, slots bracketed in order at the end — `'OLD' (cat) replaced with 'NEW' (cat) [1-3][4-2]`; specials print one line each — `Replaced 'OLD' (cat) in special slot N with 'NEW' (cat)`; short category; a skipped replacement is a `SKIP` line. The GamePlan model validates each swap (side; special category). Rules from the league's `gameplan.toml` when present. Exit 0 = clean, 1 = nothing replaced or no valid replacement, 2 = usage, setup error or a failed file.
+In [test_gameplan_replace_play.py](test_gameplan_replace_play.py). `pick_replacement`, `replace_in_gameplan` / `format_replacement_lines` helpers on constructed offense/defense gameplans; CLI tier on tmp copies of real game plans (`offense.pln`; `defense.pln` and Denver's `DEN-OGP1.pln` where noted), against `data/plays` plus `data/replace_play/plays`, real plays copied from `data/48W17-plays` that those game plans lack (a selected league whose `play_path` is that pool, built in tmp); results are read back by their bytes at pln.md's offsets; the team rows add a built `.lg2`/`.lge` (Denver's game plans named after their keys). The location is `--path`; nothing else is positional. Finds the target like `find-play` (normal + custom-special, case-insensitive), swaps each hit for the first replacement (each must be in the pool) not already in the game plan and with which it passes `check`. A play's normal hits collapse to one line, slots listed in order at the end — `Replaced 'OLD' (cat) with 'NEW' (cat) in slots 1-3, 4-2` (`slot` for one); specials print one line each — `Replaced 'OLD' (cat) with 'NEW' (cat) in special slot N`; short category; a skipped replacement is a `SKIP` line. The GamePlan model validates each swap (side; special category). Rules from the league's `gameplan.toml` when present. Exit 0 = clean, 1 = nothing replaced or no valid replacement, 2 = usage, setup error or a failed file.
 
 ## `pick_replacement` (constructed gameplans, curated pool)
 | Case | Expected | Test | Status |
@@ -401,9 +401,10 @@ In [test_gameplan_replace_play.py](test_gameplan_replace_play.py). `pick_replace
 ## `format_replacement_lines` (short category; normal vs special phrasing)
 | Case | Expected | Test | Status |
 |---|---|---|---|
-| Normal slot line | `'OLDRUN' (RL) replaced with 'NEWRUN' (RM) [1-1]` | `test_format_lines_normal_slot` | ☑ |
-| Many normal slots → one line, bracketed in order at end | `'DUP' (RM) replaced with 'NEW' (RM) [1-3][4-2]` | `test_format_lines_multiple_normal_slots` | ☑ |
-| Special slot line | `Replaced … (Field Goal/PAT) in special slot 1 with …` | `test_format_lines_special_slot` | ☑ |
+| Normal slot line | `Replaced 'OLDRUN' (RL) with 'NEWRUN' (RM) in slot 1-1` | `test_format_lines_normal_slot` | ☑ |
+| One normal slot says `slot` | hit at 1-3 | `Replaced 'OLD' (RM) with 'NEW' (RM) in slot 1-3` | `test_replace_one_normal_slot_says_slot` | ☑ |
+| Many normal slots → one line, listed in order at end | `Replaced 'DUP' (RM) with 'NEW' (RM) in slots 1-3, 4-2` | `test_format_lines_multiple_normal_slots` | ☑ |
+| Special slot line | `Replaced … (Field Goal/PAT) with … in special slot 1` | `test_format_lines_special_slot` | ☑ |
 
 ## command — usage / replacement resolution (CliRunner)
 | Case | Input | Expected | Test | Status |
@@ -420,10 +421,10 @@ In [test_gameplan_replace_play.py](test_gameplan_replace_play.py). `pick_replace
 ## command — single file
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Replaces a normal play; the rest kept | offense.pln | `'OR45RL01' (RL) replaced with 'AF23RM02' (RM) [1-1]`; every other record kept | `test_cli_single_file_replaces_normal` | ☑ |
+| Replaces a normal play; the rest kept | offense.pln | `Replaced 'OR45RL01' (RL) with 'AF23RM02' (RM) in slot 1-1`; every other record kept | `test_cli_single_file_replaces_normal` | ☑ |
 | Play in several slots | defense.pln (MN31PL02 @ 11-4, 12-4) | the duplicate fails `check`: a `SKIP` line, not replaced; exit 1; unchanged | `test_cli_play_in_several_slots_not_replaced` | ☑ |
 | Output without league labels | league.toml with no `[categories]` | `(Run Left)` / `(Run Middle)` | `test_cli_output_uses_game_names_without_league_labels` | ☑ |
-| Replaces a custom-special play; others kept | offense.pln | `Replaced 'LIONKICK' (Kickoff) in special slot 2 with 'CIN-KO' (Kickoff)`; every other record kept | `test_cli_single_file_replaces_special` | ☑ |
+| Replaces a custom-special play; others kept | offense.pln | `Replaced 'LIONKICK' (Kickoff) with 'CIN-KO' (Kickoff) in special slot 2`; every other record kept | `test_cli_single_file_replaces_special` | ☑ |
 | Case-insensitive target | offense.pln | replaced | `test_cli_single_file_target_case_insensitive` | ☑ |
 | Miss (untouched) | offense.pln | exit 1; stdout: "not found"; unchanged | `test_cli_single_file_miss_exit_1` | ☑ |
 
@@ -431,9 +432,9 @@ In [test_gameplan_replace_play.py](test_gameplan_replace_play.py). `pick_replace
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | First already in the game plan | offense.pln | `SKIP … already in the game plan`, then `OK` with the second; exit 0 | `test_cli_backup_used_when_first_already_in_plan` | ☑ |
-| First breaks a `gameplan.toml` rule | offense.pln (10 RM); `[offense.RM] max_count = 10` | `SKIP … fails check: [Run Middle] …`, then `OK`; exit 0 | `test_cli_backup_used_when_first_breaks_rule` | ☑ |
+| First breaks a `gameplan.toml` rule | offense.pln (10 RM); `[offense.RM] max_count = 10` | `SKIP … fails check: Run Middle: 11 plays; allows at most 10.`, then `OK`; exit 0 | `test_cli_backup_used_when_first_breaks_rule` | ☑ |
 | Rollout cap uses the play file | offense.pln (2 of 7 PSL roll out); `[offense.PSL] max_rollouts_count = 2` | the rollout (KC1AHwgR) skipped, `has 3 of 8 rollouts`; JJ1AdrgZ used | `test_cli_rollout_cap_uses_the_play_file` | ☑ |
-| Swap across categories, both landing on their limits | offense.pln (7 PSL, 7 PML); `[offense.PSL] min_count = 6`, `[offense.PML] max_count = 8` | `OK … (PSL) replaced with … (PML)`; exit 0 | `test_cli_cross_category_swap_within_limits` | ☑ |
+| Swap across categories, both landing on their limits | offense.pln (7 PSL, 7 PML); `[offense.PSL] min_count = 6`, `[offense.PML] max_count = 8` | `OK … Replaced … (PSL) with … (PML)`; exit 0 | `test_cli_cross_category_swap_within_limits` | ☑ |
 | Swap across categories leaves the losing category short | offense.pln; `[offense.PSL] min_count = 7` | `SKIP … has 6 plays; requires at least 7.`, not replaced; exit 1; unchanged | `test_cli_cross_category_swap_leaves_losing_category_short` | ☑ |
 | None fits, single file | offense.pln; `[offense.RM] max_count = 10` | `SKIP` lines, `<file>: 'OR45RL01' not replaced, no valid replacement`; exit 1; unchanged | `test_cli_no_valid_replacement_single_file` | ☑ |
 | None fits in one of two | offense.pln + DEN-OGP1.pln | tally `… 0 failed, 1 not replaced`; exit 1 | `test_cli_directory_counts_not_replaced` | ☑ |
@@ -450,9 +451,9 @@ In [test_gameplan_replace_play.py](test_gameplan_replace_play.py). `pick_replace
 ## command — directory / tree
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Directory updates matching files + summary | two offense.pln | exit 0; stdout tally "replaced 2 … in 2 game plan(s)" | `test_cli_directory_updates_matching_files` | ☑ |
-| Other-side file has no hit → untouched | offense.pln + defense.pln | exit 0; stdout tally "in 1 game plan(s)"; def unchanged | `test_cli_directory_leaves_other_side_untouched` | ☑ |
-| No hits anywhere | offense.pln | exit 1; stdout tally "replaced 0 … in 0 game plan(s)" | `test_cli_directory_no_hits_exit_1` | ☑ |
+| Directory updates matching files + summary | two offense.pln | exit 0; stdout tally "replaced 2 … in 2 game plans" | `test_cli_directory_updates_matching_files` | ☑ |
+| Other-side file has no hit → untouched | offense.pln + defense.pln | exit 0; stdout tally "in 1 game plan"; def unchanged | `test_cli_directory_leaves_other_side_untouched` | ☑ |
+| No hits anywhere | offense.pln | exit 1; stdout tally "replaced 0 … in 0 game plans" | `test_cli_directory_no_hits_exit_1` | ☑ |
 | Recursive subdir | offense.pln in a subfolder | exit 0; replaced | `test_cli_recursive_replaces_in_subdir` | ☑ |
 
 ## command — validation / errors (target left untouched)
@@ -471,8 +472,8 @@ In [test_gameplan_replace_play.py](test_gameplan_replace_play.py). `pick_replace
 ## command — your team's game plans
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Default scope | `team = Denver`; offense.pln as `OFF1.pln` and `OFF2.pln`, defense.pln as the defense ones; a plan in the cwd | the two offense plans replaced in `.lg2` order, misses silent, tally `replaced 2 instance(s) in 2 game plan(s)`; the cwd plan untouched | `test_cli_default_scope_is_your_teams_game_plans` | ☑ |
-| Shared game plan once | off1 = off2 = `OFF.pln` | one `OK` line; `replaced 1 instance(s) in 1 game plan(s)` | `test_cli_shared_game_plan_once` | ☑ |
+| Default scope | `team = Denver`; offense.pln as `OFF1.pln` and `OFF2.pln`, defense.pln as the defense ones; a plan in the cwd | the two offense plans replaced in `.lg2` order, misses silent, tally `replaced 2 instances in 2 game plans`; the cwd plan untouched | `test_cli_default_scope_is_your_teams_game_plans` | ☑ |
+| Shared game plan once | off1 = off2 = `OFF.pln` | one `OK` line; `replaced 1 instance in 1 game plan` | `test_cli_shared_game_plan_once` | ☑ |
 | A key is one file | `--path off2` / `DEF1` | the `OK` line / `<file>: 'OR45RL01' not found`, exit 1; no tally; off1 untouched | `test_cli_key_is_one_file` `[P]` | ☑ |
 | League location: one missing | `OFF2.pln` removed | exit 2; `FAIL <folder>\OFF2.pln: ...`; tally `1 failed` | `test_cli_league_location_missing_game_plan_counts_as_failed` | ☑ |
 | `ppp_path` with none of the four | empty `ppp_path` | exit 1; the scope `WARN`; zero tally | `test_cli_ppp_path_with_no_game_plans` | ☑ |
@@ -489,7 +490,7 @@ In [test_profile_diff.py](test_profile_diff.py). Inputs: real `TST-OFF1/OFF2/DEF
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Identical | OFF1 ×2 | exit 0; stdout: "are identical." | `test_cli_identical_exit_0` | ☑ |
-| Differs | OFF1 vs OFF2 | exit 1; stdout: head + `[situations]` + summary | `test_cli_differs_exit_1` | ☑ |
+| Differs | OFF1 vs OFF2 | exit 1; stdout: head + `Situations:` + summary | `test_cli_differs_exit_1` | ☑ |
 | Cross-side | OFF1 vs DEF1 | exit 2; stderr: `FAIL Cannot compare <a> (offense) with <b> (defense).`; stdout empty | `test_cli_cross_side_exit_2` | ☑ |
 | Missing / malformed input | tmp | exit 2; stderr: `FAIL <path>: The system cannot find the file specified.` / `FAIL <file>: ...` | `test_cli_missing_path_exit_2` / `test_cli_malformed_prf_exit_2` | ☑ |
 | Help screen | `--help` | stdout == the plan's screen (78 columns) | `test_help_screen` | ☑ |
@@ -574,7 +575,7 @@ In [test_profile_copy.py](test_profile_copy.py). Inputs: real profiles: `TST-OFF
 | Key onto itself | `off1 off1` | exit 2; stderr: `FAIL <file>: The file cannot be copied onto itself.`; stdout empty; untouched | `test_cli_key_onto_itself` | ☑ |
 | Key onto itself and another | `off1 off1 off2` | exit 0; `SKIP <file>: the source profile`, off2 updated; tally 1 updated, 1 skipped | `test_cli_key_onto_itself_and_another` | ☑ |
 | Folder and key | `<folder> off2` | exit 0; the folder's files sorted, then off2's | `test_cli_folder_and_key` | ☑ |
-| Key repeated | `off2 OFF2` | one update; "1 file(s) processed" | `test_cli_key_repeated_once` | ☑ |
+| Key repeated | `off2 OFF2` | one update; "1 file processed" | `test_cli_key_repeated_once` | ☑ |
 | Missing key target | `off2 off1`, DEN-OFF2 deleted | exit 2; stderr: `FAIL <file>: ... or pass a .prf file.`; off1 updated; "1 failed" | `test_cli_missing_key_target_counts_failed` | ☑ |
 | Missing key source | `off1 off2`, DEN-OFF1 deleted | exit 2; the `FAIL` line with the hint; stdout empty; target untouched | `test_cli_missing_key_source_touches_nothing` | ☑ |
 
@@ -659,11 +660,11 @@ In [test_check_ppp.py](test_check_ppp.py). Same real `.prf` / `.pln` / pool as `
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Both = `profile check --gameplan` + `gameplan check` (both settings on) | OFF1 + offense.pln / DEF1 + defense.pln | exit 1; stdout: both goldens + one tally | `test_cli_both_matches_existing_reports` `[P]` | ☑ |
-| Unused gameplan categories are info | DEF1 + defense.pln, unused-categories setting off | exit 1; 1 `game plan:` line, 4 `game plan info:` lines not counted | `test_cli_unused_gameplan_categories_are_info` | ☑ |
+| Unused gameplan categories are warnings | DEF1 + defense.pln, unused-categories setting off | exit 1; 1 `error` line, 4 `warning` lines not counted | `test_cli_unused_gameplan_categories_are_warnings` | ☑ |
 | Order does not matter | gameplan first | same stdout | `test_cli_file_order_does_not_matter` | ☑ |
 | Clean both | `compat_off_clean.prf` + offense.pln, empty rules; the unused categories left out (no test profile uses every category of a test game plan) | exit 0; stdout: two `OK` lines | `test_cli_both_clean_exit_0` | ☑ |
-| Unused gameplan categories alone | `compat_off_clean.prf` + offense.pln, flags off, empty gameplan rules | exit 0; 10 `game plan info:` lines | `test_cli_unused_gameplan_categories_alone_exit_0` | ☑ |
-| Cross-check follows the league settings | each setting combination | missing categories count only when required; unused ones count when required, else 4 info lines | `test_cli_cross_check_follows_league_settings` `[P]` | ☑ |
+| Unused gameplan categories alone | `compat_off_clean.prf` + offense.pln, flags off, empty gameplan rules | exit 0; 10 `warning` lines | `test_cli_unused_gameplan_categories_alone_exit_0` | ☑ |
+| Cross-check follows the league settings | each setting combination | missing categories count only when required; unused ones count when required, else 4 `warning` lines | `test_cli_cross_check_follows_league_settings` `[P]` | ☑ |
 | Side mismatch, both ways | OFF1 + defense.pln / DEF1 + offense.pln | exit 2; stderr: the mismatch `FAIL` line only; stdout empty | `test_cli_side_mismatch_stops_the_checks` `[P]` | ☑ |
 
 ## input and file errors
@@ -701,23 +702,23 @@ Argument errors check nothing, since both files are required.
 | Two files need no `path` | `full_league` (none set) | every two-file case above | — | ☑ |
 
 ## a directory: the league file's pairs
-Every case passes `--all-teams` unless it says otherwise; the tally adds `missing` and `team(s) with no files`.
+Every case passes `--all-teams` unless it says otherwise; the tally adds `missing` and `N teams with no files`.
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Pairs in `.lg2` order, as two-file mode prints them | offense + defense pairs | exit 1; four goldens, offense first; "4 file(s)" | `test_dir_checks_each_pair_in_league_file_order` | ☑ |
+| Pairs in `.lg2` order, as two-file mode prints them | offense + defense pairs | exit 1; four goldens, offense first; "4 files" | `test_dir_checks_each_pair_in_league_file_order` | ☑ |
 | Clean | `compat_off_clean.prf` + offense.pln, empty rules, the unused categories left out | exit 0; stdout: two `OK` lines + tally | `test_dir_clean_exit_0` | ☑ |
 | Teams in `.lg2` order | defense team, then offense team | defense goldens first | `test_dir_teams_in_league_file_order` | ☑ |
-| 2nd-half pairs | both pairs in 2nd-half slots | exit 1; "4 file(s)" | `test_dir_second_half_pairs` | ☑ |
-| Names ignore case | `.lg2` upper, file lower | exit 1; "2 file(s)" | `test_dir_names_ignore_case` | ☑ |
+| 2nd-half pairs | both pairs in 2nd-half slots | exit 1; "4 files" | `test_dir_second_half_pairs` | ☑ |
+| Names ignore case | `.lg2` upper, file lower | exit 1; "2 files" | `test_dir_names_ignore_case` | ☑ |
 | Half a pair | profile without its gameplan | the profile checked alone; `WARN <dir>\offense.pln: The system cannot find the file specified.`; `1 missing` | `test_dir_half_a_pair_is_skipped` | ☑ |
 | Unlisted files ignored | extra `.prf` / `.pln` | only the listed pair | `test_dir_unlisted_files_are_ignored` | ☑ |
 | Shared gameplan once | one gameplan, two profiles | gameplan report once; 2nd profile's report as worked out by hand (156 violations, 10 game plan issues) | `test_dir_shared_gameplan_is_reported_once` | ☑ |
-| Profile in two pairs | one profile, two gameplans | profile reported twice; "4 file(s)" | `test_dir_profile_in_two_pairs_is_reported_twice` | ☑ |
+| Profile in two pairs | one profile, two gameplans | profile reported twice; "4 files" | `test_dir_profile_in_two_pairs_is_reported_twice` | ☑ |
 | Same pair twice | two teams list it | checked once | `test_dir_same_pair_twice_is_checked_once` | ☑ |
 | `.lg2` folders ignored | other folder in `.lg2` | exit 1 | `test_dir_league_file_folders_are_ignored` | ☑ |
-| Subfolders not searched | pair in a subfolder | exit 0; stderr: `WARN <dir>: No files for 1 team(s): Denver.`; stdout: the tally | `test_dir_subfolders_are_not_searched` | ☑ |
-| Empty directory | tmp | exit 0; stderr: the `WARN` "No files for 1 team(s)" line; stdout: the tally | `test_dir_empty` | ☑ |
-| Unreadable directory | walk error | skipped silently, so the `WARN` "No files for 1 team(s)" line on stderr; exit 0 | `test_dir_unreadable_directory_has_no_pairs` | ☑ |
+| Subfolders not searched | pair in a subfolder | exit 0; stderr: `WARN <dir>: No files for 1 team: Denver.`; stdout: the tally | `test_dir_subfolders_are_not_searched` | ☑ |
+| Empty directory | tmp | exit 0; stderr: the `WARN` "No files for 1 team" line; stdout: the tally | `test_dir_empty` | ☑ |
+| Unreadable directory | walk error | skipped silently, so the `WARN` "No files for 1 team" line on stderr; exit 0 | `test_dir_unreadable_directory_has_no_pairs` | ☑ |
 | Side mismatch is that pair's error | OFF1 + defense.pln, then DEF1 + defense.pln | exit 2; stderr: the mismatch `FAIL` line; stdout: DEF1 + defense goldens, tally | `test_dir_side_mismatch_is_that_pairs_error` | ☑ |
 | Unreadable file | broken.prf + offense.pln | exit 2; stderr: `FAIL` line; stdout: offense golden | `test_dir_unreadable_file` | ☑ |
 | Unreadable shared gameplan | two profiles, one broken.pln | exit 2; one `FAIL` line on stderr; both profiles on stdout | `test_dir_unreadable_shared_gameplan_is_reported_once` | ☑ |
@@ -741,14 +742,14 @@ Every case passes `--all-teams` unless it says otherwise; the tally adds `missin
 | Missing file in the league file's spelling | `.lg2` upper case, profile missing | `WARN <dir>\TST-OFF1.PRF: ...`; the found file in its on-disk spelling | `test_dir_missing_file_in_league_file_spelling` | ☑ |
 | Your team with no files | other teams' files present / folder empty | exit 0; `WARN <dir>: No Las Vegas files. The league file names ...`; no team flag | `test_dir_your_team_with_no_files` `[P]` | ☑ |
 | Each name once | Las Vegas (one game plan per side) | the names line lists `RAIDEROFF.pln` and `RAIDERDEF.pln` once | `test_dir_no_files_names_each_file_once` | ☑ |
-| `--all-teams`: one line | 3 teams, one with files | `WARN <dir>: No files for 2 team(s): Denver, Jacksonville.`; `2 team(s) with no files` | `test_dir_all_teams_with_no_files_on_one_line` | ☑ |
+| `--all-teams`: one line | 3 teams, one with files | `WARN <dir>: No files for 2 teams: Denver, Jacksonville.`; `2 teams with no files` | `test_dir_all_teams_with_no_files_on_one_line` | ☑ |
 | `--all-teams`, real league | `Denver (Brian)` | the 17 other teams in `.lge` order | `test_dir_all_teams_real_league` | ☑ |
 | The tree is the scope | files in `week1`, `-r` | no "No Denver files" line; for another team one line naming the top folder | `test_tree_is_the_scope_for_no_files` | ☑ |
 
 ## a tree (`-r`)
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Pairs in subfolders | pair in `week1` | exit 1; "2 file(s)" | `test_tree_finds_pairs_in_subfolders` | ☑ |
+| Pairs in subfolders | pair in `week1` | exit 1; "2 files" | `test_tree_finds_pairs_in_subfolders` | ☑ |
 | Folder order | top, `_x`, `a week`, `a week\z`, `B week` | that order (by name, ignoring case; depth first), not the file system's | `test_tree_folder_order` | ☑ |
 | Pair split across folders | profile on top, gameplan in a subfolder | each half checked alone in its own folder, its partner a `WARN`; `2 missing`; exit 1 | `test_tree_pair_split_across_folders_is_not_found` | ☑ |
 
@@ -757,7 +758,7 @@ Every case passes `--all-teams` unless it says otherwise; the tally adds `missin
 |---|---|---|---|---|
 | `.lge` missing | `.lge` deleted | exit 2; `FAIL <league>.lge: The system cannot find the file specified.` | `test_league_lge_missing` | ☑ |
 | `.lg2` errors first | bad / stock `.lg2`, `.lge` missing | the `.lg2` line, no `.lge` line | `test_league_lg2_errors_come_first` `[P]` | ☑ |
-| Team counts | `.lg2` of 2 / 1 / 3 teams, `.lge` of 2 | equal accepted; `FAIL <lg2>: Lists 1 team(s), but test_league.lge has 2.` (and 3) | `test_league_team_counts` `[P]` | ☑ |
+| Team counts | `.lg2` of 2 / 1 / 3 teams, `.lge` of 2 | equal accepted; `FAIL <lg2>: Lists 1 team, but test_league.lge has 2.` (and 3) | `test_league_team_counts` `[P]` | ☑ |
 
 ## the team
 `pnfl_league` unless it says otherwise; `team` added to its `league.toml`.
@@ -791,7 +792,7 @@ Every case passes `--all-teams` unless it says otherwise; the tally adds `missin
 | Shared game plan missing once | `RAIDEROFF.pln` deleted | one `FAIL` line; `1 failed` | `test_league_shared_gameplan_missing_once` | ☑ |
 | `-r` ignored | `-r` | the same files | `test_league_recursive_is_ignored` | ☑ |
 | Your team with no files | folder absent / empty | exit 2; one `FAIL <folder>: <path phrase or No Denver files.> Run 'athc config set ppp_path FOLDER' or pass the folder.`; `1 failed` | `test_league_no_files_for_your_team` `[P]` | ☑ |
-| No hint for other teams | `--all-teams` / another team | the line without the hint; `--all-teams` adds `1 team(s) with no files` | `test_league_no_files_without_the_hint` `[P]` | ☑ |
+| No hint for other teams | `--all-teams` / another team | the line without the hint; `--all-teams` adds `1 team with no files` | `test_league_no_files_without_the_hint` `[P]` | ☑ |
 | Unreadable subfolder | walk error on one folder | skipped silently; the rest checked; exit 1 | `test_tree_unreadable_folder_is_skipped` | ☑ |
 | `-r` with two files | OFF1 + offense.pln | ignored; exit 1 | `test_tree_flag_with_two_files_is_ignored` | ☑ |
 
@@ -824,7 +825,7 @@ In [test_playpool_check.py](test_playpool_check.py). Loads the pool the way the 
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Clean tree | folder | exit 0; stdout: "<folder>: 1 play(s) checked, 0 issue(s)" | `test_clean_exit_0` | ☑ |
+| Clean tree | folder | exit 0; stdout: "<folder>: 1 play checked, 0 issues" | `test_clean_exit_0` | ☑ |
 | Issues printed word for word | `labeled_league` + misfiled + duplicate | exit 1; stdout: both lines, blank, summary | `test_issues_print_word_for_word_exit_1` | ☑ |
 | Named league must exist | folder + `--league NOPE` | exit 2; stderr: `FAIL League 'NOPE' not found ...` | `test_dir_with_unknown_league_option_exit_2` | ☑ |
 | Malformed league.toml with a folder | bad TOML + folder | exit 2; stderr: `FAIL` naming the file | `test_dir_with_malformed_league_toml_exit_2` | ☑ |
@@ -874,7 +875,7 @@ In [test_convert_pdb.py](test_convert_pdb.py). Input: a real week's `.pdb` (`48W
 | Play path not a directory | league `play_path` is a file | exit 2; stderr: `FAIL <path>: The directory name is invalid. Run 'athc config set play_path FOLDER'.`; `play_dir`, called by the command, raises `ConfigFileError` | `test_play_path_not_a_directory_exit_2` / `test_play_path_not_a_directory_is_a_config_error` | ☑ |
 | Play path missing | `play_path` names no folder | exit 2; stderr: `FAIL <path>: The system cannot find the path specified. Run 'athc config set play_path FOLDER'.` | `test_play_path_missing_exit_2` | ☑ |
 | No `play_path` | league folder without it | exit 2; stderr: `FAIL <league.toml>: Play pool folder is not set. Run 'athc config set play_path FOLDER'.`; no workbook | `test_no_play_path_exit_2` | ☑ |
-| No category order | no `category_order` in athc.toml or league.toml; the curated pool | exit 0; `OK <workbook>: 0 play(s)`; no play rows on the play sheets | `test_no_category_order_exports_nothing` | ☑ |
+| No category order | no `category_order` in athc.toml or league.toml; the curated pool | exit 0; `OK <workbook>: 0 plays`; no play rows on the play sheets | `test_no_category_order_exports_nothing` | ☑ |
 | League overrides the order | league.toml `[convert-pdb.category_order] run = ["RM", "RL"]` over athc.toml's | within each team RM rows before RL; RR and GLR left out | `test_league_override_changes_the_order` | ☑ |
 | Output folder missing, one level | `reports\w1.xlsx`, no `reports\` | exit 0; folder created; file written | `test_missing_output_folder_created` | ☑ |
 | Output folders missing, several levels | `reports\2049\w1.xlsx`, no `reports\` | exit 0; whole chain created; file written | `test_missing_output_folders_created_in_full` | ☑ |
@@ -885,19 +886,19 @@ In [test_convert_pdb.py](test_convert_pdb.py). Input: a real week's `.pdb` (`48W
 | Produces `.xlsm` | data + dir | exit 0; file written | `test_produces_xlsm` | ☑ |
 | Default output | `GameLogs\49W6.pdb` alone | exit 0; `GameLogs\49W6.xlsm` written; `Creating` and `OK` name it | `test_default_output_is_beside_the_pdb` | ☑ |
 | Default output replaced | `49W6.xlsm` already there | exit 0; a workbook again | `test_default_output_replaces_an_existing_one` | ☑ |
-| Bare PDB name | `49W6.pdb` in the current folder | exit 0; `49W6.xlsm` there; stdout: `OK   49W6.xlsm: 0 play(s)` | `test_bare_pdb_name_writes_into_the_current_folder` | ☑ |
+| Bare PDB name | `49W6.pdb` in the current folder | exit 0; `49W6.xlsm` there; stdout: `OK   49W6.xlsm: 0 plays` | `test_bare_pdb_name_writes_into_the_current_folder` | ☑ |
 | `OUTPUT` wins | `reports\week6.xlsx` | exit 0; that file; no `.xlsm` beside the PDB | `test_output_file_given_wins` | ☑ |
 | `OUTPUT` an existing folder | `reports` there | exit 0; `reports\49W6.xlsm`; stdout names it | `test_output_folder_gets_the_default_name` | ☑ |
 | `OUTPUT` ending in `\` | `reports\`, no `reports\` | exit 0; folder created; `49W6.xlsm` inside | `test_output_ending_in_a_backslash_is_a_new_folder` | ☑ |
 | `OUTPUT` without an extension | `week6` | exit 0; `week6.xlsm` written | `test_output_without_an_extension_gets_xlsm` | ☑ |
 | Percentages over the setting | `calculate_percentages` true / false × no flag, `--percentages`, `--no-percentages` | exit 0; "Fumble %" header when the flag, else the setting, says so | `test_percentages_override_the_setting` `[P]` | ☑ |
-| Progress and the OK line | the week's league + `-o`/`-d` | exit 0; stderr: `Creating <file>` only, no warnings; stdout: `OK   <file>: 573 play(s)` | `test_progress_on_stderr_and_ok_line` | ☑ |
-| Empty pool | league with no plays | exit 0; stderr: `WARN Play '...' is not in the play pool.` per play; stdout: `OK   <file>: 0 play(s)` | `test_empty_pool_warns_per_play_and_writes_no_play_rows` | ☑ |
+| Progress and the OK line | the week's league + `-o`/`-d` | exit 0; stderr: `Creating <file>` only, no warnings; stdout: `OK   <file>: 573 plays` | `test_progress_on_stderr_and_ok_line` | ☑ |
+| Empty pool | league with no plays | exit 0; stderr: `WARN Play '...' is not in the play pool.` per play; stdout: `OK   <file>: 0 plays` | `test_empty_pool_warns_per_play_and_writes_no_play_rows` | ☑ |
 | No league set | no athc.toml | exit 2; stderr: `FAIL League is not set ...`, one line; stdout empty | `test_cli_no_league_is_one_line_error` | ☑ |
 | Config from the league folder | `league.toml` | `play_path` resolved; a missing `play_path` is a `ConfigFileError` naming `league.toml` | `test_config_play_path_from_league_folder` / `test_config_missing_play_path_is_an_error` | ☑ |
 | Rollout margin from the league folder | `rollout_margin` not set / 0 | `Config.rollout_margin` 100 / 0 | `test_config_rollout_margin_from_league_folder` `[P]` | ☑ |
 | Pool read with the league's rollout margin | `rollout_margin = 0` | exit 0; the pool read once, with 0 | `test_pool_is_read_with_the_leagues_rollout_margin` | ☑ |
-| The installed `athc` script runs `convert-pdb` | data + dir | exit 0; stdout: `OK   <file>: 0 play(s)`; stderr: `Creating <file>`, then `WARN` lines | `test_entry_point_subprocess` | ☑ |
+| The installed `athc` script runs `convert-pdb` | data + dir | exit 0; stdout: `OK   <file>: 0 plays`; stderr: `Creating <file>`, then `WARN` lines | `test_entry_point_subprocess` | ☑ |
 | A real week's workbook | `48W17.pdb` + its own pool + `-o`/`-d` + category sheets | 8 sheets in order; each header; 109/202/262 team rows and 80/165/221 Total Stats rows; four rows in full, worked out by hand | `test_week_workbook_sheets_rows_and_values` | ☑ |
 | Workbook matches golden | the same | every cell equal to the golden file | `test_workbook_matches_golden` | ☑ |
 | `-o` alone, team set | `team` set, plans in place, `-o try3.pln` | exit 0; no plan line; offense Slot 1 shown and filled, the other three hidden | `test_plan_option_fills_its_slot_alone` | ☑ |
@@ -938,7 +939,7 @@ In [test_convert_pdb.py](test_convert_pdb.py). Input: a real week's `.pdb` (`48W
 | `--path` with no team | no `team` | exit 2; `FAIL <league.toml>: Team is not set. Run 'athc config set team NAME' or pass --team.` | `test_path_without_a_team_fails` | ☑ |
 | Team in play, no `path` | `team` set; `--team`; no team with `--path` | exit 2; `FAIL <league.toml>: League files folder is not set. Run 'athc config set path FOLDER' or pass a game plan with -o, -o2, -d or -d2.`; with no team, the team line comes first | `test_team_in_play_needs_path` `[P]` | ☑ |
 | `.lge` missing | `.lge` deleted | exit 2; `FAIL <lge>: The system cannot find the file specified.` | `test_league_lge_missing` | ☑ |
-| League files disagree | `.lg2` 2 teams, `.lge` 1 | exit 2; `FAIL <lg2>: Lists 2 team(s), but test_league.lge has 1.` | `test_league_team_counts_differ` | ☑ |
+| League files disagree | `.lg2` 2 teams, `.lge` 1 | exit 2; `FAIL <lg2>: Lists 2 teams, but test_league.lge has 1.` | `test_league_team_counts_differ` | ☑ |
 
 ---
 

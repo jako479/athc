@@ -105,8 +105,8 @@ Config (`ConfigFileError`, `LeagueError` → `FAIL`, exit 2) — found via `conf
 
 League files (`OSError`, `InvalidLgeError`, `InvalidStatsError`, `FileFormatError`, `SchedulerError` → `FAIL`, exit 2), each line naming the file:
 - Both `.lge` files and the `.dat` beside the previous one must exist and parse; a missing one is Windows' own phrase. A `.dat` with a team the previous `.lge` does not have is `Touchdown record for team N: Not a team in the file (M teams).`
-- An unfinished previous season is a `WARN`, not an error: `Season not finished. N game(s) not played.`, and the standings come from the games played.
-- A team name must not repeat in a file; every previous-season team must match an upcoming one by (renamed) name and vice versa (`Team(s) not in <file>: ...`, with the `[renames.<season>]` hint); no playoff game may be tied.
+- An unfinished previous season is a `WARN`, not an error: `Season not finished. N games not played.`, and the standings come from the games played.
+- A team name must not repeat in a file; every previous-season team must match an upcoming one by (renamed) name and vice versa (`Team not in <file>: ...` or `Teams not in <file>: ...`, with the `[renames.<season>]` hint); no playoff game may be tied.
 
 Domain (`ValueError`, surfaced as `SchedulerError` naming the upcoming file):
 - Exactly two conferences of nine teams; no team twice; each division's finish lists exactly its members.

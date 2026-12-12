@@ -22,9 +22,11 @@ class RuleName(StrEnum):
 
 
 class RuleViolation(NamedTuple):
-    """One rule violation. `situation_number` (1..2520) is set for per-situation
+    """One rule violation: what it is about (`Audibles`, `Situation 246`) and
+    the message, apart. `situation_number` (1..2520) is set for per-situation
     violations; profile-wide ones (audibles, substitution) leave it None."""
 
     rule_name: RuleName
+    subject: str
     message: str
     situation_number: int | None = None

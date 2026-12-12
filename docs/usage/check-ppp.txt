@@ -111,13 +111,18 @@ IF SOMETHING GOES WRONG
    The league file is one of the game's stock leagues; check-ppp works
    only with your league's files. Check path in league.toml.
 
-"game plan: ..." lines
-   The league requires custom plays for the play categories named. Add
-   them to the game plan, or change the profile.
+"No custom play in the game plan."
+   The league requires a custom play for each category the profile
+   calls. Add one to the game plan, or change the profile.
+
+"Custom play in the game plan, but the profile never calls it."
+   An error when the league requires the profile to call every custom
+   play; otherwise a warning that doesn't count.
 
 Violations
-   Each line under the file names the rule broken. Fix the file in the
-   game, then check again.
+   Each line under the file names what it is about, "error" or
+   "warning", and the rule broken. Fix the file in the game, then check
+   again.
 
 
 SEE ALSO

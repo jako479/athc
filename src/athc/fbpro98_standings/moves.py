@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 
 from athc.fbpro98_lge import LgeFile, Team
 from athc.fbpro98_standings.errors import StandingsError
+from athc.plural import noun
 
 
 def match(
@@ -46,13 +47,16 @@ def match(
     missing = [old for old, new in new_names.items() if new not in current_by_name]
     if missing:
         raise StandingsError(
-            f"Team(s) not in the current file: {', '.join(missing)}. "
+            f"{noun(len(missing), 'Team')} not in the current file: "
+            f"{', '.join(missing)}. "
             "List each team whose name changed in the team moves."
         )
     matched = set(new_names.values())
     extra = [name for name in current_by_name if name not in matched]
     if extra:
-        raise StandingsError(f"Team(s) not in the previous file: {', '.join(extra)}.")
+        raise StandingsError(
+            f"{noun(len(extra), 'Team')} not in the previous file: {', '.join(extra)}."
+        )
     old_of = {new: old for old, new in new_names.items()}
     return tuple(previous_by_name[old_of[team.name]] for team in current.teams)
 

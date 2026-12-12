@@ -37,10 +37,10 @@ def records() -> Iterator[list[logging.LogRecord]]:
 def test_results_go_to_stdout_unlogged(
     plain: AthcConsole, capsys: pytest.CaptureFixture[str], records
 ) -> None:
-    plain.print("x.pln: 2 violation(s)")
+    plain.print("x.pln: 2 violations")
     plain.print()
     out, err = capsys.readouterr()
-    assert out == "x.pln: 2 violation(s)\n\n" and err == ""
+    assert out == "x.pln: 2 violations\n\n" and err == ""
     assert records == []
 
 
@@ -49,7 +49,7 @@ def test_results_go_to_stdout_unlogged(
     [
         ("ok", "x.pln: updated", "out", "OK   x.pln: updated", logging.INFO),
         ("skip", "x.pln: defense", "out", "SKIP x.pln: defense", logging.INFO),
-        ("result", "3 file(s) checked", "out", "3 file(s) checked", logging.INFO),
+        ("result", "3 files checked", "out", "3 files checked", logging.INFO),
         ("progress", "Phase 1", "err", "Phase 1", logging.INFO),
         (
             "warn",

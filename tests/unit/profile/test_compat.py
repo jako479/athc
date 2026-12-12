@@ -29,6 +29,7 @@ from athc.fbpro98_profile import (
 from athc.profile import (
     CompatIssue,
     CompatKind,
+    category_name,
     check_gameplan_compatibility,
     gameplan_extra_categories,
 )
@@ -41,7 +42,7 @@ from athc.profile.rules import (
     GOAL_LINE_PASS,
     GOAL_LINE_RUN,
     PASS_LONG_LEFT,
-    PASS_LONG_RIGHT,
+    PASS_LONG_MIDDLE,
     PASS_SHORT_RANDOM,
     PUNT,
     RUN_CLOCK,
@@ -160,14 +161,19 @@ def test_custom_play_backs_exactly_its_categorys_codes(
     offense: bool, category: OffensiveCategory | DefensiveCategory
 ) -> None:
     """A custom play of each game category backs that category's codes and no
-    other: a profile using every normal code is missing all the rest."""
+    other: a profile using every normal code is missing all the rest, one issue
+    per name (defense names each pass group once, by its first code)."""
     backed = (OFFENSE_CODES_BY_NAME if offense else DEFENSE_CODES_BY_NAME)[
         category.long
     ]
+    ptype = ProfileType.OFFENSE if offense else ProfileType.DEFENSE
+    first_code_per_name: dict[str, int] = {}
+    for code in sorted(NORMAL_CODES - backed):
+        first_code_per_name.setdefault(category_name(code, ptype), code)
     prof = profile_using(NORMAL_CODES, offense=offense)
     gp = make_gameplan(offense=offense, normal=(category.code,))
     issues = check_gameplan_compatibility(prof, gp)
-    assert [i.category_code for i in issues] == sorted(NORMAL_CODES - backed)
+    assert [i.category_code for i in issues] == list(first_code_per_name.values())
 
 
 def test_offense_normal_missing() -> None:
@@ -181,7 +187,8 @@ def test_offense_normal_missing() -> None:
         CompatIssue(
             CompatKind.MISSING_NORMAL_CATEGORY,
             GOAL_LINE_RUN,
-            "play category GLR (0x00) has no custom play in the game plan",
+            "Goal Line Run",
+            "No custom play in the game plan.",
         ),
     )
 
@@ -218,7 +225,8 @@ def test_special_category_needs_a_custom_play_in_its_slot(
         CompatIssue(
             CompatKind.MISSING_SPECIAL_CATEGORY,
             code,
-            f"special category {name} has no custom special play in the game plan",
+            name,
+            "No custom play in the game plan.",
         ),
     )
 
@@ -238,23 +246,22 @@ def test_special_stock_only_is_not_enough() -> None:
 # ── defense ────────────────────────────────────────────────────────────────────
 
 
-def test_defense_each_unbacked_direction_is_its_own_issue() -> None:
-    """With no Pass Long play, each long-pass direction the profile uses is
-    reported, by its own code."""
+def test_missing_defense_pass_group_reported_once() -> None:
+    """With no Pass Long play, a profile using two long-pass directions gets one
+    issue for the group, by its first code."""
     prof = make_profile(
         offense=False,
-        sit=weights(PASS_LONG_LEFT, 4, PASS_LONG_RIGHT, 3, RUN_MIDDLE, 3),
+        sit=weights(PASS_LONG_LEFT, 4, PASS_LONG_MIDDLE, 3, RUN_MIDDLE, 3),
         pat=weights(RUN_MIDDLE, 4, RUN_MIDDLE, 0, RUN_MIDDLE, 0),
     )
     gp = make_gameplan(offense=False, normal=(DEF_RUN_MIDDLE,))
-    assert check_gameplan_compatibility(prof, gp) == tuple(
+    assert check_gameplan_compatibility(prof, gp) == (
         CompatIssue(
             CompatKind.MISSING_NORMAL_CATEGORY,
-            code,
-            f"play category PassLong (0x{code:02X}) has no custom play "
-            "in the game plan",
-        )
-        for code in (PASS_LONG_LEFT, PASS_LONG_RIGHT)
+            PASS_LONG_LEFT,
+            "Pass Long",
+            "No custom play in the game plan.",
+        ),
     )
 
 
@@ -267,7 +274,7 @@ def test_defense_normal_missing() -> None:
     gp = make_gameplan(offense=False, normal=(DEF_PASS_LONG,))
     issues = check_gameplan_compatibility(prof, gp)
     assert [i.category_code for i in issues] == [GOAL_LINE_PASS]
-    assert "GLpass" in issues[0].message
+    assert issues[0].subject == "Goal Line Pass"
 
 
 def test_defense_special_missing() -> None:
@@ -383,7 +390,7 @@ def test_extra_offense_normal_category_reported() -> None:
     assert len(issues) == 1
     assert issues[0].kind == CompatKind.EXTRA_NORMAL_CATEGORY
     assert issues[0].category_code is None
-    assert "Goal Line Run" in issues[0].message
+    assert issues[0].subject == "Goal Line Run"
 
 
 def test_extra_defense_normal_category_reported() -> None:
@@ -398,7 +405,8 @@ def test_extra_defense_normal_category_reported() -> None:
         CompatIssue(
             CompatKind.EXTRA_NORMAL_CATEGORY,
             None,
-            "play category Pass Long is in the game plan but not used by the profile",
+            "Pass Long",
+            "Custom play in the game plan, but the profile never calls it.",
         ),
     )
 
@@ -412,7 +420,7 @@ def test_extra_special_category_reported() -> None:
     gp = make_gameplan(offense=True, normal=(OFF_RUN_MIDDLE,), special=(1,))
     issues = gameplan_extra_categories(prof, gp)
     assert [i.kind for i in issues] == [CompatKind.EXTRA_SPECIAL_CATEGORY]
-    assert "Field Goal/PAT" in issues[0].message
+    assert issues[0].subject == "Field Goal/PAT"
 
 
 def test_used_categories_are_not_reported() -> None:
@@ -445,11 +453,8 @@ def test_extra_normal_sorted_by_code() -> None:
     )
     # Goal Line Run (0x00) before Goal Line Pass (0x05) by minimum code.
     gp = make_gameplan(offense=True, normal=(0x33, OFF_GOAL_LINE_RUN, OFF_RUN_MIDDLE))
-    msgs = [i.message for i in gameplan_extra_categories(prof, gp)]
-    assert msgs == [
-        "play category Goal Line Run is in the game plan but not used by the profile",
-        "play category Goal Line Pass is in the game plan but not used by the profile",
-    ]
+    subjects = [i.subject for i in gameplan_extra_categories(prof, gp)]
+    assert subjects == ["Goal Line Run", "Goal Line Pass"]
 
 
 def test_stock_special_play_is_not_an_extra() -> None:

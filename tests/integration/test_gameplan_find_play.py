@@ -227,7 +227,7 @@ def test_cli_single_arg_recursive(
     monkeypatch.chdir(tmp_path)
     result = run(runner, KNOWN_NORMAL, "--path", ".", "-r")
     assert result.exit_code == 0
-    assert f"'{KNOWN_NORMAL}': found 1 instance(s) in 1 game plan(s)" in result.stdout
+    assert f"'{KNOWN_NORMAL}': found 1 instance in 1 game plan" in result.stdout
 
 
 def test_cli_single_arg_empty_directory_exit_1(
@@ -238,7 +238,7 @@ def test_cli_single_arg_empty_directory_exit_1(
     result = run(runner, KNOWN_NORMAL, "--path", ".")
     assert result.exit_code == 1
     assert result.stderr == "WARN .: No .pln files.\n"
-    assert f"'{KNOWN_NORMAL}': found 0 instance(s) in 0 game plan(s)" in result.stdout
+    assert f"'{KNOWN_NORMAL}': found 0 instances in 0 game plans" in result.stdout
 
 
 # ── command: single file ──────────────────────────────────────────────────────
@@ -285,8 +285,8 @@ def test_cli_multiple_plays_all_hit(runner, tmp_path: Path) -> None:
     assert f"{gp1}: 'MN31PL02' found in slots 11-4, 12-4" in result.stdout
     assert f"{gp1}: 'NY31rlNS' found in slot 1-2" in result.stdout
     assert f"{gp2}: 'NY31rlNS' found in slot 1-4" in result.stdout
-    assert "'MN31PL02': found 2 instance(s) in 1 game plan(s)" in result.stdout
-    assert "'NY31rlNS': found 2 instance(s) in 2 game plan(s)" in result.stdout
+    assert "'MN31PL02': found 2 instances in 1 game plan" in result.stdout
+    assert "'NY31rlNS': found 2 instances in 2 game plans" in result.stdout
 
 
 def test_cli_one_play_found_exit_0(runner) -> None:
@@ -316,7 +316,7 @@ def test_cli_directory_reports_hits_only(runner, tmp_path: Path) -> None:
     assert result.exit_code == 0
     assert f"off.pln: '{KNOWN_SPECIAL}' found in special slot 1" in result.stdout
     assert "not found" not in result.stdout
-    assert f"'{KNOWN_SPECIAL}': found 1 instance(s) in 1 game plan(s)" in result.stdout
+    assert f"'{KNOWN_SPECIAL}': found 1 instance in 1 game plan" in result.stdout
 
 
 def test_cli_directory_with_no_hits_prints_only_the_tally(
@@ -325,7 +325,7 @@ def test_cli_directory_with_no_hits_prints_only_the_tally(
     shutil.copy2(GP_OFFENSE, tmp_path / "off.pln")
     result = run(runner, MISSING, "--path", tmp_path)
     assert result.exit_code == 1
-    assert result.stdout == f"\n'{MISSING}': found 0 instance(s) in 0 game plan(s)\n"
+    assert result.stdout == f"\n'{MISSING}': found 0 instances in 0 game plans\n"
 
 
 def test_cli_verbose_option_is_rejected(runner) -> None:
@@ -340,15 +340,15 @@ def test_cli_directory_summary_counts_multiple_hits(runner, tmp_path: Path) -> N
     shutil.copy2(GP_OFFENSE, tmp_path / "off2.pln")
     result = run(runner, KNOWN_NORMAL, "--path", tmp_path)
     assert result.exit_code == 0
-    assert f"'{KNOWN_NORMAL}': found 2 instance(s) in 2 game plan(s)" in result.stdout
+    assert f"'{KNOWN_NORMAL}': found 2 instances in 2 game plans" in result.stdout
 
 
 def test_cli_directory_per_play_summary(runner, tmp_path: Path) -> None:
     shutil.copy2(GP_OFFENSE, tmp_path / "off.pln")
     result = run(runner, KNOWN_NORMAL, KNOWN_SPECIAL, MISSING, "--path", tmp_path)
     assert result.exit_code == 0  # some plays found
-    assert f"'{KNOWN_NORMAL}': found 1 instance(s) in 1 game plan(s)" in result.stdout
-    assert f"'{MISSING}': found 0 instance(s) in 0 game plan(s)" in result.stdout
+    assert f"'{KNOWN_NORMAL}': found 1 instance in 1 game plan" in result.stdout
+    assert f"'{MISSING}': found 0 instances in 0 game plans" in result.stdout
 
 
 def test_cli_recursive_finds_in_subdir(runner, tmp_path: Path) -> None:
@@ -357,7 +357,7 @@ def test_cli_recursive_finds_in_subdir(runner, tmp_path: Path) -> None:
     shutil.copy2(GP_OFFENSE, sub / "off.pln")
     result = run(runner, KNOWN_NORMAL, "--path", tmp_path, "-r")
     assert result.exit_code == 0
-    assert f"'{KNOWN_NORMAL}': found 1 instance(s) in 1 game plan(s)" in result.stdout
+    assert f"'{KNOWN_NORMAL}': found 1 instance in 1 game plan" in result.stdout
 
 
 def test_cli_wildcard_path_works_like_a_folder(runner, tmp_path: Path) -> None:
@@ -372,7 +372,7 @@ def test_cli_wildcard_path_works_like_a_folder(runner, tmp_path: Path) -> None:
         f"{tmp_path / 'Off1.pln'}: '{KNOWN_NORMAL}' found in slot 1-1\n"
         f"{tmp_path / 'Off2.pln'}: '{KNOWN_NORMAL}' found in slot 1-1\n"
         "\n"
-        f"'{KNOWN_NORMAL}': found 2 instance(s) in 2 game plan(s)\n"
+        f"'{KNOWN_NORMAL}': found 2 instances in 2 game plans\n"
     )
 
 
@@ -422,7 +422,7 @@ def test_cli_bug_in_one_file_keeps_the_batch_going(
     assert result.stdout == (
         f"{good}: '{KNOWN_NORMAL}' found in slot 1-1\n"
         "\n"
-        f"'{KNOWN_NORMAL}': found 1 instance(s) in 1 game plan(s)\n"
+        f"'{KNOWN_NORMAL}': found 1 instance in 1 game plan\n"
     )
 
 
@@ -521,7 +521,7 @@ def test_default_scope_is_your_teams_game_plans(
     assert result.stdout == (
         report(folder, DENVER_OFFENSE, DENVER_OR45RL01)
         + "\n"
-        + f"'{KNOWN_NORMAL}': found 2 instance(s) in 2 game plan(s)\n"
+        + f"'{KNOWN_NORMAL}': found 2 instances in 2 game plans\n"
     )
 
 
@@ -581,7 +581,7 @@ def test_shared_game_plan_once(runner, pnfl_league: Path, tmp_path: Path) -> Non
     assert result.stdout == (
         report(folder, ["RAIDEROFF.pln"], DENVER_OR45RL01[:1])
         + "\n"
-        + f"'{KNOWN_NORMAL}': found 1 instance(s) in 1 game plan(s)\n"
+        + f"'{KNOWN_NORMAL}': found 1 instance in 1 game plan\n"
     )
 
 
@@ -643,7 +643,7 @@ def test_folder_named_like_a_key_is_searched(
     assert result.stdout.startswith(
         f"{Path('off1') / 'draft.pln'}: '{KNOWN_NORMAL}' found in slot 1-1\n"
     )
-    assert "game plan(s)" in result.stdout  # a folder: the tally
+    assert "in 1 game plan\n" in result.stdout  # a folder: the tally
 
 
 def test_file_named_like_a_key_is_that_file(
@@ -847,7 +847,7 @@ def test_league_one_game_plan_missing(runner, denver: Path, tmp_path: Path) -> N
     assert result.stdout == (
         report(folder, DENVER_PLANS[:1], DENVER_OR45RL01[:1])
         + "\n"
-        + f"'{KNOWN_NORMAL}': found 1 instance(s) in 1 game plan(s)\n"
+        + f"'{KNOWN_NORMAL}': found 1 instance in 1 game plan\n"
     )
 
 
@@ -879,9 +879,7 @@ def test_league_no_game_plans_for_your_team(runner, lg2_league, present: bool) -
     result = run(runner, KNOWN_NORMAL)
     assert result.exit_code == 2
     assert result.stderr == f"FAIL {folder}: {reason} {LOCATION_HINT} --path.\n"
-    assert (
-        result.stdout == f"\n'{KNOWN_NORMAL}': found 0 instance(s) in 0 game plan(s)\n"
-    )
+    assert result.stdout == f"\n'{KNOWN_NORMAL}': found 0 instances in 0 game plans\n"
 
 
 @pytest.mark.parametrize("present", [False, True], ids=["absent", "empty"])
@@ -935,7 +933,7 @@ def test_ppp_path_one_game_plan_missing(
     result = run(runner, KNOWN_NORMAL)
     assert result.exit_code == 0
     assert result.stderr == f"WARN {mine / 'DEN-OGP2.pln'}: {FILE_NOT_FOUND}\n"
-    assert f"'{KNOWN_NORMAL}': found 1 instance(s) in 1 game plan(s)" in result.stdout
+    assert f"'{KNOWN_NORMAL}': found 1 instance in 1 game plan" in result.stdout
 
 
 @pytest.mark.parametrize("count", [0, 1], ids=["none", "one"])
@@ -962,7 +960,7 @@ def test_ppp_path_no_game_plans_limit(
             f"{DENVER_NAMES}.\n"
         )
         assert result.stdout == (
-            f"\n'{KNOWN_NORMAL}': found 0 instance(s) in 0 game plan(s)\n"
+            f"\n'{KNOWN_NORMAL}': found 0 instances in 0 game plans\n"
         )
 
 
@@ -994,7 +992,7 @@ def test_ppp_path_tree(runner, pnfl_league: Path, tmp_path: Path) -> None:
         report(week1, DENVER_OFFENSE, DENVER_OR45RL01)
         + report(mine / "week2", DENVER_PLANS[:1], DENVER_OR45RL01[:1])
         + "\n"
-        + f"'{KNOWN_NORMAL}': found 3 instance(s) in 3 game plan(s)\n"
+        + f"'{KNOWN_NORMAL}': found 3 instances in 3 game plans\n"
     )
     assert result.stderr == "".join(
         f"WARN {mine / 'week2' / name}: {FILE_NOT_FOUND}\n" for name in DENVER_PLANS[1:]

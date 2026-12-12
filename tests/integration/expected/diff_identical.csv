@@ -1,2 +1,2 @@
 # diff_base.prf -> diff_base.prf
-sit,minutes,down,yards,field,spread,stop_old,stop_new,slot1_old,slot1_new,slot2_old,slot2_new,slot3_old,slot3_new
+Situation,Minutes,Down,To go,Field,Score,Stop clock old,Stop clock new,Category 1 old,Category 1 new,Category 2 old,Category 2 new,Category 3 old,Category 3 new

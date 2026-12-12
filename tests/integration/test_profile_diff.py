@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import os
+import re
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -163,8 +164,8 @@ def test_cli_differs_exit_1(runner) -> None:
     result = runner.invoke(diff, [str(OFF1), str(OFF2)])
     assert result.exit_code == 1
     assert f"{OFF1} -> {OFF2}" in result.stdout
-    assert "[situations]" in result.stdout
-    assert "situation(s)," in result.stdout  # summary footer
+    assert "Situations: " in result.stdout
+    assert re.search(r"\d+ situations?, ", result.stdout)  # summary footer
 
 
 def test_cli_cross_side_exit_2(runner) -> None:
@@ -219,20 +220,20 @@ def test_output_csv_rows_and_crlf(runner, tmp_path: Path) -> None:
     assert rows[0] == [f"# {BASE} -> {MOD}"]  # provenance first
     # Column header present, written out as in expected/diff_all_fields.csv.
     assert [
-        "sit",
-        "minutes",
-        "down",
-        "yards",
-        "field",
-        "spread",
-        "stop_old",
-        "stop_new",
-        "slot1_old",
-        "slot1_new",
-        "slot2_old",
-        "slot2_new",
-        "slot3_old",
-        "slot3_new",
+        "Situation",
+        "Minutes",
+        "Down",
+        "To go",
+        "Field",
+        "Score",
+        "Stop clock old",
+        "Stop clock new",
+        "Category 1 old",
+        "Category 1 new",
+        "Category 2 old",
+        "Category 2 new",
+        "Category 3 old",
+        "Category 3 new",
     ] in rows
     data_rows = [r for r in rows if r and r[0] == "1"]
     assert data_rows and " ".join(data_rows[0][1:6]) == ">5 1st 0-1 <DEF5 Ahd8+"
@@ -329,7 +330,7 @@ def test_render_csv_defense_direction_hex() -> None:
     result = ProfileDiff(ProfileType.DEFENSE, (), (change,), ())
     rows = list(csv.reader(io.StringIO(render_csv(result, "a", "b"))))
     data = next(r for r in rows if r and r[0] == "100")
-    assert (data[10], data[11]) == ("0x0D:3", "0x0E:3")  # slot2_old, slot2_new
+    assert (data[10], data[11]) == ("0x0D:3", "0x0E:3")  # Category 2 old / new
 
 
 def test_render_csv_slot_cell_formats() -> None:
@@ -365,5 +366,5 @@ def test_entry_point_subprocess(tmp_path: Path, log_dir: Path) -> None:
         env=env,
     )
     assert result.returncode == 1
-    assert "situation(s)," in result.stdout
+    assert re.search(r"\d+ situations?, ", result.stdout)
     assert result.stderr == ""

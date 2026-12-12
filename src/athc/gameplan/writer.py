@@ -14,6 +14,7 @@ from typing import NamedTuple
 from athc.errors import AthcError
 from athc.fbpro98_gameplan import CustomPlayRef, GamePlan, PlayRef
 from athc.playpool import Play, PlayPool
+from athc.plural import count_noun
 
 MAX_NORMAL_PLAYS = GamePlan.NUMBER_NORMAL_PLAYS
 
@@ -40,7 +41,7 @@ class InvalidPlayListError(AthcError):
 
     def __init__(self, invalid_plays: Sequence[InvalidPlay]) -> None:
         self.invalid_plays = list(invalid_plays)
-        super().__init__(f"{len(self.invalid_plays)} invalid play(s).")
+        super().__init__(f"{count_noun(len(self.invalid_plays), 'invalid play')}.")
 
 
 def _normal_slot_grid(slot_index: int) -> str:

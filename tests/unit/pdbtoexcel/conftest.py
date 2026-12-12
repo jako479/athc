@@ -92,7 +92,7 @@ def make_play_data(play_type: int, team: str, name: str, **stats: int) -> bytes:
     """One play record's body; any stat not given is 0."""
     unknown = stats.keys() - set(STAT_FIELDS)
     if unknown:
-        raise TypeError(f"Unknown stat field(s): {sorted(unknown)}")
+        raise TypeError(f"Unknown stat fields: {sorted(unknown)}")
     return struct.pack(
         PLAY_FORMAT,
         play_type,

@@ -88,12 +88,12 @@ No rules ship inside the package. `load_rules(paths)` parses one or more externa
 
 - `OffenseCategoryRule(required, min_count, max_count, max_qb_runs_*, max_rollouts_*, max_timed_*)`
 - `DefenseCategoryRule(required, min_count, max_count, max_two_dl_*)`
-- Aggregate counts over the 64 normal slots: min/max plays per game category + per-category attribute caps; required special categories (1-10, each needs a custom play, since every game plan already has the stock one; the clock categories have no custom slot and are rejected); allowed categories; optional `custom_special_play_required` (categories 1-10, the ones with a custom slot).
+- Aggregate counts over the 64 normal slots: min/max plays per game category + per-category attribute caps; required special categories (1-10, each needs a custom play, since every game plan already has the stock one; the clock categories have no custom slot and are rejected); allowed categories; optional `custom_special_play_required` (categories 1-10, the ones with a custom slot; a required category is left to the required rule, so it gets one line).
 - `[profile_compatibility]` — `require_all_gameplan_categories_in_profile`, read only by `athc check-ppp` ([check_ppp.md](check_ppp.md)); `validate_gameplan` ignores it.
 
 Section labels are the league's category labels from `league.toml` (`load_rules(paths, labels=...)`) — `[offense.RM]` (Run Middle), `[defense.RunDazzle]` (Razzle Dazzle Run); a category the league does not label is named by its game name, quoted (`[offense."Pass Long Left"]`, `[defense."User Specific"]`). Every per-category key is optional (`required` defaults false, `min_count` 0), but a section must set at least one. A label the league does not have is an unknown section (`Unknown section 'offense.XX'.`), a key the category does not take (a run cap on a pass category) an unknown key (`Unknown key 'max_qb_runs_count' in section 'offense.PSL'.`), a bad value `Invalid 'max_count=x' in section 'offense.RM'.`, and an `offense` / `defense` value or label that is not a section `Invalid 'offense=RM'.` / `Invalid 'RM=5' in section 'offense'.` `allowed_offensive_categories` / `allowed_defensive_categories` list, by the league's labels only, the categories a gameplan may contain; a play in any other category is a violation, and an omitted or empty list allows every category.
 
-Each capped attribute (`qb_runs`, `rollouts`, `timed`, `two_dl`) takes one of three forms — `max_<attr>_count` (whole plays), `max_<attr>_ratio` (`"n/m"` only, like `"1/2"`, an exact `Fraction`) or `max_<attr>_percent` (whole number 0-100). A section may set at most one form per attribute; a second, like an empty section, makes the section invalid (`Invalid section 'offense.RR'.`). Ratio and percent compare the exact play ratio, so nothing rounds.
+Each capped attribute (`qb_runs`, `rollouts`, `timed`, `two_dl`) takes one of three forms — `max_<attr>_count` (whole plays), `max_<attr>_ratio` (`"n/m"` only, like `"1/2"`, an exact `Fraction`) or `max_<attr>_percent` (whole number 0-100). A section may set at most one form per attribute; a second, like an empty section, makes the section invalid (`Invalid section 'offense.RR'.`). Ratio and percent compare the exact play ratio, so nothing rounds; a violation names the plays the cap allows (`3 of 5 timed passes; allows at most 2.` for a 1/2 cap).
 
 Loading reports every problem at once (`RulesFileError.errors`): per file, the unknown names first, then the bad values, each in file order; any error aborts `check` with each logged (exit 2).
 
@@ -150,14 +150,15 @@ replacement when several are listed (`FAIL <file>: 'NEW' does not fit:
 <why>`). No backup is made.
 
 Output uses the short game-category label. A play's normal-slot hits collapse to
-one line, slots bracketed in order at the end: `<file>: 'OLD' (cat) replaced with
-'NEW' (cat) [1-3][4-2]` (a play can fill many normal slots). Special hits print one
-line each: `<file>: Replaced 'OLD' (cat) in special slot N with 'NEW' (cat)`
-(`special slot N` like `find-play`; a play fills only one special slot). A
-skipped replacement prints `SKIP <file>: 'NEW' already in the game plan`, or
-`SKIP <file>: 'NEW' fails check: [cat] message` once per violation (the
-`check` text, from the shared `format_violation`); a gameplan none fits prints
-`<file>: 'OLD' not replaced, no valid replacement`.
+one line, slots listed in order at the end: `<file>: Replaced 'OLD' (cat) with
+'NEW' (cat) in slots 1-3, 4-2` (`slot` for one; a play can fill many normal
+slots). Special hits print one line each: `<file>: Replaced 'OLD' (cat) with
+'NEW' (cat) in special slot N` (`special slot N` like `find-play`; a play fills
+only one special slot). A skipped replacement prints `SKIP <file>: 'NEW' already
+in the game plan`, or `SKIP <file>: 'NEW' fails check: <subject>: <message>`
+once per violation (`check`'s subject and message on one line, from the shared
+`format_violation`); a gameplan none fits prints `<file>: 'OLD' not replaced,
+no valid replacement`.
 
 ### Exit codes
 

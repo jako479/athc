@@ -1,10 +1,10 @@
 """`athc check-ppp` — check profiles against their game plans, as the league
 file pairs them.
 
-Replaced `profile check --gameplan`. It shares no code with `profile check` or
-`gameplan check`: its reading, rules loading and reports live here, printed in
-their format. Which team, and where its files are, comes from the shared team
-layer in `_team.py`.
+Replaced `profile check --gameplan`. It shares only the finding-line layout
+(`_findings.py`) with `profile check` and `gameplan check`: its reading, rules
+loading and reports live here, printed in their format. Which team, and where
+its files are, comes from the shared team layer in `_team.py`.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from pathlib import Path
 import click
 
 from athc.cli import CONTEXT_SETTINGS, AthcCommand, league_option, team_option
+from athc.cli._findings import finding_lines
 from athc.cli._team import (
     LEAGUE_PATH_KEY,
     PPP_PATH_KEY,
@@ -60,9 +61,9 @@ from athc.fbpro98_profile import (
     read_profile,
 )
 from athc.gameplan import Rules, validate_gameplan
-from athc.gameplan import RuleViolation as GameplanRuleViolation
 from athc.gameplan.config import load_config as load_gameplan_config
 from athc.playpool import PlayPool
+from athc.plural import count_noun
 from athc.profile import (
     CompatIssue,
     ProfileRules,
@@ -70,7 +71,6 @@ from athc.profile import (
     gameplan_extra_categories,
     validate_profile,
 )
-from athc.profile import RuleViolation as ProfileRuleViolation
 from athc.profile.config import load_config as load_profile_config
 
 # A report is `(count, line)`: a file's findings (0 or more), or one of these.
@@ -355,7 +355,7 @@ def no_files_lines(
         return []
     if all_teams:
         labels = ", ".join(team_label(files, number) for number in absent)
-        return [f"{scope}: No files for {len(absent)} team(s): {labels}."]
+        return [f"{scope}: No files for {count_noun(len(absent), 'team')}: {labels}."]
     (number,) = absent
     team = files.lg2.teams[number - 1]
     locations = [
@@ -471,14 +471,14 @@ def summarize(
 
     console.print()
     fields = [
-        f"{total} file(s) checked",
+        f"{count_noun(total, 'file')} checked",
         f"{files_with_violations} with violations",
         f"{failed} failed",
     ]
     if missing:
         fields.append(f"{missing_files} missing")
     if no_files is not None:
-        fields.append(f"{no_files} team(s) with no files")
+        fields.append(f"{count_noun(no_files, 'team')} with no files")
     console.result(", ".join(fields))
     return 2 if failed else 1 if files_with_violations else 0
 
@@ -619,15 +619,14 @@ def profile_report(
     the compatibility settings pick what counts: profile categories the
     gameplan lacks are issues when the profile rules require it, else
     unchecked; gameplan categories the profile never uses are issues when the
-    gameplan rules require it, else info lines that don't count."""
+    gameplan rules require it, else warning lines that don't count."""
     violations = validate_profile(prof, setup.profile_rules)
     summary = f"{_side(prof.is_offense)}, FG range {prof.field_goal_range}"
-    details = [f"  {_profile_violation(v)}" for v in violations]
     if gameplan is None:
         if not violations:
             return 0, f"{path}: {summary}"
-        head = f"{path}: {len(violations)} violation(s) ({summary})"
-        return len(violations), "\n".join([head, *details])
+        head = f"{path}: {count_noun(len(violations), 'violation')} ({summary})"
+        return len(violations), "\n".join([head, *finding_lines(violations)])
 
     issues: tuple[CompatIssue, ...] = ()
     if setup.profile_rules.require_all_profile_categories_in_gameplan:
@@ -641,12 +640,10 @@ def profile_report(
         head = f"{path}: {summary}; game plan compatible"
     else:
         head = (
-            f"{path}: {len(violations)} violation(s), "
-            f"{len(issues)} game plan issue(s) ({summary})"
+            f"{path}: {count_noun(len(violations), 'violation')}, "
+            f"{count_noun(len(issues), 'game plan issue')} ({summary})"
         )
-    lines = [head, *details]
-    lines.extend(f"  game plan: {issue.message}" for issue in issues)
-    lines.extend(f"  game plan info: {extra.message}" for extra in extras)
+    lines = [head, *finding_lines([*violations, *issues], extras)]
     return total, "\n".join(lines)
 
 
@@ -657,21 +654,9 @@ def gameplan_report(path: Path, gp: GamePlan, setup: Setup) -> Report:
     summary = f"{_side(gp.is_offense)}, {normal} normal"
     if not violations:
         return 0, f"{path}: {summary}"
-    lines = [f"{path}: {len(violations)} violation(s) ({summary})"]
-    lines.extend(f"  {_gameplan_violation(v)}" for v in violations)
+    lines = [f"{path}: {count_noun(len(violations), 'violation')} ({summary})"]
+    lines.extend(finding_lines(violations))
     return len(violations), "\n".join(lines)
-
-
-def _profile_violation(v: ProfileRuleViolation) -> str:
-    prefix = (
-        f"[situation {v.situation_number}] " if v.situation_number is not None else ""
-    )
-    return f"{prefix}{v.message}"
-
-
-def _gameplan_violation(v: GameplanRuleViolation) -> str:
-    prefix = f"[{v.category}] " if v.category else ""
-    return f"{prefix}{v.message}"
 
 
 def _side(is_offense: bool) -> str:

@@ -24,9 +24,9 @@ class RuleName(StrEnum):
 
 
 class RuleViolation(NamedTuple):
-    """One rule violation. `category` is the game category name when the
-    violation is tied to one (e.g. "Run Middle"); else None."""
+    """One rule violation: what it is about (a category such as "Run Middle",
+    or a play's name) and the message, apart."""
 
     rule_name: RuleName
+    subject: str
     message: str
-    category: str | None = None

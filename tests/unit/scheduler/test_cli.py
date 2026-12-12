@@ -370,7 +370,7 @@ def test_main_errors_when_the_previous_season_is_not_finished(
     said: list[str] = []
     with pytest.raises(_ReachedSolver):
         _run_main(upcoming, upcoming, tmp_path, warn=said.append)
-    assert said == [f"{_lge(upcoming)}: Season not finished. 142 game(s) not played."]
+    assert said == [f"{_lge(upcoming)}: Season not finished. 142 games not played."]
 
 
 def test_main_builds_the_league_and_reaches_the_solver(
@@ -427,7 +427,7 @@ def test_cli_errors_when_the_previous_season_is_not_finished(
         generate_schedule, ["--season", "2048", "--previous", str(_lge(upcoming))]
     )
     assert result.stderr == (
-        f"WARN {_lge(upcoming)}: Season not finished. 142 game(s) not played.\n"
+        f"WARN {_lge(upcoming)}: Season not finished. 142 games not played.\n"
         "Generating the 2048 schedule\n" + REACHED
     )
 
@@ -454,7 +454,7 @@ def test_cli_errors_when_a_renamed_team_is_not_listed(
     )
     assert result.exit_code == 2
     assert result.stderr == (
-        f"FAIL {_lge(previous)}: Team(s) not in {_lge(upcoming)}: Baltimore. "
+        f"FAIL {_lge(previous)}: Team not in {_lge(upcoming)}: Baltimore. "
         f"List renamed teams under [renames.2048] in "
         f"{league_folder / 'scheduler.toml'}.\n"
     )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -323,7 +324,7 @@ def heads(result: Result) -> list[str]:
     return [
         line.removeprefix("OK   ").split(": ")[0]
         for line in result.stdout.splitlines()
-        if line and not line.startswith(" ") and "file(s) " not in line
+        if line and not line.startswith(" ") and not re.match(r"\d+ files? ", line)
     ]
 
 

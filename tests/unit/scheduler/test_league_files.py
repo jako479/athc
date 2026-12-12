@@ -236,7 +236,7 @@ def test_unfinished_season_is_a_warning(tmp_path: Path) -> None:
         rules_path=RULES,
         warn=said.append,
     )
-    assert said == [f"{previous}: Season not finished. 142 game(s) not played."]
+    assert said == [f"{previous}: Season not finished. 142 games not played."]
     assert len(league.teams) == 18
 
 
@@ -273,7 +273,7 @@ def test_unmatched_previous_team_names_the_renames_table(tmp_path: Path) -> None
     with pytest.raises(SchedulerError) as exc:
         _load_files(previous, upcoming, {}, 2048)
     assert str(exc.value) == (
-        f"{previous}: Team(s) not in {upcoming}: Baltimore. "
+        f"{previous}: Team not in {upcoming}: Baltimore. "
         f"List renamed teams under [renames.2048] in {RULES}."
     )
 
@@ -709,4 +709,4 @@ def test_team_only_in_the_upcoming_file_is_reported() -> None:
     )
     with pytest.raises(SchedulerError) as exc:
         _build(previous, _two_conferences())
-    assert str(exc.value) == f"{UPCOMING}: Team(s) not in {PREVIOUS}: B9."
+    assert str(exc.value) == f"{UPCOMING}: Team not in {PREVIOUS}: B9."

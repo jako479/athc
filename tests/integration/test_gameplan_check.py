@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -73,7 +74,7 @@ def test_check_file_offense_format(rules: Rules, pool: PlayPool) -> None:
     head, *rest = line.splitlines()
     assert count > 0
     assert head.startswith(str(GP_OFFENSE))
-    assert "violation(s)" in head and "offense" in head and "normal" in head
+    assert "violation" in head and "offense" in head and "normal" in head
     assert all(detail.startswith("  ") for detail in rest)
 
 
@@ -124,7 +125,7 @@ def test_cli_no_path_checks_current_directory(
     monkeypatch.chdir(plans)
     result = runner.invoke(check, [])
     assert result.exit_code == 1
-    assert "2 file(s) checked" in result.stdout
+    assert "2 files checked" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
@@ -137,7 +138,7 @@ def test_cli_no_path_recursive(
     monkeypatch.chdir(plans)
     result = runner.invoke(check, ["-r"])
     assert result.exit_code == 1
-    assert "1 file(s) checked" in result.stdout
+    assert "1 file checked" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
@@ -151,7 +152,7 @@ def test_cli_no_path_empty_directory(
     result = runner.invoke(check, [])
     assert result.exit_code == 0
     assert result.stderr.endswith("WARN .: No .pln files.\n")
-    assert result.stdout == "\n0 file(s) checked, 0 with violations, 0 failed\n"
+    assert result.stdout == "\n0 files checked, 0 with violations, 0 failed\n"
 
 
 @pytest.mark.parametrize("option", ["--play-path", "--playpool-rules", "--rules"])
@@ -165,14 +166,14 @@ def test_cli_removed_options_are_rejected(runner, option: str) -> None:
 def test_cli_violations_exit_1(runner) -> None:
     result = runner.invoke(check, [str(GP_OFFENSE)])
     assert result.exit_code == 1
-    assert "violation(s)" in result.stdout and "1 file(s) checked" in result.stdout
+    assert "violation" in result.stdout and "1 file checked" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
 def test_cli_multiple_files(runner) -> None:
     result = runner.invoke(check, [str(GP_OFFENSE), str(GP_DEFENSE)])
     assert result.exit_code == 1
-    assert "2 file(s) checked, 2 with violations, 0 failed" in result.stdout
+    assert "2 files checked, 2 with violations, 0 failed" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
@@ -183,7 +184,7 @@ def test_cli_directory(runner, tmp_path: Path) -> None:
     shutil.copy2(GP_DEFENSE, plans / "def.pln")
     result = runner.invoke(check, [str(plans)])
     assert result.exit_code == 1
-    assert "2 file(s) checked" in result.stdout
+    assert "2 files checked" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
@@ -193,7 +194,7 @@ def test_cli_recursive(runner, tmp_path: Path) -> None:
     shutil.copy2(GP_OFFENSE, sub / "off.pln")
     result = runner.invoke(check, [str(tmp_path / "plans"), "-r"])
     assert result.exit_code == 1
-    assert "1 file(s) checked" in result.stdout
+    assert "1 file checked" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
@@ -211,7 +212,7 @@ def test_cli_wildcard_path(
     assert result.exit_code == 1
     assert f"{Path('Off1.pln')}: " in result.stdout
     assert f"{Path('Off2.pln')}: " in result.stdout
-    assert "2 file(s) checked, 2 with violations, 0 failed" in result.stdout
+    assert "2 files checked, 2 with violations, 0 failed" in result.stdout
 
 
 def test_cli_clean_exit_0(runner, league: Path) -> None:
@@ -222,7 +223,7 @@ def test_cli_clean_exit_0(runner, league: Path) -> None:
     assert result.stdout == (
         f"OK   {GP_OFFENSE}: offense, 64 normal\n"
         "\n"
-        "1 file(s) checked, 0 with violations, 0 failed\n"
+        "1 file checked, 0 with violations, 0 failed\n"
     )
     assert result.stderr == ""
 
@@ -261,7 +262,7 @@ def test_cli_missing_path(runner) -> None:
     result = runner.invoke(check, [str(missing)])
     assert result.exit_code == 2
     assert f"FAIL {missing}: {FILE_NOT_FOUND}\n" in result.stderr
-    assert result.stdout == "\n0 file(s) checked, 0 with violations, 1 failed\n"
+    assert result.stdout == "\n0 files checked, 0 with violations, 1 failed\n"
 
 
 @pytest.mark.usefixtures("league")
@@ -287,7 +288,7 @@ def test_cli_locked_file_is_access_denied_and_the_batch_goes_on(
     result = runner.invoke(check, [str(locked), str(good)])
     assert result.exit_code == 2
     assert f"FAIL {locked}: {ACCESS_DENIED}\n" in result.stderr
-    assert "2 file(s) checked, 1 with violations, 1 failed" in result.stdout
+    assert "2 files checked, 1 with violations, 1 failed" in result.stdout
 
 
 @pytest.mark.usefixtures("league")
@@ -317,7 +318,7 @@ def test_cli_bug_in_one_file_keeps_the_batch_going(
         in result.stderr
     )
     assert f"{good}: " in result.stdout
-    assert "2 file(s) checked, 1 with violations, 1 failed" in result.stdout
+    assert "2 files checked, 1 with violations, 1 failed" in result.stdout
     log = (log_dir / "athc.log").read_text(encoding="utf-8").splitlines()
     fail = next(i for i, line in enumerate(log) if "Unexpected error" in line)
     assert log[fail].split(" ", 2)[2] == (
@@ -349,7 +350,7 @@ def test_cli_continues_past_bad(runner, tmp_path: Path) -> None:
     result = runner.invoke(check, [str(bad), str(good)])
     assert result.exit_code == 2
     assert f"FAIL {bad}: " in result.stderr and f"{good}:" in result.stdout
-    assert "2 file(s) checked, 1 with violations, 1 failed" in result.stdout
+    assert "2 files checked, 1 with violations, 1 failed" in result.stdout
 
 
 # ── pool / rules / config resolution ──────────────────────────────────────────
@@ -427,7 +428,7 @@ def test_cli_resolves_from_league_folder(
     write_config(athc_toml())
     result = runner.invoke(check, [str(GP_OFFENSE)])
     assert result.exit_code == 1
-    assert "violation(s)" in result.stdout
+    assert "violation" in result.stdout
 
 
 def test_cli_gameplan_rules_list_layers_in_order(
@@ -449,37 +450,23 @@ def test_cli_gameplan_rules_list_layers_in_order(
     # its plays counted from the game plan's bytes and each play file's user
     # category (docs/formats/pln.md, docs/formats/ply.md section 3.1).
     assert result.stdout == (
-        f"{GP_OFFENSE}: 14 violation(s) (offense, 64 normal)\n"
-        "  [Pass Short Right] Offensive category 'Pass Short Right' has 3 of 5 "
-        "timed passes; allows at most 1/2.\n"
-        "  [Razzle Dazzle Pass] Offensive category 'Razzle Dazzle Pass' has 3 "
-        "plays; requires at least 4.\n"
-        "  [Goal Line Pass] Offensive category 'Goal Line Pass' has 2 of 3 timed "
-        "passes; allows at most 1/2.\n"
-        "  [Goal Line Pass] Offensive category 'Goal Line Pass' is not allowed; "
-        "has 3 play(s).\n"
-        "  [Pass Long Right] Offensive category 'Pass Long Right' is not allowed; "
-        "has 4 play(s).\n"
-        "  [Pass Medium Left] Offensive category 'Pass Medium Left' is not "
-        "allowed; has 7 play(s).\n"
-        "  [Pass Medium Middle] Offensive category 'Pass Medium Middle' is not "
-        "allowed; has 6 play(s).\n"
-        "  [Pass Medium Right] Offensive category 'Pass Medium Right' is not "
-        "allowed; has 5 play(s).\n"
-        "  [Pass Short Left] Offensive category 'Pass Short Left' is not allowed; "
-        "has 7 play(s).\n"
-        "  [Pass Short Middle] Offensive category 'Pass Short Middle' is not "
-        "allowed; has 6 play(s).\n"
-        "  [Pass Short Right] Offensive category 'Pass Short Right' is not "
-        "allowed; has 5 play(s).\n"
-        "  [Razzle Dazzle Pass] Offensive category 'Razzle Dazzle Pass' is not "
-        "allowed; has 3 play(s).\n"
-        "  [Run Middle] Offensive category 'Run Middle' is not allowed; has 10 "
-        "play(s).\n"
-        "  [Run Right] Offensive category 'Run Right' is not allowed; has 4 "
-        "play(s).\n"
+        f"{GP_OFFENSE}: 14 violations (offense, 64 normal)\n"
+        "  Pass Short Right    error    3 of 5 timed passes; allows at most 2.\n"
+        "  Razzle Dazzle Pass  error    3 plays; requires at least 4.\n"
+        "  Goal Line Pass      error    2 of 3 timed passes; allows at most 1.\n"
+        "  Goal Line Pass      error    Not allowed; has 3 plays.\n"
+        "  Pass Long Right     error    Not allowed; has 4 plays.\n"
+        "  Pass Medium Left    error    Not allowed; has 7 plays.\n"
+        "  Pass Medium Middle  error    Not allowed; has 6 plays.\n"
+        "  Pass Medium Right   error    Not allowed; has 5 plays.\n"
+        "  Pass Short Left     error    Not allowed; has 7 plays.\n"
+        "  Pass Short Middle   error    Not allowed; has 6 plays.\n"
+        "  Pass Short Right    error    Not allowed; has 5 plays.\n"
+        "  Razzle Dazzle Pass  error    Not allowed; has 3 plays.\n"
+        "  Run Middle          error    Not allowed; has 10 plays.\n"
+        "  Run Right           error    Not allowed; has 4 plays.\n"
         "\n"
-        "1 file(s) checked, 1 with violations, 0 failed\n"
+        "1 file checked, 1 with violations, 0 failed\n"
     )
 
 
@@ -507,7 +494,7 @@ def test_cli_league_rollout_margin_matches_golden(
     assert result.exit_code == 1
     report = (EXPECTED / golden).read_text(encoding="utf-8")
     assert result.stdout.replace(str(GP_OFFENSE), GP_OFFENSE.name) == (
-        f"{report}\n1 file(s) checked, 1 with violations, 0 failed\n"
+        f"{report}\n1 file checked, 1 with violations, 0 failed\n"
     )
 
 
@@ -562,7 +549,9 @@ def heads(result) -> list[str]:
     return [
         line.split(": ")[0]
         for line in result.stdout.splitlines()
-        if line and not line.startswith(" ") and "file(s) checked" not in line
+        if line
+        and not line.startswith(" ")
+        and not re.match(r"\d+ files? checked", line)
     ]
 
 
@@ -571,7 +560,7 @@ def test_cli_key_checks_that_game_plan(runner, lg2_league) -> None:
     result = runner.invoke(check, ["off1"])
     assert result.exit_code == 1
     assert heads(result) == [str(folder / "OFF1.pln")]
-    assert "1 file(s) checked, 1 with violations, 0 failed" in result.stdout
+    assert "1 file checked, 1 with violations, 0 failed" in result.stdout
 
 
 def test_cli_key_and_a_path(runner, lg2_league) -> None:
@@ -579,7 +568,7 @@ def test_cli_key_and_a_path(runner, lg2_league) -> None:
     folder = team_plans(lg2_league, team="Denver")
     result = runner.invoke(check, ["DEF1", str(GP_OFFENSE), "def1"])
     assert heads(result) == [str(folder / "DEF1.pln"), str(GP_OFFENSE)]
-    assert "2 file(s) checked, 2 with violations, 0 failed" in result.stdout
+    assert "2 files checked, 2 with violations, 0 failed" in result.stdout
 
 
 def test_cli_key_missing_is_a_failed_item(runner, lg2_league) -> None:
@@ -592,7 +581,7 @@ def test_cli_key_missing_is_a_failed_item(runner, lg2_league) -> None:
         f"FAIL {folder / 'OFF2.pln'}: {FILE_NOT_FOUND} Run 'athc config set "
         "ppp_path FOLDER' or pass a .pln file.\n"
     )
-    assert "1 file(s) checked, 1 with violations, 1 failed" in result.stdout
+    assert "1 file checked, 1 with violations, 1 failed" in result.stdout
 
 
 def test_cli_key_team_option(runner, lg2_league) -> None:
@@ -645,7 +634,7 @@ def test_cli_file_named_like_a_key_is_that_file(
     result = runner.invoke(check, ["off1"])
     assert result.exit_code == 2
     assert result.stderr.endswith("FAIL off1: Not a .pln file.\n")
-    assert result.stdout == "\n0 file(s) checked, 0 with violations, 1 failed\n"
+    assert result.stdout == "\n0 files checked, 0 with violations, 1 failed\n"
 
 
 @pytest.mark.parametrize("key", ["def1", "off3"], ids=["a key", "a fifth"])
@@ -680,5 +669,5 @@ def test_entry_point_subprocess(config_dir: Path, log_dir: Path) -> None:
         env=env,
     )
     assert result.returncode == 1
-    assert "violation(s)" in result.stdout
+    assert "violation" in result.stdout
     assert all(line.startswith("WARN ") for line in result.stderr.splitlines())

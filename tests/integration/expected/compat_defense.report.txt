@@ -1,13 +1,13 @@
-TST-DEF1.prf: 7 violation(s), 5 game plan issue(s) (defense, FG range 36)
-  [situation 246] Situation 246 has 2 category(ies) with non-zero weight; requires 3.
-  [situation 247] Situation 247 has 2 category(ies) with non-zero weight; requires 3.
-  [situation 248] Situation 248 has 2 category(ies) with non-zero weight; requires 3.
-  [situation 249] Situation 249 has 2 category(ies) with non-zero weight; requires 3.
-  [situation 250] Situation 250 has 2 category(ies) with non-zero weight; requires 3.
-  [situation 251] Situation 251 has 2 category(ies) with non-zero weight; requires 3.
-  [situation 252] Situation 252 has 2 category(ies) with non-zero weight; requires 3.
-  game plan: special category Field Goal/PAT has no custom special play in the game plan
-  game plan: special category Fake FG Run is in the game plan but not used by the profile
-  game plan: special category Fake FG Pass is in the game plan but not used by the profile
-  game plan: special category Fake Punt Run is in the game plan but not used by the profile
-  game plan: special category Fake Punt Pass is in the game plan but not used by the profile
+TST-DEF1.prf: 7 violations, 5 game plan issues (defense, FG range 36)
+  Situation 246   error    2 categories with non-zero weight; requires 3.
+  Situation 247   error    2 categories with non-zero weight; requires 3.
+  Situation 248   error    2 categories with non-zero weight; requires 3.
+  Situation 249   error    2 categories with non-zero weight; requires 3.
+  Situation 250   error    2 categories with non-zero weight; requires 3.
+  Situation 251   error    2 categories with non-zero weight; requires 3.
+  Situation 252   error    2 categories with non-zero weight; requires 3.
+  Field Goal/PAT  error    No custom play in the game plan.
+  Fake FG Run     error    Custom play in the game plan, but the profile never calls it.
+  Fake FG Pass    error    Custom play in the game plan, but the profile never calls it.
+  Fake Punt Run   error    Custom play in the game plan, but the profile never calls it.
+  Fake Punt Pass  error    Custom play in the game plan, but the profile never calls it.

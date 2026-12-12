@@ -219,8 +219,9 @@ Every play "is not in the play pool"
    plan. Add another replacement to try.
 
 Violations from check
-   Each line under the file names the rule broken. Fix the game plan in
-   the game, then check again.
+   Each line under the file names what it is about (a category or a
+   play), "error", and the rule broken. Fix the game plan in the game,
+   then check again.
 
 
 SEE ALSO

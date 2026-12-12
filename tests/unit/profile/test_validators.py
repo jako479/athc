@@ -25,6 +25,7 @@ from athc.profile import (
     RuleName,
     RuleViolation,
     SubstitutionRule,
+    category_name,
     validate_profile,
 )
 from athc.profile import load_rules as _load_rules
@@ -37,6 +38,7 @@ from athc.profile.rules import (
     GOAL_LINE_PASS,
     GOAL_LINE_RUN,
     PASS_LONG_LEFT,
+    PASS_LONG_MIDDLE,
     PASS_LONG_RANDOM,
     PASS_MEDIUM_LEFT,
     PASS_MEDIUM_RANDOM,
@@ -115,7 +117,7 @@ def names(profile: Profile, rules: ProfileRules) -> set[RuleName]:
 
 def test_audibles_fires() -> None:
     assert validate_profile(OFF1_AUD, make_rules(audibles_allowed=False)) == (
-        RuleViolation(RuleName.AUDIBLES_UNCHECKED, "Audibles must be unchecked."),
+        RuleViolation(RuleName.AUDIBLES_UNCHECKED, "Audibles", "Must be unchecked."),
     )
 
 
@@ -169,7 +171,7 @@ def _qb_profile(out: int, in_: int) -> Profile:
 
 def _sub_messages(profile: Profile, rules: ProfileRules) -> list[str]:
     return [
-        v.message
+        f"{v.subject}: {v.message}"
         for v in validate_profile(profile, rules)
         if v.rule_name == RuleName.SUBSTITUTION
     ]
@@ -208,24 +210,24 @@ def test_substitution_exact_reports_each_side() -> None:
     """Each mismatched side is its own violation: group, side, bound, actual."""
     rules = make_rules(substitutions={"QB": exact_substitution(70, 80)})
     assert _sub_messages(_qb_profile(80, 90), rules) == [
-        "Quarterbacks out_percent must be 70, got 80.",
-        "Quarterbacks in_percent must be 80, got 90.",
+        "Quarterbacks: Out percent must be 70, got 80.",
+        "Quarterbacks: In percent must be 80, got 90.",
     ]
 
 
 def test_substitution_exact_matched_side_is_silent() -> None:
     rules = make_rules(substitutions={"QB": exact_substitution(70, 80)})
     assert _sub_messages(_qb_profile(70, 90), rules) == [
-        "Quarterbacks in_percent must be 80, got 90."
+        "Quarterbacks: In percent must be 80, got 90."
     ]
 
 
 @pytest.mark.parametrize(
     "actual,expected",
     [
-        (69, ["Quarterbacks out_percent must be 70, got 69."]),
+        (69, ["Quarterbacks: Out percent must be 70, got 69."]),
         (70, []),  # at the exact value
-        (71, ["Quarterbacks out_percent must be 70, got 71."]),
+        (71, ["Quarterbacks: Out percent must be 70, got 71."]),
     ],
 )
 def test_substitution_exact_at_the_value_and_one_past(
@@ -241,10 +243,10 @@ def test_substitution_exact_at_the_value_and_one_past(
 @pytest.mark.parametrize(
     "actual,expected",
     [
-        (69, ["Quarterbacks out_percent must be >= 70, got 69."]),
+        (69, ["Quarterbacks: Out percent must be >= 70, got 69."]),
         (70, []),  # at min
         (80, []),  # at max
-        (81, ["Quarterbacks out_percent must be <= 80, got 81."]),
+        (81, ["Quarterbacks: Out percent must be <= 80, got 81."]),
     ],
 )
 def test_substitution_range_bounds_inclusive(actual: int, expected: list[str]) -> None:
@@ -262,7 +264,7 @@ def test_substitution_min_only() -> None:
         substitutions={"QB": SubstitutionRule(in_percent=PercentBound(minimum=85))}
     )
     assert _sub_messages(_qb_profile(80, 84), rules) == [
-        "Quarterbacks in_percent must be >= 85, got 84."
+        "Quarterbacks: In percent must be >= 85, got 84."
     ]
     assert _sub_messages(_qb_profile(80, 85), rules) == []
 
@@ -272,7 +274,7 @@ def test_substitution_max_only() -> None:
         substitutions={"QB": SubstitutionRule(in_percent=PercentBound(maximum=85))}
     )
     assert _sub_messages(_qb_profile(80, 86), rules) == [
-        "Quarterbacks in_percent must be <= 85, got 86."
+        "Quarterbacks: In percent must be <= 85, got 86."
     ]
     assert _sub_messages(_qb_profile(80, 85), rules) == []
 
@@ -295,8 +297,8 @@ def test_substitution_exact_and_range_mixed() -> None:
     )
     assert _sub_messages(_qb_profile(75, 80), rules) == []
     assert _sub_messages(_qb_profile(70, 79), rules) == [
-        "Quarterbacks out_percent must be 75, got 70.",
-        "Quarterbacks in_percent must be >= 80, got 79.",
+        "Quarterbacks: Out percent must be 75, got 70.",
+        "Quarterbacks: In percent must be >= 80, got 79.",
     ]
 
 
@@ -309,7 +311,7 @@ def test_substitution_bound_on_defense_group() -> None:
         ProfileType.DEFENSE, "defensive_linemen", SubstitutionPair(80, 90)
     )
     assert _sub_messages(dl, rules) == [
-        "Defensive linemen out_percent must be <= 70, got 80."
+        "Defensive linemen: Out percent must be <= 70, got 80."
     ]
     assert _sub_messages(make_profile(ProfileType.OFFENSE), rules) == []
 
@@ -357,8 +359,9 @@ def _too_few(
     return [
         RuleViolation(
             rule_name,
-            f"Situation {n} has {used} category(ies) with non-zero weight; "
-            f"requires {required}.",
+            f"Situation {n}",
+            f"{used} {'category' if used == 1 else 'categories'} with non-zero "
+            f"weight; requires {required}.",
             situation_number=n,
         )
         for n in numbers
@@ -621,8 +624,7 @@ def test_multiple_mandatory_categories_each_required() -> None:
     # The cell is situations 8-14, one per point spread (prf.md 2.3.4); each
     # fires once, for RUN_LEFT only.
     assert [(v.situation_number, v.message) for v in flagged] == [
-        (n, f"Situation {n} is missing a mandatory category (one of: 0x02)")
-        for n in range(8, 15)
+        (n, "Missing a mandatory category (one of: Run Left).") for n in range(8, 15)
     ]
 
 
@@ -643,7 +645,8 @@ def test_mandatory_category_of_two_matching_rules_reported_once() -> None:
     assert validate_profile(make_profile(), rules) == tuple(
         RuleViolation(
             RuleName.OFFENSE_MANDATORY_CATEGORY,
-            f"Situation {n} is missing a mandatory category (one of: 0x02)",
+            f"Situation {n}",
+            "Missing a mandatory category (one of: Run Left).",
             situation_number=n,
         )
         for n in ALL_SITUATIONS
@@ -665,7 +668,8 @@ def test_two_matching_rules_allowed_intersect() -> None:
     assert validate_profile(make_profile(), rules) == tuple(
         RuleViolation(
             RuleName.OFFENSE_ALLOWED_CATEGORIES,
-            f"Situation {n} uses disallowed categories: 0x0A, 0x0D",
+            f"Situation {n}",
+            "Uses disallowed categories: Pass Medium Left, Pass Short Left.",
             situation_number=n,
         )
         for n in ALL_SITUATIONS
@@ -677,7 +681,7 @@ def test_two_matching_rules_allowed_intersect() -> None:
 
 def _banned_messages(profile: Profile, rules: ProfileRules) -> list[str]:
     return [
-        v.message
+        f"{v.subject}: {v.message}"
         for v in validate_profile(profile, rules)
         if v.rule_name
         in (RuleName.OFFENSE_DISALLOWED_CATEGORY, RuleName.DEFENSE_DISALLOWED_CATEGORY)
@@ -691,7 +695,7 @@ def test_category_outside_allowed_list_is_banned() -> None:
         offense_allowed_categories=frozenset({PASS_SHORT_LEFT, PASS_MEDIUM_LEFT})
     )
     assert _banned_messages(make_profile(), rules) == [
-        f"Situation {n} uses banned categories: 0x03"
+        f"Situation {n}: Uses banned categories: Run Middle."
         for n in range(1, Profile.NUMBER_SITUATIONS + 1)
     ]
 
@@ -740,7 +744,8 @@ def test_allowed_list_scope(ptype: ProfileType, code: int) -> None:
     expected = tuple(
         RuleViolation(
             rule_name,
-            f"Situation {n} uses banned categories: 0x{code:02X}",
+            f"Situation {n}",
+            f"Uses banned categories: {category_name(code, ptype)}.",
             situation_number=n,
         )
         for n in ALL_SITUATIONS
@@ -796,7 +801,7 @@ def test_rule_disallowed_combines_with_allowed_list() -> None:
         and v.situation_number == 11
     ]
     assert [v.message for v in hits] == [
-        "Situation 11 uses banned categories: 0x03, 0x0D"
+        "Uses banned categories: Run Middle, Pass Short Left."
     ]
 
 
@@ -814,7 +819,43 @@ def test_two_matching_rules_disallowed_union() -> None:
         and v.situation_number == 11
     ]
     assert [v.message for v in hits] == [
-        "Situation 11 uses banned categories: 0x03, 0x0D"
+        "Uses banned categories: Run Middle, Pass Short Left."
+    ]
+
+
+def test_banned_category_names_each_once() -> None:
+    """Defense names Pass Long Left and Pass Long Middle alike, so a situation
+    using both names the group once."""
+    profile = make_profile(
+        ProfileType.DEFENSE,
+        category_weights=weights(PASS_LONG_LEFT, 4, PASS_LONG_MIDDLE, 3, 0, 0),
+    )
+    r = rule(disallowed=frozenset({PASS_LONG_LEFT, PASS_LONG_MIDDLE}))
+    hits = [
+        v
+        for v in validate_profile(profile, make_rules(defense_situations=(r,)))
+        if v.rule_name == RuleName.DEFENSE_DISALLOWED_CATEGORY
+        and v.situation_number == 11
+    ]
+    assert [(v.subject, v.message) for v in hits] == [
+        ("Situation 11", "Uses banned categories: Pass Long.")
+    ]
+
+
+def test_unnamed_code_stays_hex() -> None:
+    """A defense code with no name (0x16) is written in hex."""
+    profile = make_profile(
+        ProfileType.DEFENSE, category_weights=weights(0x16, 4, 0, 0, 0, 0)
+    )
+    r = rule(allowed=frozenset({RUN_MIDDLE}))
+    hits = [
+        v
+        for v in validate_profile(profile, make_rules(defense_situations=(r,)))
+        if v.rule_name == RuleName.DEFENSE_ALLOWED_CATEGORIES
+        and v.situation_number == 11
+    ]
+    assert [(v.subject, v.message) for v in hits] == [
+        ("Situation 11", "Uses disallowed categories: 0x16.")
     ]
 
 
@@ -889,10 +930,10 @@ def test_offense_full_rules() -> None:
 def test_defense_full_rules() -> None:
     """DL, LB and DB sub out at 96, past the rules' maximum of 95."""
     violations = validate_profile(DEF1, FULL)
-    assert [v.message for v in violations[:3]] == [
-        "Defensive linemen out_percent must be <= 95, got 96.",
-        "Linebackers out_percent must be <= 95, got 96.",
-        "Defensive backs out_percent must be <= 95, got 96.",
+    assert [f"{v.subject}: {v.message}" for v in violations[:3]] == [
+        "Defensive linemen: Out percent must be <= 95, got 96.",
+        "Linebackers: Out percent must be <= 95, got 96.",
+        "Defensive backs: Out percent must be <= 95, got 96.",
     ]
     assert [(v.situation_number, v.rule_name) for v in violations] == [
         *((None, RuleName.SUBSTITUTION) for _ in range(3)),

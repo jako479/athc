@@ -38,8 +38,8 @@ In `test_config.py`, `test_league_files.py` and `test_cli.py`. The test league i
 | Real 2046 -> 2047 | golden | a realignment and four renames: divisions from the upcoming file; the league's published 2047 order and division finishes (the order's two misnamed renamed teams put right) | `test_2047_league_follows_realignment_and_renames` | ☑ |
 | PCFL, one file for both seasons | golden | the order and division finishes worked out by hand; conference names | `test_pcfl_league_from_one_file` | ☑ |
 | `.dat` missing / broken / of another league | golden | `FileNotFoundError` naming the `.dat` / `InvalidStatsError` naming it / `<dat>: Touchdown record for team 19: Not a team in the file (18 teams).` | `test_missing_dat_names_it`, `test_broken_dat_rejected`, `test_dat_of_another_league_rejected` | ☑ |
-| Previous season not finished | golden (an opening-week file) | `warn` hears `<file>: Season not finished. 142 game(s) not played.`; the League is built | `test_unfinished_season_is_a_warning` | ☑ |
-| Renamed team not listed | golden, no renames | `Team(s) not in <upcoming>: Baltimore. List renamed teams under [renames.2048] in <rules>.` | `test_unmatched_previous_team_names_the_renames_table` | ☑ |
+| Previous season not finished | golden (an opening-week file) | `warn` hears `<file>: Season not finished. 142 games not played.`; the League is built | `test_unfinished_season_is_a_warning` | ☑ |
+| Renamed team not listed | golden, no renames | `Team not in <upcoming>: Baltimore. List renamed teams under [renames.2048] in <rules>.` | `test_unmatched_previous_team_names_the_renames_table` | ☑ |
 | Rename names an unknown or taken team | golden | `<rules>: Invalid '<old>=<new>' in section 'renames.<season>'.` | `test_rename_naming_an_unknown_or_taken_team` `[P]` | ☑ |
 | Several bad renames | golden | a line each | `test_every_bad_rename_is_named` | ☑ |
 | One division per conference | built | a league without divisions; with no game, the coin toss's order of every team | `test_one_division_per_conference_is_a_league_without_divisions` | ☑ |

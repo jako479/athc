@@ -32,6 +32,7 @@ from athc.gameplan.writer import (
     apply_special_plays,
 )
 from athc.playpool import PlayPool
+from athc.plural import count_noun
 
 SPECIAL_COUNT = len(GamePlan.CUSTOM_SPECIAL_CATEGORIES)
 
@@ -196,11 +197,11 @@ def set_specials(
             continue
         updated += 1
         count = sum(1 for p in gp.custom_special_plays if p is not None)
-        console.ok(f"{file}: updated ({count} special play(s))")
+        console.ok(f"{file}: updated ({count_noun(count, 'special play')})")
 
     console.print()
     console.result(
-        f"{len(collected.files)} file(s) processed, {updated} updated, "
+        f"{count_noun(len(collected.files), 'file')} processed, {updated} updated, "
         f"{skipped} skipped, {failed} failed"
     )
     ctx.exit(2 if failed else 0)

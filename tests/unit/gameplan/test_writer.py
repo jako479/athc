@@ -109,7 +109,7 @@ def test_special_play_without_custom_slot_is_rejected() -> None:
             4, "'CLOCKPLY' is in special category 11, which has no custom slot."
         )
     ]
-    assert str(exc.value) == "1 invalid play(s)."
+    assert str(exc.value) == "1 invalid play."
 
 
 @pytest.mark.parametrize("category", [1, 10], ids=["first", "last"])
@@ -260,7 +260,7 @@ def test_every_bad_normal_line_is_reported_at_once() -> None:
         InvalidPlay(1, "'GHOST' is not in the play pool (slot 1-1)."),
         InvalidPlay(4, "'GHOST2' is not in the play pool (slot 1-3)."),
     ]
-    assert str(exc.value) == "2 invalid play(s)."
+    assert str(exc.value) == "2 invalid plays."
 
 
 def test_normal_plays_fill_all_64_slots() -> None:

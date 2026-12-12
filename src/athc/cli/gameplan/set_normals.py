@@ -24,6 +24,7 @@ from athc.errors import AthcError
 from athc.fbpro98_gameplan import GamePlan, read_gameplan, write_gameplan
 from athc.gameplan.config import load_config
 from athc.gameplan.writer import InvalidPlayListError, apply_normal_plays
+from athc.plural import count_noun
 
 NORMAL_COUNT = GamePlan.NUMBER_NORMAL_PLAYS
 
@@ -97,4 +98,4 @@ def set_normals(
         ctx.exit(2)
     write_gameplan(gp, target)
     count = sum(1 for p in gp.normal_plays if p is not None)
-    console.ok(f"{target}: updated ({count} normal play(s))")
+    console.ok(f"{target}: updated ({count_noun(count, 'normal play')})")

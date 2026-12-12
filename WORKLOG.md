@@ -4,6 +4,12 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-12 — **Check lines read like a checker**: the check lines mixed
+  brackets, setting names written like code, hex codes and `(s)` plurals,
+  and check-ppp's cross-check lines didn't say whether they counted. Every
+  line under a file now reads subject, `error` or `warning`, message, like
+  eslint or gcc; counts use real plurals; categories have names; caps show
+  the plays allowed; `replace-play` and `profile diff` lost their brackets.
 - 2026-12-11 — **Required specials need a custom play**: the forum lists six
   special plays each game plan must have, and every game plan already holds
   a stock play in each, so a required special category with only its stock

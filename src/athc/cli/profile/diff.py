@@ -17,6 +17,7 @@ from athc.cli.profile import profile
 from athc.cli.profile._common import TEAM_HELP, epilog, one_profile, team_profiles
 from athc.console import console
 from athc.fbpro98_profile import ProfileType, read_profile
+from athc.plural import count_noun
 from athc.profile import ProfileDiff, SituationChange, SlotChange, diff_profiles
 from athc.profile.display import category_label
 
@@ -98,12 +99,12 @@ def render(result: ProfileDiff, a_name: str, b_name: str) -> str:
         return f"{a_name} and {b_name} are identical."
     lines = [f"{a_name} -> {b_name}", ""]
     if result.profile:
-        lines.append("[profile]")
+        lines.append(f"Profile: {len(result.profile)} changed")
         lines.extend(f"  {c.path}: {c.old} -> {c.new}" for c in result.profile)
         lines.append("")
-    for header, changes in (("situations", result.situations), ("pat", result.pat)):
+    for header, changes in (("Situations", result.situations), ("PAT", result.pat)):
         if changes:
-            lines.append(f"[{header}] {len(changes)} changed")
+            lines.append(f"{header}: {len(changes)} changed")
             lines.extend(
                 f"  {_situation_line(c, result.profile_type)}" for c in changes
             )
@@ -115,7 +116,7 @@ def render(result: ProfileDiff, a_name: str, b_name: str) -> str:
 def _situation_line(c: SituationChange, profile_type: ProfileType) -> str:
     parts: list[str] = []
     if c.stop is not None:
-        parts.append(f"stop {c.stop.old}->{c.stop.new}")
+        parts.append(f"{c.stop.path} {c.stop.old}->{c.stop.new}")
     parts.extend(_slot_text(s, profile_type) for s in c.slots)
     return f"#{c.number}  {c.label}  | {'  '.join(parts)}"
 
@@ -135,14 +136,17 @@ def _slot_text(s: SlotChange, profile_type: ProfileType) -> str:
 
 def _summary(result: ProfileDiff) -> str:
     return (
-        f"{len(result.situations)} situation(s), {len(result.pat)} PAT, "
-        f"{len(result.profile)} profile field(s) differ."
+        f"{count_noun(len(result.situations), 'situation')}, "
+        f"{count_noun(len(result.pat), 'PAT')}, "
+        f"{count_noun(len(result.profile), 'profile field')} differ."
     )
 
 
 _CSV_COLUMNS = (
-    "sit", "minutes", "down", "yards", "field", "spread", "stop_old", "stop_new",
-    "slot1_old", "slot1_new", "slot2_old", "slot2_new", "slot3_old", "slot3_new",
+    "Situation", "Minutes", "Down", "To go", "Field", "Score",
+    "Stop clock old", "Stop clock new",
+    "Category 1 old", "Category 1 new", "Category 2 old", "Category 2 new",
+    "Category 3 old", "Category 3 new",
 )  # fmt: skip
 
 

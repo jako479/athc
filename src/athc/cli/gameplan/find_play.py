@@ -23,6 +23,7 @@ from athc.config import resolve_league
 from athc.console import console
 from athc.errors import AthcError, error_line
 from athc.fbpro98_gameplan import PlayRef, read_gameplan
+from athc.plural import count_noun
 
 
 def _normal_slot_label(index: int) -> str:
@@ -119,10 +120,9 @@ def find_play(
     if not one_file:
         console.print()
         for play_name in play_names:
-            console.result(
-                f"'{play_name}': found {instances_per_play[play_name]} instance(s) "
-                f"in {files_hit_per_play[play_name]} game plan(s)"
-            )
+            instances = count_noun(instances_per_play[play_name], "instance")
+            plans = count_noun(files_hit_per_play[play_name], "game plan")
+            console.result(f"'{play_name}': found {instances} in {plans}")
 
     if failed:
         ctx.exit(2)

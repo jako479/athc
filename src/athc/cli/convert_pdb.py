@@ -49,6 +49,7 @@ from athc.errors import (
 from athc.fbpro98_gameplan import GamePlan, InvalidGamePlanError, read_gameplan
 from athc.pdbtoexcel.config import load_config
 from athc.pdbtoexcel.main import convert_pdb as run_conversion
+from athc.plural import count_noun
 
 PLAN_OPTIONS = "-o, -o2, -d or -d2"
 TEAM_NOT_SET = team_not_set("--team")
@@ -253,7 +254,7 @@ def convert_pdb(
     )
     for warning in result.warnings:
         console.warn(warning)
-    console.ok(f"{workbook}: {result.plays} play(s)")
+    console.ok(f"{workbook}: {count_noun(result.plays, 'play')}")
 
 
 def named_plan(path: Path | None, *, offense: bool) -> GamePlan | None:

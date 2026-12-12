@@ -14,7 +14,7 @@ from athc.fbpro98_profile import (
     ProfileType,
     YardsToGo,
 )
-from athc.profile import category_label, pat_label, situation_label
+from athc.profile import category_label, category_name, pat_label, situation_label
 from athc.profile.display import sub_label
 from tests.unit.profile.conftest import make_profile
 
@@ -97,10 +97,49 @@ _PAT_SPREADS = {
 def test_category_label_of_every_code(
     ptype: ProfileType, labels: dict[int, str]
 ) -> None:
-    """Every code gets its short label; one without a label renders as hex.
-    Defense collapses the three pass directions to one label."""
-    expected = {code: labels.get(code, f"0x{code:02X}") for code in range(0x1B)}
+    """Every code gets its short label; one without a label falls back to its
+    name. Defense collapses the three pass directions to one label."""
+    expected = {
+        code: labels.get(code, category_name(code, ptype)) for code in range(0x1B)
+    }
     assert {code: category_label(code, ptype) for code in range(0x1B)} == expected
+
+
+# The profile's names by code (docs/formats/prf.md section 2.3.2).
+_OFFENSE_NAMES = (
+    "Goal Line Run", "Razzle Dazzle Run", "Run Left", "Run Middle", "Run Right",
+    "Goal Line Pass", "Razzle Dazzle Pass",
+    "Pass Long Left", "Pass Long Middle", "Pass Long Right",
+    "Pass Medium Left", "Pass Medium Middle", "Pass Medium Right",
+    "Pass Short Left", "Pass Short Middle", "Pass Short Right",
+    "Field Goal/PAT", "Fake FG Run", "Fake FG Pass",
+    "Punt", "Fake Punt Run", "Fake Punt Pass",
+    "Run Clock", "Run Random", "Pass Long Random", "Pass Medium Random",
+    "Pass Short Random", "0x1B",
+)  # fmt: skip
+# Defense names one pass group for its three directions and has no name for
+# 0x16 and up, which stay hex; offense has none past 0x1A.
+_DEFENSE_NAMES = (
+    "Goal Line Run", "Razzle Dazzle Run", "Run Left", "Run Middle", "Run Right",
+    "Goal Line Pass", "Razzle Dazzle Pass",
+    "Pass Long", "Pass Long", "Pass Long",
+    "Pass Medium", "Pass Medium", "Pass Medium",
+    "Pass Short", "Pass Short", "Pass Short",
+    "Field Goal/PAT", "Fake FG Run", "Fake FG Pass",
+    "Punt", "Fake Punt Run", "Fake Punt Pass",
+    "0x16", "0x17", "0x18", "0x19", "0x1A", "0x1B",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("ptype", "names"), [(OFFENSE, _OFFENSE_NAMES), (DEFENSE, _DEFENSE_NAMES)]
+)
+def test_category_name_of_every_code(
+    ptype: ProfileType, names: tuple[str, ...]
+) -> None:
+    """Every code gets the profile's name for it, and one past the last; a
+    code with none stays hex."""
+    assert tuple(category_name(code, ptype) for code in range(0x1C)) == names
 
 
 def test_situation_label_of_every_situation() -> None:
