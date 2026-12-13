@@ -23,7 +23,7 @@ from athc.scheduler.config import (
     scheduler_rules_path,
 )
 from athc.scheduler.domain.league import lookup_team
-from tests.conftest import FILE_NOT_FOUND, ROOT, shipped_files, shipped_id
+from tests.conftest import FILE_NOT_FOUND, shipped_files, shipped_id
 
 from .conftest import (
     CONFERENCES_LEAGUE,
@@ -844,7 +844,7 @@ def test_resolve_rivalries_rejects(pairs) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Shipped files — every config/dev/ and config/release/ scheduler.toml
+# Shipped files — every config/release/ scheduler.toml
 # ---------------------------------------------------------------------------
 
 
@@ -863,20 +863,6 @@ def test_shipped_rules_file_fits_its_league_shape(path: Path) -> None:
         league, config.league.weeks, config.phase2.opening_nonconference_weeks
     )
     resolve_rivalries(league, config.rivalries)
-
-
-def test_shipped_file_sets_match_between_dev_and_release() -> None:
-    # The two config twins ship the same rules files.
-    by_folder = {
-        folder: {
-            p.relative_to(ROOT / "config" / folder)
-            for p in SHIPPED_RULES
-            if p.is_relative_to(ROOT / "config" / folder)
-        }
-        for folder in ("dev", "release")
-    }
-    assert by_folder["dev"] == by_folder["release"]
-    assert len(by_folder["dev"]) == 2
 
 
 def test_shipped_conference_league_rules_match_the_test_league() -> None:

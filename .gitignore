@@ -27,6 +27,9 @@ env/
 .rye/
 schedule_*_[cd]_*.*
 
+# Dev config: each developer's own; copy config/release/ to start.
+/config/dev/
+
 # VS Code
 .vscode/
 

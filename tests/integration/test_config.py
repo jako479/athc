@@ -1592,20 +1592,6 @@ def test_release_scheduler_files_load(name: str) -> None:
     load_scheduler_config(scheduler_rules_path(name))
 
 
-def test_dev_mirrors_release_layout() -> None:
-    def shipped(root: Path) -> set[Path]:
-        patterns = (
-            "athc.toml",
-            "leagues/*/league.toml",
-            "leagues/*/*.toml",
-        )
-        return {p.relative_to(root) for pat in patterns for p in root.glob(pat)}
-
-    dev = RELEASE.parent / "dev"
-    assert shipped(RELEASE)
-    assert shipped(dev) == shipped(RELEASE)
-
-
 # ── play_dir ──────────────────────────────────────────────────────────────────
 
 

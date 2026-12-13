@@ -592,12 +592,9 @@ def test_calculate_total_stats_is_an_unknown_key(base: WriteBody) -> None:
 # ── every shipped league loads ────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("folder", ["dev", "release"])
 @pytest.mark.parametrize("name", ["PNFL", "PCFL"])
-def test_shipped_league_loads(
-    monkeypatch: pytest.MonkeyPatch, folder: str, name: str
-) -> None:
-    root = ROOT / "config" / folder
+def test_shipped_league_loads(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    root = ROOT / "config" / "release"
     monkeypatch.setenv("ATHC_CONFIG_DIR", str(root))
     cfg = load_config(name)
     assert [len(cfg.category_order[t]) for t in (RUN, PASS, DEFENSE)] == [4, 9, 10]

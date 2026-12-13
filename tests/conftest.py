@@ -144,13 +144,9 @@ def toml_error(text: str) -> str:
 
 
 def shipped_files(pattern: str) -> list[Path]:
-    """Every shipped `leagues/<pattern>` file, in both `config/dev/` and `config/release/`
+    """Every shipped `leagues/<pattern>` file in `config/release/`
     (e.g. `*/gameplan.toml`)."""
-    return sorted(
-        path
-        for folder in ("dev", "release")
-        for path in (ROOT / "config" / folder / "leagues").glob(pattern)
-    )
+    return sorted((ROOT / "config" / "release" / "leagues").glob(pattern))
 
 
 def league_labels(rules_file: Path) -> CategoryLabels:
@@ -161,7 +157,7 @@ def league_labels(rules_file: Path) -> CategoryLabels:
 
 
 def shipped_id(path: Path) -> str:
-    """Test id for a shipped league file: `dev/<league>/<file>`, whether the file
+    """Test id for a shipped league file: `release/<league>/<file>`, whether the file
     sits in the league folder or in `standings\\`."""
     rel = path.relative_to(ROOT / "config")
     return f"{rel.parts[0]}/{rel.parts[2]}/{path.name}"

@@ -46,7 +46,7 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | `[gameplan_compatibility]` non-bool | tmp | "Invalid 'require_all_profile_categories_in_gameplan=x' in section 'gameplan_compatibility'." | `test_gameplan_compatibility_must_be_bool` | ☑ |
 | `gameplan_compatibility` not a table | tmp | "Invalid 'gameplan_compatibility=true'." | `test_gameplan_compatibility_must_be_table` | ☑ |
 | Layering overrides a compat flag | tmp ×2 | later value wins | `test_layering_overrides_gameplan_compatibility` | ☑ |
-| Every shipped league's rules load | `config/dev/` + `config/release/` `leagues/<league>/profile.toml`, with the labels of the `league.toml` beside it | loads | `test_shipped_rules_load` `[P]` | ☑ |
+| Every shipped league's rules load | `config/release/` `leagues/<league>/profile.toml`, with the labels of the `league.toml` beside it | loads | `test_shipped_rules_load` `[P]` | ☑ |
 | Shipped allowed lists ban the old categories | same | offense RDR, PLL, PLM + the four randoms; defense none | `test_shipped_rules_ban_the_old_categories` `[P]` | ☑ |
 | UTF-8 BOM skipped | tmp | loads | `test_bom_is_skipped` | ☑ |
 

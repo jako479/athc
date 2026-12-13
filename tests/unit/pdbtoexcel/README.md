@@ -65,7 +65,7 @@ One row per behavior. `[P]` = parametrized. Input: `real` = `2045-2047.pdb`, its
 | Deleted plays wrong type | string, `[1]`; a string in league.toml | `Invalid 'deleted_plays=ATF0ELOB' in section 'convert-pdb'.` / `Invalid 'deleted_plays' ...` naming its file | `test_deleted_plays_must_be_an_array_of_strings` `[P]` / `test_bad_deleted_plays_names_the_league_file` | ☑ |
 | Deleted plays' file | from athc.toml, then from league.toml | `deleted_plays_file` is that file | `test_deleted_plays_file_is_where_the_list_came_from` | ☑ |
 | `calculate_total_stats` | the old key | `Unknown key 'calculate_total_stats' in section 'convert-pdb'.` | `test_calculate_total_stats_is_an_unknown_key` | ☑ |
-| Every shipped league loads | `config/{dev,release}` × PNFL/PCFL | 4/9/10 categories; ATF0ELOB deleted; from athc.toml | `test_shipped_league_loads` `[P]` | ☑ |
+| Every shipped league loads | `config/release` × PNFL/PCFL | 4/9/10 categories; ATF0ELOB deleted; from athc.toml | `test_shipped_league_loads` `[P]` | ☑ |
 
 ## workbook_creator + excel_workbook (read back with openpyxl)
 | Case | Input | Expected | Test | Status |

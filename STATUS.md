@@ -249,8 +249,8 @@ leagues\
   reference; a prose copy of every value went stale the moment one changed.
 - The shipped `config/release/athc.toml` is loaded through every table loader in
   `test_config.py`, so a missing bundled rule file fails the suite.
-- `config/dev/`'s league files point at the real play pool. They used
-  to point at the test fixtures, which nothing required.
+- `config/dev/` is each developer's own and git-ignored; a developer creates it
+  by copying `config/release/`.
 - Agent instructions live in [AGENTS.md](AGENTS.md); `.claude/CLAUDE.md` points
   at it. New STATUS, WORKLOG, CHANGELOG and TODO entries go at the top of their
   section.
@@ -783,7 +783,7 @@ Working. Docs: [scheduler.md](docs/design/scheduler.md) ·
   the league file by position, the same-place games from the divisions, and
   the writers take the league name. No league or division name is left in
   scheduler code or tests; one validator and one test suite run every league.
-  The PCFL ships in `leagues\PCFL\` in `config/dev/` and `config/release/`.
+  The PCFL ships in `leagues\PCFL\` in `config/release/`.
 - Two league formats: the PNFL (divisions, 16 weeks) and the PCFL (two
   conferences of nine, 12 weeks, rivalry week). One matchup builder and one
   schedule builder; PNFL-only rules are toggles.

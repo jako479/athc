@@ -54,11 +54,10 @@ In `test_config.py`, `test_league_files.py` and `test_cli.py`. The test league i
 | Level division members | built | the coin toss's order, neither file's | `test_level_division_members_go_by_the_coin_toss` | ☑ |
 | A touchdown record for a team not in the built file | built | `FileFormatError` naming the previous file | `test_touchdown_record_for_a_team_not_in_the_file_names_the_previous_file` | ☑ |
 
-### Shipped files — every `config/dev/` and `config/release/` rules file
+### Shipped files — every `config/release/` rules file
 | Case | Expected | Test | Status |
 |---|---|---|---|
 | Each rules file fits a league of its shape | weeks, opening weeks, rivalries | `test_shipped_rules_file_fits_its_league_shape` | ☑ |
-| config/dev/ and config/release/ ship the same set | 2 files each | `test_shipped_file_sets_match_between_dev_and_release` | ☑ |
 | Conference league rules match the test league | expected rule values, slope 0.0, random off | `test_shipped_conference_league_rules_match_the_test_league` | ☑ |
 
 ### CLI — `generate-schedule`

@@ -1136,7 +1136,6 @@ In [test_config_set.py](test_config_set.py). `set_config_value` rewrites `athc.t
 | convert-pdb, every league | config/release/ | loads; the order (4/9/10) and deleted plays from `athc.toml` | `test_release_convert_pdb_config_loads` `[P]` | ☑ |
 | `[convert-pdb]` options | config/release/ | spelled out in `athc.toml`; sacks counted as attempts | `test_release_convert_pdb_defaults` | ☑ |
 | scheduler, every league | config/release/ | the rules path is the league folder's `scheduler.toml`; it loads | `test_release_scheduler_files_load` `[P]` | ☑ |
-| `config/dev/` mirrors `config/release/` | both | same `athc.toml`, `league.toml` and rules files | `test_dev_mirrors_release_layout` | ☑ |
 
 ---
 

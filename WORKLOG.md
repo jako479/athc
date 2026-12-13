@@ -4,6 +4,10 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-13 — **Dev config is each developer's own**: `config/dev/` held one
+  developer's settings, so they showed as changes on main. Git now ignores
+  it, a developer makes it by copying `config/release/`, and the tests that
+  checked it went, since tests shouldn't depend on one machine's settings.
 - 2026-12-12 — **Check lines read like a checker**: the check lines mixed
   brackets, setting names written like code, hex codes and `(s)` plurals,
   and check-ppp's cross-check lines didn't say whether they counted. Every

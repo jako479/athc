@@ -383,11 +383,8 @@ def test_cli_play_path_with_no_playpool_section(
     assert toml.read_text(encoding="utf-8") == body  # unchanged
 
 
-# The installed league.toml files: config/dev/'s are a developer's own, with
-# `team` set and no examples.
-RELEASE_LEAGUE_TOMLS = [
-    path for path in shipped_files("*/league.toml") if "release" in path.parts
-]
+# The installed league.toml files.
+RELEASE_LEAGUE_TOMLS = shipped_files("*/league.toml")
 
 
 @pytest.mark.parametrize("shipped", RELEASE_LEAGUE_TOMLS, ids=shipped_id)
