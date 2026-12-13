@@ -19,6 +19,7 @@ from athc.cli.gameplan._common import (
     read_play_list,
     require_key_path,
     scope,
+    validate_special_play_list,
 )
 from athc.config import resolve_league
 from athc.console import console
@@ -26,7 +27,6 @@ from athc.errors import AthcError, error_line
 from athc.fbpro98_gameplan import GamePlan, read_gameplan, write_gameplan
 from athc.gameplan.config import load_config
 from athc.gameplan.writer import (
-    InvalidPlay,
     InvalidPlayListError,
     PlayLine,
     apply_special_plays,
@@ -35,51 +35,6 @@ from athc.playpool import PlayPool
 from athc.plural import count_noun
 
 SPECIAL_COUNT = len(GamePlan.CUSTOM_SPECIAL_CATEGORIES)
-
-
-def validate_special_play_list(
-    plays: Sequence[PlayLine], pool: PlayPool
-) -> list[InvalidPlay]:
-    """Per-line errors: duplicate name, non-special play, duplicate special category.
-    Names missing from the pool are left for the per-file pass to report."""
-    errors: list[InvalidPlay] = []
-    seen_names: dict[str, int] = {}
-    seen_categories: dict[int, str] = {}
-    for play in plays:
-        name = play.name
-        upper = name.upper()
-        if upper in seen_names:
-            errors.append(
-                InvalidPlay(
-                    play.line,
-                    f"Duplicate play '{name}' (already on line {seen_names[upper]}).",
-                )
-            )
-            continue
-        seen_names[upper] = play.line
-        record = pool.find_by_name(name)
-        if record is None:
-            continue
-        if not record.play_file.is_special:
-            errors.append(
-                InvalidPlay(
-                    play.line,
-                    f"'{name}' is not a special play. Run 'athc gameplan set-normals'.",
-                )
-            )
-            continue
-        cat = record.play_file.special_category
-        if cat in seen_categories:
-            errors.append(
-                InvalidPlay(
-                    play.line,
-                    f"'{name}' targets special category {cat}, "
-                    f"already filled by '{seen_categories[cat]}'.",
-                )
-            )
-            continue
-        seen_categories[cat] = name
-    return errors
 
 
 def _matches_side(path: Path, side: str | None) -> bool:
@@ -155,7 +110,9 @@ def set_specials(
         config.play_path, config.categories, rollout_margin=config.rollout_margin
     )
 
-    invalid_plays = validate_special_play_list(plays, pool)
+    invalid_plays = validate_special_play_list(
+        plays, pool, not_special_hint="Run 'athc gameplan set-normals'."
+    )
     if invalid_plays:
         for invalid in invalid_plays:
             console.fail(f"{source}line {invalid.line}: {invalid.reason}")

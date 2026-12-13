@@ -17,6 +17,7 @@ from athc.cli.gameplan._common import (
     parse_play_list,
     read_play_list,
     require_a_key,
+    special_play_reasons,
 )
 from athc.config import resolve_league
 from athc.console import console
@@ -78,15 +79,11 @@ def set_normals(
         config.play_path, config.categories, rollout_margin=config.rollout_margin
     )
 
-    # A special play's line points to set-specials, in place of the writer's
-    # plain reason; every bad line is still reported in one run.
-    specials = {
-        play.line: f"'{play.name}' is a special play. Run 'athc gameplan set-specials'."
-        for play in plays
-        if play.name
-        and (r := pool.find_by_name(play.name)) is not None
-        and r.play_file.is_special
-    }
+    # A special play's line points to set-specials; every bad line is still
+    # reported in one run.
+    specials = special_play_reasons(
+        plays, pool, hint="Run 'athc gameplan set-specials'."
+    )
 
     gp = read_gameplan(target)
     try:

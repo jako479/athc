@@ -183,6 +183,13 @@ ARGUMENT_HELP = [
         "GAME_PLAN",
         ".pln files, folders, wildcards or game plan keywords (default: current folder).",
     ),
+    (
+        ("gameplan", "create"),
+        "GAME_PLAN",
+        "The new .pln file or a game plan keyword.",
+    ),
+    (("gameplan", "create"), "NORMALS_FILE", "Normal plays, one name per line."),
+    (("gameplan", "create"), "SPECIALS_FILE", "Special plays, one name per line."),
     (("gameplan", "find-play"), "PLAY", "Plays to find (any case)."),
     (
         ("gameplan", "list-normals"),
@@ -278,6 +285,13 @@ def test_argument_help_line(
 
 EXAMPLES = [
     (("check-ppp",), ["athc check-ppp", "athc check-ppp handed-in"]),
+    (
+        ("gameplan", "create"),
+        [
+            "athc gameplan create off1 normals.txt specials.txt",
+            r"athc gameplan create plans\NEW-O1 normals.txt specials.txt",
+        ],
+    ),
     (
         ("gameplan", "find-play"),
         [
@@ -417,6 +431,7 @@ Options:
 
 Commands:
   check          Check game plans against the league's rules.
+  create         Create a game plan from two play lists.
   find-play      Find plays by name in game plans.
   list-normals   List the 64 normal plays in a game plan.
   list-specials  List the special plays in a game plan.
@@ -587,6 +602,32 @@ Options:
 
     athc gameplan set-normals off1 plays.txt
     athc gameplan set-normals DEN-OGP1.pln -
+""",
+    ("gameplan", "create"): f"""\
+Usage: athc gameplan create [OPTIONS] GAME_PLAN NORMALS_FILE SPECIALS_FILE
+
+  Create a game plan from two play lists.
+
+  Any bad play stops it, and nothing is written.
+
+Positional arguments:
+  GAME_PLAN      The new .pln file or a game plan keyword.
+  NORMALS_FILE   Normal plays, one name per line.
+  SPECIALS_FILE  Special plays, one name per line.
+
+Options:
+  -f, --force    Replace an existing game plan.
+  --team NAME    Team the game plan keywords refer to (default: 'team' in
+                 league.toml).
+  --league NAME  League to use (default: the one set with 'athc config set
+                 league').
+  -h, --help     Show this message and exit.
+
+{GAME_PLAN_KEYS}
+  Examples:
+
+    athc gameplan create off1 normals.txt specials.txt
+    athc gameplan create plans\\NEW-O1 normals.txt specials.txt
 """,
     ("standings",): """\
 Usage: athc standings [OPTIONS]

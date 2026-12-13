@@ -49,7 +49,7 @@ from athc.fbpro98_play import (
     resolve_category,
 )
 from athc.gameplan import Rules, RuleViolation, load_rules
-from athc.gameplan.writer import PlayLine
+from athc.gameplan.writer import InvalidPlay, PlayLine
 from athc.playpool import PlayPool, read_play_pool
 from athc.plural import count_noun
 
@@ -69,6 +69,7 @@ __all__ = [
     "is_key",
     "is_one_file",
     "load_rules_or_raise",
+    "locate_key",
     "named_file",
     "normal_play_lines",
     "one_game_plan",
@@ -79,6 +80,7 @@ __all__ = [
     "require_key_path",
     "scope",
     "special_play_lines",
+    "validate_special_play_list",
 ]
 
 COMMENT_TOKEN = "::"
@@ -327,6 +329,11 @@ def one_game_plan(raw: str, team: str | None, league: str | None) -> Path:
     return located.path
 
 
+def locate_key(key: str, team: str | None, league: str | None) -> Located:
+    """Where the game plan `key` names is, whether it is there or not."""
+    return team_game_plans(team, league, way=_WAY_FILE).locate(key)
+
+
 def read_play_list(path: Path) -> str:
     """A play list's text. AthcError, naming the list, when it is missing, a
     folder or not text (a `.pln` given by mistake)."""
@@ -391,6 +398,67 @@ def parse_play_list(text: str) -> list[PlayLine]:
     while out and not out[-1].name:
         out.pop()
     return out
+
+
+def special_play_reasons(
+    plays: Sequence[PlayLine], pool: PlayPool, *, hint: str
+) -> dict[int, str]:
+    """The reason for each line of a normals list that names a special play,
+    ending with `hint`, which says where the play goes; it takes the place of
+    the writer's plain reason."""
+    return {
+        play.line: f"'{play.name}' is a special play. {hint}"
+        for play in plays
+        if play.name
+        and (record := pool.find_by_name(play.name)) is not None
+        and record.play_file.is_special
+    }
+
+
+def validate_special_play_list(
+    plays: Sequence[PlayLine], pool: PlayPool, *, not_special_hint: str
+) -> list[InvalidPlay]:
+    """Per-line errors: duplicate name, non-special play (its reason ending
+    with `not_special_hint`, which says where the play goes), duplicate
+    special category. Names missing from the pool are left for the caller to
+    report."""
+    errors: list[InvalidPlay] = []
+    seen_names: dict[str, int] = {}
+    seen_categories: dict[int, str] = {}
+    for play in plays:
+        name = play.name
+        upper = name.upper()
+        if upper in seen_names:
+            errors.append(
+                InvalidPlay(
+                    play.line,
+                    f"Duplicate play '{name}' (already on line {seen_names[upper]}).",
+                )
+            )
+            continue
+        seen_names[upper] = play.line
+        record = pool.find_by_name(name)
+        if record is None:
+            continue
+        if not record.play_file.is_special:
+            errors.append(
+                InvalidPlay(
+                    play.line, f"'{name}' is not a special play. {not_special_hint}"
+                )
+            )
+            continue
+        cat = record.play_file.special_category
+        if cat in seen_categories:
+            errors.append(
+                InvalidPlay(
+                    play.line,
+                    f"'{name}' targets special category {cat}, "
+                    f"already filled by '{seen_categories[cat]}'.",
+                )
+            )
+            continue
+        seen_categories[cat] = name
+    return errors
 
 
 def find_in_gameplan(

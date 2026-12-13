@@ -4,6 +4,12 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-13 — **gameplan create**: making a new game plan meant copying an
+  existing `.pln`, then running `set-normals` and `set-specials` on it.
+  `create` does it in one command from the two lists, starting from a blank
+  game plan that holds the game's stock special plays, built into athc so no
+  game file is needed. Any bad play stops it so a half-made game plan never
+  lands, and an existing one needs `--force`.
 - 2026-12-13 — **`--runslow` for slow tests**: slow tests were hidden by a
   `-m 'not slow'` in the pytest config, which is not how pytest's own docs
   do it. They are now skipped unless `pytest --runslow` is given, the

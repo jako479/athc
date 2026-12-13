@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+from pathlib import Path
 
 import pytest
 
@@ -11,7 +12,12 @@ from athc.fbpro98_gameplan import (
     ProfileType,
     SpecialSlot,
     StockPlayRef,
+    build_gameplan,
+    new_gameplan,
+    parse_gameplan,
+    read_gameplan,
 )
+from tests.unit.fbpro98_gameplan.conftest import DEFENSE_PATH, OFFENSE_PATH
 
 CLOCK_CATEGORIES = (11, 12)
 
@@ -444,3 +450,38 @@ def test_stock_play_name_is_its_play_name() -> None:
         user_category=1,
     )
     assert play.name == "RUNCLOCK"
+
+
+@pytest.mark.parametrize(
+    ("side", "path"),
+    [(ProfileType.OFFENSE, OFFENSE_PATH), (ProfileType.DEFENSE, DEFENSE_PATH)],
+)
+def test_new_gameplan_holds_the_games_stock_specials(side: ProfileType, path: Path):
+    gp = new_gameplan(side)
+    gp.validate()
+    assert gp.profile_type == side
+    assert gp.normal_plays == [None] * 64
+    assert gp.custom_special_plays == [None] * 10
+    assert [s.stock for s in gp.special_plays] == [
+        s.stock for s in read_gameplan(path).special_plays
+    ]
+
+
+@pytest.mark.parametrize("side", [ProfileType.OFFENSE, ProfileType.DEFENSE])
+def test_new_gameplan_round_trips(side: ProfileType):
+    gp = new_gameplan(side)
+    assert parse_gameplan(build_gameplan(gp)) == gp
+
+
+def test_new_gameplan_sizes_follow_the_side():
+    assert len(build_gameplan(new_gameplan(ProfileType.OFFENSE))) % 2 == 0
+    assert len(build_gameplan(new_gameplan(ProfileType.DEFENSE))) % 2 == 1
+
+
+def test_new_gameplans_edit_apart():
+    a = new_gameplan(ProfileType.OFFENSE)
+    b = new_gameplan(ProfileType.OFFENSE)
+    stock_a, stock_b = a.special_plays[0].stock, b.special_plays[0].stock
+    assert stock_a is not None and stock_b is not None
+    stock_a.play_name = "CHANGED"
+    assert stock_b.play_name == "FGPAT"

@@ -364,6 +364,46 @@ In [test_gameplan_set_specials.py](test_gameplan_set_specials.py). Tmp copies of
 | League location: one missing | `DEF2.pln` removed | exit 2; `FAIL <folder>\DEF2.pln: ...`; `3 files processed, 2 updated, 1 skipped, 1 failed` | `test_league_location_missing_game_plan_counts_as_failed` | ☑ |
 | `--team` with a path | `--path <pln> --team Denver` | exit 2; stderr ends `Error: --team requires --path to be a game plan key (off1, def1, off2 or def2) or left out.` | `test_team_with_a_path_is_a_usage_error` | ☑ |
 
+# `athc gameplan create`
+
+In [test_gameplan_create.py](test_gameplan_create.py). A new game plan in tmp from a normals list and a specials list, with the curated pool from a selected league (`play_path` = `data/plays`). The existing-file rows put a copy of `offense.pln` at the target. The key rows add a built `.lg2`/`.lge` (Denver's game plans named after their keys, none there unless the row says so) to that league. Exit 0 = created, 2 = usage or error (nothing written, no folder made, an existing file untouched). Results are read back with `read_gameplan`.
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| Bare / no specials list | — / `<pln> normals.txt` | exit 2; stderr ends `Error: Missing argument 'GAME_PLAN'.` / `'SPECIALS_FILE'.` | `test_bare_is_missing_game_plan` / `test_requires_specials_file` | ☑ |
+| Another extension | `new.txt` | exit 2; stderr ends `Error: Invalid value for 'GAME_PLAN': must have a .pln extension.`; nothing written | `test_wrong_extension_is_a_usage_error` | ☑ |
+| A folder | an existing folder / a path ending in `\` | exit 2; stderr: `FAIL <folder>: Access is denied.`; nothing created | `test_folder_is_access_denied` `[P]` | ☑ |
+| `-` as the game plan | `-` | exit 2; stderr ends `Error: Invalid value for 'GAME_PLAN': must be a file, not -.`; nothing written | `test_dash_game_plan_is_a_usage_error` | ☑ |
+| `-` as a list | normals `-` | exit 2; stderr: `FAIL -: The system cannot find the file specified.` | `test_dash_is_a_file_name` | ☑ |
+| `--team` with a path | `<pln> ... --team Denver` | exit 2; stderr ends `Error: --team requires a game plan key (off1, def1, off2 or def2).` | `test_team_with_a_path_is_a_usage_error` | ☑ |
+| Offense game plan | one normal, one special | exit 0; `OK   <pln>: created (1 normal play, 1 special play)`; offense; the play in slot 1-1, the special in Kickoff's slot; stock specials as in `offense.pln` | `test_creates_an_offense_game_plan` | ☑ |
+| Defense game plan | a defense normal and special | exit 0; defense; odd size | `test_creates_a_defense_game_plan` | ☑ |
+| No extension / `.PLN` | `new` / `NEW.PLN` | `new.pln` written and named / `NEW.PLN` written as given | `test_no_extension_adds_pln` / `test_uppercase_extension_accepted` | ☑ |
+| Missing folders | `a\b\new.pln` | exit 0; folders made, file written | `test_missing_folders_are_created` | ☑ |
+| Blank lines in the normals list | A, blank, B | slots 1 and 3; `(2 normal plays, 1 special play)` | `test_blank_lines_leave_their_slots_empty` | ☑ |
+| Side from the specials list | empty normals list, a defense special | exit 0; defense | `test_side_from_the_specials_list` | ☑ |
+| 64 / 65 normals | tmp | exit 0, `(64 normal plays, 1 special play)` / exit 2, `FAIL <normals>: Too many plays (65). The most is 64.`, nothing written | `test_64_normals_accepted` / `test_65_normals_rejected` | ☑ |
+| 10 / 11 specials | `LIONKICK` 10 / 11 times | past the count (a duplicate `FAIL` for lines 2-10) / exit 2, `FAIL <specials>: Too many plays (11). The most is 10.` | `test_10_specials_pass_the_count` / `test_11_specials_rejected` | ☑ |
+| 10 / 11 specials with a blank line after each | tmp | past the count (the duplicate lines, for lines 3-19) / exit 2, `FAIL <specials>: Too many plays (11). The most is 10.` | `test_blank_lines_do_not_count_toward_the_special_limit` / `test_eleven_specials_between_blank_lines_rejected` | ☑ |
+| No plays in either list | only blank and `::` lines | exit 2; stderr: `FAIL No plays in either list.`; nothing written | `test_no_plays_in_either_list` | ☑ |
+| Every bad play in both lists | a missing, a special and a defense play / a normal, a defense special and a missing play | exit 2; stdout empty; a `FAIL <list>: line N: ...` per bad line, normals first, the misplaced ones saying which list they go in | `test_every_bad_play_in_both_lists_is_reported` | ☑ |
+| No play in the pool | `NOPE1` / `NOPE2` | exit 2; a `not in the play pool` line for each list | `test_no_play_in_the_pool` | ☑ |
+| Offense normals, defense specials | `OR45RL01` / `CIN-KR` | exit 2; `FAIL <specials>: line 1: 'CIN-KR' is a defensive special play, but the game plan is offensive.` | `test_offense_normals_with_defense_specials` | ☑ |
+| Duplicate special | `LIONKICK` twice | exit 2; set-specials' duplicate line | `test_duplicate_special_as_set_specials_says` | ☑ |
+| A bad play, target in a new folder | `new\x.pln` | exit 2; `new` not made | `test_bad_play_creates_no_folder` | ☑ |
+| The write fails | `new`, with a folder `new.pln` there | exit 2; `FAIL <folder>: Access is denied.`; stdout empty; the folder left empty | `test_write_error_is_a_fail_line` | ☑ |
+| The write fails in new folders | `kept\a\b\new.pln`, only `kept` there | exit 2; `FAIL <file>: Access is denied.`; `a` and `b` taken away, `kept` stays | `test_write_error_takes_away_the_new_folders` | ☑ |
+| A `.pln` as a list / a missing list | `offense.pln` / `nope.txt` | exit 2; `FAIL <list>: Not a valid play list.` / `FAIL <list>: The system cannot find the file specified.` | `test_list_not_text` / `test_missing_normals_list` | ☑ |
+| `--league NOPE` | the lists missing too | exit 2; stderr: `FAIL League 'NOPE' not found ...` only | `test_league_that_does_not_exist_fails_first` | ☑ |
+| Existing file, no `--force` | tmp / the lists missing too | exit 2; `FAIL <pln>: Cannot create a file when that file already exists. Use --force to replace it.` only; untouched | `test_existing_file_refused_without_force` / `test_existing_file_checked_before_the_lists` | ☑ |
+| `--force` / `-f` | tmp | exit 0; replaced | `test_force_replaces` `[P]` | ☑ |
+| `--force` with a bad play | tmp | exit 2; untouched | `test_force_with_a_bad_play_leaves_the_file` | ☑ |
+| A key | `off2`, `team = Denver` | exit 0; `OK   <folder>\OFF2.pln: created (...)`; the folder made | `test_key_creates_your_game_plan` | ☑ |
+| A key's game plan there | `off1`, `OFF1.pln` there | exit 2; the `Cannot create a file when that file already exists.` line naming it; untouched | `test_key_existing_needs_force` | ☑ |
+| A defense key, offense plays | `def1` | exit 2; a `FAIL` per list: an offensive play / special play, but the game plan is defensive | `test_def_key_rejects_offense_plays` | ☑ |
+| A key with `ppp_path` | `off2`, `ppp_path` set | written in `ppp_path`, not at the league location | `test_key_with_ppp_path_writes_there` | ☑ |
+| A key with `--team` | `off2 --team Denver`, `ppp_path` set, no `team` | written at the league location, not in `ppp_path` | `test_key_with_team_writes_at_the_league_location` | ☑ |
+
 ---
 
 # `athc gameplan replace-play`
@@ -1053,8 +1093,8 @@ In [test_cli_root.py](test_cli_root.py). `--league` is an option on each league-
 | Every league-aware command takes `--league` | `--help` per command | stdout: `--league NAME  League to use (default: the one set with 'athc config set league').` | `test_league_commands_take_league` `[P]` | ☑ |
 | `-h` on every command and group | `-h` per command | exit 0; stdout: "Usage:" | `test_short_help_option_on_every_command` `[P]` | ☑ |
 | Usage line is Click's own | `-h` on the root, a group and several commands | exact usage line: `[OPTIONS]`, then the arguments; a group ends in `COMMAND [ARGS]...` | `test_usage_is_clicks_own` `[P]` | ☑ |
-| Help uses uppercase names | `--help` on `convert-pdb`, `gameplan check`, `find-play`, `replace-play`, `list-normals`, `set-normals`, `set-specials`, `generate-schedule`, `playpool check`, `profile check`, `profile copy`, `profile diff`, `check-ppp` | stdout: UPPERCASE placeholders (generate-schedule: `--season YEAR`, `--previous FILE`, `--upcoming FILE`, `--seed NUMBER`, `--phase2-time-limit LIMIT`); not the old names (generate-schedule: `INTEGER`, `--season year`) | `test_help_uses_uppercase_names` `[P]` | ☑ |
-| One positional past the last | `convert-pdb`, `list-normals`, `list-specials`, `set-normals`, `set-specials`, `profile diff`, `config set`, `config get`, `config path`, `playpool check`, `generate-schedule` (with `--season 2048`), each with all its positionals + `x` | exit 2; stderr ends `Error: Got unexpected extra argument (x).` (the last positional accepted: each command's own tests) | `test_one_positional_past_the_last_is_rejected` `[P]` | ☑ |
+| Help uses uppercase names | `--help` on `convert-pdb`, `gameplan check`, `gameplan create`, `find-play`, `replace-play`, `list-normals`, `set-normals`, `set-specials`, `generate-schedule`, `playpool check`, `profile check`, `profile copy`, `profile diff`, `check-ppp` | stdout: UPPERCASE placeholders (generate-schedule: `--season YEAR`, `--previous FILE`, `--upcoming FILE`, `--seed NUMBER`, `--phase2-time-limit LIMIT`); not the old names (generate-schedule: `INTEGER`, `--season year`) | `test_help_uses_uppercase_names` `[P]` | ☑ |
+| One positional past the last | `convert-pdb`, `gameplan create`, `list-normals`, `list-specials`, `set-normals`, `set-specials`, `profile diff`, `config set`, `config get`, `config path`, `playpool check`, `generate-schedule` (with `--season 2048`), each with all its positionals + `x` | exit 2; stderr ends `Error: Got unexpected extra argument (x).` (the last positional accepted: each command's own tests) | `test_one_positional_past_the_last_is_rejected` `[P]` | ☑ |
 | `-r` reads the same | `--help` on every command with `-r` | stdout: `-r, --recursive  Include subfolders.` | `test_recursive_option_reads_the_same` `[P]` | ☑ |
 | Each command passes `--league` on | `--league NOPE` per command | exit 2; stderr: `FAIL League 'NOPE' not found ...` | `test_league_flag_reaches_the_command` `[P]` | ☑ |
 | `--league` after the command reaches `profile check` | two leagues | exit 1 (the other league's rules used) | `test_league_flag_picks_profile_rules` | ☑ |

@@ -13,6 +13,7 @@ def gameplan() -> None:
 
 
 from athc.cli.gameplan import check as check  # noqa: E402  (registers the leaf command)
+from athc.cli.gameplan import create as create  # noqa: E402
 from athc.cli.gameplan import find_play as find_play  # noqa: E402
 from athc.cli.gameplan import list_normals as list_normals  # noqa: E402
 from athc.cli.gameplan import list_specials as list_specials  # noqa: E402

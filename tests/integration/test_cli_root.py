@@ -20,6 +20,7 @@ from athc.cli import cli
 from athc.cli.check_ppp import check_ppp
 from athc.cli.convert_pdb import convert_pdb
 from athc.cli.gameplan.check import check as gameplan_check
+from athc.cli.gameplan.create import create as gameplan_create
 from athc.cli.gameplan.find_play import find_play
 from athc.cli.gameplan.list_normals import list_normals
 from athc.cli.gameplan.list_specials import list_specials
@@ -38,6 +39,7 @@ MakeLeague = Callable[..., Path]
 
 LEAGUE_COMMANDS = [
     gameplan_check,
+    gameplan_create,
     find_play,
     list_normals,
     list_specials,
@@ -106,6 +108,8 @@ def _unknown_league_args(command: click.Command, tmp_path: Path) -> list[str]:
         return ["Some Play", "--path", str(GP_OFFENSE)]
     if command is replace_play:
         return ["Old Play", "New Play", "--path", str(GP_OFFENSE)]
+    if command is gameplan_create:
+        return [str(tmp_path / "new.pln"), str(plays), str(plays)]
     if command is set_normals:
         return [str(GP_OFFENSE), str(plays)]
     if command is set_specials:
@@ -193,6 +197,11 @@ def test_short_help_option_on_every_command(runner, path: tuple[str, ...]) -> No
             ("gameplan", "check"),
             ["[GAME_PLAN]...", "--team NAME"],
             ["[PATH]...", "[game_plan]", "GAME_PLANS"],
+        ),
+        (
+            ("gameplan", "create"),
+            ["GAME_PLAN NORMALS_FILE SPECIALS_FILE", "-f, --force", "--team NAME"],
+            ["normals_file", "specials_file", "INPUT_FILE"],
         ),
         (
             ("gameplan", "find-play"),
@@ -306,6 +315,7 @@ def test_usage_is_clicks_own(runner, path: tuple[str, ...], usage: str) -> None:
 # last one is accepted (each command's own tests), one past it is not.
 ALL_POSITIONALS = [
     (("convert-pdb",), ["a.pdb", "b.xlsx"]),
+    (("gameplan", "create"), ["a.pln", "b.txt", "c.txt"]),
     (("gameplan", "list-normals"), ["a.pln", "b.txt"]),
     (("gameplan", "list-specials"), ["a.pln", "b.txt"]),
     (("gameplan", "set-normals"), ["a.pln", "b.txt"]),

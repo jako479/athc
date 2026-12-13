@@ -86,6 +86,7 @@ Every command:
    athc gameplan find-play      find plays by name in game plans
    athc gameplan set-normals    replace all 64 normal plays from a list
    athc gameplan set-specials   replace only the listed special plays
+   athc gameplan create         create a game plan from two play lists
    athc gameplan replace-play   replace one play with another
 
    athc profile check           check profiles against the league's rules
@@ -112,9 +113,9 @@ one. This way you don't have to keep entering full file paths.
 
 Each command's file (gameplan.txt, profile.txt, ...) describes it in full.
 
-set-normals, set-specials, replace-play and profile copy change your files
-in place and make no backup. Copy your game plans and profiles first if
-you may want them back.
+set-normals, set-specials, create --force, replace-play and profile copy
+change your files in place and make no backup. Copy your game plans and
+profiles first if you may want them back.
 
 
 WHAT THE MESSAGES MEAN

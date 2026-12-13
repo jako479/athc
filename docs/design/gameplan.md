@@ -2,7 +2,7 @@
 
 Library + CLI for FbPro98 gameplans (`.pln`). Validates a gameplan against league rules supplied as **external TOML files** — no rules are baked in; the tool is league-agnostic. Wraps [fbpro98_gameplan](fbpro98_gameplan.md) (`.pln` I/O) and [playpool](playpool.md) (per-play attributes).
 
-**Status:** six pnfl subcommands ported — `check`, `find-play`, `list-normals`, `list-specials`, `set-normals`, `set-specials` — plus `replace-play` (new).
+**Status:** six pnfl subcommands ported — `check`, `find-play`, `list-normals`, `list-specials`, `set-normals`, `set-specials` — plus `replace-play` and `create` (new).
 
 Usage, the keys and sources, settings, lines and exit codes: [usage/gameplan.txt](../usage/gameplan.txt).
 
@@ -50,6 +50,7 @@ src/athc/cli/gameplan/    # CLI group
 ├── __init__.py           # `athc gameplan` group
 ├── _common.py            # shared helpers (your team's game plans, files, search, rules, pool, listing)
 ├── check.py              # `athc gameplan check`
+├── create.py             # `athc gameplan create`
 ├── find_play.py          # `athc gameplan find-play`
 ├── list_normals.py       # `athc gameplan list-normals`
 ├── list_specials.py      # `athc gameplan list-specials`
@@ -118,6 +119,15 @@ Each league's rule set is `config/release/leagues/<NAME>/gameplan.toml` — data
 - `set-normals GAME_PLAN INPUT_FILE` clears all 64 normal slots of one `.pln` (a path or one of the four names), then fills them in list order: a blank line leaves its slot empty, and a list shorter than 64 lines leaves the slots after it empty. An `INPUT_FILE` of `-` reads the console. The pool comes from the league. No backup is made, and there is no quiet flag (`> nul` hides the `OK` line). Special plays are rejected (`'X' is a special play. Run 'athc gameplan set-specials'.`). Exit `0` = updated, `2` = usage or error.
 - `set-specials INPUT_FILE` merges the custom special slots (unlisted categories preserved) of your team's four game plans, or of what `--path` names (one `.pln`, a name, every `.pln` in a folder/tree with `-r`, a wildcard); an `INPUT_FILE` of `-` reads the console. The list is read and counted before the league; blank lines are skipped. Each play self-slots by its special category; wrong-side files are skipped with a `SKIP` line (offense `.pln` are even-sized, defense odd). The pool comes from the league. No backup is made. Exit `0` = all updated, `2` = usage, setup error or a failed file.
 
+### create
+
+`create GAME_PLAN NORMALS_FILE SPECIALS_FILE` builds a new `.pln` from a blank one (`new_gameplan` in [fbpro98_gameplan](fbpro98_gameplan.md), holding the game's stock special plays).
+
+- `GAME_PLAN` is a path or one of the four names, written at that game plan's location; a path follows the output-file rules ([architecture.md](architecture.md#output-files)); a folder is `Access is denied.` and `-` a usage error. An existing game plan is refused without `-f`/`--force`, checked before the lists are read.
+- Each list is read and checked as its own `set-*` command does; neither takes `-`. A play that belongs in the other list says so (`Put it in the specials list.`).
+- The side is the key's (`off*` / `def*`), else the first play found in the pool, normals first; a play of the other side is a line error. No play in either list is an error.
+- Any error aborts: every bad line of both lists is reported, normals first, and nothing is written; the missing folders are made only right before the write, and taken away again if it fails. Exit `0` = created, `2` = usage or error.
+
 ### replace-play
 
 `gameplan replace-play PLAY REPLACEMENT...` swaps every instance of `PLAY`
@@ -165,7 +175,7 @@ no valid replacement`.
 Each command's lines and codes: [usage/gameplan.txt](../usage/gameplan.txt). Two classes (see
 [architecture.md](architecture.md#console-run-log-and-errors)): `check`, `find-play`
 and `replace-play` bear a **findings** tier; `list-normals`, `list-specials`,
-`set-normals` and `set-specials` are utilities (a failed file is exit 2).
+`set-normals`, `set-specials` and `create` are utilities (a failed file is exit 2).
 
 ### .pln format
 

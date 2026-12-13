@@ -19,6 +19,7 @@ COMMANDS
    find-play       find plays by name in game plans
    set-normals     replace all 64 normal plays from a list
    set-specials    replace only the listed special plays
+   create          create a game plan from two play lists
    replace-play    replace one play with another
 
 
@@ -151,6 +152,28 @@ Examples:
    athc gameplan set-specials spec.txt --path plans -r
 
 
+CREATE
+------
+
+   athc gameplan create [OPTIONS] GAME_PLAN NORMALS_FILE SPECIALS_FILE
+
+Creates a game plan from a list of normal plays and a list of special
+plays.
+
+   GAME_PLAN       the new .pln file or a keyword
+   NORMALS_FILE    the normal plays file, read as set-normals reads it
+   SPECIALS_FILE   the special plays file, read as set-specials reads it
+   -f, --force     replace a game plan that is already there
+
+Both lists must be files; - is not taken. Any bad play stops it, and
+nothing is written. No backup is made.
+
+Examples:
+
+   athc gameplan create off1 normals.txt specials.txt
+   athc gameplan create plans\NEW-O1 normals.txt specials.txt
+
+
 REPLACE-PLAY
 ------------
 
@@ -204,6 +227,9 @@ Every play "is not in the play pool"
 "The system cannot find the file specified."
    The file at the start of the line is missing. For off1, def1, off2 and
    def2, check path, team and ppp_path in league.toml.
+
+"Cannot create a file when that file already exists."
+   Add --force to replace it, or pick another name.
 
 "--team requires a game plan key ..."
    With --team, name the game plan as off1, def1, off2 or def2.

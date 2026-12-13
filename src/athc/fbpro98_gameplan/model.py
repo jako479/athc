@@ -17,9 +17,11 @@ from typing import ClassVar
 from athc import gametext
 from athc.fbpro98_gameplan.schema import (
     DEFAULT_AUDIBLE,
+    DEFENSE_STOCK_SPECIALS,
     G95_OFFSETS_TABLE,
     G95_PLAY_HEADER,
     G95_STOCK_PLAY_BODY,
+    OFFENSE_STOCK_SPECIALS,
     S98_EXPECTED_DATA,
 )
 from athc.fbpro98_play import UNKNOWN_CATEGORY, resolve_category
@@ -313,6 +315,32 @@ class GamePlan:
         return [
             self.special_plays[c - 1].custom for c in self.CUSTOM_SPECIAL_CATEGORIES
         ]
+
+
+def new_gameplan(profile_type: ProfileType) -> GamePlan:
+    """A blank game plan for one side: every normal and custom special slot
+    empty, and the game's stock special play in each special category."""
+    stock = (
+        OFFENSE_STOCK_SPECIALS
+        if profile_type == ProfileType.OFFENSE
+        else DEFENSE_STOCK_SPECIALS
+    )
+    category_byte = int(profile_type)
+    special_plays = [SpecialSlot() for _ in range(GamePlan.NUMBER_SPECIAL_CATEGORIES)]
+    for category, (play_name, map_offset, map_size) in enumerate(stock, start=1):
+        special_plays[category - 1].stock = StockPlayRef(
+            play_name=play_name,
+            map_offset=map_offset,
+            map_size=map_size,
+            play_category=category_byte,
+            special_category=category,
+            user_category=category_byte,
+        )
+    return GamePlan(
+        profile_type=profile_type,
+        normal_plays=[None] * GamePlan.NUMBER_NORMAL_PLAYS,
+        special_plays=special_plays,
+    )
 
 
 def _check_play_fields(label: str, play: PlayRef) -> None:

@@ -1,6 +1,6 @@
 # fbpro98_gameplan — Test Matrix
 
-Covers reader / model / writer for the `.pln` gameplan library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md). **Implemented** — `pytest tests/unit/fbpro98_gameplan` → 108 passing. Status: ☑ done. `[P]` = parametrized.
+Covers reader / model / writer for the `.pln` gameplan library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md). **Implemented** — `pytest tests/unit/fbpro98_gameplan` → 121 passing. Status: ☑ done. `[P]` = parametrized.
 
 Inputs: game-saved `offense.pln` / `defense.pln` in `data/` (+ `data/expected/*_normal_by_slot.txt`, the 64-slot name dumps); the error tests mutate or cut a copy of the offense bytes (`offense_bytes` in `conftest.py`) at offsets from the tests' own copy of the pln.md layout. `both_sides` in `conftest.py` runs a test on both files. Writer tests split the written bytes at the pln.md offsets and compare them with the real files' bytes and hand-written records and counts; nothing is read back.
 
@@ -38,6 +38,10 @@ Inputs: game-saved `offense.pln` / `defense.pln` in `data/` (+ `data/expected/*_
 | Properties `is_offense` / `is_defense` | ☑ |
 | `custom_special_plays` view (10 entries, correct slots) | ☑ |
 | `CustomPlayRef.name` stem extraction `[P]` | ☑ |
+| `new_gameplan` per side `[P]`: validates, every normal and custom special slot empty, stock specials equal the game-saved file's | ☑ |
+| `new_gameplan` per side `[P]`: build then parse gives it back | ☑ |
+| `new_gameplan` file size follows the side (offense even, defense odd) | ☑ |
+| Two `new_gameplan` results edit apart | ☑ |
 
 ## writer.py — `test_writer.py`
 | Area | Status |

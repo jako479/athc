@@ -4,7 +4,7 @@ Where things stand now, per component: what is in, how it is laid out, what
 is open, and the decisions behind it. The details of a change live here, not
 in CHANGELOG.
 
-Updated 2026-12-12. Task list: [TODO.md](TODO.md). History:
+Updated 2026-12-13. Task list: [TODO.md](TODO.md). History:
 [WORKLOG.md](WORKLOG.md). Detail: [docs/](docs).
 
 Game plan, profile and league tools for Front Page Sports Football Pro '98.
@@ -25,6 +25,7 @@ athc config reveal              DONE
 athc config set                 DONE
 athc convert-pdb                DONE
 athc gameplan check             DONE
+athc gameplan create            DONE
 athc gameplan find-play         DONE
 athc gameplan list-normals      DONE
 athc gameplan list-specials     DONE
@@ -550,6 +551,11 @@ season and career, and the honors. Docs:
 Working. Validates and edits `.pln` game plans. Docs:
 [gameplan.md](docs/design/gameplan.md) · [rules](config/release/leagues/PNFL/gameplan.toml)
 
+- `create` (2026-12-13) builds a new game plan from a normals list and a
+  specials list, read as `set-normals` and `set-specials` read them; any bad
+  play stops it and nothing is written; `--force` replaces an existing one.
+  The blank game plan, with the game's stock special plays, is
+  `new_gameplan` in fbpro98_gameplan.
 - Caps (2026-12-12) show the plays allowed, whether set as a count, a
   fraction or a percent; `replace-play` lists slots as `in slots 1-3, 4-2`.
 - Unit tests reviewed 2026-10-23: every rule limit and cap is tested at its
