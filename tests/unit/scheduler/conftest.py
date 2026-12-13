@@ -3,7 +3,7 @@
 Solved schedules are built once per league case by `solve_and_report` and
 shared through the `solved*` fixtures, so the scheduler is exercised end to end.
 Any test using one of those fixtures is auto-marked `slow` and skipped by
-default (`-m 'not slow'`); run with `pytest -m slow`.
+default; run with `pytest --runslow`.
 
 Each case carries what its schedule must hold (`expected`), worked out by hand
 from the tables here: a test never takes an expected value from athc's own

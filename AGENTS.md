@@ -35,7 +35,7 @@ From the repository root, one command per call, never chained:
 
 All four green before you call it done. `pytest` measures coverage and fails
 below 92%. Long scheduler solver tests are marked `slow` and skipped by
-default; run them with `uv run pytest -m slow`.
+default; run them too with `uv run pytest --runslow`.
 
 Never run any of the four as a baseline check before you have changed
 anything, including when setting up a worktree. A skill step that says to

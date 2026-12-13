@@ -4,8 +4,8 @@ league game's pre-game screen, driven to Game with drive_league_pregame on and
 left alone with it off.
 
 Slow and manual:
-`uv run pytest -m slow tests/integration/test_autocontinue_game.py --no-cov`
-(three tests alone fall under the coverage gate).
+`uv run pytest --runslow tests/integration/test_autocontinue_game.py --no-cov`
+(one file alone falls under the coverage gate).
 It needs Windows Sandbox (with the `wsb` command line), a built installer
 (`packaging/release-build.ps1`), and the game installed: `ATHC_GAME_DIR` set
 to the folder holding `FbPro98`.

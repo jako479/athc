@@ -3,7 +3,7 @@
 The validator in `tests/integration/schedule_validation.py` applies the rules
 that fit the case, against the case's hand-written `expected`; the hosting
 tests pin which rival hosts. Slow: each case is a full solve; run with
-`pytest -m slow`.
+`pytest --runslow`.
 """
 
 from __future__ import annotations

@@ -23,9 +23,9 @@ uv sync
 ## Tests
 
 ```bash
-pytest                  # fast suite (solver tests excluded)
-pytest -m slow          # solver tests only (long-running)
-pytest -m ''            # everything
+pytest                    # fast suite (solver tests skipped)
+pytest --runslow -m slow  # solver tests only (long-running)
+pytest --runslow          # everything
 ```
 
 One test suite runs every league: two divisional standings variants and the conference league. The league-file loader is tested on the PNFL's real 2046-2048 files and the PCFL's final. Solver-backed tests are `slow` and skipped by default.

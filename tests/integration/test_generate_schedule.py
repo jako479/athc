@@ -3,7 +3,7 @@
 Golden regression: for each test league a fixed seed must reproduce byte-for-byte
 the three frozen output files (schedule .txt, schedule .html, report .html), and
 the generated schedule must obey every rule that applies to that league. Slow (a
-full solve per league); skipped by default. Run with `pytest -m slow`.
+full solve per league); skipped by default. Run with `pytest --runslow`.
 
 To regenerate every golden set after an intentional change, run this module as a
 script: `python -m tests.integration.test_generate_schedule --snapshot-update`. It also

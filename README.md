@@ -87,7 +87,7 @@ Coverage runs with every test run and fails below 92%.
 The real-game tests are slow and skipped by default; they play the game in Windows Sandbox:
 
 ```
-uv run pytest -m slow tests/integration/test_autocontinue_game.py --no-cov
+uv run pytest --runslow tests/integration/test_autocontinue_game.py --no-cov
 ```
 
 They need:

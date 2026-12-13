@@ -156,6 +156,25 @@ def league_labels(rules_file: Path) -> CategoryLabels:
     return CategoryLabels.from_tables(categories["offense"], categories["defense"])
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption("--runslow", action="store_true", help="run slow tests too")
+
+
+# trylast: the scheduler conftest marks its solver tests `slow` in this same
+# hook, so the skip must see those marks.
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
+    """Skip `slow` tests unless `--runslow` is given."""
+    if config.getoption("--runslow"):
+        return
+    skip_slow = pytest.mark.skip(reason="needs --runslow")
+    for item in items:
+        if "slow" in item.keywords:
+            item.add_marker(skip_slow)
+
+
 def shipped_id(path: Path) -> str:
     """Test id for a shipped league file: `release/<league>/<file>`, whether the file
     sits in the league folder or in `standings\\`."""

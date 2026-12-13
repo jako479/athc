@@ -4,6 +4,10 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-13 — **`--runslow` for slow tests**: slow tests were hidden by a
+  `-m 'not slow'` in the pytest config, which is not how pytest's own docs
+  do it. They are now skipped unless `pytest --runslow` is given, the
+  pattern from those docs.
 - 2026-12-13 — **Dev config is each developer's own**: `config/dev/` held one
   developer's settings, so they showed as changes on main. Git now ignores
   it, a developer makes it by copying `config/release/`, and the tests that

@@ -64,12 +64,12 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers --strict-config --import-mode=importlib -m 'not slow' --cov=athc --cov-report=term-missing"
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib --cov=athc --cov-report=term-missing"
 filterwarnings = ["error"]
 # A parametrize list built from files on disk must never come up empty and skip.
 empty_parameter_set_mark = "fail_at_collect"
 markers = [
-    "slow: long-running tests (scheduler solver, autocontinue in the real game); opt-in via `pytest -m slow` or `pytest -m ''`",
+    "slow: long-running tests (scheduler solver, autocontinue in the real game); skipped unless `pytest --runslow`",
 ]
 
 [tool.coverage.run]

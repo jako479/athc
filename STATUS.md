@@ -256,7 +256,8 @@ leagues\
   section.
 - Setup is `uv sync` and commands run through `uv run`. Dev tools sit in a
   `dev` dependency group and `uv.lock` is committed.
-- Coverage runs with every test run and fails below 92%. Ruff gained the
+- Coverage runs with every test run and fails below 92%. Slow tests are
+  skipped unless `pytest --runslow` is given. Ruff gained the
   pathlib, simplify, comprehension and pycodestyle-warning groups; pytest turns
   warnings into errors.
 - `.vscode/` is untracked; game data files are marked binary in
