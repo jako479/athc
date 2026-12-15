@@ -198,9 +198,10 @@ Examples:
 SETTINGS
 --------
 
-In the league's folder. To open the settings folder:
+In the league's folder. To open them:
 
-   athc config reveal
+   athc config edit gameplan
+   athc config edit league
 
    gameplan.toml   the league's game plan rules
    league.toml     play_path (the league's plays), rollout_margin (how far

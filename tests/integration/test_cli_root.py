@@ -323,7 +323,7 @@ ALL_POSITIONALS = [
     (("profile", "diff"), ["a.prf", "b.prf"]),
     (("config", "set"), ["team", "Denver"]),
     (("config", "get"), ["team"]),
-    (("config", "path"), ["athc.toml"]),
+    (("config", "path"), ["athc"]),
     (("playpool", "check"), ["plays"]),
     (("generate-schedule",), ["--season", "2048", "out"]),
 ]

@@ -1,4 +1,4 @@
-# Open this file with: athc config edit league.toml
+# Open this file with: athc config edit league
 
 # PCFL league settings. Rules live here (gameplan.toml, profile.toml,
 # scheduler.toml). Reinstalling never overwrites this file.

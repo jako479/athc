@@ -55,7 +55,7 @@ SETTINGS
 
 In league.toml. To open it:
 
-   athc config edit league.toml
+   athc config edit league
 
    path             the folder with the league's files
    team             your team's name or nickname

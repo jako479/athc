@@ -213,7 +213,9 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
   comments; `athc config get league` prints it. `config get` and `config set`
   also read and write the league file's `path`, `play_path`, `team` and
   `ppp_path` (tomlkit keeps `league.toml`'s comments), and `path`, `edit` and
-  `reveal` take `league.toml` as well as `athc.toml`. `--league NAME` on a league-aware command overrides it for one run
+  `reveal` take a keyword (2026-12-13): `athc`, the default, or a league file,
+  `league`, `gameplan`, `profile` or `scheduler`; a missing league file is an
+  `edit` error. `--league NAME` on a league-aware command overrides it for one run
   (`athc profile check OFF1.prf --league PCFL`, like `aws s3 ls --profile x`).
 - Rule layering stays: a `gameplan_rules` / `profile_rules` array in
   `league.toml` replaces the fixed file.

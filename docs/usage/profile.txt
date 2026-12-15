@@ -100,9 +100,10 @@ Examples:
 SETTINGS
 --------
 
-In the league's folder. To open the settings folder:
+In the league's folder. To open them:
 
-   athc config reveal
+   athc config edit profile
+   athc config edit league
 
    profile.toml   the league's profile rules
    league.toml    path, team and ppp_path

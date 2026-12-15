@@ -1181,7 +1181,7 @@ In [test_config_set.py](test_config_set.py). `set_config_value` rewrites `athc.t
 
 # `athc config`
 
-In [test_config.py](test_config.py) (alongside the resolver tests above). Thin commands over the settings files, `athc.toml` and a league's `league.toml`; app / Explorer launches are mocked.
+In [test_config.py](test_config.py) (alongside the resolver tests above). Thin commands over the settings files, `athc.toml` and a league's files; app / Explorer launches are mocked.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
@@ -1194,20 +1194,24 @@ In [test_config.py](test_config.py) (alongside the resolver tests above). Thin c
 | `edit` keeps existing file | existing `athc.toml` | content unchanged | `test_edit_preserves_existing_file` | ☑ |
 | `path`, `edit`, `reveal` with a bad `athc.toml` | `[autocontinu]` in `athc.toml` | exit 0, no line: `athc.toml`'s names are not checked | `test_path_edit_and_reveal_skip_the_athc_toml_check` `[P]` | ☑ |
 | `edit`, no app for the file | `os.startfile` raises winerror 1155 | exit 2; stderr: `FAIL <athc.toml>: No application is associated with the specified file for this operation.` | `test_edit_reports_a_file_windows_cannot_open` | ☑ |
-| `edit league.toml`, file missing | league folder only | exit 2; stderr: `FAIL <league.toml>: The system cannot find the file specified.`; nothing created or opened | `test_edit_league_toml_missing_fails` | ☑ |
-| `edit league.toml` | file present | exit 0; `os.startfile(<league.toml>)`; content kept | `test_edit_league_toml_opens_it` | ☑ |
-| `reveal league.toml` | file present / missing | `launch(<league.toml>, locate=True)` / `launch(<league folder>)` | `test_reveal_league_toml_selects_it` / `test_reveal_league_toml_missing_opens_the_league_folder` | ☑ |
-| FILE `league.toml`, any case | `league.toml` / `League.TOML`, league set | stdout: that league's `league.toml` path | `test_league_toml_is_the_league_in_use` `[P]` | ☑ |
-| `path league.toml`, file missing | league folder only | exit 0; stdout: the path; nothing created | `test_path_league_toml_missing_prints_the_path` | ☑ |
-| FILE neither name | `PCFL` | exit 2; stderr: `Error: Invalid value for 'FILE': 'PCFL' is not one of 'athc.toml', 'league.toml'.` | `test_file_rejects_another_word` | ☑ |
+| `edit` a league keyword, file missing | `league` / `gameplan` / `profile` / `scheduler`, league folder only | exit 2; stderr: `FAIL <file>: The system cannot find the file specified.`; nothing created or opened | `test_edit_missing_league_file_fails` `[P]` | ☑ |
+| `edit athc`, first run | no settings folder yet | an empty `athc.toml` made and opened | `test_edit_athc_keyword_creates_athc_toml` | ☑ |
+| `edit league` | file present | exit 0; `os.startfile(<league.toml>)`; content kept | `test_edit_league_toml_opens_it` | ☑ |
+| `reveal` a league keyword | `league`, file present / each league keyword, file missing | `launch(<league.toml>, locate=True)` / `launch(<league folder>)` | `test_reveal_league_toml_selects_it` / `test_reveal_missing_league_file_opens_the_league_folder` `[P]` | ☑ |
+| `athc`, any case, or no KEYWORD | `athc` / `ATHC` / none | stdout: the `athc.toml` path | `test_athc_keyword_is_athc_toml` `[P]` | ☑ |
+| A league keyword, any case | `league` / `gameplan` / `profile` / `scheduler` / `Gameplan`, league set | stdout: that file's path in the league in use | `test_league_keyword_is_the_league_in_use` `[P]` | ☑ |
+| `path` a league keyword, file missing | each league keyword, league folder only | exit 0; stdout: the path; nothing created | `test_path_missing_league_file_prints_the_path` `[P]` | ☑ |
+| `gameplan` / `profile` with a rules list | `gameplan_rules` / `profile_rules` = `['other.toml']` | stdout: the folder's `gameplan.toml` / `profile.toml` | `test_rules_keyword_ignores_the_rules_list` `[P]` | ☑ |
+| KEYWORD none of the five | `PCFL` / `league.toml` / `athc.toml` | exit 2; stderr: `Error: Invalid value for 'KEYWORD': '<word>' is not one of 'athc', 'league', 'gameplan', 'profile', 'scheduler'.` | `test_keyword_rejects_another_word` `[P]` | ☑ |
 | A word too many | `path`, `edit`, `reveal`, `get` + `x` | exit 2; stderr: `Error: Got unexpected extra argument (x).`; nothing launched | `test_a_word_too_many` `[P]` | ☑ |
-| `--league NAME`, no FILE or `league.toml` | `--league <OTHER>` | stdout: that league's `league.toml` path | `test_named_league_is_its_league_toml` `[P]` | ☑ |
-| `athc.toml --league NAME` | a league / `NOPE` | stdout: the `athc.toml` path / exit 2; stderr: `FAIL League 'NOPE' not found ...` | `test_athc_toml_with_a_named_league_is_athc_toml` / `test_athc_toml_with_an_unknown_league_fails` | ☑ |
-| `league.toml`, no league set | empty config | exit 2; stderr: `FAIL League is not set ...` | `test_league_toml_with_no_league_set` | ☑ |
+| `--league NAME` with and without a keyword | `--league <OTHER>` / `league --league <OTHER>` / `scheduler --league <OTHER>` | stdout: the `athc.toml` path / that league's `league.toml` / `scheduler.toml` path | `test_named_league_with_a_keyword` `[P]` | ☑ |
+| Blank `--league` with a league keyword | `gameplan --league ""` | stdout: the configured league's `gameplan.toml` path | `test_blank_league_with_a_league_keyword` | ☑ |
+| `athc --league NAME` | a league / `NOPE` | stdout: the `athc.toml` path / exit 2; stderr: `FAIL League 'NOPE' not found ...` | `test_athc_toml_with_a_named_league_is_athc_toml` / `test_athc_toml_with_an_unknown_league_fails` | ☑ |
+| `league`, no league set | empty config | exit 2; stderr: `FAIL League is not set ...` | `test_league_toml_with_no_league_set` | ☑ |
 | `--league NOPE` | no such folder | exit 2; stderr: `FAIL League 'NOPE' not found ...` | `test_unknown_named_league` | ☑ |
 | `--league` without a name | `--league` | exit 2; stderr: `Error: Option '--league' requires an argument.` | `test_league_without_a_name` | ☑ |
-| `league.toml`, malformed `athc.toml` | `[athc` broken | exit 2; stderr: `FAIL <athc.toml>: Invalid TOML: ...` | `test_league_toml_with_a_malformed_athc_toml` | ☑ |
-| Help screens | `--help` on `config`, `path`, `edit`, `reveal`, `get` | stdout: the agreed screen, 78 wide; the group lists `get`; `--league NAME` on every verb, FILE on `path`, `edit`, `reveal` | `test_help_screen` `[P]` | ☑ |
+| `league`, malformed `athc.toml` | `[athc` broken | exit 2; stderr: `FAIL <athc.toml>: Invalid TOML: ...` | `test_league_toml_with_a_malformed_athc_toml` | ☑ |
+| Help screens | `--help` on `config`, `path`, `edit`, `reveal`, `get` | stdout: the agreed screen, 78 wide; the group lists `get`; `--league NAME` on every verb, KEYWORD on `path`, `edit`, `reveal` | `test_help_screen` `[P]` | ☑ |
 
 ## `athc config get`
 

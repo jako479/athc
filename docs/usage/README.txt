@@ -171,7 +171,10 @@ Your settings live in %LOCALAPPDATA%\athc ("athc config reveal" opens it):
 Each file explains its settings in comments. To open them:
 
    athc config edit                opens athc.toml
-   athc config edit league.toml    opens the league's league.toml
+   athc config edit league         opens the league's league.toml
+   athc config edit gameplan       opens the league's gameplan.toml
+
+The keywords are athc, league, gameplan, profile and scheduler.
 
 
 UPGRADING
@@ -205,7 +208,7 @@ A setting seems ignored
    athc reads the league in use. To see which league that is, and where
    its league.toml is:
       athc config get league
-      athc config path league.toml
+      athc config path league
 
 Every play "is not in the play pool"
    play_path is not your league's play folder. Check it, then set the
@@ -223,7 +226,8 @@ Every play "is not in the play pool"
    is listed. Fix each in that file; the comments in the shipped files
    say what each key takes. To open the files:
       athc config edit
-      athc config edit league.toml
+      athc config edit league
+   or the keyword of the file named: gameplan, profile or scheduler.
 
 "Unexpected error"
    Something went wrong inside athc. See GETTING HELP.

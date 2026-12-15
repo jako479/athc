@@ -263,7 +263,7 @@ def test_cli_set_league_refuses_a_named_league(
 
 # A league.toml as shipped: comments, the settings, then other tables.
 LEAGUE_TOML = """\
-# Open this file with: athc config edit league.toml
+# Open this file with: athc config edit league
 
 [league]
 # The folder that holds this league's files (PNFL.lg2, PNFL.lge and the rest).

@@ -67,9 +67,10 @@ last season.
 SETTINGS
 --------
 
-In the league's folder. To open the settings folder:
+In the league's folder. To open them:
 
-   athc config reveal
+   athc config edit league
+   athc config edit scheduler
 
    league.toml      path: the folder with the league's files
    scheduler.toml   weeks, time limits, rivalries and renamed teams

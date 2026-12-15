@@ -1,7 +1,7 @@
 athc config
 ===========
 
-Shows and changes athc's settings.
+Shows or changes athc and league settings or rules.
 
 
 USAGE
@@ -58,18 +58,23 @@ Examples:
 PATH, EDIT AND REVEAL
 ---------------------
 
-   athc config path [OPTIONS] [FILE]
-   athc config edit [OPTIONS] [FILE]
-   athc config reveal [OPTIONS] [FILE]
+   athc config path [OPTIONS] [KEYWORD]
+   athc config edit [OPTIONS] [KEYWORD]
+   athc config reveal [OPTIONS] [KEYWORD]
 
-   FILE   athc.toml or league.toml (default: athc.toml, or league.toml
-          when --league is given)
+   KEYWORD   the settings file (default: athc)
+
+   athc        athc.toml
+   league      the league's league.toml
+   gameplan    the league's gameplan.toml
+   profile     the league's profile.toml
+   scheduler   the league's scheduler.toml
 
 Examples:
 
    athc config edit                 open athc.toml
-   athc config edit league.toml     open the league's settings
-   athc config reveal               show athc.toml in File Explorer
+   athc config edit league          open the league's settings
+   athc config reveal scheduler     show scheduler.toml in File Explorer
 
 
 EXIT CODES
@@ -95,12 +100,14 @@ IF SOMETHING GOES WRONG
 "Invalid TOML: ..."
    The file has a typing mistake. Open it and fix the line named:
       athc config edit
-      athc config edit league.toml
+      athc config edit league
+   or the keyword of the file named: gameplan, profile or scheduler.
 
 "Unknown section ...", "Unknown key ..." or "Invalid ..."
    Fix that name or value in the file named. To open it:
       athc config edit
-      athc config edit league.toml
+      athc config edit league
+   or the keyword of the file named: gameplan, profile or scheduler.
 
 
 SEE ALSO

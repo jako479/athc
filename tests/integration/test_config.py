@@ -904,11 +904,11 @@ def test_edit_preserves_existing_file(
     ("command", "args"),
     [
         (edit, []),
-        (edit, ["league.toml"]),
-        (path, ["league.toml"]),
-        (reveal, ["league.toml"]),
+        (edit, ["league"]),
+        (path, ["league"]),
+        (reveal, ["league"]),
     ],
-    ids=["edit", "edit league.toml", "path league.toml", "reveal league.toml"],
+    ids=["edit", "edit league", "path league", "reveal league"],
 )
 def test_path_edit_and_reveal_skip_the_athc_toml_check(
     runner,
@@ -946,23 +946,48 @@ def test_edit_reports_a_file_windows_cannot_open(
     assert result.stdout == ""
 
 
-def test_edit_league_toml_missing_fails(
+# Each league keyword and the file it names in the league's folder.
+LEAGUE_KEYWORD_FILES = [
+    ("league", "league.toml"),
+    ("gameplan", "gameplan.toml"),
+    ("profile", "profile.toml"),
+    ("scheduler", "scheduler.toml"),
+]
+
+
+@pytest.mark.parametrize(("keyword", "name"), LEAGUE_KEYWORD_FILES)
+def test_edit_missing_league_file_fails(
     runner,
     make_league: MakeLeague,
     write_config: WriteConfig,
     monkeypatch: pytest.MonkeyPatch,
+    keyword: str,
+    name: str,
 ) -> None:
-    folder = make_league()  # no league.toml
+    folder = make_league()  # no league files
     write_config(athc_toml())
     launched: list[tuple[object, ...]] = []
     monkeypatch.setattr("os.startfile", lambda *a, **k: launched.append(a))
-    result = runner.invoke(edit, ["league.toml"])
+    result = runner.invoke(edit, [keyword])
     assert result.exit_code == 2
     assert result.stderr == (
-        f"FAIL {folder / 'league.toml'}: The system cannot find the file specified.\n"
+        f"FAIL {folder / name}: The system cannot find the file specified.\n"
     )
-    assert not (folder / "league.toml").exists()  # nothing created
+    assert not (folder / name).exists()  # nothing created
     assert launched == []  # nothing opened
+
+
+def test_edit_athc_keyword_creates_athc_toml(
+    runner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "new" / "athc"
+    monkeypatch.setenv("ATHC_CONFIG_DIR", str(folder))
+    launched: list[tuple[object, ...]] = []
+    monkeypatch.setattr("os.startfile", lambda *a, **k: launched.append(a))
+    result = runner.invoke(edit, ["athc"])
+    assert result.exit_code == 0
+    assert (folder / "athc.toml").read_bytes() == b""
+    assert launched == [(str(folder / "athc.toml"),)]
 
 
 def test_edit_league_toml_opens_it(
@@ -975,7 +1000,7 @@ def test_edit_league_toml_opens_it(
     write_config(athc_toml())
     launched: list[tuple[object, ...]] = []
     monkeypatch.setattr("os.startfile", lambda *a, **k: launched.append(a))
-    result = runner.invoke(edit, ["league.toml"])
+    result = runner.invoke(edit, ["league"])
     assert result.exit_code == 0
     assert result.stdout == ""
     assert launched == [(str(folder / "league.toml"),)]
@@ -993,70 +1018,101 @@ def test_reveal_league_toml_selects_it(
     write_config(athc_toml())
     launched: Launches = []
     monkeypatch.setattr("click.launch", lambda *a, **k: launched.append((a, k)))
-    result = runner.invoke(reveal, ["league.toml"])
+    result = runner.invoke(reveal, ["league"])
     assert result.exit_code == 0
     assert launched == [((str(folder / "league.toml"),), {"locate": True})]
 
 
-def test_reveal_league_toml_missing_opens_the_league_folder(
+@pytest.mark.parametrize(("keyword", "name"), LEAGUE_KEYWORD_FILES)
+def test_reveal_missing_league_file_opens_the_league_folder(
     runner,
     make_league: MakeLeague,
     write_config: WriteConfig,
     monkeypatch: pytest.MonkeyPatch,
+    keyword: str,
+    name: str,
 ) -> None:
-    folder = make_league()  # no league.toml
+    folder = make_league()  # no league files
     write_config(athc_toml())
     launched: Launches = []
     monkeypatch.setattr("click.launch", lambda *a, **k: launched.append((a, k)))
-    result = runner.invoke(reveal, ["league.toml"])
+    result = runner.invoke(reveal, [keyword])
     assert result.exit_code == 0
     assert launched == [((str(folder),), {})]
+    assert not (folder / name).exists()
 
 
-# ── FILE and --league on path, edit and reveal ──
+# ── KEYWORD and --league on path, edit and reveal ──
 
 
-@pytest.mark.parametrize("file", ["league.toml", "League.TOML"])
-def test_league_toml_is_the_league_in_use(
-    runner, make_league: MakeLeague, write_config: WriteConfig, file: str
+@pytest.mark.parametrize("args", [["athc"], ["ATHC"], []], ids=["athc", "ATHC", ""])
+def test_athc_keyword_is_athc_toml(runner, config_dir: Path, args: list[str]) -> None:
+    result = runner.invoke(path, args)
+    assert result.exit_code == 0
+    assert result.stdout == f"{config_dir / 'athc.toml'}\n"
+
+
+@pytest.mark.parametrize(
+    ("keyword", "name"), [*LEAGUE_KEYWORD_FILES, ("Gameplan", "gameplan.toml")]
+)
+def test_league_keyword_is_the_league_in_use(
+    runner, make_league: MakeLeague, write_config: WriteConfig, keyword: str, name: str
 ) -> None:
     folder = make_league(LEAGUE, "[league]\n")
     make_league(OTHER_LEAGUE, "[league]\n")
     write_config(athc_toml())
-    result = runner.invoke(path, [file])
+    result = runner.invoke(path, [keyword])
     assert result.exit_code == 0
-    assert result.stdout == f"{folder / 'league.toml'}\n"
+    assert result.stdout == f"{folder / name}\n"
 
 
-def test_path_league_toml_missing_prints_the_path(
-    runner, make_league: MakeLeague, write_config: WriteConfig
+@pytest.mark.parametrize(("keyword", "name"), LEAGUE_KEYWORD_FILES)
+def test_path_missing_league_file_prints_the_path(
+    runner, make_league: MakeLeague, write_config: WriteConfig, keyword: str, name: str
 ) -> None:
-    folder = make_league()  # no league.toml
+    folder = make_league()  # no league files
     write_config(athc_toml())
-    result = runner.invoke(path, ["league.toml"])
+    result = runner.invoke(path, [keyword])
     assert result.exit_code == 0
-    assert result.stdout == f"{folder / 'league.toml'}\n"
-    assert not (folder / "league.toml").exists()
+    assert result.stdout == f"{folder / name}\n"
+    assert not (folder / name).exists()
 
 
-def test_file_rejects_another_word(runner, make_league: MakeLeague) -> None:
-    """FILE's two names are accepted above; a league name typed there is not.
-    path, edit and reveal share the one FILE check."""
+@pytest.mark.parametrize(
+    ("keyword", "key"),
+    [("gameplan", "gameplan_rules"), ("profile", "profile_rules")],
+)
+def test_rules_keyword_ignores_the_rules_list(
+    runner, make_league: MakeLeague, write_config: WriteConfig, keyword: str, key: str
+) -> None:
+    folder = make_league(LEAGUE, f"[league]\n{key} = ['other.toml']\n")
+    write_config(athc_toml())
+    result = runner.invoke(path, [keyword])
+    assert result.exit_code == 0
+    assert result.stdout == f"{folder / f'{keyword}.toml'}\n"
+
+
+@pytest.mark.parametrize("word", ["PCFL", "league.toml", "athc.toml"])
+def test_keyword_rejects_another_word(
+    runner, make_league: MakeLeague, word: str
+) -> None:
+    """A league name or a file name typed as KEYWORD is refused. path, edit and
+    reveal share the one KEYWORD check."""
     make_league("PCFL")
-    result = runner.invoke(path, ["PCFL"])
+    result = runner.invoke(path, [word])
     assert result.exit_code == 2
     assert result.stderr.endswith(
-        "Error: Invalid value for 'FILE': 'PCFL' is not one of 'athc.toml', "
-        "'league.toml'.\n"
+        f"Error: Invalid value for 'KEYWORD': '{word}' is not one of 'athc', "
+        "'league', 'gameplan', 'profile', 'scheduler'.\n"
     )
 
 
 @pytest.mark.parametrize(
     ("command", "args"),
     [
-        (path, ["athc.toml", "x"]),
-        (edit, ["athc.toml", "x"]),
-        (reveal, ["athc.toml", "x"]),
+        (path, ["athc", "x"]),
+        (edit, ["athc", "x"]),
+        (reveal, ["athc", "x"]),
         (get, ["league", "x"]),
     ],
     ids=["path", "edit", "reveal", "get"],
@@ -1074,26 +1130,51 @@ def test_a_word_too_many(
 
 
 @pytest.mark.parametrize(
-    "args",
-    [["--league", OTHER_LEAGUE], ["league.toml", "--league", OTHER_LEAGUE]],
-    ids=["league alone", "league.toml and league"],
+    ("args", "file"),
+    [
+        (["--league", OTHER_LEAGUE], "athc.toml"),
+        (["league", "--league", OTHER_LEAGUE], f"leagues/{OTHER_LEAGUE}/league.toml"),
+        (
+            ["scheduler", "--league", OTHER_LEAGUE],
+            f"leagues/{OTHER_LEAGUE}/scheduler.toml",
+        ),
+    ],
+    ids=["league alone", "league and league", "scheduler and league"],
 )
-def test_named_league_is_its_league_toml(
-    runner, make_league: MakeLeague, write_config: WriteConfig, args: list[str]
+def test_named_league_with_a_keyword(
+    runner,
+    make_league: MakeLeague,
+    write_config: WriteConfig,
+    config_dir: Path,
+    args: list[str],
+    file: str,
 ) -> None:
+    """--league picks the league for a league keyword; alone it is athc.toml."""
     make_league(LEAGUE, "[league]\n")
-    other = make_league(OTHER_LEAGUE, "[league]\n")
+    make_league(OTHER_LEAGUE, "[league]\n")
     write_config(athc_toml())
     result = runner.invoke(path, args)
     assert result.exit_code == 0
-    assert result.stdout == f"{other / 'league.toml'}\n"
+    assert result.stdout == f"{config_dir / file}\n"
+
+
+def test_blank_league_with_a_league_keyword(
+    runner, make_league: MakeLeague, write_config: WriteConfig
+) -> None:
+    """A blank --league counts as not given: the configured league's file."""
+    folder = make_league(LEAGUE, "[league]\n")
+    make_league(OTHER_LEAGUE, "[league]\n")
+    write_config(athc_toml())
+    result = runner.invoke(path, ["gameplan", "--league", ""])
+    assert result.exit_code == 0
+    assert result.stdout == f"{folder / 'gameplan.toml'}\n"
 
 
 def test_athc_toml_with_a_named_league_is_athc_toml(
     runner, make_league: MakeLeague, config_dir: Path
 ) -> None:
     make_league(OTHER_LEAGUE)
-    result = runner.invoke(path, ["athc.toml", "--league", OTHER_LEAGUE])
+    result = runner.invoke(path, ["athc", "--league", OTHER_LEAGUE])
     assert result.exit_code == 0
     assert result.stdout == f"{config_dir / 'athc.toml'}\n"
 
@@ -1102,7 +1183,7 @@ def test_athc_toml_with_an_unknown_league_fails(
     runner, make_league: MakeLeague, config_dir: Path
 ) -> None:
     make_league()
-    result = runner.invoke(path, ["athc.toml", "--league", "NOPE"])
+    result = runner.invoke(path, ["athc", "--league", "NOPE"])
     assert result.exit_code == 2
     assert result.stderr == league_not_found(config_dir, "NOPE", LEAGUE)
     assert result.stdout == ""
@@ -1112,7 +1193,7 @@ def test_league_toml_with_no_league_set(
     runner, make_league: MakeLeague, config_dir: Path
 ) -> None:
     make_league()
-    result = runner.invoke(path, ["league.toml"])
+    result = runner.invoke(path, ["league"])
     assert result.exit_code == 2
     assert result.stderr == no_league_selected(config_dir, LEAGUE)
     assert result.stdout == ""
@@ -1138,7 +1219,7 @@ def test_league_toml_with_a_malformed_athc_toml(
 ) -> None:
     make_league()
     toml = write_config(BROKEN)
-    result = runner.invoke(path, ["league.toml"])
+    result = runner.invoke(path, ["league"])
     assert result.exit_code == 2
     assert result.stderr == (f"FAIL {toml}: {toml_error(BROKEN)}\n")
 
@@ -1354,36 +1435,36 @@ IN_80_COLUMNS: dict[str, Any] = {"prog_name": "athc", "terminal_width": 78}
 CONFIG_HELP = """\
 Usage: athc config [OPTIONS] COMMAND [ARGS]...
 
-  Show or change athc settings (athc.toml, league.toml).
+  Show or change athc and league settings or rules.
 
-  Both live in your settings folder, %LOCALAPPDATA%\\athc.
+  All live in your settings folder, %LOCALAPPDATA%\\athc.
 
 Options:
   -h, --help  Show this message and exit.
 
 Commands:
-  edit    Open athc.toml or league.toml in its default app.
+  edit    Open a settings file in its default app.
   get     Print a setting.
-  path    Print the path of athc.toml or league.toml.
-  reveal  Show athc.toml or league.toml in File Explorer.
+  path    Print the path of a settings file.
+  reveal  Show a settings file in File Explorer.
   set     Set a value in athc.toml or league.toml.
 
   Examples:
 
     athc config set league PCFL
-    athc config edit league.toml
+    athc config edit league
 """
 
 PATH_HELP = """\
-Usage: athc config path [OPTIONS] [FILE]
+Usage: athc config path [OPTIONS] [KEYWORD]
 
-  Print the path of athc.toml or league.toml.
+  Print the path of a settings file.
 
   The file need not exist yet.
 
 Positional arguments:
-  FILE  athc.toml or league.toml (default: athc.toml, or league.toml when
-        --league is given).
+  KEYWORD  Settings file: athc, league, gameplan, profile or scheduler
+           (default: athc).
 
 Options:
   --league NAME  League to use (default: the one set with 'athc config set
@@ -1393,19 +1474,19 @@ Options:
   Examples:
 
     athc config path
-    athc config path league.toml
+    athc config path gameplan
 """
 
 EDIT_HELP = """\
-Usage: athc config edit [OPTIONS] [FILE]
+Usage: athc config edit [OPTIONS] [KEYWORD]
 
-  Open athc.toml or league.toml in its default app.
+  Open a settings file in its default app.
 
   A missing athc.toml is created empty first.
 
 Positional arguments:
-  FILE  athc.toml or league.toml (default: athc.toml, or league.toml when
-        --league is given).
+  KEYWORD  Settings file: athc, league, gameplan, profile or scheduler
+           (default: athc).
 
 Options:
   --league NAME  League to use (default: the one set with 'athc config set
@@ -1415,20 +1496,20 @@ Options:
   Examples:
 
     athc config edit
-    athc config edit league.toml
-    athc config edit --league PCFL
+    athc config edit league
+    athc config edit profile --league PCFL
 """
 
 REVEAL_HELP = """\
-Usage: athc config reveal [OPTIONS] [FILE]
+Usage: athc config reveal [OPTIONS] [KEYWORD]
 
-  Show athc.toml or league.toml in File Explorer.
+  Show a settings file in File Explorer.
 
   Selects the file, or opens its folder when the file is missing.
 
 Positional arguments:
-  FILE  athc.toml or league.toml (default: athc.toml, or league.toml when
-        --league is given).
+  KEYWORD  Settings file: athc, league, gameplan, profile or scheduler
+           (default: athc).
 
 Options:
   --league NAME  League to use (default: the one set with 'athc config set
@@ -1438,7 +1519,7 @@ Options:
   Examples:
 
     athc config reveal
-    athc config reveal league.toml
+    athc config reveal scheduler
 """
 
 GET_HELP = """\
@@ -1475,8 +1556,8 @@ HELP_SCREENS = [
     ("words", "screen"), HELP_SCREENS, ids=[" ".join(w) for w, _ in HELP_SCREENS]
 )
 def test_help_screen(runner, words: tuple[str, ...], screen: str) -> None:
-    """The group lists get; --league NAME shows on every verb and FILE on path,
-    edit and reveal."""
+    """The group lists get; --league NAME shows on every verb and KEYWORD on
+    path, edit and reveal."""
     result = runner.invoke(cli, [*words, "--help"], **IN_80_COLUMNS)
     assert result.exit_code == 0
     assert result.stdout == screen
