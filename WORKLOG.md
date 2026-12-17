@@ -4,6 +4,10 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-17 — **fbpro98_injury**: the planned injury-status command needs
+  the injury names the game shows, and a `.pyr` holds only an index, so a
+  read-only library reads the names from the game's own `injury.dat`. The
+  layout is shared with `msg.dat`.
 - 2026-12-16 — **check-ppp**: the warning for game plan categories the
   profile never calls was noise, since no league requires a profile to call
   every category, so it and the gameplan rule that could make it an error

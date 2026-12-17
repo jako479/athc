@@ -4,7 +4,7 @@ Where things stand now, per component: what is in, how it is laid out, what
 is open, and the decisions behind it. The details of a change live here, not
 in CHANGELOG.
 
-Updated 2026-12-13. Task list: [TODO.md](TODO.md). History:
+Updated 2026-12-17. Task list: [TODO.md](TODO.md). History:
 [WORKLOG.md](WORKLOG.md). Detail: [docs/](docs).
 
 Game plan, profile and league tools for Front Page Sports Football Pro '98.
@@ -366,6 +366,16 @@ Reads and writes `.pln` game plans. Docs:
 - The `.pln` spec gained a whole-file map and a slot layout section of its own:
   86 offsets, slots 1-1 through 16-4, then the special plays.
 - Updated for the `PlayRef` rename.
+
+## fbpro98_injury (library)
+
+Reads the injury names from the game's `injury.dat`; a `.pyr` injury byte n
+names `names[n]`. Docs: [design](docs/design/fbpro98_injury.md),
+[spec](docs/formats/injury.md).
+
+- Reader in (2026-12-17), read-only, on the mutable-model shape of every
+  file library; unit tests on the game's real `injury.dat` and on `msg.dat`,
+  which has the same layout.
 
 ## fbpro98_lg2 (library)
 

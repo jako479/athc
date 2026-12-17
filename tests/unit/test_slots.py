@@ -9,6 +9,7 @@ import athc
 
 FILE_LIBRARIES = (
     "athc.fbpro98_gameplan.model",
+    "athc.fbpro98_injury.model",
     "athc.fbpro98_lg2.model",
     "athc.fbpro98_lge.model",
     "athc.fbpro98_play.model",

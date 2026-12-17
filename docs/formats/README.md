@@ -96,8 +96,9 @@ one exists, sits beside it.
   - Stadium name and type.
 - `NAMEF.DAT`, `NAMEL.DAT`: NUL-separated first and last names for generated
   players.
-- `injury.dat`: offset table plus injury names ("Sprained ankle").
-- `msg.dat`: offset table plus game messages.
+- `injury.dat`: injury names ("Sprained ankle"); a `.pyr` injury byte is the
+  index. Spec: [injury.md](injury.md). Library: `fbpro98_injury`.
+- `msg.dat`: game messages, the same layout as `injury.dat`.
 - `training.dat`: text; training camp settings.
 - `CALENDER.DAT` (`SPC:`, `SWC:` chunks), `STPL.DAT` (`SCT:` chunk): not
   mapped.

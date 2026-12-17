@@ -85,7 +85,7 @@ The model is one file object holding the header fields, the coding table and the
 
 - Write `.pyr` files.
 - Check a player's group against their position, or potential against actual: real files break both.
-- Name injuries (`injury.dat`), place players on rosters (`.lge`) or read stats (`.dat`).
+- Name injuries (`injury.dat`, read by [fbpro98_injury](fbpro98_injury.md)), place players on rosters (`.lge`) or read stats (`.dat`).
 - Know where a league's files are; the caller supplies the folder.
 
 See [formats/pyr.md](../formats/pyr.md) for the format.
