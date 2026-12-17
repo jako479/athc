@@ -80,12 +80,13 @@ injury level is above 120 and below 1.5 × EN:
 
 ### Ratings while injured
 
-The game cuts an injured player's ratings by his status: P to 90%, Q to 60%,
-D to 30%; an O player cannot play. SP, AC, AG, ST, HA and EN are cut; IN and
-DI are not. The substitution screen shows the cut ratings; the manual's
-10/40/70/100% agrees.
+The game reduces an injured player's ratings by his status: P to 90%, Q to
+60%, D to 30%; an O player cannot play. SP, AC, AG, ST, HA and EN are reduced;
+IN and DI are not. The substitution screen shows the reduced ratings, and the
+manual's reductions of 10, 40, 70 and 100% agree.
 
-The cut is rating × 90, 60 or 30, ÷ 100, with the fraction dropped:
+A reduced rating is the rating × 90, 60 or 30, ÷ 100, with the fraction
+dropped:
 
 - Morgan (P), HA 62: 62 × 90 ÷ 100 = 55.8, played as 55.
 - Tuipulotu (D), ST 97: 97 × 30 ÷ 100 = 29.1, played as 29.
