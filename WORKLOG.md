@@ -4,6 +4,10 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-16 — **check-ppp**: the warning for game plan categories the
+  profile never calls was noise, since no league requires a profile to call
+  every category, so it and the gameplan rule that could make it an error
+  are gone.
 - 2026-12-13 — **Settings file keywords**: `athc config edit`, `path` and
   `reveal` took a file name and reached only `league.toml` among the
   league's files, so they now take a keyword, `athc` (the default),

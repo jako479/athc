@@ -90,9 +90,6 @@ class Rules:
     `allowed_offensive_categories` / `allowed_defensive_categories` hold the
     game names of the categories a gameplan may contain; empty allows every
     category.
-
-    The `[profile_compatibility]` flag gates the gameplan-vs-profile check
-    `check-ppp` runs; it defaults False — not enforced.
     """
 
     offense_categories: Mapping[str, OffenseCategoryRule] = field(default_factory=dict)
@@ -101,7 +98,6 @@ class Rules:
     allowed_offensive_categories: frozenset[str] = frozenset()
     allowed_defensive_categories: frozenset[str] = frozenset()
     custom_special_play_required: bool = False
-    require_all_gameplan_categories_in_profile: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,14 +150,9 @@ _ALLOWED_TOP_KEYS: Final[frozenset[str]] = frozenset(
         "custom_special_play_required",
         "allowed_offensive_categories",
         "allowed_defensive_categories",
-        "profile_compatibility",
         "offense",
         "defense",
     }
-)
-# Compatibility checks run by `check-ppp`; each is a boolean.
-_ALLOWED_COMPAT_KEYS: Final[frozenset[str]] = frozenset(
-    {"require_all_gameplan_categories_in_profile"}
 )
 
 
@@ -171,7 +162,6 @@ class _MergedData:
     custom_special_play_required: bool | None = None
     allowed_offensive: frozenset[str] | None = None
     allowed_defensive: frozenset[str] | None = None
-    require_all_gameplan_categories_in_profile: bool | None = None
     offense: dict[str, OffenseCategoryRule] = field(default_factory=dict)
     defense: dict[str, DefenseCategoryRule] = field(default_factory=dict)
 
@@ -253,8 +243,6 @@ def _merge_file(
                     bad.append(invalid(key, value))
                 else:
                     merged.allowed_defensive = allowed
-            case "profile_compatibility":
-                _merge_profile_compatibility(merged, value, bad)
             case "offense":
                 merged.offense.update(
                     _side_rules(value, key, sections.offense, _offense_rule, bad)
@@ -275,8 +263,6 @@ def _unknown_names(data: Mapping[str, Any], sections: _SectionLabels) -> list[st
     for name, value in data.items():
         if name not in _ALLOWED_TOP_KEYS:
             out.extend(unknown_names({name: value}, ()))
-        elif name == "profile_compatibility" and isinstance(value, Mapping):
-            out.extend(unknown_names(value, _ALLOWED_COMPAT_KEYS, name))
         elif name in ("offense", "defense") and isinstance(value, Mapping):
             by_label = sections.offense if name == "offense" else sections.defense
             for label, section in value.items():
@@ -293,24 +279,6 @@ def _known_rule_keys(member: OffensiveCategory | DefensiveCategory) -> frozenset
     if isinstance(member, DefensiveCategory):
         return _DEFENSE_SUBKEYS
     return _RUN_SUBKEYS if member.is_run else _PASS_SUBKEYS
-
-
-def _merge_profile_compatibility(
-    merged: _MergedData, value: object, problems: list[str]
-) -> None:
-    """Parse `[profile_compatibility]`: one boolean per compatibility check;
-    each bad value goes to `problems`."""
-    section = "profile_compatibility"
-    if not isinstance(value, Mapping):
-        problems.append(invalid(section, value))
-        return
-    for key, flag in value.items():
-        if key not in _ALLOWED_COMPAT_KEYS:
-            continue
-        if isinstance(flag, bool):
-            setattr(merged, key, flag)
-        else:
-            problems.append(invalid(key, flag, section))
 
 
 def _side_rules[M: OffensiveCategory | DefensiveCategory, R](
@@ -411,9 +379,6 @@ def _build_rules(m: _MergedData) -> Rules:
         allowed_offensive_categories=m.allowed_offensive or frozenset(),
         allowed_defensive_categories=m.allowed_defensive or frozenset(),
         custom_special_play_required=bool(m.custom_special_play_required),
-        require_all_gameplan_categories_in_profile=bool(
-            m.require_all_gameplan_categories_in_profile
-        ),
     )
 
 

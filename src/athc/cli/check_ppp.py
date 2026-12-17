@@ -68,7 +68,6 @@ from athc.profile import (
     CompatIssue,
     ProfileRules,
     check_gameplan_compatibility,
-    gameplan_extra_categories,
     validate_profile,
 )
 from athc.profile.config import load_config as load_profile_config
@@ -616,10 +615,8 @@ def profile_report(
     path: Path, prof: Profile, setup: Setup, gameplan: GamePlan | None
 ) -> Report:
     """`(count, line)` in `profile check`'s format. With a same-side gameplan,
-    the compatibility settings pick what counts: profile categories the
-    gameplan lacks are issues when the profile rules require it, else
-    unchecked; gameplan categories the profile never uses are issues when the
-    gameplan rules require it, else warning lines that don't count."""
+    profile categories the gameplan lacks are issues when the profile rules
+    require it, else unchecked."""
     violations = validate_profile(prof, setup.profile_rules)
     summary = f"{_side(prof.is_offense)}, FG range {prof.field_goal_range}"
     if gameplan is None:
@@ -631,10 +628,6 @@ def profile_report(
     issues: tuple[CompatIssue, ...] = ()
     if setup.profile_rules.require_all_profile_categories_in_gameplan:
         issues += check_gameplan_compatibility(prof, gameplan)
-    extras = gameplan_extra_categories(prof, gameplan)
-    if setup.gameplan_rules.require_all_gameplan_categories_in_profile:
-        issues += extras
-        extras = ()
     total = len(violations) + len(issues)
     if total == 0:
         head = f"{path}: {summary}; game plan compatible"
@@ -643,7 +636,7 @@ def profile_report(
             f"{path}: {count_noun(len(violations), 'violation')}, "
             f"{count_noun(len(issues), 'game plan issue')} ({summary})"
         )
-    lines = [head, *finding_lines([*violations, *issues], extras)]
+    lines = [head, *finding_lines([*violations, *issues])]
     return total, "\n".join(lines)
 
 

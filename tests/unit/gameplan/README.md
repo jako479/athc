@@ -88,16 +88,6 @@ and `max_count` (the other counts share its validator), `max_timed_ratio`,
 | Absent → empty | tmp | empty frozensets | `test_allowed_absent_is_empty` | ☑ |
 | Explicit `[]` → empty | tmp | empty frozenset | `test_allowed_empty_list_loads_empty` | ☑ |
 
-### [profile_compatibility]
-| Case | Input | Expected | Test | Status |
-|---|---|---|---|---|
-| Omitted → default | tmp | flag False | `test_profile_compatibility_defaults_when_omitted` | ☑ |
-| Parses | tmp | flag as written | `test_profile_compatibility_parses` | ☑ |
-| Unknown key | tmp | "Unknown key 'bogus' in section 'profile_compatibility'." | `test_profile_compatibility_unknown_key` | ☑ |
-| Non-bool | tmp | "Invalid 'require_all_gameplan_categories_in_profile=x' in section 'profile_compatibility'." | `test_profile_compatibility_must_be_bool` | ☑ |
-| Not a table | tmp | "Invalid 'profile_compatibility=true'." | `test_profile_compatibility_must_be_table` | ☑ |
-| Layering overrides the flag | tmp ×2 | later value wins | `test_layering_overrides_profile_compatibility` | ☑ |
-
 ### top-level keys
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|

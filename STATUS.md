@@ -319,9 +319,7 @@ Working. Docs: [autocontinue.md](docs/design/autocontinue.md)
 Working. Checks profiles with their gameplans, and how they fit. Docs:
 [check_ppp.md](docs/design/check_ppp.md)
 
-- Cross-check lines (2026-12-12): a missing custom play is an `error`; a
-  custom play the profile never calls is a `warning` that doesn't count,
-  unless the league requires it.
+- Cross-check lines (2026-12-12): a missing custom play is an `error`.
 - With no path, checks your team's files (`team` in `league.toml`) where the
   league file puts them, or in `ppp_path`; `--team NAME` picks another team,
   `-a/--all-teams` every team. A folder (`.` the current one, `-r` for a
@@ -335,9 +333,7 @@ Working. Checks profiles with their gameplans, and how they fit. Docs:
   `gameplan check` do, with its own code. A pair must be the same side, and
   each side's rules decide what fails: the profile rules'
   `[gameplan_compatibility]` `require_all_profile_categories_in_gameplan` (on
-  for PNFL and PCFL) and the gameplan rules' `[profile_compatibility]`
-  `require_all_gameplan_categories_in_profile` (off; unused gameplan
-  categories are then only info lines).
+  for PNFL and PCFL).
 - An argument error stops the run before anything is read. Past that, every
   config and file error is reported in one run: a rules, league file or other
   setup error stops the rule checks and the summary, but bad files and
@@ -856,12 +852,10 @@ construction, never pruned · then the quirk budget in
   league file already lists every team's eight files, so no team list is kept
   in config. Pairs match by file name in one folder at a time, since weeks and
   seasons reuse the same names.
-- **check-ppp follows each side's compatibility setting.** A profile
+- **check-ppp follows the profile rules' compatibility setting.** A profile
   category the gameplan lacks is the profile's error, so that setting is in
-  the profile rules (`[gameplan_compatibility]`); the reverse check's setting
-  is in the gameplan rules (`[profile_compatibility]`). PNFL and PCFL require
-  every profile category in the gameplan, and leave unused gameplan
-  categories as info lines.
+  the profile rules (`[gameplan_compatibility]`). PNFL and PCFL require
+  every profile category in the gameplan.
 - **check-ppp tells its files apart by extension.** Positional files of mixed
   kinds, like gcc, so the order never matters.
 - **One folder per league, fixed file names inside.** The OBS / Kodi / Hugo
@@ -877,8 +871,7 @@ construction, never pruned · then the quirk budget in
   in `[convert-pdb]` in `athc.toml`; a league's `league.toml` holds only the
   keys that differ, so the PNFL and PCFL clones share one copy.
 - **check-ppp's compatibility rules live in the rules file, not the code.**
-  They are league rules like any other, so a league enables each direction
-  itself.
+  They are league rules like any other, so a league enables the check itself.
 - **`solver_workers` defaults to `"auto"`.** A seed reproduces only at the same
   thread count, so the report shows the count and it stays config-only.
 - **The config command is `reveal`, not `explorer`.** It opens the config dir

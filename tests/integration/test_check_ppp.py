@@ -64,9 +64,6 @@ MakeLeague = Callable[..., Path]
 
 # An athc.toml that is not valid TOML.
 BROKEN = "[athc\nbroken\n"
-PROFILE_FLAG_OFF_TOML = """[gameplan_compatibility]
-require_all_profile_categories_in_gameplan = false
-"""
 TEAM_NOT_SET = (
     "Team is not set. Run 'athc config set team NAME' or pass --team or --all-teams."
 )
@@ -78,10 +75,8 @@ ALL_BUT_GLP = (
 )
 # The 42 situations TST-OFF1.prf gives Goal Line Pass (code 0x05) a weight in,
 # read by eye from the file's category-weight records (docs/formats/prf.md 2.3).
-# The two cross-check messages: a profile category with no custom play, and a
-# custom play the profile never calls.
+# The cross-check message: a profile category with no custom play.
 MISSING = "No custom play in the game plan."
-EXTRA = "Custom play in the game plan, but the profile never calls it."
 
 GLP_SITUATIONS = (
     2, 3, 5, 6, 7, 12, 31, 36, 38, 39, 41, 127, 133, 134, 135, 136, 139, 141,
@@ -136,15 +131,6 @@ def write_toml(tmp_path: Path, text: str, name: str = "rules.toml") -> Path:
     path = tmp_path / name
     path.write_text(text, encoding="utf-8")
     return path
-
-
-def gameplan_rules(tmp_path: Path, *, reverse: bool) -> Path:
-    """GP_RULES with `require_all_gameplan_categories_in_profile` set to `reverse`."""
-    text = GP_RULES.read_text(encoding="utf-8").replace(
-        "require_all_gameplan_categories_in_profile = true",
-        f"require_all_gameplan_categories_in_profile = {str(reverse).lower()}",
-    )
-    return write_toml(tmp_path, text, "gameplan.toml")
 
 
 def write_bytes(tmp_path: Path, name: str, data: bytes = b"\x00\x01\x02") -> Path:
@@ -300,43 +286,14 @@ def test_cli_both_matches_existing_reports(
     gameplan: Path,
     stems: tuple[str, str],
 ) -> None:
-    """With both compatibility settings on, as in the test rules (the profile
-    rules' `[gameplan_compatibility]` and the gameplan rules'
-    `[profile_compatibility]`): profile report with its cross-check lines (as
+    """With the profile rules' `[gameplan_compatibility]` setting on, as in the
+    test rules: profile report with its cross-check lines (as
     `profile check --gameplan` printed), then the gameplan report (as
     `gameplan check`), then one summary."""
     result = run(runner, prof, gameplan)
     assert result.exit_code == 1
     assert normalized(result, prof, gameplan) == (
         golden(*stems) + "\n2 files checked, 2 with violations, 0 failed\n"
-    )
-
-
-def test_cli_unused_gameplan_categories_are_warnings(
-    runner, build_league: BuildLeague, write_config: WriteConfig, tmp_path: Path
-) -> None:
-    """With the gameplan rules' `require_all_gameplan_categories_in_profile`
-    off, a gameplan category the profile never uses is only a warning line and
-    does not count; a profile category the gameplan lacks still fails. The
-    subjects line up across the file's lines."""
-    build_league(gameplan_rules=gameplan_rules(tmp_path, reverse=False))
-    write_config(athc_toml())
-    result = run(runner, DEF1, GP_DEFENSE)
-    assert result.exit_code == 1
-    situations = "".join(
-        f"  Situation {n}   error    2 categories with non-zero weight; requires 3.\n"
-        for n in range(246, 253)
-    )
-    assert normalized(result, DEF1, GP_DEFENSE) == (
-        "TST-DEF1.prf: 7 violations, 1 game plan issue (defense, FG range 36)\n"
-        + situations
-        + f"  Field Goal/PAT  error    {MISSING}\n"
-        f"  Fake FG Run     warning  {EXTRA}\n"
-        f"  Fake FG Pass    warning  {EXTRA}\n"
-        f"  Fake Punt Run   warning  {EXTRA}\n"
-        f"  Fake Punt Pass  warning  {EXTRA}\n"
-        + golden("defense")
-        + "\n2 files checked, 2 with violations, 0 failed\n"
     )
 
 
@@ -352,20 +309,13 @@ def test_cli_both_clean_exit_0(
     build_league: BuildLeague,
     write_config: WriteConfig,
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Empty rules for both sides, and a game plan with no category the
-    profile leaves unused: two plain `OK` lines."""
+    """Empty rules for both sides: two plain `OK` lines."""
     build_league(
         profile_rules=write_toml(tmp_path, "", "profile.toml"),
         gameplan_rules=write_toml(tmp_path, "", "gameplan.toml"),
     )
     write_config(athc_toml())
-    # No test profile uses every category of a test game plan, so the unused
-    # ones are left out here; the next test shows them.
-    monkeypatch.setattr(
-        "athc.cli.check_ppp.gameplan_extra_categories", lambda prof, gp: ()
-    )
     result = run(runner, COMPAT_OFF_CLEAN, GP_OFFENSE)
     assert result.exit_code == 0
     assert result.stdout == (
@@ -375,37 +325,11 @@ def test_cli_both_clean_exit_0(
     )
 
 
-def test_cli_unused_gameplan_categories_alone_exit_0(
-    runner,
-    build_league: BuildLeague,
-    write_config: WriteConfig,
-    tmp_path: Path,
-) -> None:
-    """Both files pass their own rules (here none) and the gameplan backs
-    every profile category; the 10 gameplan categories the profile never uses
-    are only warnings, reported even with the league's flags off."""
-    build_league(
-        profile_rules=write_toml(tmp_path, PROFILE_FLAG_OFF_TOML),
-        gameplan_rules=write_toml(tmp_path, "", "gameplan.toml"),
-    )
-    write_config(athc_toml())
-    result = run(runner, COMPAT_OFF_CLEAN, GP_OFFENSE)
-    assert result.exit_code == 0
-    assert result.stdout.startswith(
-        f"OK   {COMPAT_OFF_CLEAN}: offense, FG range 20; game plan compatible\n"
-        f"  Run Left            warning  {EXTRA}\n"
-    )
-    assert result.stdout.count("  warning  ") == 10
-    assert "2 files checked, 0 with violations, 0 failed" in result.stdout
-
-
 @pytest.mark.parametrize(
-    "forward,reverse,issues,infos,files",
+    "forward,issues,files",
     [
-        (True, True, 5, 0, 2),
-        (True, False, 1, 4, 2),
-        (False, True, 4, 0, 2),
-        (False, False, 0, 4, 1),
+        (True, 1, 2),
+        (False, 0, 1),
     ],
 )
 def test_cli_cross_check_follows_league_settings(
@@ -414,35 +338,26 @@ def test_cli_cross_check_follows_league_settings(
     write_config: WriteConfig,
     tmp_path: Path,
     forward: bool,
-    reverse: bool,
     issues: int,
-    infos: int,
     files: int,
 ) -> None:
-    """TST-DEF1 vs defense.pln: 1 profile category the gameplan lacks, 4 gameplan
-    categories the profile never uses. The first counts only when the profile
-    rules' `require_all_profile_categories_in_gameplan` is on; the others count
-    when the gameplan rules' `require_all_gameplan_categories_in_profile` is
-    on, else they are warning lines. `files` is how many files have findings
-    (defense.pln always has its own violation)."""
+    """TST-DEF1 vs defense.pln: 1 profile category the gameplan lacks, counted
+    only when the profile rules' `require_all_profile_categories_in_gameplan`
+    is on. `files` is how many files have findings (defense.pln always has its
+    own violation)."""
     settings = (
         "[gameplan_compatibility]\n"
         f"require_all_profile_categories_in_gameplan = {str(forward).lower()}\n"
     )
-    build_league(
-        profile_rules=write_toml(tmp_path, settings),
-        gameplan_rules=gameplan_rules(tmp_path, reverse=reverse),
-    )
+    build_league(profile_rules=write_toml(tmp_path, settings))
     write_config(athc_toml())
     result = run(runner, DEF1, GP_DEFENSE)
     assert result.exit_code == 1
     cross = [
-        line
-        for line in result.stdout.splitlines()
-        if line.endswith((f"  {MISSING}", f"  {EXTRA}"))
+        line for line in result.stdout.splitlines() if line.endswith(f"  {MISSING}")
     ]
     assert sum("  error    " in line for line in cross) == issues
-    assert sum("  warning  " in line for line in cross) == infos
+    assert "  warning  " not in result.stdout
     assert f"2 files checked, {files} with violations, 0 failed" in result.stdout
 
 
@@ -897,18 +812,12 @@ def test_dir_checks_each_pair_in_league_file_order(
     )
 
 
-def test_dir_clean_exit_0(
-    runner, lg2_league, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Empty rules for both sides; the unused categories left out as in
-    `test_cli_both_clean_exit_0`."""
+def test_dir_clean_exit_0(runner, lg2_league, tmp_path: Path) -> None:
+    """Empty rules for both sides."""
     lg2_league(
         team(off1=("compat_off_clean.prf", "offense.pln")),
         profile_rules=write_toml(tmp_path, "", "profile.toml"),
         gameplan_rules=write_toml(tmp_path, "", "gameplan.toml"),
-    )
-    monkeypatch.setattr(
-        "athc.cli.check_ppp.gameplan_extra_categories", lambda prof, gp: ()
     )
     folder = put(tmp_path / "plans", COMPAT_OFF_CLEAN, GP_OFFENSE)
     result = run(runner, "--all-teams", folder)
@@ -988,15 +897,14 @@ def _compat_off_clean_report() -> str:
     docs/formats/prf.md 2.3.4, profile_rules.toml's >5:00 rules then catch
     every 2nd down (127-224), whose allowed lists leave out PSL and PML, and
     the 3rd downs that need PSR (2-5, 295-315), PMR (6-10, 323-343) or PLR
-    (>10, 358-371). offense.pln backs all three categories and the PAT, and
-    holds nine other categories and a custom punt the profile never weights.
+    (>10, 358-371). offense.pln backs all three categories and the PAT.
     """
 
     def error(subject: str, message: str) -> str:
-        return f"  {subject:<18}  error    {message}"
+        return f"  {subject:<13}  error    {message}"
 
     lines = [
-        "compat_off_clean.prf: 156 violations, 10 game plan issues "
+        "compat_off_clean.prf: 156 violations, 0 game plan issues "
         "(offense, FG range 20)",
         error("Quarterbacks", "Out percent must be 75, got 80."),
         error("Quarterbacks", "In percent must be 80, got 90."),
@@ -1017,21 +925,6 @@ def _compat_off_clean_report() -> str:
             error(f"Situation {n}", f"Missing a mandatory category (one of: {name}).")
             for n in range(first, last + 1)
         ]
-    lines += [
-        error(name, EXTRA)
-        for name in (
-            "Run Left",
-            "Run Right",
-            "Goal Line Pass",
-            "Razzle Dazzle Pass",
-            "Pass Long Right",
-            "Pass Medium Middle",
-            "Pass Medium Right",
-            "Pass Short Middle",
-            "Pass Short Right",
-            "Punt",
-        )
-    ]
     return "".join(f"{line}\n" for line in lines)
 
 

@@ -28,12 +28,6 @@ allowed_defensive_categories = [
     "GLpass", "PassDazzle", "PassLong", "PassMedium", "PassShort",
 ]
 
-# Cross-check between a gameplan and a profile, applied by `check-ppp`.
-# Omitted = not enforced.
-[profile_compatibility]
-# true or false: every category the gameplan has must be used
-require_all_gameplan_categories_in_profile = false
-
 # ── Offense ───────────────────────────────────────────────────────────────────
 # Per-section keys (counts >= 0):
 #   required  = true|false   default false; true -> needs >= min_count plays

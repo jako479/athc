@@ -1,4 +1,4 @@
-TST-DEF1.prf: 7 violations, 5 game plan issues (defense, FG range 36)
+TST-DEF1.prf: 7 violations, 1 game plan issue (defense, FG range 36)
   Situation 246   error    2 categories with non-zero weight; requires 3.
   Situation 247   error    2 categories with non-zero weight; requires 3.
   Situation 248   error    2 categories with non-zero weight; requires 3.
@@ -7,7 +7,3 @@ TST-DEF1.prf: 7 violations, 5 game plan issues (defense, FG range 36)
   Situation 251   error    2 categories with non-zero weight; requires 3.
   Situation 252   error    2 categories with non-zero weight; requires 3.
   Field Goal/PAT  error    No custom play in the game plan.
-  Fake FG Run     error    Custom play in the game plan, but the profile never calls it.
-  Fake FG Pass    error    Custom play in the game plan, but the profile never calls it.
-  Fake Punt Run   error    Custom play in the game plan, but the profile never calls it.
-  Fake Punt Pass  error    Custom play in the game plan, but the profile never calls it.

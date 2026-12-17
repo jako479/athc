@@ -10,9 +10,8 @@ Profile and gameplan must be the same side (offense/defense) — the caller chec
 that first. Rules are not consulted here; this only compares categories to plays.
 
 `check_gameplan_compatibility` reports profile categories the gameplan does not
-back; `gameplan_extra_categories` reports the reverse — gameplan custom plays the
-profile never weights. Both are `CompatIssue`s, each with its subject (the
-category's name) and message apart.
+back, as `CompatIssue`s, each with its subject (the category's name) and message
+apart.
 """
 
 from __future__ import annotations
@@ -104,7 +103,6 @@ _SPECIAL_SLOT_BY_CODE: dict[int, int] = {
 }
 
 _MISSING = "No custom play in the game plan."
-_EXTRA = "Custom play in the game plan, but the profile never calls it."
 
 
 class CompatKind(StrEnum):
@@ -112,19 +110,15 @@ class CompatKind(StrEnum):
 
     MISSING_NORMAL_CATEGORY = "missing_normal_category"
     MISSING_SPECIAL_CATEGORY = "missing_special_category"
-    EXTRA_NORMAL_CATEGORY = "extra_normal_category"
-    EXTRA_SPECIAL_CATEGORY = "extra_special_category"
 
 
 @dataclass(frozen=True, slots=True)
 class CompatIssue:
     """One profile/gameplan incompatibility: the category's name (`subject`) and
-    the message, apart. `category_code` is the .prf category byte at fault; it
-    is None for an extra normal category, where defense pass directions collapse
-    to one gameplan category spanning several codes."""
+    the message, apart. `category_code` is the .prf category byte at fault."""
 
     kind: CompatKind
-    category_code: int | None
+    category_code: int
     subject: str
     message: str
 
@@ -170,41 +164,6 @@ def check_gameplan_compatibility(
     return tuple(issues)
 
 
-def gameplan_extra_categories(
-    profile: Profile, gameplan: GamePlan
-) -> tuple[CompatIssue, ...]:
-    """Report gameplan custom-play categories the profile never weights.
-
-    The reverse of `check_gameplan_compatibility`: plays the profile will never
-    call. Reported per gameplan category (defense pass directions stay collapsed),
-    not per profile code. Profile and gameplan must already be the same side.
-    """
-    used = _used_categories(profile)
-    issues: list[CompatIssue] = []
-
-    name_codes = _OFFENSE_NORMAL_CODES if profile.is_offense else _DEFENSE_NORMAL_CODES
-    present = _present_normal_names(gameplan, name_codes)
-    for name in sorted(present, key=lambda n: min(name_codes[n])):
-        if not (name_codes[name] & used):
-            issues.append(
-                CompatIssue(CompatKind.EXTRA_NORMAL_CATEGORY, None, name, _EXTRA)
-            )
-
-    for code in sorted(_SPECIAL_SLOT_BY_CODE):
-        slot = _SPECIAL_SLOT_BY_CODE[code]
-        if gameplan.custom_special_plays[slot - 1] is not None and code not in used:
-            issues.append(
-                CompatIssue(
-                    CompatKind.EXTRA_SPECIAL_CATEGORY,
-                    code,
-                    category_name(code, profile.profile_type),
-                    _EXTRA,
-                )
-            )
-
-    return tuple(issues)
-
-
 def _used_categories(profile: Profile) -> frozenset[int]:
     """Distinct play-category codes weighted > 0 across situations and PATs."""
     codes: set[int] = set()
@@ -239,20 +198,6 @@ def _present_normal_codes(
     return frozenset(codes)
 
 
-def _present_normal_names(
-    gameplan: GamePlan, name_codes: dict[str, frozenset[int]]
-) -> frozenset[str]:
-    """Gameplan category names backed by a custom normal play (known names only)."""
-    names: set[str] = set()
-    for play in gameplan.normal_plays:
-        if play is None:
-            continue
-        name = _category_name(play)
-        if name in name_codes:
-            names.add(name)
-    return frozenset(names)
-
-
 def _category_name(play: PlayRef) -> str:
     """Game category name for a custom play, from its category bytes."""
     return resolve_category(
@@ -264,5 +209,4 @@ __all__ = [
     "CompatIssue",
     "CompatKind",
     "check_gameplan_compatibility",
-    "gameplan_extra_categories",
 ]

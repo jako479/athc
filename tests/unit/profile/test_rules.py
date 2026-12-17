@@ -426,19 +426,6 @@ def test_gameplan_compatibility_unknown_key(tmp_path: Path) -> None:
     ]
 
 
-def test_gameplan_compatibility_rejects_the_gameplan_rules_flag(tmp_path: Path) -> None:
-    """`require_all_gameplan_categories_in_profile` belongs to the gameplan
-    rules' `[profile_compatibility]`, so here it is an unknown key."""
-    text = (
-        MINIMAL + "[gameplan_compatibility]\n"
-        "require_all_gameplan_categories_in_profile = true\n"
-    )
-    assert problems(tmp_path, text) == [
-        "Unknown key 'require_all_gameplan_categories_in_profile' "
-        "in section 'gameplan_compatibility'."
-    ]
-
-
 def test_gameplan_compatibility_must_be_bool(tmp_path: Path) -> None:
     text = (
         MINIMAL

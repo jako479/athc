@@ -699,12 +699,10 @@ In [test_check_ppp.py](test_check_ppp.py). Same real `.prf` / `.pln` / pool as `
 ## both files
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Both = `profile check --gameplan` + `gameplan check` (both settings on) | OFF1 + offense.pln / DEF1 + defense.pln | exit 1; stdout: both goldens + one tally | `test_cli_both_matches_existing_reports` `[P]` | ☑ |
-| Unused gameplan categories are warnings | DEF1 + defense.pln, unused-categories setting off | exit 1; 1 `error` line, 4 `warning` lines not counted | `test_cli_unused_gameplan_categories_are_warnings` | ☑ |
+| Both = `profile check --gameplan` + `gameplan check` (profile setting on) | OFF1 + offense.pln / DEF1 + defense.pln | exit 1; stdout: both goldens + one tally | `test_cli_both_matches_existing_reports` `[P]` | ☑ |
 | Order does not matter | gameplan first | same stdout | `test_cli_file_order_does_not_matter` | ☑ |
-| Clean both | `compat_off_clean.prf` + offense.pln, empty rules; the unused categories left out (no test profile uses every category of a test game plan) | exit 0; stdout: two `OK` lines | `test_cli_both_clean_exit_0` | ☑ |
-| Unused gameplan categories alone | `compat_off_clean.prf` + offense.pln, flags off, empty gameplan rules | exit 0; 10 `warning` lines | `test_cli_unused_gameplan_categories_alone_exit_0` | ☑ |
-| Cross-check follows the league settings | each setting combination | missing categories count only when required; unused ones count when required, else 4 `warning` lines | `test_cli_cross_check_follows_league_settings` `[P]` | ☑ |
+| Clean both | `compat_off_clean.prf` + offense.pln, empty rules | exit 0; stdout: two `OK` lines | `test_cli_both_clean_exit_0` | ☑ |
+| Cross-check follows the league settings | profile setting on / off | missing categories count only when required; no `warning` lines | `test_cli_cross_check_follows_league_settings` `[P]` | ☑ |
 | Side mismatch, both ways | OFF1 + defense.pln / DEF1 + offense.pln | exit 2; stderr: the mismatch `FAIL` line only; stdout empty | `test_cli_side_mismatch_stops_the_checks` `[P]` | ☑ |
 
 ## input and file errors
@@ -746,13 +744,13 @@ Every case passes `--all-teams` unless it says otherwise; the tally adds `missin
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Pairs in `.lg2` order, as two-file mode prints them | offense + defense pairs | exit 1; four goldens, offense first; "4 files" | `test_dir_checks_each_pair_in_league_file_order` | ☑ |
-| Clean | `compat_off_clean.prf` + offense.pln, empty rules, the unused categories left out | exit 0; stdout: two `OK` lines + tally | `test_dir_clean_exit_0` | ☑ |
+| Clean | `compat_off_clean.prf` + offense.pln, empty rules | exit 0; stdout: two `OK` lines + tally | `test_dir_clean_exit_0` | ☑ |
 | Teams in `.lg2` order | defense team, then offense team | defense goldens first | `test_dir_teams_in_league_file_order` | ☑ |
 | 2nd-half pairs | both pairs in 2nd-half slots | exit 1; "4 files" | `test_dir_second_half_pairs` | ☑ |
 | Names ignore case | `.lg2` upper, file lower | exit 1; "2 files" | `test_dir_names_ignore_case` | ☑ |
 | Half a pair | profile without its gameplan | the profile checked alone; `WARN <dir>\offense.pln: The system cannot find the file specified.`; `1 missing` | `test_dir_half_a_pair_is_skipped` | ☑ |
 | Unlisted files ignored | extra `.prf` / `.pln` | only the listed pair | `test_dir_unlisted_files_are_ignored` | ☑ |
-| Shared gameplan once | one gameplan, two profiles | gameplan report once; 2nd profile's report as worked out by hand (156 violations, 10 game plan issues) | `test_dir_shared_gameplan_is_reported_once` | ☑ |
+| Shared gameplan once | one gameplan, two profiles | gameplan report once; 2nd profile's report as worked out by hand (156 violations, 0 game plan issues) | `test_dir_shared_gameplan_is_reported_once` | ☑ |
 | Profile in two pairs | one profile, two gameplans | profile reported twice; "4 files" | `test_dir_profile_in_two_pairs_is_reported_twice` | ☑ |
 | Same pair twice | two teams list it | checked once | `test_dir_same_pair_twice_is_checked_once` | ☑ |
 | `.lg2` folders ignored | other folder in `.lg2` | exit 1 | `test_dir_league_file_folders_are_ignored` | ☑ |

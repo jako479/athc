@@ -42,7 +42,6 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | `[gameplan_compatibility]` omitted → default | tmp | flag False | `test_gameplan_compatibility_defaults_when_omitted` | ☑ |
 | `[gameplan_compatibility]` parses | tmp | flag as written | `test_gameplan_compatibility_parses` | ☑ |
 | `[gameplan_compatibility]` unknown key | tmp | "Unknown key 'bogus' in section 'gameplan_compatibility'." | `test_gameplan_compatibility_unknown_key` | ☑ |
-| `[gameplan_compatibility]` rejects the gameplan rules' flag | tmp | "Unknown key 'require_all_gameplan_categories_in_profile' in section 'gameplan_compatibility'." | `test_gameplan_compatibility_rejects_the_gameplan_rules_flag` | ☑ |
 | `[gameplan_compatibility]` non-bool | tmp | "Invalid 'require_all_profile_categories_in_gameplan=x' in section 'gameplan_compatibility'." | `test_gameplan_compatibility_must_be_bool` | ☑ |
 | `gameplan_compatibility` not a table | tmp | "Invalid 'gameplan_compatibility=true'." | `test_gameplan_compatibility_must_be_table` | ☑ |
 | Layering overrides a compat flag | tmp ×2 | later value wins | `test_layering_overrides_gameplan_compatibility` | ☑ |
@@ -173,18 +172,6 @@ One row per behavior. Input: `built` = `Profile`/`GamePlan` constructed in-test.
 | Multiple issues sorted (normal then special) | built | ascending codes | `test_multiple_issues_sorted_normal_then_special` | ☑ |
 | PAT-only category checked | built | FG/PAT flagged | `test_pat_only_category_is_checked` | ☑ |
 | Fully compatible | built | empty | `test_fully_compatible_returns_empty` | ☑ |
-
-## compat.py — `gameplan_extra_categories` (gameplan categories the profile never uses)
-| Case | Input | Expected | Test | Status |
-|---|---|---|---|---|
-| Extra normal / special category reported | built | `EXTRA_NORMAL` (Goal Line Run, no code) / `EXTRA_SPECIAL` (FG/PAT), whole issue | `test_extra_offense_normal_category_reported` / `test_extra_special_category_reported` | ☑ |
-| Extra defense normal reported | built | subject `Pass Long`, "Custom play in the game plan, but the profile never calls it." | `test_extra_defense_normal_category_reported` | ☑ |
-| User Specific play is not an extra | built | empty | `test_user_specific_play_is_not_an_extra` | ☑ |
-| Used categories not reported | built | empty | `test_used_categories_are_not_reported` | ☑ |
-| Defense direction collapse not false-flagged | built | one used dir ⇒ category not extra | `test_defense_direction_collapse_not_falsely_reported` | ☑ |
-| Extra normals sorted by code | built | GLR before GLP | `test_extra_normal_sorted_by_code` | ☑ |
-| Stock-only special is not extra | built | empty | `test_stock_special_play_is_not_an_extra` | ☑ |
-| User Specific play is not extra | built | empty | `test_user_specific_play_is_not_an_extra` | ☑ |
 
 ## diff.py — `diff_profiles`
 | Case | Input | Expected | Test | Status |

@@ -65,8 +65,7 @@ GP_ONE_ROLLOUT = DATA / "gameplan_rules_one_rollout.toml"
 GP_EMPTY_SLOTS = DATA / "empty_slots" / "defense.pln"
 EMPTY_SLOTS_PLAYS = DATA / "empty_slots" / "plays"
 
-# check-ppp: a profile whose every category offense.pln above holds (the game
-# plan has 10 the profile never uses).
+# check-ppp: a profile whose every category offense.pln above holds.
 COMPAT_OFF_CLEAN = DATA / "compat_off_clean.prf"
 
 # check-ppp on a tree: the PNFL league file and its 2049 plans folder, holding

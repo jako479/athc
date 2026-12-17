@@ -4,7 +4,6 @@ from athc.profile.compat import (
     CompatIssue,
     CompatKind,
     check_gameplan_compatibility,
-    gameplan_extra_categories,
 )
 from athc.profile.diff import (
     ProfileDiff,
@@ -56,7 +55,6 @@ __all__ = [
     "category_name",
     "check_gameplan_compatibility",
     "diff_profiles",
-    "gameplan_extra_categories",
     "load_rules",
     "pat_label",
     "situation_label",

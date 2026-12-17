@@ -390,9 +390,7 @@ def test_cli_rules_file_with_two_problems_is_two_fail_lines(
     runner, league: Path, log_dir: Path
 ) -> None:
     rules = league / "gameplan.toml"
-    rules.write_text(
-        "bogus = 1\n[profile_compatibility]\nrequire_all = 3\n", encoding="utf-8"
-    )
+    rules.write_text("bogus = 1\n[ofense]\n", encoding="utf-8")
     result = runner.invoke(check, [str(GP_OFFENSE)])
     assert result.exit_code == 2
     lines = result.stderr.splitlines()
