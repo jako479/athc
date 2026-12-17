@@ -4,6 +4,11 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-17 — **Specs from Sierra's source**: the specs still called fields
+  unknown that Sierra's source already names, so a session re-derived the
+  `.lge` season byte by hand. Every spec and ImHex pattern now carries what
+  the source says, each point checked in the source itself and against the
+  league files; where the two disagree, the files win and the spec says so.
 - 2026-12-17 — **fbpro98_injury**: the planned injury-status command needs
   the injury names the game shows, and a `.pyr` holds only an index, so a
   read-only library reads the names from the game's own `injury.dat`. The

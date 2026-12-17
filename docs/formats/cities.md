@@ -30,7 +30,7 @@ CTY  city 128
 | 0x00AA                 |   70 | `CWC:` | Wind chill: 7 rows of 10 values; unused                    | 5       |
 | 0x00F8 + 110 × (k − 1) |  102 | `CTY:` | City with id k, ids 1-128 in order                         | 6       |
 
-Each offset is the chunk's tag; its data begins 8 bytes later. Sizes are the data sizes. The game finds city k by counting `CTY:` chunks, not by the id byte, and lists cities until no chunk is left, so the number of cities is not fixed.
+Each offset is the chunk's tag; its data begins 8 bytes later. Sizes are the data sizes. Each table is found by its tag, so their order does not matter, and city k by counting `CTY:` chunks, not by the id byte, and lists cities until no chunk is left, so the number of cities is not fixed.
 
 ---
 
@@ -135,11 +135,11 @@ Starts at 0x00F8 + 110 × (k − 1) for the city with id k; the data below begin
 | Offset | Size | Type     | Name         | Description                                                              | Section |
 | -----: | ---: | :------- | :----------- | :----------------------------------------------------------------------- | :------ |
 |   0x00 |    1 | u8       | Id           | `1`-`128`, in file order; the value a `.lge` team chunk stores           |         |
-|   0x01 |   16 | char[16] | Name         | City; longest is 15 characters (`"East Rutherford"`)                     |         |
+|   0x01 |   16 | char[16] | Name         | City; at most 15 characters and a NUL; `"East Rutherford"`               |         |
 |   0x11 |    1 | u8       | Wind         | Base wind speed in mph, `0`-`18` (below)                                 |         |
 |   0x12 |   50 | u8[50]   | Weather      | 5 tables of 10 bytes                                                     | 6.1     |
 |   0x44 |    1 | u8       | Stadium id   | The stadium art the game draws (below)                                   |         |
-|   0x45 |    1 | u8       | Stadium type | `0` outdoor/grass, `1` outdoor/turf, `2` dome (below)                    |         |
+|   0x45 |    1 | u8       | Stadium type | `0` outdoor grass, `1` outdoor turf, `2` indoor turf (below)             |         |
 |   0x46 |   32 | char[32] | Stadium      | Stadium name; `"Dodd Stadium"`; longest is 28 characters; never empty    |         |
 
 For a game, the weather is rolled from the home team's city, and that city's name, stadium id, stadium type and stadium name are copied into `game.in`; the stadium name the game shows is that copy. So the name follows whichever file is in the game folder: a Denver home game logs `Mile High Stadium` under the shipped file and `Falcon Stadium` under the sample, never the team chunk's own `Empire Field`.
@@ -148,7 +148,7 @@ Wind: a game's wind speed is the base plus a random −8 to +8 mph, never below 
 
 Stadium id: picks the stadium art the game draws. In the shipped file the art matches the stadium; the sample's renamed stadiums reuse the art freely.
 
-Stadium type: `0` is outdoor grass; the game's weather screen shows it for Denver. `1` is outdoor artificial turf. `2` is a dome, on turf; the 16 dome records (`The Metrodome`, `The Louisiana Superdome`, `Carrier Dome`, `Kibbie Activity Center`, twelve `Synergistic Stadium`) hold it.
+Stadium type: `0` is outdoor grass; the game's weather screen shows it for Denver. `1` is outdoor turf. `2` is indoor turf; the 16 dome records (`The Metrodome`, `The Louisiana Superdome`, `Carrier Dome`, `Kibbie Activity Center`, twelve `Synergistic Stadium`) hold it.
 
 City 1 is `CETI ALPHA VI`, a fictional city whose weather is always the first outcome; the game's city list starts at id 2, so it cannot be picked. Cities 2-44 are NFL, CFL and World League cities in alphabetical order; 45-56 are later additions, mostly NFL homes, in no order, and the shipped file ends there. The sample adds 57-128, college towns, and renames many stadiums of the first 56.
 
@@ -162,7 +162,7 @@ Five tables per city, at 0x12, 0x1C, 0x26, 0x30 and 0x3A: Aug/Sept, October, Nov
 |   0x08 |    1 | char     | Temperature level | `A`-`G`: the row of the temperature odds to roll on (section 2)             |
 |   0x09 |    1 | u8       | Humidity          | Base humidity percent; `15`-`85`, multiples of 5                            |
 
-Range encoding: the four ranges tile 1-100, each low-high inclusive (`1 30`, `31 60`, `61 70`, `71 100` in Atlanta's first table); `0 0` is an outcome that never happens. The slot order is the order of the game's weather screen (Clear, Partly Cloudy, Cloudy, Rain/Snow), and the data agrees: dry-season cities (Los Angeles, San Diego, San Francisco, Barcelona) zero Rain/Snow in Aug/Sept, Miami, Tampa and Honolulu zero Cloudy, and Eugene and Corvallis zero Clear from November on. `Boise, ID` has a broken first table (`91 110`, `111 100`), so it never rains there in that period.
+Range encoding: the four ranges tile 1-100, each low-high inclusive (`1 30`, `31 60`, `61 70`, `71 100` in Atlanta's first table); `0 0` is an outcome that never happens. The slot order is the one Sierra's source names (clear, partly cloudy, cloudy, rain) and the game's weather screen shows (Clear, Partly Cloudy, Cloudy, Rain/Snow), and the data agrees: dry-season cities (Los Angeles, San Diego, San Francisco, Barcelona) zero Rain/Snow in Aug/Sept, Miami, Tampa and Honolulu zero Cloudy, and Eugene and Corvallis zero Clear from November on. `Boise, ID` has a broken first table (`91 110`, `111 100`), so it never rains there in that period.
 
 Outcomes: the game rolls 1-100 and takes Clear, Partly Cloudy or Cloudy when the roll is inside that range, and Rain/Snow otherwise, so the Rain/Snow range itself is never read.
 
@@ -176,4 +176,4 @@ Month: the game uses the table for the month the game is played in, counting the
 
 ## 7. Open Questions
 
-- Which table an August game uses: the weather screen calls the first table Aug/Sept; not checked in the game itself
+- Which table an August game uses: the weather screen calls the first table Aug/Sept, but Sierra's source counts the tables as September to January only; not checked in the game itself

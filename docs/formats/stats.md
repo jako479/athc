@@ -2,7 +2,7 @@
 
 - **Owner:** FBPro98 Stats Library
 - **Encoding:** Integers little-endian, except the index keys (big-endian). Not masked; unused bytes hold leftover memory.
-- **Sources:** the PNFL's files; the header field names from FairCom's c-tree file header as laid out in [HPCC-Platform's ctfile.hpp](https://github.com/hpcc-systems/HPCC-Platform/blob/community_7.12.0-1/system/jhtree/ctfile.hpp); deleted records, the serial number and the header size from the [c-tree Plus 6.0 manuals](https://archive.org/details/c-tree-plus-installation-guide) (1990); the game's rules from the [Sierra source notes](../research/sierra-source.md).
+- **Sources:** the PNFL's files; the header field names from FairCom's c-tree file header as laid out in [HPCC-Platform's ctfile.hpp](https://github.com/hpcc-systems/HPCC-Platform/blob/community_7.12.0-1/system/jhtree/ctfile.hpp); deleted records, the serial number and the header size from the [c-tree Plus 6.0 manuals](https://archive.org/details/c-tree-plus-installation-guide) (1990); the record meanings, and the settings the pair is created with, from Sierra's source ([research notes](../research/sierra-source.md)).
 
 A `.dat` holds a league's player and team statistics (last game, season and career), awards and Hall of Fame records. The `.idx` beside it is a B-tree index of the `.dat` records by type and id. The pair is a FairCom c-tree Plus database in c-tree's standard (V6) file format, so both files start with its 128-byte file header. If the pair will not open, the game deletes both files and starts empty. Both are named after their league (`PNFL.dat`, `PNFL.idx`) and sit with the league's other files. Stock (1994-1997) and custom leagues use the same layout; a fresh stock league ships an empty pair (140 and 512 bytes).
 
@@ -59,23 +59,23 @@ Starts at 0x0000 in both files. It is c-tree's file header, with c-tree's names;
 |   0x20 |    4 | u32    | File id          | `0`                                                                                                        |                         |                        |
 |   0x24 |    4 | u32    | Server id        | `0`                                                                                                        |                         |                        |
 |   0x28 |    2 | u16    | Version          | c-tree's configuration when the file was created; bits unknown                                            | `0x81`                  | `0x81`                 |
-|   0x2A |    2 | u16    | Node size        |                                                                                                            | `0`                     | `512`                  |
-|   0x2C |    2 | u16    | Record size      |                                                                                                            | `20`                    | `0`                    |
+|   0x2A |    2 | u16    | Node size        | Index node size                                                                                            | `0`                     | `512`                  |
+|   0x2C |    2 | u16    | Record size      | Record length                                                                                              | `20`                    | `0`                    |
 |   0x2E |    2 | u16    | Growth           | Bytes added each time the file grows                                                                       | `4096`                  | `4096`                 |
-|   0x30 |    2 | u16    | File mode        | c-tree open-mode bits, `1` = shared; `0` in the 1994 and NFLPA93 pairs                                     | `1`                     | `1`                    |
+|   0x30 |    2 | u16    | File mode        | c-tree open-mode bits, `1` = shared; the game creates both with `1`; `0` in the 1994 and NFLPA93 pairs     | `1`                     | `1`                    |
 |   0x32 |    2 | u16    | Permanent mode   | The file mode's permanent bits                                                                             | `0`                     | `0`                    |
 |   0x34 |    2 | u16    | Leaf bytes       | Maximum entry bytes in a leaf node = 60 entries                                                                     | `0`                     | `484`                  |
 |   0x36 |    2 | u16    | Non-leaf bytes   | Maximum entry bytes in a non-leaf node = 61 entries                                                            | `0`                     | `494`                  |
 |   0x38 |    1 | u8     | Update flag      | `0` = clean; anything else marks the file corrupt                                                          | `0`                     | `0`                    |
 |   0x39 |    1 | u8     | Key type         |                                                                                                            | `0`                     | `0`                    |
-|   0x3A |    1 | u8     | Duplicates       | Duplicate-key flag; why the `.dat` holds `1` is unknown                                                    | `1`                     | `0`                    |
+|   0x3A |    1 | u8     | Duplicates       | Duplicate-key flag; the game creates the index with no duplicate keys; why the `.dat` holds `1` is unknown | `1`                     | `0`                    |
 |   0x3B |    1 | u8     | Delete type      | Meaning unknown                                                                                            | `0`                     | `0`                    |
 |   0x3C |    1 | u8     | Key padding      | The byte that pads short keys                                                                              | `0`                     | `0x20`                 |
 |   0x3D |    1 | u8     | Flavor           | Byte-order code                                                                                            | `2`                     | `2`                    |
 |   0x3E |    1 | u8     | Alignment        | `1` = byte                                                                                                 | `1`                     | `1`                    |
 |   0x3F |    1 | u8     | Pointer size     |                                                                                                            | `0`                     | `0`                    |
 |   0x40 |    2 | u16    | File type        | `0` = data file, `1` = index                                                                                 | `0`                     | `1`                    |
-|   0x42 |    2 | u16    | Key size         |                                                                                                            | `0`                     | `4`                    |
+|   0x42 |    2 | u16    | Key size         | Key length: type then id, 2 bytes each                                                                     | `0`                     | `4`                    |
 |   0x44 |    2 | u16    | Members          | `0`                                                                                                        |                         |                        |
 |   0x46 |    2 | u16    | Member number    | `0`                                                                                                        |                         |                        |
 |   0x48 |    4 | u32    | First leaf       | Offset of the leftmost leaf; `0` when empty                                                                | `0`                     | `0x200`                |
@@ -104,7 +104,7 @@ Starts at 0x8C + 20 × slot.
 | Offset | Size | Type   | Name   | Description                                                                                 |
 | -----: | ---: | :----- | :----- | :------------------------------------------------------------------------------------------ |
 |   0x00 |    2 | u16    | Type   | Block + category (sections 4 and 5); `0`-`215`                                              |
-|   0x02 |    2 | u16    | Id     | Player id (`.pyr`) in player blocks, team number (`.lge`) in team blocks; category 15 player records have their own ids (section 5.2) |
+|   0x02 |    2 | u16    | Id     | Player id (`.pyr`) in player blocks, team number (`.lge`) in team blocks; category 15 player records have their own ids (section 5.2); never `0` |
 |   0x04 |   16 | s16[8] | Values | Values 0-7, by category (section 5); values past a category's last one hold leftover memory |
 
 Each type and id pair appears once. A missing record means all its values are zero. In the 2047 PNFL season files no record has all eight values zero, but a Hall of Fame points record can hold a zero count, conference and points.
@@ -145,6 +145,7 @@ Type = block base + category (section 5).
 - Last game is the team's latest game.
 - Playoff games update the last-game blocks only, never season, career or awards.
 - Each week the game deletes every last-game record; each season, every season record but the All-Pro team (category 15).
+- The All-Pro team and Coach of the Year (section 5.2) stay until the next ones are chosen.
 - A team's opponents' blocks hold what its opponents did against it.
 
 ---
@@ -161,7 +162,7 @@ Values are listed in order from value 0; the values after the last one listed ho
 |      `3` | Passing               | attempts, yards, long, touchdowns, completions, interceptions, sacked, sack yards         |
 |      `4` | Receiving             | receptions, yards, long, touchdowns                                                       |
 |      `5` | Interceptions         | interceptions, yards, long, touchdowns                                                    |
-|      `6` | Punting               | punts, yards, long, `0` (always), blocked, returns, return yards, touchbacks              |
+|      `6` | Punting               | punts, yards, long, touchdowns (always `0`), blocked, returns, return yards, touchbacks   |
 |      `7` | Punt returns          | returns, yards, long, touchdowns, fair catches                                            |
 |      `8` | Kick returns          | returns, yards, long, touchdowns                                                          |
 |      `9` | Fumbles               | fumbles                                                                                   |
@@ -210,17 +211,22 @@ Player blocks:
 |     `15` | Player of the Game  | All-Pro team        | awards               |
 |     `16` | penalties           | unused              | Hall of Fame nominee |
 
-- Hall of Fame points: count, conference, points.
+- Hall of Fame points: count, conference index, points.
 - Penalties: one count.
 - Hall of Fame nominee: value 0 unused (holds leftover memory), value 1 points, value 2 year retired, value 3 year elected (`0` until elected).
+- Hall of Fame nominee: value 1 is the player's career Hall of Fame points at retirement, scaled up when the career is longer than the league's history; only players above a minimum get a record, and their career Hall of Fame points record is gone from then on.
+- A nominee's year elected is at least 5 years after the year retired; the record is gone once more than 20 years have passed since retirement.
 - Category 15 records have their own ids, not player ids:
 
 | Block     | Record             | Id                                                                                                                                                 | Values                            |
 | :-------- | :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------- |
-| Last game | Player of the Game | game number + 1; `99` = Player of the Week                                                                                                         | points, player id, team, opponent |
+| Last game | Player of the Game | the game's number in its week + 1; `99` = Player of the Week                                                                                       | points, player id, team, opponent |
 | Season    | All-Pro team       | (position + 1) + conference × 16 + pick × 256; pick `0` consensus, `1` first team, `2`-`4` second team                                              | value 1: player id                |
 | Season    | Coach of the Year  | `4096`                                                                                                                                             | value 1: team number              |
 | Career    | Award              | code + (year mod 100) × 256; codes `90` MVP, `91` and `92` offensive and defensive player of the year of the first conference, `93` and `94` of the second, `99` rookie of the year | value 1: player id                |
+
+- Player of the Game points are the player's Hall of Fame points for the game, a bonus included. The Player of the Week is the week's top Player of the Game record, with another bonus added.
+- The All-Pro team, Coach of the Year and award records leave every value but value 1 as leftover memory.
 
 ---
 

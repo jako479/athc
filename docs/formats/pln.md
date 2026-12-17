@@ -2,6 +2,7 @@
 
 - **Owner:** FBPro98 Gameplan Library
 - **Encoding:** Integers are little-endian; strings are in the Windows ANSI code page, one byte per character, unless noted.
+- **Sources:** the PNFL's plans and the game's stock play files; field meanings from Sierra's source ([research notes](../research/sierra-source.md)).
 
 ---
 
@@ -30,6 +31,8 @@ pad  when needed
 | 23 + G95 size |       20 | S98  | Header + `"STOCK98.MAP\0"`        | 5       |
 | 43 + G95 size |   0 or 1 | —    | Trailing parity pad, when needed  | 6       |
 
+Sierra's source can also read an older layout with 32 normal slots, whose records are bare play paths. No sampled plan uses it.
+
 ---
 
 ## 2. Block: G95 — Index + Play Records
@@ -40,13 +43,13 @@ Starts at 0x0000.
 
 Starts at 0x0000.
 
-| Offset | Size | Type    | Name    | Description                                      |
-| -----: | ---: | :------ | :------ | :----------------------------------------------- |
-| 0x0000 |    4 | char[4] | ID      | `"G95:"`                                         |
-| 0x0004 |    4 | u32     | Size    | Data size in bytes (everything after this field) |
-| 0x0008 |    4 | u8[4]   | Audible | Audible play indices; always `00 01 02 03`       |
+| Offset | Size | Type    | Name    | Description                                                          |
+| -----: | ---: | :------ | :------ | :------------------------------------------------------------------- |
+| 0x0000 |    4 | char[4] | ID      | `"G95:"`                                                             |
+| 0x0004 |    4 | u32     | Size    | Data size in bytes (everything after this field)                     |
+| 0x0008 |    4 | u8[4]   | Audible | Audible play indices for Up, Down, Left, Right; always `00 01 02 03` |
 
-Total G95 block length = 8 + size. Any audible other than `00 01 02 03` is invalid.
+Total G95 block length = 8 + size. Any audible other than `00 01 02 03` is invalid. `00 01 02 03` is a new plan's default; audibles were dropped from the game, so it never changes.
 
 ### 2.2 Offsets Table (172 bytes)
 
@@ -71,25 +74,29 @@ Records are packed from 0x00B8; each one is reached through the offsets table (s
 
 The game plan defines no category values of its own. For a custom play the three bytes are a verbatim copy of bytes 0x001E–0x0020 of the referenced `.ply`, bits 7–6 included; every custom record in the PNFL 2049 plans matched its play file (1,835 of 1,835 on 2026-10-07). The values are defined once, in [ply.md section 3](ply.md#3-play-categories).
 
-Stock plays have no `.ply` to copy from. The game writes play category = user category = `0x01` (offense) or `0x00` (defense) and the slot's special category. `0x0B` (Run Clock) and `0x0C` (Stop Clock) exist only here, as offensive stock records; no play file carries them.
+In a normal slot the three bytes are a copy of the `.ply`'s, refreshed every time the game loads the plan. In a special slot they are the plan's own, and the `.ply` must have the same special category.
+
+A stock play has no `.ply`; its record copies the three category bytes stored with its play data in `STOCK98.DAT` (every sampled stock record matches). The stock specials and the clock plays hold play category = user category = `0x01` (offense) or `0x00` (defense) and their special category. `0x0B` (Run Clock) and `0x0C` (Stop Clock) appear only on the two offensive clock records and their stock data; no play file carries them.
 
 Trailing fields after the 4-byte header depend on the stock flag:
 
 If the stock flag is `0` (custom play):
 
-| Offset |   Size | Type | Name     | Description                                                                               |
-| -----: | -----: | :--- | :------- | :---------------------------------------------------------------------------------------- |
+| Offset |   Size | Type | Name     | Description                                                                                 |
+| -----: | -----: | :--- | :------- | :------------------------------------------------------------------------------------------ |
 |   0x04 | varies | cstr | Filename | NUL-terminated play file path in the Windows ANSI code page (cstr = bytes ending in `0x00`) |
+
+A path is at most 260 characters. A path with no drive (second character not `:`) is relative to the game folder, as every sampled plan's paths are, e.g. `PNFL\Offense\RL\OR45RL01.ply`.
 
 If the stock flag is `1` (stock play):
 
-| Offset | Size | Type    | Name       | Description                                                 |
-| -----: | ---: | :------ | :--------- | :---------------------------------------------------------- |
-|   0x04 |    8 | char[8] | Play name  | Fixed 8-byte name in the Windows ANSI code page (NUL-padded) |
-|   0x0C |    4 | u32     | Map offset | Opaque pointer into unknown game file                       |
-|   0x10 |    2 | u16     | Map size   | Opaque size into unknown game file                          |
+| Offset | Size | Type    | Name        | Description                                                                        |
+| -----: | ---: | :------ | :---------- | :--------------------------------------------------------------------------------- |
+|   0x04 |    8 | char[8] | Play name   | Fixed 8-byte name in the Windows ANSI code page (NUL-padded; 8 characters: no NUL) |
+|   0x0C |    4 | u32     | Data offset | Offset of the stock play's data in `STOCK98.DAT`                                   |
+|   0x10 |    2 | u16     | Data size   | Size of that data in bytes                                                         |
 
-Map offset and map size reference the external `STOCK98.MAP` file.
+The name, offset and size are the play's entry in `STOCK98.MAP`, the stock play index named in S98 (section 5): every sampled stock record matches its entry. The index's entries tile `STOCK98.DAT` end to end, each one a play's data laid out as in a `.ply` after its 8-byte header.
 
 ---
 
@@ -101,6 +108,10 @@ The offsets are fixed: offsets 0–63 always correspond to game plan slots 1-1 t
 
 An empty slot has its offset zeroed and contributes no play record. The play records are packed back-to-back in slot order, regardless of any empty slots. Normal and non-stock special slots are optional; the stock specials are always present (10 on defense, 12 on offense with the two clock plays).
 
+The stock specials and the clock plays are always the fixed stock plays named below: the game rebuilds them by name, so the file's copies never matter. A custom play's `.ply` must exist, be for the plan's side of the ball, and have the slot's special category (`0x00` in a normal slot).
+
+Profiles call a specific play by slot number ([prf.md](prf.md)), which is not the offsets index: `0`–`63` are the normal slots and `64`–`73` the non-stock special slots of special categories `0x01`–`0x0A`.
+
 ### 3.1 Offensive Game Plans (86 slots)
 
 | Offsets | Count | Purpose                                         |
@@ -110,20 +121,20 @@ An empty slot has its offset zeroed and contributes no play record. The play rec
 
 Categories `0x01`–`0x0A` get two slots each, non-stock then stock; categories `0x0B` and `0x0C` get one stock slot each.
 
-| Offsets | Special category | Category Name  | Version          |
-| :------ | :--------------- | :------------- | :--------------- |
-| 64–65   | `0x01`           | Field Goal/PAT | non-stock, stock |
-| 66–67   | `0x02`           | Kickoff        | non-stock, stock |
-| 68–69   | `0x03`           | Punt           | non-stock, stock |
-| 70–71   | `0x04`           | Onside Kick    | non-stock, stock |
-| 72–73   | `0x05`           | Fake FG Run    | non-stock, stock |
-| 74–75   | `0x06`           | Fake FG Pass   | non-stock, stock |
-| 76–77   | `0x07`           | Fake Punt Run  | non-stock, stock |
-| 78–79   | `0x08`           | Fake Punt Pass | non-stock, stock |
-| 80–81   | `0x09`           | Free Kick      | non-stock, stock |
-| 82–83   | `0x0A`           | Squib Kick     | non-stock, stock |
-| 84      | `0x0B`           | Run Clock      | stock            |
-| 85      | `0x0C`           | Stop Clock     | stock            |
+| Offsets | Special category | Category Name  | Version          | Stock play |
+| :------ | :--------------- | :------------- | :--------------- | :--------- |
+| 64–65   | `0x01`           | Field Goal/PAT | non-stock, stock | `FGPAT`    |
+| 66–67   | `0x02`           | Kickoff        | non-stock, stock | `KICKOFF`  |
+| 68–69   | `0x03`           | Punt           | non-stock, stock | `PUNT`     |
+| 70–71   | `0x04`           | Onside Kick    | non-stock, stock | `ONSDKICK` |
+| 72–73   | `0x05`           | Fake FG Run    | non-stock, stock | `FKFGRUN`  |
+| 74–75   | `0x06`           | Fake FG Pass   | non-stock, stock | `FKFGPASS` |
+| 76–77   | `0x07`           | Fake Punt Run  | non-stock, stock | `FKPNTRUN` |
+| 78–79   | `0x08`           | Fake Punt Pass | non-stock, stock | `FKPNTPAS` |
+| 80–81   | `0x09`           | Free Kick      | non-stock, stock | `FREEKICK` |
+| 82–83   | `0x0A`           | Squib Kick     | non-stock, stock | `SQUIB`    |
+| 84      | `0x0B`           | Run Clock      | stock            | `RUNCLOCK` |
+| 85      | `0x0C`           | Stop Clock     | stock            | `STOPCLOK` |
 
 ### 3.2 Defensive Game Plans (84 slots)
 
@@ -134,18 +145,18 @@ Categories `0x01`–`0x0A` get two slots each, non-stock then stock; categories 
 
 There are no defensive clock plays, so offsets 84 and 85 are always `0x0000`. Categories `0x01`–`0x0A` get two slots each, non-stock then stock.
 
-| Offsets | Special category | Category Name          | Version          |
-| :------ | :--------------- | :--------------------- | :--------------- |
-| 64–65   | `0x01`           | Field Goal/PAT Defense | non-stock, stock |
-| 66–67   | `0x02`           | Kick Return            | non-stock, stock |
-| 68–69   | `0x03`           | Punt Return            | non-stock, stock |
-| 70–71   | `0x04`           | Onside Return          | non-stock, stock |
-| 72–73   | `0x05`           | Fake FG Run Defense    | non-stock, stock |
-| 74–75   | `0x06`           | Fake FG Pass Defense   | non-stock, stock |
-| 76–77   | `0x07`           | Fake Punt Run Defense  | non-stock, stock |
-| 78–79   | `0x08`           | Fake Punt Pass Defense | non-stock, stock |
-| 80–81   | `0x09`           | Free Kick Return       | non-stock, stock |
-| 82–83   | `0x0A`           | Squib Return           | non-stock, stock |
+| Offsets | Special category | Category Name          | Version          | Stock play |
+| :------ | :--------------- | :--------------------- | :--------------- | :--------- |
+| 64–65   | `0x01`           | Field Goal/PAT Defense | non-stock, stock | `FGPATD`   |
+| 66–67   | `0x02`           | Kick Return            | non-stock, stock | `KICKRET`  |
+| 68–69   | `0x03`           | Punt Return            | non-stock, stock | `PUNTRET`  |
+| 70–71   | `0x04`           | Onside Return          | non-stock, stock | `ONSIDRET` |
+| 72–73   | `0x05`           | Fake FG Run            | non-stock, stock | `FKFGRUND` |
+| 74–75   | `0x06`           | Fake FG Pass           | non-stock, stock | `FKFGPASD` |
+| 76–77   | `0x07`           | Fake Punt Run          | non-stock, stock | `FKPNTRND` |
+| 78–79   | `0x08`           | Fake Punt Pass         | non-stock, stock | `FKPNTPSD` |
+| 80–81   | `0x09`           | Free Kick Return       | non-stock, stock | `FREERET`  |
+| 82–83   | `0x0A`           | Squib Return           | non-stock, stock | `SQUIBRET` |
 
 ---
 
@@ -196,6 +207,8 @@ Starts at 31 + G95 size.
 
 ASCII `"STOCK98.MAP"` followed by a single NUL (`0x00`). Total data size: 12 bytes.
 
+`STOCK98.MAP` is the index of the stock plays whose data the stock records point to (section 2.3).
+
 ---
 
 ## 6. File Size Parity
@@ -221,3 +234,9 @@ A file is invalid when any of these holds:
 - J95 counts that don't match the play records
 - S98 data other than `"STOCK98.MAP\x00"`
 - File-size parity wrong for the profile type
+
+---
+
+## 8. Open Questions
+
+- Whether the game reads the S98 name to pick its stock play files: Sierra's source never mentions the block

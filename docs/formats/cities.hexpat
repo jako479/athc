@@ -124,9 +124,9 @@ struct Weather {
 
 fn stadium_type_format(u8 v) {
     match (v) {
-        (0): return "0 (outdoor/grass)";
-        (1): return "1 (outdoor/turf)";
-        (2): return "2 (dome)";
+        (0): return "0 (outdoor grass)";
+        (1): return "1 (outdoor turf)";
+        (2): return "2 (indoor turf)";
         (_): return std::format("{}", v);
     }
 };
@@ -135,7 +135,7 @@ struct City {
     char tag[4];
     u32 size;
     u8 id [[comment("The value a .lge team chunk stores")]];
-    Text<16> name;
+    Text<16> name [[comment("At most 15 characters and a NUL")]];
     u8 wind [[comment("Base wind speed in mph")]];
     Weather augSept;
     Weather october;

@@ -438,6 +438,8 @@ the players; `fbpro98_stats`, the stats). Docs:
 [pyr spec](docs/formats/pyr.md), [cities spec](docs/formats/cities.md),
 [stats spec](docs/formats/stats.md), [notes](docs/research/pnfl-formats.md).
 
+- Every spec carries what Sierra's source says about its file (2026-12-17);
+  the research notes' planned spec changes are done.
 - `.lge`, `.rst`, `.pyr`, `.PYF`, `.dft`, `.tmn` and `.lgc` decoded in full;
   `.dat` + `.idx` with every header field named after c-tree's file header
   (a few flag meanings unknown).

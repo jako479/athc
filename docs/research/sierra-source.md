@@ -649,18 +649,24 @@ Manual: `E:\Docs and Hints\Games\Front Page Sports Football Pro '98\Official Con
 
 Each spec's ImHex pattern (`.hexpat`) changes to match. The Hex Workshop patterns `pln.hsl` and `prf.hsl` would need the same renames.
 
+The specs hold only the file format: an item below that only says what the game does is left out of them, or kept as a short note where it explains a value.
+
 ### pyr.md
 
-- Answer the open question of how the header key builds the coding table (section 9.5; it rebuilds PNFL's table exactly).
-- Record index = player id − 99; the header is record 0, and players start at id 100.
-- Bytes 0x33-0x3B: height, weight, skin color, original NFL team, original jersey, then B&W picture, color picture, player card and audio flags (Formats.txt). Check `PNFL.pyr` weights first: any weight over 255 keeps the u16 weight.
-- Injury type names, 0-32 (section 4).
-- On load the game rebuilds a bad position from its group, or a bad group from its position, and writes it back.
-- Ratings cap at 99; actual never exceeds potential.
+Applied to [pyr.md](../formats/pyr.md) and `pyr.hexpat` on 2026-12-17; ticked items are done.
+
+- [x] Answer the open question of how the header key builds the coding table (section 9.5; it rebuilds PNFL's table exactly).
+- [x] Record index = player id − 99; the header is record 0, and players start at id 100.
+- [x] Bytes 0x33-0x3B: height, weight, skin color, original NFL team, original jersey, then B&W picture, color picture, player card and audio flags (Formats.txt). Applied as: `PNFL.pyr` has weights over 255, so the u16 weight stays and which three of the four flags are stored is open.
+- [x] Injury type names, 0-32 (section 4). Applied as `injury.dat`'s names; the source's own names differ for 15 of the 33.
+- [x] On load the game rebuilds a bad position from its group, or a bad group from its position, and writes it back. Applied as: only a position of 15+ or a group of 20+ is rebuilt.
+- [x] Ratings cap at 99; actual never exceeds potential. Applied as the source's rule; a few records break it.
 
 ### lge.md
 
-- League chunk (section 9.1):
+Applied to [lge.md](../formats/lge.md) and `lge.hexpat` on 2026-12-17; ticked items are done.
+
+- [x] League chunk (section 9.1):
   - 0x00 league size code;
   - 0x02 league type;
   - 0x03 stage, 0-15 with names;
@@ -672,55 +678,69 @@ Each spec's ImHex pattern (`.hexpat`) changes to match. The Hex Workshop pattern
   - 0x0E rule bits (bit 7 never set, which explains BF and 3F);
   - commissioner phone, unused;
   - the 7-byte tail: auto retirement, salary caps, trades disabled, flags.
-- C03 byte 0x03: a real conference, or an internal-only unit.
-- T03 0x6E-0xA0: head coach 25 bytes, password 9 bytes (never write a value), NFL team id, then unused.
-- R03 0xBD: the 10 draft strategy ranks, in order run inside … trade; "trade" is fixed at 0; rebuilt each season.
-- R03 0x107: rating weights, 15 positions × 8 four-bit values, the computer's player-value table, rewritten on every save.
-- Training rows: a finished row totals 100; rows are cleared after camp; K and P share one.
-- S03: game status values (−2, −1, 0, 1, 2, 3); weeks played = 255 before the season and after the last playoff game; scores are signed bytes.
-- Open questions updated.
+- [x] C03 byte 0x03: a real conference, or an internal-only unit.
+- [x] T03 0x6E-0xA0: head coach 25 bytes, password 9 bytes (never write a value), NFL team id, then unused.
+- [x] R03 0xBD: the 10 draft strategy ranks, in order run inside … trade; "trade" is fixed at 0; rebuilt each season.
+- [x] R03 0x107: rating weights, 15 positions × 8 four-bit values, the computer's player-value table, rewritten on every save.
+- [x] Training rows: a finished row totals 100; rows are cleared after camp; K and P share one.
+- S03:
+  - [x] game status values (−2, −1, 0, 1, 2, 3);
+  - [ ] weeks played = 255 before the season: not applied; the stock leagues at season start hold 0;
+  - [x] weeks played = 255 after the last playoff game;
+  - [x] scores are signed bytes.
+- [x] Open questions updated.
 
 ### lg2.md
 
-- Number color code 1 = jersey (the spec says 1 is never used).
-- A missing or short file gives every team OFF1.PRF / OFF.PLN / DEF1.PRF / DEF.PLN / OFF2.PRF / DEF2.PRF.
-- New-team uniform: dark home jersey, numbers in the pants color.
-- Team record at 4193 × (team number − 1); the file is created when team 1 is written and rewritten on every league save.
+Applied to [lg2.md](../formats/lg2.md) and `lg2.hexpat` on 2026-12-17; ticked items are done.
+
+- [x] Number color code 1 = jersey (the spec says 1 is never used). No sampled file uses it.
+- [x] A missing or short file gives every team OFF1.PRF / OFF.PLN / DEF1.PRF / DEF.PLN / OFF2.PRF / DEF2.PRF. Applied as: only a team whose record is missing gets them.
+- [x] New-team uniform: dark home jersey, numbers in the pants color.
+- [x] Team record at 4193 × (team number − 1); the file is created when team 1 is written and rewritten on every league save.
 
 ### ply.md
 
-- Fix: the snap-taker flag can sit on any slot, not slot 0; only one slot keeps each role flag.
-- Fix: on defense the game shows the fakes with the offense names; only FG/PAT, kick, punt, onside, free and squib have return labels.
-- Argument count: only the low 4 bits count; the game reads arguments only for counts 1 and 2 and recomputes the count on save.
-- New plays start as Off_Wiz / Def_Wiz with 0xFF / 0xFE, shown as User Specific.
-- Old format: first offset 24 means no user-category byte; the game converts such plays and rewrites them.
-- The game names every category value: goal line beats side, Razzle Dazzle beats distance. Special codes 13-16 are the random run and pass plays.
-- Side comes from the play category's bit 0; coaches change only the user category.
+Applied to [ply.md](../formats/ply.md) and `ply.hexpat` on 2026-12-17; ticked items are done.
+
+- [x] Fix: the snap-taker flag can sit on any slot, not slot 0; only one slot keeps each role flag.
+- [x] Fix: on defense the game shows the fakes with the offense names; only FG/PAT, kick, punt, onside, free and squib have return labels.
+- [x] Argument count: only the low 4 bits count; the game reads arguments only for counts 1 and 2 and recomputes the count on save.
+- [x] New plays start as Off_Wiz / Def_Wiz with 0xFF / 0xFE, shown as User Specific.
+- Old format, first offset 24:
+  - [x] no user-category byte; the game uses the play category instead;
+  - [ ] the game converts such plays and rewrites them: not applied; the converter handles an older block, and nothing in the source calls it.
+- [x] The game names every category value: goal line beats side, Razzle Dazzle beats distance. Special codes 13-16 are the random run and pass plays.
+- [x] Side comes from the play category's bit 0; coaches change only the user category.
 
 ### prf.md
 
-- Info block +1 is the count of specific-play picks, 0 in profiles without plays.
-- Pick codes 128 and up mean the play in game-plan slot (code − 128); codes 27-127 are unused.
-- Codes 23-26 are the random-direction member of the run and pass long, medium and short groups.
-- Field goal range is a yard line on the defense's side, 5-50; it moves the edge between the "DEF 5" and "DEF 35" field-position bands (manual page 114).
-- Drop the "non-editable groups" and "game's default 80/90" sentence; the other side's groups are unused.
+Applied to [prf.md](../formats/prf.md), `prf.hexpat` and `prf.hsl` on 2026-12-17; ticked items are done.
+
+- [x] Info block +1 is the count of specific-play picks, 0 in profiles without plays.
+- [x] Pick codes 128 and up mean the play in game-plan slot (code − 128); codes 27-127 are unused.
+- [x] Codes 23-26 are the random-direction member of the run and pass long, medium and short groups.
+- [x] Field goal range is a yard line on the defense's side, 5-50; it moves the edge between the "DEF 5" and "DEF 35" field-position bands (manual page 114).
+- [x] Drop the "non-editable groups" and "game's default 80/90" sentence; the other side's groups are unused.
 
 ### pln.md
 
-- 0x0C and 0x10 are the stock play's offset and size inside the stock play data file (check one record against `STOCK98.DAT` before naming it), not "unknown file".
-- The game rebuilds the stock special plays and the clock plays from fixed names on every load, so the file's copies have no effect; list the names (section 7).
-- A custom play's category bytes are re-read from its `.ply` on every load.
-- A custom path without a drive gets the plays folder in front.
-- The J95 counts only feed the file dialog; the game recounts on load.
-- The 4 audible bytes (Up, Down, Left, Right) were dropped from the game.
-- An older 32-slot plan format exists; profiles can address slots 0-73.
+Applied to [pln.md](../formats/pln.md), `pln.hexpat` and `pln.hsl` on 2026-12-17; ticked items are done.
+
+- [x] 0x0C and 0x10 are the stock play's offset and size inside the stock play data file (check one record against `STOCK98.DAT` before naming it), not "unknown file". Every sampled stock record matches its `STOCK98.MAP` entry.
+- [x] The game rebuilds the stock special plays and the clock plays from fixed names on every load, so the file's copies have no effect; list the names (section 7).
+- [x] A custom play's category bytes are re-read from its `.ply` on every load. Applied as: normal slots only; special slots keep the plan's bytes.
+- [x] A custom path without a drive gets the plays folder in front. Applied as "a base folder": the source never names it.
+- [x] The J95 counts only feed the file dialog; the game recounts on load.
+- [x] The 4 audible bytes (Up, Down, Left, Right) were dropped from the game.
+- [x] An older 32-slot plan format exists; profiles can address slots 0-73.
 
 ### stats.md
 
-Applied to [stats.md](../formats/stats.md) and `stats.hexpat` on 2026-10-20; ticked items are done.
+Applied to [stats.md](../formats/stats.md) and `stats.hexpat` on 2026-10-20, header 0x30 on 2026-12-17; ticked items are done.
 
 - [x] The file pair is a c-tree database: names header 0x2E (4096 growth); 512-byte index nodes; a 4-byte big-endian key.
-- [ ] Header 0x30: not applied; section 10.1 does not say what it holds.
+- [x] Header 0x30: the game creates both files with mode 1.
 - [x] Punting: value 4 is blocked punts, value 5 returns.
 - [x] Punt returns: value 4 is fair catches.
 - [x] Category 12 is safeties.
@@ -752,9 +772,11 @@ Applied to [cities.md](../formats/cities.md) and `cities.hexpat` on 2026-11-28; 
 
 ### formats/README.md
 
-- `.tmn` is team news.
-- `.pln` stock offsets point into the stock data file.
-- Add `.trn`, `.pyc`, `.rst`, `.xxx`, the `.dft` header, `.DP`, `calender.dat`, `stpl.dat`, `.lgt`, the Pro Bowl `.LGE` and `tradelog.out` (section 9.8).
+Applied to [README.md](../formats/README.md) on 2026-12-17; ticked items are done.
+
+- [x] `.tmn` is team news.
+- [x] `.pln` stock offsets point into the stock data file.
+- [x] Add `.trn`, `.pyc`, `.rst`, `.xxx`, the `.dft` header, `.DP`, `calender.dat`, `stpl.dat`, `.lgt`, the Pro Bowl `.LGE` and `tradelog.out` (section 9.8).
 
 ### No change
 

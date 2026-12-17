@@ -1,15 +1,18 @@
-// FBPro98 .pln — ImHex pattern converted from Hex Workshop .hsl
-// Source: fbpro_pln.hsl
+// FBPro98 .pln game plan — ImHex pattern converted from Hex Workshop .hsl.
+// Layout: pln.md. Source: pln.hsl
 // Notes:
 // - Hex Workshop had: #pragma byteorder(little_endian)
 //   ImHex equivalent: #pragma endian little
 // - Enum BLOCK_TYPE values in the .hsl were string literals ("G95:", etc.)
 //   ImHex doesn't support enum string literals
 
+#pragma description "Front Page Sports Football Pro '98 game plan (.pln)"
+#pragma magic [ 47 39 35 3A ] @ 0x00
 #pragma endian little
 #pragma pattern_limit 200000
 
-#include <std/sys.pat>
+import std.mem;
+import std.sys;
 
 // ---- 4-byte tags (little-endian) ----
 enum BlockType : u32 {
@@ -36,12 +39,20 @@ struct PlayInPlan {
     //std::assert(stockFlag == StockFlag::NOT_STOCK || stockFlag == StockFlag::STOCK, "Invalid stock flag");
 
     if (stockFlag == StockFlag::NOT_STOCK) {
-        char playName[];
+        char playName[];   // Play file path, NUL-terminated
     } else {
-        char  playName[8];
-        u32   offset;      // Unknown offset (unrelated to the game plan file)
-        u16   size;        // Unknown size (unrelated to the game plan file)
+        char  playName[8]; // Stock play name, NUL-padded
+        u32   dataOffset;  // Offset of the stock play's data in STOCK98.DAT
+        u16   dataSize;    // Size of that data in bytes
     }
+};
+
+// ---- Audibles: one play index per direction; dropped from the game ----
+struct Audibles {
+    u8 up;
+    u8 down;
+    u8 left;
+    u8 right;
 };
 
 // ---- G95: header + four ordered offset arrays + play data ----
@@ -49,15 +60,16 @@ struct G95 {
     BlockType id;   // "G95:"
     u32       len;  // data length (excludes id+len)
 
-    u8  audible[4];       // 00|01|02|03
+    Audibles audible;     // always 00 01 02 03
     u16 playOffsets[86];  // 64 Normal, 20 Special, 2 Clock
                           // Offset from 0x0C to the start of each play in the
                           // plan; Any empty slots have an offset of 0.
                           // Normal plays have specialCategory of 0.
                           // Special plays go in order of specialCategory,
                           // 1-10, alternating between non-stock and stock
-                          // versions of each. Each special play has
-                          // playCategory of 1 and userCategory of 1.
+                          // versions of each. Stock specials and clock plays
+                          // have playCategory and userCategory 1 on offense,
+                          // 0 on defense.
 
     // Plays continue until the end of the G95 block (id+len header is 8 bytes,
     // then `len` bytes of data).
@@ -88,8 +100,7 @@ struct S98 {
     BlockType id;   // "S98:"
     u32       len;  // data length (excludes id+len)
 
-    char      map_filename[len];  // STOCK98.MAP (null-terminated)
-    // ignore any trailing padding at EOF
+    char      map_filename[len];  // STOCK98.MAP (null-terminated): the stock play index
 
     std::assert(id == BlockType::S98, "Invalid block ID");
     std::assert(len == 12, "Invalid data length");
@@ -98,8 +109,10 @@ struct S98 {
 // ---- Top-level file ----
 struct PlnFile {
     G95 g95;    // 0x00
-    J95 j95;    // 0x04
-    S98 s98;    // 0x08
+    J95 j95;    // 8 + G95 size
+    S98 s98;    // 23 + G95 size
+    if (!std::mem::eof())
+        u8 pad;     // parity pad, 0x00
 };
 
 

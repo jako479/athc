@@ -68,12 +68,15 @@ typedef enum PLAY_TYPE
     FAKE_PUNT_RUN               = 0x14,     // OFFENSE/DEFENSE
     FAKE_PUNT_PASS              = 0x15,     // OFFENSE/DEFENSE
     RUN_CLOCK                   = 0x16,     // OFFENSE
-    RUN RANDOM                  = 0x17,     // OFFENSE
+    RUN_RANDOM                  = 0x17,     // OFFENSE
     PASS_LONG_RANDOM            = 0x18,     // OFFENSE
     PASS_MEDIUM_RANDOM          = 0x19,     // OFFENSE
     PASS_SHORT_RANDOM           = 0x1A      // OFFENSE
 
 } PLAY_TYPE;
+
+// Values 0x80-0xC9 pick a specific play: the one in game-plan slot (value - 0x80).
+// A profile holding them carries its game plan; the verifies below reject them.
 
 // Used in both the 2520-entry regular situations array and the 60-entry PAT
 // array. For regular situations, bit 7 (0x80) of weight1 is the Stop-Clock
@@ -162,9 +165,9 @@ struct I95
     BLOCK_TYPE      id;                 // 0x00
     DWORD           size;               // 0x04 // size of data // 0x0A
     PROFILE_TYPE    type;               // 0x08
-    WORD            reserved;           // 0x09 // 0x0000
-    BYTE            fieldGoalRange;     // 0x0B
-    WORD            numGamePlanBlocks;  // 0x0C (guessing)
+    WORD            specificPlays;      // 0x09 // picks holding a specific play (0x80+); 0 without a plan
+    BYTE            fieldGoalRange;     // 0x0B // yard line 5-50
+    WORD            planFlag;           // 0x0C // non-zero = a game plan sits before I95
     DWORD           useAudibles;        // 0x0E
                                         // 0x12
 
@@ -180,7 +183,7 @@ struct J95
     DWORD           size;               // 0x04 // size of data // 0x07
     PROFILE_TYPE    type;               // 0x08
     WORD            numCustomPlays;     // 0x09
-    WORD            numStockPlays;      // 0x0B (guessing)
+    WORD            numStockPlays;      // 0x0B
     WORD            numSpecialPlays;    // 0x0D
                                         // 0x0F
 

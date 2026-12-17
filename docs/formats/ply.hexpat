@@ -67,7 +67,7 @@ fn offense_category_name(u8 code) {
         (0x2B): return "Pass Long Middle";
         (0x31): return "Goal Line Run";
         (0x33): return "Goal Line Pass";
-        (_): return "unknown";
+        (_): return "not listed";
     }
 };
 
@@ -83,26 +83,33 @@ fn defense_category_name(u8 code) {
         (0x22): return "Pass Long";
         (0x30): return "Goal Line Run";
         (0x32): return "Goal Line Pass";
-        (_): return "unknown";
+        (_): return "not listed";
     }
 };
 
+// The fakes and the random plays have one name on both sides.
 fn special_name(u8 special, bool offense) {
+    match (special) {
+        (0x05): return "Fake FG Run";
+        (0x06): return "Fake FG Pass";
+        (0x07): return "Fake Punt Run";
+        (0x08): return "Fake Punt Pass";
+        (0x0D): return "Run Random";
+        (0x0E): return "Pass Long Random";
+        (0x0F): return "Pass Medium Random";
+        (0x10): return "Pass Short Random";
+    }
     if (offense) {
         match (special) {
             (0x01): return "Field Goal/PAT";
             (0x02): return "Kickoff";
             (0x03): return "Punt";
             (0x04): return "Onside Kick";
-            (0x05): return "Fake FG Run";
-            (0x06): return "Fake FG Pass";
-            (0x07): return "Fake Punt Run";
-            (0x08): return "Fake Punt Pass";
             (0x09): return "Free Kick";
             (0x0A): return "Squib Kick";
             (0x0B): return "Run Clock";
             (0x0C): return "Stop Clock";
-            (_): return "unknown";
+            (_): return "not listed";
         }
     }
     match (special) {
@@ -110,13 +117,9 @@ fn special_name(u8 special, bool offense) {
         (0x02): return "Kick Return";
         (0x03): return "Punt Return";
         (0x04): return "Onside Return";
-        (0x05): return "Fake FG Run Defense";
-        (0x06): return "Fake FG Pass Defense";
-        (0x07): return "Fake Punt Run Defense";
-        (0x08): return "Fake Punt Pass Defense";
         (0x09): return "Free Kick Return";
         (0x0A): return "Squib Return";
-        (_): return "unknown";
+        (_): return "not listed";
     }
 };
 
@@ -173,6 +176,7 @@ bitfield Category {
     high : 2 [[comment("Bits 7-6: not part of the category code")]];
 } [[format("category_format")]];
 
+// The game takes the side from the play category (0x1E).
 fn category_format(ref auto c) {
     u8 value = std::mem::read_unsigned(addressof(c), 1);
     str name;
@@ -180,7 +184,7 @@ fn category_format(ref auto c) {
         name = "User Specific";
     else if (std::mem::read_unsigned(0x1F, 1) != 0)
         name = "special play";
-    else if ((value & 0x01) == 1)
+    else if ((std::mem::read_unsigned(0x1E, 1) & 0x01) == 1)
         name = offense_category_name(value & 0x3F);
     else
         name = defense_category_name(value & 0x3F);
@@ -200,20 +204,27 @@ fn tenths_format(s16 v) {
     return std::format("{}.{} s", v / 10, v % 10);
 };
 
+// The game reads only bits 3-0 of the count, and arguments only for counts 1
+// and 2.
+bitfield ArgumentCount {
+    count : 4;
+    high : 4 [[comment("Bits 7-4: ignored by the game")]];
+};
+
 struct Command {
     u8 code [[format("command_code_format")]];
-    u8 argumentCount;
-    if (argumentCount == 2 && code == 0x02) {
+    ArgumentCount argumentCount;
+    if (argumentCount.count == 2 && code == 0x02) {
         s16 x;
         s16 y;
-    } else if (argumentCount == 1 && code == 0x06) {
+    } else if (argumentCount.count == 1 && code == 0x06) {
         s16 tenths [[format("tenths_format")]];
-    } else if (argumentCount == 1 && code == 0x08) {
+    } else if (argumentCount.count == 1 && code == 0x08) {
         s16 receivers;
-    } else if (argumentCount == 1 && code == 0x0C) {
+    } else if (argumentCount.count == 1 && code == 0x0C) {
         s16 direction;
-    } else if (argumentCount > 0) {
-        s16 arguments[argumentCount];
+    } else if (argumentCount.count == 1 || argumentCount.count == 2) {
+        s16 arguments[argumentCount.count];
     }
 } [[format("command_format")]];
 
@@ -224,9 +235,9 @@ fn command_code_format(u8 code) {
 fn command_format(ref auto c) {
     u128 a = addressof(c);
     u8 code = std::mem::read_unsigned(a, 1);
-    u8 count = std::mem::read_unsigned(a + 1, 1);
+    u8 count = std::mem::read_unsigned(a + 1, 1) & 0x0F;
     str name = command_name(code);
-    if (count == 0)
+    if (count != 1 && count != 2)
         return name;
     s16 arg0 = std::mem::read_signed(a + 2, 2);
     if (count == 2 && code == 0x02)
@@ -261,11 +272,12 @@ fn box_list_format(ref auto l) {
 
 // ---- Player records (ply.md sections 2.1 and 4) ----
 
+// Each flag sits on one slot at most.
 bitfield Role {
     snapper : 1 [[comment("Offense and kicking: snaps the ball. Defense: Preferred Player")]];
     snapReceiver : 1 [[comment("The default snap receiver, whichever slot holds the bit")]];
     kicker : 1;
-    unknown : 5;
+    unused : 5 [[comment("Never written by the game")]];
 };
 
 fn position_format(u16 v) {
@@ -303,7 +315,10 @@ struct P95 {
     PlayerSlot players[11];
     Category playCategory [[comment("Assigned by the game")]];
     u8 specialCategory [[format("special_format")]];
-    Category userCategory [[comment("Chosen by the coach")]];
+    // A first offset of 0x18: no user-category byte; the game uses the play
+    // category.
+    if (players[0].offset != 0x18)
+        Category userCategory [[comment("Chosen by the coach")]];
     std::assert(id == "P95:", "P95 block expected");
     std::assert(8 + size == std::mem::size(), "File length must equal 8 + size");
 };

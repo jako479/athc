@@ -16,7 +16,7 @@ one exists, sits beside it.
 - `.pln` game plan: offense and defense layouts differ. Spec:
   [pln.md](pln.md). Library: `fbpro98_gameplan`. Not masked. Holds:
   - `G95`: 86 play slots and play records; a play record is custom (path) or
-    stock (offset into `STOCK98.MAP`).
+    stock (name, plus offset and size in `STOCK98.DAT`).
   - `J95`: counts.
   - `S98`: stock map name.
 - `.prf` coaching profile: variants are stock profiles (other `F95` size,
@@ -40,13 +40,16 @@ one exists, sits beside it.
   `generate-schedule`. One layout in every sampled league, nested or grouped
   by chunk kind (five stock files); the 8-12 team stock leagues have a
   one-byte-shorter league chunk. Holds:
-  - League: name, base year, next player id.
+  - League: name, size, type, stage, base year, seasons played, next player
+    id, quarter length, ground rules.
   - Conferences and divisions.
-  - Teams: team name, nickname, abbreviation, stadium, head coach, uniform
-    colors, draft profile name.
-  - Rosters: player ids and jersey numbers per slot.
+  - Teams: team name, nickname, abbreviation, city, stadium and its type,
+    head coach, password, NFL team id, uniform colors, draft profile name.
+  - Rosters: player ids and jersey numbers per slot, draft strategy ranks,
+    training camp percentages, rating weights.
   - The schedule with scores.
-- `.rst` rosters: the `.lge` roster chunks, byte for byte. Same mask.
+- `.rst` last week's rosters: each team's `.lge` roster chunk, kept so box
+  scores show the team as it was when it played. Same mask.
 - `.pyr` players: every player the league knows. Masked (below). Spec:
   [pyr.md](pyr.md). Library: `fbpro98_pyr`. One layout in every sampled file. The game
   folder also holds `1994.PYR`, `1995.PYR` and `1996.PYR`, the same layout
@@ -74,19 +77,26 @@ one exists, sits beside it.
   - Honors: Player of the Game and of the Week, All-Pro team, Coach of the
     Year, season awards (MVP, offensive and defensive player of the year,
     rookie of the year), Hall of Fame points and nominees.
-- `.PYF` free agents: `PPD:` chunk of player ids. `.PYC`: same shape, empty,
-  or a 0-byte file. Not masked.
-- `.dft` draft order: `DOD:` chunk, team count, then the team numbers in draft
-  order. Not masked.
-- `.tmn`: 89 (team, player id) pairs in the PNFL, some stale; purpose unknown.
-  Only the PNFL has one. Not masked.
+- `.PYF` free agents: `PPD:` chunk of player ids. `.PYC` college draft pool:
+  same shape, empty, or a 0-byte file. Not masked.
+- `.dft` draft order: `DOD:` chunk: team count, current pick, round, then
+  (team number, still drafting) pairs in draft order. Not masked.
+- `.tmn` team news: (team, player id) pairs for career-ending injuries, a
+  `-1, -1` marker, then retirements; cleared each week. Not masked.
+- `.trn` trade news: `TRN:` chunk, trade count, then each trade's teams,
+  players and status; cleared each week. Not masked. None in the samples.
 - `.lgc` championships: one 36-byte record per season: winner, score, loser,
   score. Not masked.
+- `.xxx`: temporary file; the game writes a league save here, then updates
+  the `.lge` from it.
+- `ASG0000.LGE`, `ASG0001.LGE`, ...: Pro Bowl leagues, each a two-team
+  `.lge` with no schedule. None in the samples.
 
 ## Other game data (game folder)
 
-- `STOCK98.DAT` + `STOCK98.MAP`: stock play archive and its `ZTA:` index of
-  play names with offsets; `.pln` stock plays point into the map.
+- `STOCK98.DAT` + `STOCK98.MAP`: stock play archive, the plays back to back,
+  and its `ZTA:` index of play names with offsets and sizes; a `.pln` stock
+  play holds its offset and size in the archive.
 - `<TEAM>.DAT` + `<TEAM>.MAP` (`BRONCOS`, `49ERS`, ...): per-team stock
   playbooks, same pair.
 - `CITIES.DAT`: 128 city records; the team chunk's city index points into
@@ -100,9 +110,22 @@ one exists, sits beside it.
   index. Spec: [injury.md](injury.md). Library: `fbpro98_injury`.
 - `msg.dat`: game messages, the same layout as `injury.dat`.
 - `training.dat`: text; training camp settings.
-- `CALENDER.DAT` (`SPC:`, `SWC:` chunks), `STPL.DAT` (`SCT:` chunk): not
-  mapped.
+- `CALENDER.DAT`: season calendar: `SPC:` chunk (first and last year,
+  preseason and season week counts, a calendar number per year), then one
+  `SWC:` chunk per calendar: a month and day per week. Years past the last
+  wrap around.
+- `STPL.DAT`: built-in schedule templates, one `SCT:` chunk (weeks, playoff
+  weeks, games per week, then home and visitor slots per game) and one `SPT:`
+  playoff chunk per league size; 28 teams has three, by bye weeks.
+- `LTPL02.LGT` to `LTPL30.LGT`: new-league templates, one per league size
+  (`02` the Pro Bowl): an `LGT:` chunk of conference ids, then conference,
+  division and `TMT:` new-team chunks. Not masked.
+- `.DP` draft profiles (`DEFAULT0.DP` to `DEFAULT9.DP` are the defaults):
+  `DP0:` chunk of 53 picks, each a position and two ratings, then the count
+  of picks in use. The team chunk names one. Not masked.
 - `ServerInfo.dat`: text; online play addresses.
+- `tradelog.out`: optional text log of trades and the releases and signings
+  that follow them. None in the samples.
 - `FILE.DAT`, `ANIM8.DAT`, `ANIM16.DAT`: game resources, not league data.
 
 ## Not game files

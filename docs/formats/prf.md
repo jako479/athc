@@ -2,6 +2,7 @@
 
 - **Owner:** FBPro98 Profile Library
 - **Encoding:** Integers little-endian; strings in the Windows ANSI code page, one byte per character, unless noted.
+- **Sources:** the PNFL's profiles; the field names and meanings from Sierra's source ([research notes](../research/sierra-source.md)) and the game's manual.
 
 ---
 
@@ -66,7 +67,7 @@ Data layout: substitutions → category weights → FG range → PAT category we
 |   0x1C |    2 | u16  | Kickers out %           | Fatigue threshold  | Offense     |
 |   0x1E |    2 | u16  | Kickers in %            | Recovery threshold | Offense     |
 
-The UI exposes only the offense groups (OL, QB, RB, WR, K) when editing an offense profile and only the defense groups (DL, LB, DB) for defense. Non-editable groups hold the game's default 80/90 (`0x50` / `0x5A`).
+An offense profile uses only the offense groups (OL, QB, RB, WR, K) and a defense profile only the defense groups (DL, LB, DB); the other side's groups are unused.
 
 ### 2.3 Category Weights (15120 bytes, data offset 0x20)
 
@@ -119,6 +120,10 @@ Offense uses all 27 codes (`0x00`–`0x1A`). Defense uses 22 (`0x00`–`0x15`); 
 | `0x19` | Pass Medium Random   | _(unused)_           |
 | `0x1A` | Pass Short Random    | _(unused)_           |
 
+Codes `0x17`–`0x1A` are the random-direction member of the run, pass long, pass medium and pass short groups.
+
+Codes `0x80`–`0xC9` pick a specific play instead of a category: the play in game-plan slot code − `0x80`. Slots 0–63 are the plan's normal slots and 64–73 its non-stock special slots for special categories `0x01`–`0x0A` ([pln.md section 3](pln.md#3-play-slots)). A profile with such codes carries its game plan (section 4). Codes `0x1B`–`0x7F` and `0xCA`–`0xFF` are unused.
+
 #### 2.3.3 Weight Encoding
 
 Weight 1 packs the weight and the Stop Clock bit:
@@ -139,8 +144,10 @@ The 2520-entry array is ordered by the cross-product of five game-state buckets,
 | Minutes remaining |           5 | >5, >2-5, >1-2, >:15-1, 0-:15                                         |
 | Down              |           4 | 1, 2, 3, 4                                                            |
 | Yards to go       |           4 | 0-1, 2-5, 6-10, >10                                                   |
-| Field position    |           5 | <DEF 5, DEF 5 - DEF 35, DEF 35 - OFF 35, OFF 35 - OFF 5, <OFF 5       |
+| Field position    |           5 | <DEF 5, DEF 5 - FG range, FG range - OFF 35, OFF 35 - OFF 5, <OFF 5   |
 | Point spread      |           7 | Ahead by 8+, 4-7, 1-3; Tied; Behind by 1-3, 4-7, 8+                   |
+
+FG range is the profile's field goal range (section 2.4): the two middle field-position bands meet at that yard line, DEF 35 when it is 35.
 
 Dense product is 5 × 4 × 4 × 5 × 7 = 2800. The 280 missing entries are the structurally-invalid combinations where the field position is <DEF 5 and yards to go is 6-10 or >10 (you can't have 6+ yards to a first down when the goal line is within 5 yards). Per (minutes, down) block, the layout is:
 
@@ -161,7 +168,9 @@ Stop Clock is bit 7 of weight 1 on disk (section 2.3.3).
 
 | Offset | Size | Type | Name             | Description                                 |
 | -----: | ---: | :--- | :--------------- | :------------------------------------------ |
-| 0x3B30 |    1 | u8   | Field goal range | Maximum FG attempt distance, yards `5`–`50` |
+| 0x3B30 |    1 | u8   | Field goal range | Yard line on the defense's side, `5`–`50`   |
+
+It also sets where two field-position bands meet (section 2.3.4).
 
 ### 2.5 PAT Category Weights (360 bytes, data offset 0x3B31)
 
@@ -205,23 +214,27 @@ Starts at 0x3CA5 in a plain profile, its data at 0x3CAD; with an embedded game p
 
 ### 3.2 Data (10 bytes)
 
-| Offset | Size | Type | Name             | Description                                                    |
-| -----: | ---: | :--- | :--------------- | :------------------------------------------------------------- |
-|     +0 |    1 | u8   | Profile type     | `0` = defense, `1` = offense                                   |
-|     +1 |    2 | u16  | Reserved         | Always `0x0000`                                                |
-|     +3 |    1 | u8   | Field goal range | Yards `5`–`50`; mirrors the F95 field goal range               |
-|     +4 |    2 | u16  | Game plan blocks | Embedded blocks, `2` per game plan; `0` in supported profiles  |
-|     +6 |    4 | u32  | Use audibles     | `0` or `1`; mirrors the F95 use audibles                       |
+| Offset | Size | Type | Name             | Description                                                              |
+| -----: | ---: | :--- | :--------------- | :----------------------------------------------------------------------- |
+|     +0 |    1 | u8   | Profile type     | `0` = defense, `1` = offense                                             |
+|     +1 |    2 | u16  | Specific plays   | Picks that call a specific play (section 2.3.2); `0` without a game plan |
+|     +3 |    1 | u8   | Field goal range | Yard line `5`–`50`; mirrors the F95 field goal range                     |
+|     +4 |    2 | u16  | Plan flag        | `0` = no game plan; non-zero = a game plan sits before I95 (section 4)   |
+|     +6 |    4 | u32  | Use audibles     | `0` or `1`; mirrors the F95 use audibles                                 |
 
-Field goal range and use audibles are stored redundantly in F95 and I95; a mismatch is invalid. A game plan block count other than `0` signals the embedded-game-plans variant (section 4).
+Field goal range and use audibles are stored redundantly in F95 and I95; a mismatch is invalid. A plan flag other than `0` signals the embedded-game-plan variant (section 4).
+
+Sierra's source can follow the plan flag with a 33-byte profile password, written only when one is set. No sampled profile has one, so where the game keeps it is open (section 7).
 
 ---
 
 ## 4. Embedded Game Plans
 
-A profile saved with an embedded game plan holds F95, then a G95 + S98 pair starting at 0x3CA5, where a plain profile's I95 sits, then I95, then the trailer. The I95 game plan blocks field counts the embedded blocks (`2` for one plan), not plans. The trailer is 2 bytes for offense and 3 for defense, keeping the file-size parity of section 5.
+A profile saved with an embedded game plan holds F95, then a G95 + S98 pair starting at 0x3CA5, where a plain profile's I95 sits, then I95, then the trailer. The I95 plan flag is then non-zero (`2` in every sampled file). The trailer is 2 bytes for offense and 3 for defense, keeping the file-size parity of section 5.
 
-The variant shows as an I95 game plan block count other than `0`, or a `G95:` / `S98:` ID where I95 would be.
+A profile holds a game plan when it picks specific plays (section 2.3.2); the I95 specific-play count says how many picks do.
+
+The variant shows as an I95 plan flag other than `0`, or a `G95:` / `S98:` ID where I95 would be.
 
 ---
 
@@ -248,7 +261,7 @@ A file is invalid when any of these holds:
 
 - A bad block ID or size
 - An F95 size other than `0x3C9D`; an I95 size other than `0x0A`
-- A profile type other than `0` or `1`; an I95 reserved field other than `0`
+- A profile type other than `0` or `1`; an I95 specific-play count other than `0`
 - A field goal range outside `5`–`50` in F95 or I95
 - F95 and I95 disagreeing on the field goal range or use audibles
 - Use audibles other than `0` or `1` in either block
@@ -260,3 +273,10 @@ A file is invalid when any of these holds:
 - File-size parity wrong for the profile type
 
 A profile with embedded game plans (section 4) is a valid file in a different variant, not an invalid one.
+
+---
+
+## 7. Open Questions
+
+- Where the game keeps a profile password: Sierra's source writes it after the plan flag, but every sampled I95 is 10 bytes
+- Whether the plan flag ever holds a value other than `0` or `2`: Sierra's source only tests it for zero

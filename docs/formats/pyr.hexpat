@@ -10,40 +10,41 @@
 
 import std.io;
 import std.mem;
-import std.sys;
 
 // ---- Coding (pyr.md section 3) ----
 
-// Each file has its own byte-for-byte table, not stored in the file. Record i
-// starts with player id 100 + i, so the coded first two bytes of every record
-// show what those plain bytes are written as. decodeTable maps a byte on disk
-// to its plain value; 0xFFFF marks a byte no record revealed.
-std::mem::Section decodeSection = std::mem::create_section("pyr decode table");
-std::mem::set_section_size(decodeSection, 512);
-u16 decodeTable[256] @ 0x00 in decodeSection;
+// The header key builds the table: low byte start, high byte step. Fill every
+// slot with start - 1, then write start + n at a pointer that moves on by step
+// and then to the next slot still holding the fill value. A plain byte is
+// written as the table applied three times; decodeTable maps a byte on disk
+// back to its plain value.
+std::mem::Section codingSection = std::mem::create_section("pyr coding tables");
+std::mem::set_section_size(codingSection, 512);
+u8 keyTable[256] @ 0x00 in codingSection;
+u8 decodeTable[256] @ 0x100 in codingSection;
 
-fn build_decode_table() {
+fn build_tables() {
+    u32 start = std::mem::read_unsigned(0x00, 1);
+    u32 step = std::mem::read_unsigned(0x01, 1);
+    u32 fill = (start + 255) % 256;
     for (u32 i = 0, i < 256, i += 1)
-        decodeTable[i] = 0xFFFF;
-    u32 records = (std::mem::size() - 60) / 60;
-    for (u32 r = 0, r < records, r += 1) {
-        u32 id = 100 + r;
-        u128 a = 0x3C + 60 * r;
-        decodeTable[std::mem::read_unsigned(a, 1)] = id & 0xFF;
-        decodeTable[std::mem::read_unsigned(a + 1, 1)] = (id >> 8) & 0xFF;
+        keyTable[i] = fill;
+    u32 p = 0;
+    for (u32 n = 0, n < 256, n += 1) {
+        keyTable[p] = (start + n) % 256;
+        p = (p + step) % 256;
+        while (keyTable[p] != fill)
+            p = (p + 1) % 256;
     }
+    for (u32 plain = 0, plain < 256, plain += 1)
+        decodeTable[keyTable[keyTable[keyTable[plain]]]] = plain;
 };
 
-build_decode_table();
+build_tables();
 
 fn decode(u128 address) {
-    return decodeTable[std::mem::read_unsigned(address, 1)];
-};
-
-fn decoded_format(u16 v) {
-    if (v == 0xFFFF)
-        return "?";
-    return std::format("{}", v);
+    u32 v = decodeTable[std::mem::read_unsigned(address, 1)];
+    return v;
 };
 
 struct CU8 {
@@ -51,7 +52,7 @@ struct CU8 {
 } [[sealed, format("cu8_format")]];
 
 fn cu8_format(ref auto v) {
-    return decoded_format(decode(addressof(v)));
+    return std::format("{}", decode(addressof(v)));
 };
 
 struct CU16 {
@@ -60,21 +61,16 @@ struct CU16 {
 
 fn cu16_value(ref auto v) {
     u128 a = addressof(v);
-    u16 lo = decode(a);
-    u16 hi = decode(a + 1);
-    if (lo == 0xFFFF || hi == 0xFFFF)
-        return 0xFFFFFFFF;
+    u32 lo = decode(a);
+    u32 hi = decode(a + 1);
     return lo | (hi << 8);
 };
 
 fn cu16_format(ref auto v) {
-    u32 x = cu16_value(v);
-    if (x == 0xFFFFFFFF)
-        return "?";
-    return std::format("{}", x);
+    return std::format("{}", cu16_value(v));
 };
 
-// NUL-padded text.
+// Text up to the first NUL; the bytes after it are leftovers.
 struct CText<auto Size> {
     u8 raw[Size];
 } [[sealed, format("ctext_format")]];
@@ -83,13 +79,10 @@ fn ctext_format(ref auto v) {
     str s;
     u128 a = addressof(v);
     for (u128 i = 0, i < sizeof(v), i += 1) {
-        u16 c = decode(a + i);
+        u32 c = decode(a + i);
         if (c == 0)
             break;
-        if (c == 0xFFFF)
-            s += "?";
-        else
-            s += char(c);
+        s += char(c);
     }
     return s;
 };
@@ -104,18 +97,14 @@ fn cbytes_format(ref auto v) {
     for (u128 i = 0, i < sizeof(v), i += 1) {
         if (i > 0)
             s += " ";
-        u16 c = decode(a + i);
-        if (c == 0xFFFF)
-            s += "??";
-        else
-            s += std::format("{:02X}", c);
+        s += std::format("{:02X}", decode(a + i));
     }
     return s;
 };
 
 // ---- Codes (pyr.md section 5) ----
 
-fn position_name(u16 p) {
+fn position_name(u32 p) {
     match (p) {
         (0): return "QB";
         (1): return "FB";
@@ -137,11 +126,60 @@ fn position_name(u16 p) {
 };
 
 fn position_format(ref auto v) {
-    u16 p = decode(addressof(v));
+    u32 p = decode(addressof(v));
     str name = position_name(p);
     if (name == "")
-        return decoded_format(p);
+        return std::format("{}", p);
     return std::format("{} ({})", p, name);
+};
+
+fn group_name(u32 g) {
+    match (g) {
+        (0): return "QB";
+        (10): return "LB";
+        (13): return "K";
+        (14): return "P";
+        (15): return "RB";
+        (16): return "REC";
+        (17): return "OL";
+        (18): return "DL";
+        (19): return "DB";
+        (_): return "";
+    }
+};
+
+fn group_format(ref auto v) {
+    u32 g = decode(addressof(v));
+    str name = group_name(g);
+    if (name == "")
+        return std::format("{}", g);
+    return std::format("{} ({})", g, name);
+};
+
+// ---- Injury (pyr.md section 6) ----
+
+fn level_name(u32 level) {
+    if (level == 0)
+        return "Healthy";
+    if (level <= 150)
+        return "Probable";
+    if (level <= 300)
+        return "Questionable";
+    if (level <= 450)
+        return "Doubtful";
+    if (level < 9999)
+        return "Out";
+    if (level == 9999)
+        return "Career-ending";
+    return "";
+};
+
+fn level_format(ref auto v) {
+    u32 level = cu16_value(v);
+    str name = level_name(level);
+    if (name == "")
+        return std::format("{}", level);
+    return std::format("{} ({})", level, name);
 };
 
 // Ratings 0-99, in file order.
@@ -156,18 +194,22 @@ struct Ratings {
     CU8 strength;
 };
 
-// All 0 when healthy.
+// The injury and week stay after the player heals.
 struct Injury {
-    CU16 unknown0;
-    CU8 injury [[comment("Injury name index into injury.dat")]];
-    CU8 unknown3;
+    CU16 level [[format("level_format")]];
+    CU8 injury [[comment("Index into injury.dat's names (injury.md)")]];
+    CU8 week [[comment("Week injured - 1")]];
 };
 
 // ---- Records ----
 
+// Laid out like a player record, not coded.
 struct Header {
-    u16 key;
-    u8 zero[58];
+    u16 key [[comment("Builds the coding table: low byte start, high byte step")]];
+    u8 zero0[13];
+    char name[13] [[comment("SYNERGISTIC1 in stock files")]];
+    u8 zero1[26];
+    u8 unknown[6];
 };
 
 struct Player {
@@ -176,16 +218,16 @@ struct Player {
     CText<13> lastName;
     Ratings potential [[comment("Not shown in the game")]];
     Injury injury;
-    CU8 group [[comment("Position group")]];
+    CU8 group [[format("group_format"), comment("Position group")]];
     CU8 position [[format("position_format")]];
     Ratings actual [[comment("The ratings the game shows")]];
     CU8 years [[comment("Years in the league")]];
-    CU8 height [[comment("Inches; filled only for the newest draft class")]];
-    CU16 weight [[comment("Pounds; filled only for the newest draft class")]];
-    CU8 unknown36 [[comment("Skin colour in Sierra's Fb98 File Formats.txt")]];
-    CU8 nflTeam [[comment("Real NFL team of a 1997 stock player, 1-30; 0xFF or 0 = none")]];
+    CU8 height [[comment("Inches; 0 = not set")]];
+    CU16 weight [[comment("Pounds; 0 = not set")]];
+    CU8 skinColor [[comment("Named only in Sierra's Fb98 File Formats.txt")]];
+    CU8 nflTeam [[comment("Real NFL team of a 1997 stock player, 1-30, or 31-37 on its rookies; 0xFF or 0 = none")]];
     CU8 nflJersey [[comment("Real NFL jersey number of a 1997 stock player; 0xFF = none")]];
-    CBytes<3> flags [[comment("Picture, player-card and audio flags in Sierra's Fb98 File Formats.txt")]];
+    CBytes<3> flags [[comment("Three of the four flags in Sierra's Fb98 File Formats.txt: B&W picture, color picture, player card, audio play-by-play")]];
 } [[format("player_format")]];
 
 fn player_format(ref auto p) {

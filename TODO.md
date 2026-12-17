@@ -26,7 +26,7 @@
 
 - athc: stat corrections — fix stats the game records wrong in `<league>.dat`; see [docs/design/TODO/game-stats-correction.md](docs/design/TODO/game-stats-correction.md)
 - gameplan: set-normals checks the resulting game plan and, if it fails, asks for confirmation before replacing
-- athc: update the file specs and their ImHex patterns from the Sierra source findings; see [docs/research/sierra-source.md](docs/research/sierra-source.md#14-planned-spec-changes)
+- [x] athc: update the file specs and their ImHex patterns from the Sierra source findings; see [docs/research/sierra-source.md](docs/research/sierra-source.md#14-planned-spec-changes)
 - athc: document the game behaviors and fix comments and code from the Sierra source findings and the updated specs; see [docs/research/sierra-source.md](docs/research/sierra-source.md#15-other-planned-changes)
 - athc: tests: remove the help description length test (`test_description_fits_the_range`)
 - standings: add a playoff race setting that describes what needs to happen for a team to make the playoffs

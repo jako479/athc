@@ -1,7 +1,8 @@
 # .lg2 - Front Page Sports Football Pro '98 League File Format
 
 - **Owner:** FBPro98 Lg2 Library
-- **Encoding:** Strings in the Windows ANSI code page, one byte per character.
+- **Encoding:** Integers little-endian; strings in the Windows ANSI code page, one byte per character.
+- **Sources:** the PNFL's, the PCFL's and the stock leagues' files; the field order, value names and defaults from Sierra's source and its `Fb98 File Formats.txt` ([research notes](../research/sierra-source.md)).
 
 A `.lg2` lists the coaching profile and game plan files each team in a league uses. It is named after its league (`PNFL.lg2`) and sits in the game folder. It comes in three layouts, each specified in full below: custom league (section 2), modern stock league (section 3), old stock league (section 4).
 
@@ -11,6 +12,7 @@ A `.lg2` lists the coaching profile and game plan files each team in a league us
 
 - Teams come in the league's `.lge` team-number order, 1 first ([lge.md](lge.md)).
 - That is the `.lge` tree order: conference, then division, then the division's team list.
+- Team n's record starts at (n − 1) × 0x1061.
 - Verified by name for the custom league (`PNFL`) and the modern stock league (`NFLPI97R`); an old stock league's entries all carry the same filenames, so its order cannot be checked.
 - Team n of the `.lg2` is team n in every other league file: rosters, schedule, draft order and stats.
 
@@ -60,17 +62,20 @@ Starts at team index × 0x1061.
 
 Starts at 0x1058 of the team record.
 
-| Offset | Size | Type | Name               | Description           |
-| -----: | ---: | :--- | :----------------- | :-------------------- |
-|   0x00 |    1 | u8   | Home jersey        | `0` light, `1` dark   |
-|   0x01 |    4 | u32  | Dark number color  | Color code, see below |
-|   0x05 |    4 | u32  | Light number color | Color code, see below |
+| Offset | Size | Type | Name               | Description                                        |
+| -----: | ---: | :--- | :----------------- | :------------------------------------------------- |
+|   0x00 |    1 | u8   | Home jersey        | `0` light, `1` dark                                |
+|   0x01 |    4 | u32  | Dark number color  | Numbers on the dark jersey; color code, see below  |
+|   0x05 |    4 | u32  | Light number color | Numbers on the light jersey; color code, see below |
 
-A number color is the uniform color the jersey numbers use, one of the team's `.lge` colors ([lge.md](lge.md)). The game's Number Color picker shows five swatches, numbered 1-5 here; the file stores the helmet as `0`, and `1` is never used:
+Sierra's source writes the dark color first; its `Fb98 File Formats.txt` lists light first.
+
+A number color is the uniform color the jersey numbers use, one of the team's `.lge` colors ([lge.md](lge.md)). The game's Number Color picker shows five swatches, numbered 1-5 here; the file stores the helmet as `0`. Sierra's source names code `1` the jersey; the picker has no swatch for it, and no sampled file uses it:
 
 | Code | Swatch | Color         |
 | ---: | -----: | :------------ |
 |    0 |      1 | Helmet        |
+|    1 |      — | Jersey        |
 |    2 |      2 | Jersey stripe |
 |    3 |      3 | Pants         |
 |    4 |      4 | Pants stripe  |
@@ -138,11 +143,11 @@ Starts at team index × 0x1061.
 
 Starts at 0x1058 of the team record.
 
-| Offset | Size | Type | Name               | Description                        |
-| -----: | ---: | :--- | :----------------- | :--------------------------------- |
-|   0x00 |    1 | u8   | Home jersey        | `0` light, `1` dark                |
-|   0x01 |    4 | u32  | Dark number color  | Color code, as in section 2.2.1    |
-|   0x05 |    4 | u32  | Light number color | Color code, as in section 2.2.1    |
+| Offset | Size | Type | Name               | Description                                                   |
+| -----: | ---: | :--- | :----------------- | :------------------------------------------------------------ |
+|   0x00 |    1 | u8   | Home jersey        | `0` light, `1` dark                                           |
+|   0x01 |    4 | u32  | Dark number color  | Numbers on the dark jersey; color code, as in section 2.2.1   |
+|   0x05 |    4 | u32  | Light number color | Numbers on the light jersey; color code, as in section 2.2.1  |
 
 ### 3.3 File Entry (0x20B bytes)
 
@@ -206,11 +211,11 @@ Starts at team index × 0x1061.
 
 Starts at 0x1058 of the team record.
 
-| Offset | Size | Type | Name               | Description                        |
-| -----: | ---: | :--- | :----------------- | :--------------------------------- |
-|   0x00 |    1 | u8   | Home jersey        | `0` light, `1` dark                |
-|   0x01 |    4 | u32  | Dark number color  | Color code, as in section 2.2.1    |
-|   0x05 |    4 | u32  | Light number color | Color code, as in section 2.2.1    |
+| Offset | Size | Type | Name               | Description                                                   |
+| -----: | ---: | :--- | :----------------- | :------------------------------------------------------------ |
+|   0x00 |    1 | u8   | Home jersey        | `0` light, `1` dark                                           |
+|   0x01 |    4 | u32  | Dark number color  | Numbers on the dark jersey; color code, as in section 2.2.1   |
+|   0x05 |    4 | u32  | Light number color | Numbers on the light jersey; color code, as in section 2.2.1  |
 
 ### 4.3 File Entry (0x20B bytes)
 
@@ -228,9 +233,30 @@ The folder is empty: byte 0x000 is NUL. `SIERRA\FBPRO97` after it is leftover te
 0x0105  OFF1.PRF 00 00 ...            filename = OFF1.PRF
 ```
 
+Every team in every sampled old stock league holds the default filenames (section 5).
+
 ---
 
-## 5. Open Questions
+## 5. Defaults
+
+The game's default entries and uniform. Every team of the sampled old stock leagues holds these entries:
+
+| Entry | Filename   |
+| ----: | :--------- |
+|     1 | `OFF1.PRF` |
+|     2 | `OFF.PLN`  |
+|     3 | `DEF1.PRF` |
+|     4 | `DEF.PLN`  |
+|     5 | `OFF2.PRF` |
+|     6 | `OFF.PLN`  |
+|     7 | `DEF2.PRF` |
+|     8 | `DEF.PLN`  |
+
+Home jersey `1` dark; both number colors `3` pants.
+
+---
+
+## 6. Open Questions
 
 - Whether a custom league can mix in stock entries
 - Where the game looks for an old stock league's files

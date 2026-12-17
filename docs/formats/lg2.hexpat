@@ -43,10 +43,12 @@ fn home_jersey_format(u8 v) {
     }
 };
 
-// A uniform color from the team's .lge colors; code 1 is never used.
+// A uniform color from the team's .lge colors. Sierra's source names code 1
+// the jersey; no sampled file uses it.
 fn number_color_format(u32 v) {
     match (v) {
         (0): return "0 (helmet)";
+        (1): return "1 (jersey)";
         (2): return "2 (jersey stripe)";
         (3): return "3 (pants)";
         (4): return "4 (pants stripe)";
@@ -55,10 +57,12 @@ fn number_color_format(u32 v) {
     }
 };
 
+// Dark first, as Sierra's source writes it; its Fb98 File Formats.txt lists
+// light first.
 struct Trailer {
     u8 homeJersey [[format("home_jersey_format")]];
-    u32 darkNumberColor [[format("number_color_format")]];
-    u32 lightNumberColor [[format("number_color_format")]];
+    u32 darkNumberColor [[format("number_color_format")]];   // numbers on the dark jersey
+    u32 lightNumberColor [[format("number_color_format")]];  // numbers on the light jersey
 };
 
 struct Team {
@@ -77,5 +81,6 @@ fn team_format(ref auto t) {
     return file_entry_format(t.firstHalfOffenseProfile);
 };
 
-// Teams in .lge team-number order; the count is not stored.
+// Teams in .lge team-number order, team n at (n - 1) * 0x1061; the count is
+// not stored.
 Team teams[std::mem::size() / 0x1061] @ 0x00;

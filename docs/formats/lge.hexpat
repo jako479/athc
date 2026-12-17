@@ -106,9 +106,9 @@ fn mrgb_format(ref auto v) {
 fn stadium_type_format(ref auto v) {
     u8 x = mu8_value(v);
     match (x) {
-        (0): return "0 (outdoor/grass)";
-        (1): return "1 (outdoor/turf)";
-        (2): return "2 (dome)";
+        (0): return "0 (outdoor grass)";
+        (1): return "1 (outdoor turf)";
+        (2): return "2 (indoor turf)";
         (_): return std::format("{}", x);
     }
 };
@@ -134,25 +134,108 @@ fn mode_format(ref auto v) {
 
 // ---- L03: league ----
 
+fn league_size_format(u8 x) {
+    match (x) {
+        (0): return "0 (8 teams)";
+        (1): return "1 (10 teams)";
+        (2): return "2 (12 teams)";
+        (3): return "3 (18 teams)";
+        (4): return "4 (28 teams)";
+        (5): return "5 (30 teams)";
+        (6): return "6 (2 teams, Pro Bowl)";
+        (_): return std::format("{}", x);
+    }
+};
+
+fn league_type_format(u8 x) {
+    match (x) {
+        (0): return "0 (continuing)";
+        (1): return "1 (single season)";
+        (2): return "2 (Pro Bowl)";
+        (_): return std::format("{}", x);
+    }
+};
+
+fn stage_format(u8 x) {
+    match (x) {
+        (0): return "0 (start)";
+        (1): return "1 (college draft start)";
+        (2): return "2 (college draft paused)";
+        (3): return "3 (college draft end)";
+        (4): return "4 (supplemental draft start)";
+        (5): return "5 (supplemental draft paused)";
+        (6): return "6 (supplemental draft end)";
+        (7): return "7 (training camp start)";
+        (8): return "8 (training camp end)";
+        (9): return "9 (season start)";
+        (10): return "10 (season running)";
+        (11): return "11 (season end)";
+        (12): return "12 (playoffs start)";
+        (13): return "13 (playoffs end)";
+        (14): return "14 (transition)";
+        (15): return "15 (no bye info)";
+        (_): return std::format("{}", x);
+    }
+};
+
+fn file_type_format(u8 x) {
+    match (x) {
+        (0): return "0 (master)";
+        (1): return "1 (original)";
+        (2): return "2 (copy)";
+        (_): return std::format("{}", x);
+    }
+};
+
+fn quarter_length_format(u8 x) {
+    match (x) {
+        (0): return "0 (5 minutes)";
+        (1): return "1 (10 minutes)";
+        (2): return "2 (15 minutes)";
+        (_): return std::format("{}", x);
+    }
+};
+
+// One bit per rule, low bit first.
+bitfield GroundRules {
+    fatigue : 1;
+    fumbles : 1;
+    injuries : 1;
+    interceptions : 1;
+    penalties : 1;
+    clock45 : 1 [[comment("45-second clock")]];
+    fastSim : 1;
+    leftover : 1 [[comment("Never set by the game: leftover memory")]];
+};
+
 struct League {
     char tag[4];
     u32 size;
-    u8 unknown0;
+    u8 leagueSize [[format("league_size_format")]];
     u8 conferences;
-    u8 unknown2[6];
+    u8 leagueType [[format("league_type_format")]];
+    u8 stage [[format("stage_format")]];
+    u8 fileType [[format("file_type_format")]];
+    u8 nflLeague [[comment("1 when every team is an NFL team")]];
+    u16 uniqueId [[comment("Unused")]];
     u16 nextPlayerId;
     u16 baseYear;
-    u8 unknownC[3];
+    u8 seasonsPlayed;
+    u8 quarterLength [[format("quarter_length_format")]];
+    GroundRules groundRules;
     Text<25> name;
     Text<25> championship;
-    u8 zero[17];
+    Text<17> commissionerPhone [[comment("Unused")]];
     u8 conferenceIds[conferences];
-    u8 unknownTail[7];
+    u8 automaticRetirement;
+    u8 salaryCaps;
+    u8 tradesDisabled;
+    u32 flags;
     std::assert(tag == "L03:", "L03 chunk expected");
 } [[format("league_format")]];
 
 fn league_format(ref auto l) {
-    return std::format("{} ({})", text_format(l.name), l.baseYear);
+    return std::format("{} ({})", text_format(l.name), l.baseYear + l.seasonsPlayed);
 };
 
 // ---- C03: conference ----
@@ -163,7 +246,7 @@ struct ConferenceChunk {
     u8 id;
     u8 index;
     u8 divisions;
-    u8 unknown3;
+    u8 real [[comment("1 a real conference, 0 an internal unit only")]];
     Text<25> name;
     u8 divisionIds[divisions];
     std::assert(tag == "C03:", "C03 chunk expected");
@@ -226,9 +309,10 @@ struct TeamFields<auto Team, auto Start> {
     MText<Team, Start, 17> nickname;
     MText<Team, Start, 5> abbreviation;
     MText<Team, Start, 17> stadium;
-    MText<Team, Start, 17> headCoach;
-    MBytes<Team, Start, 19> unknown7F;
-    MBytes<Team, Start, 15> zero;
+    MText<Team, Start, 25> headCoach;
+    u8 password[9] [[comment("Team password, left masked")]];
+    MU8<Team, Start> nflTeamId [[comment("0 = custom team")]];
+    MBytes<Team, Start, 16> unused;
     MText<Team, Start, 9> draftProfile;
 };
 
@@ -247,17 +331,69 @@ fn team_chunk_format(ref auto t) {
 
 // ---- R03: roster, masked ----
 
+// Draft strategy ranks, 0-9, one per strategy; trade stays at 0.
+struct StrategyRanks<auto Team, auto Start> {
+    MU8<Team, Start> runInside;
+    MU8<Team, Start> runOutside;
+    MU8<Team, Start> passLong;
+    MU8<Team, Start> passShort;
+    MU8<Team, Start> defendRun;
+    MU8<Team, Start> defendPass;
+    MU8<Team, Start> rushPass;
+    MU8<Team, Start> kicking;
+    MU8<Team, Start> punting;
+    MU8<Team, Start> trade;
+};
+
 // One Training Camp row: a percentage per rating, in .pyr order.
 struct CampRow<auto Team, auto Start> {
     MU8<Team, Start> ratings[8] [[comment("AC AG DI EN HA IN SP ST")]];
 };
 
+// One position's rating weights: 8 four-bit values, low nibble first,
+// in .pyr ratings order.
+struct MWeights<auto Team, auto Start> {
+    u8 raw[4];
+} [[sealed, format("mweights_format")]];
+
+fn mweights_format(ref auto v) {
+    u128 a = addressof(v);
+    str s;
+    for (u128 i = 0, i < 4, i += 1) {
+        u8 b = unmask(v.Team, v.Start, a + i);
+        if (i > 0)
+            s += " ";
+        s += std::format("{} {}", b & 0x0F, b >> 4);
+    }
+    return s;
+};
+
+// The computer's player-value weights, one row per .pyr position. The game
+// writes its built-in table on every save.
+struct RatingWeights<auto Team, auto Start> {
+    MWeights<Team, Start> qb [[comment("AC AG DI EN HA IN SP ST")]];
+    MWeights<Team, Start> fb;
+    MWeights<Team, Start> hb;
+    MWeights<Team, Start> te;
+    MWeights<Team, Start> wr;
+    MWeights<Team, Start> c;
+    MWeights<Team, Start> g;
+    MWeights<Team, Start> t;
+    MWeights<Team, Start> de;
+    MWeights<Team, Start> dt;
+    MWeights<Team, Start> lb;
+    MWeights<Team, Start> cb;
+    MWeights<Team, Start> s;
+    MWeights<Team, Start> k;
+    MWeights<Team, Start> p;
+};
+
 struct RosterFields<auto Team, auto Start> {
     MU16<Team, Start> players[63] [[comment("Player ids (.pyr), 0 = empty. Slots 1-34 Assigned, 35-46 Open Active, 47-53 Open Inactive, 54-63 Injured Reserve")]];
     MU8<Team, Start> numbers[63] [[comment("Jersey number per slot")]];
-    MBytes<Team, Start, 10> permutation [[comment("A permutation of 0-9; meaning unknown")]];
+    StrategyRanks<Team, Start> strategyRanks;
     CampRow<Team, Start> trainingCamp[8] [[comment("One row per group QB, RB, REC, OL, DL, LB, DB, P/K")]];
-    MBytes<Team, Start, 60> unknown [[comment("The same in every team")]];
+    RatingWeights<Team, Start> ratingWeights;
 };
 
 struct RosterChunk {
@@ -295,13 +431,27 @@ struct Conference {
 
 // ---- S03: schedule ----
 
+fn status_format(s8 x) {
+    if (x == -2)
+        return "-2 (play paused)";
+    if (x == -1)
+        return "-1 (sim paused)";
+    match (x) {
+        (0): return "0 (done)";
+        (1): return "1 (sim)";
+        (2): return "2 (play)";
+        (3): return "3 (paused)";
+        (_): return std::format("{}", x);
+    }
+};
+
 struct Game {
-    u8 teamA [[comment("Home team number; 0xFF when not yet known")]];
-    u8 scoreA [[comment("0xFF when not played")]];
-    u8 teamB [[comment("Away team number")]];
-    u8 scoreB;
+    s8 teamA [[comment("Home team number; -1 when not yet known")]];
+    s8 scoreA [[comment("-1 when not played")]];
+    s8 teamB [[comment("Away team number; -1 when not yet known")]];
+    s8 scoreB [[comment("-1 when not played")]];
     u8 overtime;
-    u8 status [[comment("0 played, 2 not played")]];
+    s8 status [[format("status_format")]];
 } [[format("game_format")]];
 
 fn game_format(ref auto g) {
@@ -327,7 +477,7 @@ struct Schedule {
     u32 size;
     u8 regularWeeks;
     u8 playoffRounds;
-    u8 weeksPlayed;
+    u8 weeksPlayed [[comment("255 after the last playoff game")]];
     Week weeks[regularWeeks + playoffRounds];
     if ($ < addressof(this) + 8 + size)
         u8 leftover[addressof(this) + 8 + size - $];

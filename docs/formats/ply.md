@@ -2,6 +2,7 @@
 
 - **Owner:** FBPro98 Play Library
 - **Encoding:** Integers little-endian; coordinates signed; block IDs ASCII. Not masked.
+- **Sources:** the sampled play files; field meanings from Sierra's source ([research notes](../research/sierra-source.md)).
 
 A `.ply` holds one play: its categories and, for each of the 11 players, a position and the logic the coach set in the game's play editor. This spec covers the layout and the parts of the logic that show a play's type and personnel (section 5).
 
@@ -29,11 +30,11 @@ P95  play
 | 0x0004 |      4 | Size             | Data size in bytes (everything after this field)                           |         |
 | 0x0008 |     22 | Offsets          | 11 player record offsets (u16), relative to 0x0008                         | 2       |
 | 0x001E |      1 | Play category    | Category code (bits 5–0) assigned by the game; bits 7–6 shared with 0x0020 | 3       |
-| 0x001F |      1 | Special category | `0x00` = normal play, `0x01`–`0x0C` = special                              | 3.3     |
+| 0x001F |      1 | Special category | `0x00` = normal play, `0x01`–`0x10` = special                              | 3.3     |
 | 0x0020 |      1 | User category    | Category code (bits 5–0) chosen by the coach; bits 7–6 shared with 0x001E  | 3       |
 | 0x0021 | varies | Players          | 11 variable-length player records                                          | 2       |
 
-The first offset is `0x0019` in every sampled file, so the player records start at 0x0021, directly after the category bytes. A first offset of `0x0018` means the play has no user-category byte.
+The first offset is `0x0019` in every sampled file, so the player records start at 0x0021, directly after the category bytes. A first offset of `0x0018` means the play has no user-category byte, and the game uses the play category as the user category.
 
 ---
 
@@ -85,11 +86,11 @@ The record holds nothing after the after-snap list.
 
 ### 2.4 Command (variable length)
 
-| Offset | Size | Type   | Name           | Description                       | Section |
-| -----: | ---: | :----- | :------------- | :-------------------------------- | :------ |
-|   0x00 |    1 | u8     | Code           | Command code                      | 2.5     |
-|   0x01 |    1 | u8     | Argument count | n, `0`-`2`                        |         |
-|   0x02 |   2n | i16[n] | Arguments      | Command arguments; a spot is x, y |         |
+| Offset | Size | Type   | Name           | Description                              | Section |
+| -----: | ---: | :----- | :------------- | :--------------------------------------- | :------ |
+|   0x00 |    1 | u8     | Code           | Command code                             | 2.5     |
+|   0x01 |    1 | u8     | Argument count | n in bits 3–0, `0`-`2`; bits 7–4 ignored |         |
+|   0x02 |   2n | i16[n] | Arguments      | Command arguments; a spot is x, y        |         |
 
 Size = 2 + 2 × n. Read n from every command: one code can take a different count in different commands.
 
@@ -140,7 +141,7 @@ The QB drops back from (-11, -210) to (-11, -380) and throws a timed pass. The t
 
 Starts at 0x001E.
 
-The three category bytes at 0x001E–0x0020 classify a play. The play category is the game's own classification of the play; the user category is the category the coach picks in the Save Play dialog. The two may hold different codes for one play (section 3.4).
+The three category bytes at 0x001E–0x0020 classify a play. The play category is the game's own classification of the play; the user category is the category the coach picks in the Save Play dialog. Coaches change only the user category. The two may hold different codes for one play (section 3.4).
 
 | Offset | Size | Type | Name             | Description                                                                |
 | -----: | ---: | :--- | :--------------- | :------------------------------------------------------------------------- |
@@ -152,13 +153,15 @@ Play category and user category bits:
 
 | Bit(s) | Mask | Field     | Description                                            |
 | -----: | ---: | :-------- | :----------------------------------------------------- |
-|    7–6 | 0xC0 | —         | Unknown                         |
+|    7–6 | 0xC0 | —         | Unknown                                                |
 |    5–4 | 0x30 | distance  | `00` Short, `01` Medium, `10` Long, `11` Goal Line     |
 |    3–2 | 0x0C | direction | `00` Right, `01` Left, `10` Middle, `11` Razzle Dazzle |
 |      1 | 0x02 | run/pass  | `0` Run, `1` Pass                                      |
 |      0 | 0x01 | side      | `0` Defense, `1` Offense                               |
 
-Bits 5–0 are the category code: mask with 0x3F before looking a byte up in section 3.1 or 3.2. Bit 0 is the side of ball in both bytes: odd = offense / kicking side, even = defense / receiving side, special plays included.
+Bits 5–0 are the category code: mask with 0x3F before looking a byte up in section 3.1 or 3.2. Bit 0 is the side of ball in both bytes: odd = offense / kicking side, even = defense / receiving side, special plays included. The game takes the side from the play category.
+
+The game names any bits 5–0 value, not just those in sections 3.1 and 3.2: Goal Line wins over the direction, and Razzle Dazzle wins over the distance.
 
 Bits 7–6 hold the same pair in the play category and user category bytes. Game plans copy the pair unchanged (pln.md section 2.3).
 
@@ -204,26 +207,32 @@ Bits 7–6 hold the same pair in the play category and user category bytes. Game
 
 `0xFE` (User Specific) is a play saved as Custom + Special; it is a full-byte value, not a bits 5–0 code.
 
+A new play from the game's Play Wizard starts as `Off_Wiz` with both category bytes `0xFF`, or as `Def_Wiz` with both `0xFE`; the game shows either as User Specific.
+
 ### 3.3 Special Categories
 
 Special category: `0x00` = normal play; otherwise:
 
-| Value  | Offense Name   | Defense Name           |
-| :----- | :------------- | :--------------------- |
-| `0x01` | Field Goal/PAT | Field Goal/PAT Defense |
-| `0x02` | Kickoff        | Kick Return            |
-| `0x03` | Punt           | Punt Return            |
-| `0x04` | Onside Kick    | Onside Return          |
-| `0x05` | Fake FG Run    | Fake FG Run Defense    |
-| `0x06` | Fake FG Pass   | Fake FG Pass Defense   |
-| `0x07` | Fake Punt Run  | Fake Punt Run Defense  |
-| `0x08` | Fake Punt Pass | Fake Punt Pass Defense |
-| `0x09` | Free Kick      | Free Kick Return       |
-| `0x0A` | Squib Kick     | Squib Return           |
-| `0x0B` | Run Clock      | —                      |
-| `0x0C` | Stop Clock     | —                      |
+| Value  | Offense Name       | Defense Name           |
+| :----- | :----------------- | :--------------------- |
+| `0x01` | Field Goal/PAT     | Field Goal/PAT Defense |
+| `0x02` | Kickoff            | Kick Return            |
+| `0x03` | Punt               | Punt Return            |
+| `0x04` | Onside Kick        | Onside Return          |
+| `0x05` | Fake FG Run        | Fake FG Run            |
+| `0x06` | Fake FG Pass       | Fake FG Pass           |
+| `0x07` | Fake Punt Run      | Fake Punt Run          |
+| `0x08` | Fake Punt Pass     | Fake Punt Pass         |
+| `0x09` | Free Kick          | Free Kick Return       |
+| `0x0A` | Squib Kick         | Squib Return           |
+| `0x0B` | Run Clock          | —                      |
+| `0x0C` | Stop Clock         | —                      |
+| `0x0D` | Run Random         | Run Random             |
+| `0x0E` | Pass Long Random   | Pass Long Random       |
+| `0x0F` | Pass Medium Random | Pass Medium Random     |
+| `0x10` | Pass Short Random  | Pass Short Random      |
 
-Both sides of the same special category share the same value. Defense has no clock plays.
+Both sides of the same special category share the same value. Defense has no clock plays. On defense the game shows the fakes (`0x05`–`0x08`) with the offense names. `0x0D`–`0x10` are the random run and pass plays.
 
 In a special play the play category and user category are both `0x01` (offense) or `0x00` (defense), with bits 7–6 = `00`.
 
@@ -296,6 +305,9 @@ Each code is one bit for the position group plus a number within the group. The 
 |      0 | 0x01 | snapper       | Offense and kicking: snaps the ball. Defense: Preferred Player |
 |      1 | 0x02 | snap receiver | The default snap receiver, whichever slot holds the bit        |
 |      2 | 0x04 | kicker        | Kicks                                                          |
+|    7–3 | 0xF8 | —             | Unused; `0`                                                    |
+
+Each flag sits on one slot at most.
 
 Typical values: QB `2`, C `1`, kickoff kicker `4`, punter `6` (takes the snap and kicks). A defender marked Preferred Player has `1`: the play wants that depth chart player, not a backup.
 
@@ -328,4 +340,4 @@ A file is invalid when any of these holds:
 
 ## 7. Open Questions
 
-None.
+- What bits 7–6 of the play and user category bytes hold: Sierra's source does not say

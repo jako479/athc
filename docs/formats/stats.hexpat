@@ -136,7 +136,7 @@ struct Punting {
     s16 punts;
     s16 yards;
     s16 long;
-    s16 zero [[comment("Always 0")]];
+    s16 touchdowns [[comment("Always 0")]];
     s16 blocked;
     s16 returns;
     s16 returnYards;
@@ -200,13 +200,13 @@ struct GameDetails {
 
 struct HallOfFamePoints {
     s16 count;
-    s16 conference;
+    s16 conference [[comment("Conference index")]];
     s16 points;
     s16 leftover[5];
 };
 
 struct PlayerOfTheGame {
-    s16 points;
+    s16 points [[comment("Hall of Fame points for the game, bonus included")]];
     s16 player;
     s16 team;
     s16 opponent;
@@ -222,7 +222,7 @@ struct Winner {
 
 struct HallOfFameNominee {
     s16 unused0 [[comment("Holds leftover memory")]];
-    s16 points;
+    s16 points [[comment("Career Hall of Fame points at retirement")]];
     s16 yearRetired;
     s16 yearElected [[comment("0 until elected")]];
     s16 leftover[4];
@@ -269,23 +269,23 @@ struct FileHeader {
     u32 fileId;
     u32 serverId;
     u16 version [[comment("c-tree configuration at creation")]];
-    u16 nodeSize;
-    u16 recordSize;
+    u16 nodeSize [[comment("Index node size")]];
+    u16 recordSize [[comment("Record length")]];
     u16 growth [[comment("File growth step")]];
-    u16 fileMode;
+    u16 fileMode [[comment("1 shared; the game creates both files with 1")]];
     u16 permanentMode;
     u16 leafBytes [[comment("Most entry bytes in a leaf")]];
     u16 nonLeafBytes [[comment("Most entry bytes in a non-leaf node")]];
     u8 updateFlag [[comment("0 clean")]];
     u8 keyType;
-    u8 duplicates;
+    u8 duplicates [[comment("0 in the .idx: no duplicate keys")]];
     u8 deleteType;
     u8 keyPadding;
     u8 flavor;
     u8 alignment;
     u8 pointerSize;
     u16 fileType [[comment("0 data, 1 index")]];
-    u16 keySize;
+    u16 keySize [[comment("Type then id, 2 bytes each")]];
     u16 members;
     u16 memberNumber;
     u32 firstLeaf [[comment("Leftmost leaf; 0 when empty")]];
@@ -315,7 +315,7 @@ struct Slot {
         u8 leftover[15];
     } else {
         u16 type [[format("type_format")]];
-        u16 id [[comment("Player id in player blocks, team number in team blocks; category 15 player records have their own ids")]];
+        u16 id [[comment("Player id in player blocks, team number in team blocks; category 15 player records have their own ids; never 0")]];
         match (type - block_base(type)) {
             (0): ExtraPoints values;
             (1): FieldGoals values;

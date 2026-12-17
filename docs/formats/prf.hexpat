@@ -5,9 +5,10 @@
 //   ImHex equivalent: #pragma endian little
 // - Enum BLOCK_TYPE values in the .hsl were string literals ("F95:", etc.)
 //   ImHex doesn't support enum string literals
+// - Field names follow prf.md, which takes them from Sierra's source.
 // - A profile saved without game plans is F95 + I95 + trailer.
-//   A profile saved with game plans appends one G95 + S98 before the trailer
-//   I95.numGamePlanBlocks is believed to be the count.
+//   A profile saved with a game plan puts one G95 + S98 before I95, and
+//   I95.planFlag is then non-zero.
 // - Trailer is always 1 byte (offense) or 2 bytes (defense) so that the total
 //   file size is even (offense) or odd (defense). Trailer bytes are 0x00 in
 //   player-saved profiles and 0x69 ('i') in the game's stock profiles.
@@ -59,7 +60,8 @@ enum PlayCategoryOffense : u8 {
     RUN_RANDOM           = 0x17,
     PASS_LONG_RANDOM     = 0x18,
     PASS_MEDIUM_RANDOM   = 0x19,
-    PASS_SHORT_RANDOM    = 0x1A
+    PASS_SHORT_RANDOM    = 0x1A,
+    SPECIFIC_PLAY        = 0x80 ... 0xC9   // game-plan slot = value - 0x80
 };
 
 // Defense collapses the offense's directional pass codes (0x07-0x0F) into
@@ -80,7 +82,8 @@ enum PlayCategoryDefense : u8 {
     FAKE_FIELD_GOAL_PASS = 0x12,
     PUNT                 = 0x13,
     FAKE_PUNT_RUN        = 0x14,
-    FAKE_PUNT_PASS       = 0x15
+    FAKE_PUNT_PASS       = 0x15,
+    SPECIFIC_PLAY        = 0x80 ... 0xC9   // game-plan slot = value - 0x80
 };
 
 union PlayCategory {
@@ -138,7 +141,7 @@ struct F95 {
 
     SubstitutionData substitutions;             // 0x08
     CategoryWeights  categoryWeights[2520];     // 0x28; situation number = index
-    u8               fieldGoalRange;            // 0x3B38; 5-50
+    u8               fieldGoalRange;            // 0x3B38; yard line 5-50
     CategoryWeights  patCategoryWeights[60];    // 0x3B39; PAT situation number = index
     u32              useAudibles;               // 0x3CA1; 0 or 1
                                                 // 0x3CA5
@@ -147,15 +150,15 @@ struct F95 {
     std::assert(len == 0x3C9D, "Invalid data length");
 };
 
-// ---- I95: profile type, FG range, embedded-plan count, audibles ----
+// ---- I95: profile type, specific plays, FG range, plan flag, audibles ----
 struct I95 {
     BlockType   id;                 // 0x00; "I95:"
     u32         len;                // 0x04; data length (excludes id+len) // 0x0A
 
     ProfileType profileType;        // 0x08; 0=DEFENSE, 1=OFFENSE
-    u16         reserved;           // 0x09; always 0x0000
-    u8          fieldGoalRange;     // 0x0B; 5-50
-    u16         numGamePlanBlocks;  // 0x0C; number of embedded game plans (best guess)
+    u16         specificPlays;      // 0x09; picks holding a specific play (0x80+); 0 without a plan
+    u8          fieldGoalRange;     // 0x0B; yard line 5-50
+    u16         planFlag;           // 0x0C; non-zero = a game plan sits before I95
     u32         useAudibles;        // 0x0E; 0 or 1
                                     // 0x12
 
@@ -182,8 +185,8 @@ struct PlayInPlan {
         char playName[];
     } else {
         char  playName[8];
-        u32   offset;      // Unknown offset (unrelated to the game plan file)
-        u16   size;        // Unknown size (unrelated to the game plan file)
+        u32   offset;      // The play's offset in STOCK98.DAT, as the S98 map file lists it
+        u16   size;        // The play's size in STOCK98.DAT, as the S98 map file lists it
     }
 };
 
@@ -192,7 +195,7 @@ struct G95 {
     BlockType id;   // "G95:"
     u32       len;  // data length (excludes id+len)
 
-    u8  audible[4];       // 00|01|02|03
+    u8  audible[4];       // Up, Down, Left, Right audibles; 00|01|02|03
     u16 playOffsets[86];  // 64 Normal, 20 Special, 2 Clock
                           // Offset from 0x0C to the start of each play in the
                           // plan; Any empty slots have an offset of 0.
