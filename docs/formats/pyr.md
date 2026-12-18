@@ -94,7 +94,7 @@ Starts at 0x003C + 60 × (id − 100).
 |   0x36 |    1 | u8       | Skin color | Named only in Sierra's `Fb98 File Formats.txt` (below); values open (section 7)                                                                                                                                                                                                          |
 |   0x37 |    1 | u8       | NFL team   | The real NFL team of a 1997 stock player, `1`-`30`, or `31`-`37` on its rookies (below); `0xFF` = none, `0` reads as none                                                                                                                                                                |
 |   0x38 |    1 | u8       | NFL jersey | The real NFL jersey number of a 1997 stock player; `0xFF` = none                                                                                                                                                                                                                         |
-|   0x39 |    3 | u8[3]    | Flags      | Sierra's `Fb98 File Formats.txt` lists four flags here: B&W picture, color picture, player card, audio play-by-play (below)                                                                                                                                                              |
+|   0x39 |    3 | u8[3]    | Unknown    | Sierra's `Fb98 File Formats.txt` lists four flags here: B&W picture, color picture, player card, audio play-by-play (below)                                                                                                                                                              |
 
 Potential is at or above actual in every rating, in all but one `PNFL.pyr` record (Blake Watson, 7302: agility 81 potential, 83 actual).
 
@@ -125,7 +125,7 @@ Example, `PNFL.pyr` player 6283, decoded:
 0x36  00                        skin color = 0
 0x37  00                        NFL team   = none
 0x38  00                        NFL jersey = 0
-0x39  00 00 00                  flags
+0x39  00 00 00                  unknown
 ```
 
 The game's Player Editor shows the actual ratings (Speed 81, Acceleration 81, Agility 81, Strength 95, Hands 71, Endurance 86, Intelligence 91, Discipline 83), Yrs 5, Ht 0 and Wt 0. Jersey number 6 and status "A" come from Denver's roster.
@@ -202,7 +202,7 @@ DI and IN are never reduced. The screen's P-1 (15, 64) and Q-2 (167) are consist
 ## 7. Open Questions
 
 - Which three of the four flags in Sierra's notes sit at 0x39-0x3B: `NFLPI97.PYR` sets 0x39 on 1,101 players and 0x3B on 1,454, never 0x3A
-- What the skin color values mean: `0` on every player but one `NFLPI97.PYR` player (`5`), apart from the four files with `FF FF` at 0x36 (section 4)
+- What the skin color values mean
 - Why most `PNFL.pyr` records hold zeros in bytes 0x33-0x3B from the start, while `PCFL.pyr` keeps a height and weight on veterans too
 
 ---
