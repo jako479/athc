@@ -74,6 +74,7 @@ Edit by assignment: a slot of `normal_plays`, the `custom` or `stock` of a `spec
 
 - `read_gameplan(path)` reads a `.pln` and returns a `GamePlan`; `write_gameplan(gameplan, path)` writes one atomically; `new_gameplan(profile_type)` returns a blank one. `parse_gameplan(buffer, path)` and `build_gameplan(gameplan)` are the bytes-in / bytes-out pair, `path` only naming the source in errors (`<path>: <reason>`).
 - `GamePlan`: `profile_type` (`ProfileType.OFFENSE` / `DEFENSE`), `normal_plays` (64 `PlayRef | None`), `special_plays` (12 `SpecialSlot`, one per special category), `audible` (the four audible play indices: Up, Down, Left, Right), `map_filename`; `is_offense` / `is_defense`; `custom_special_plays` (the custom play of categories 1-10, a list). `validate()` raises `ValueError` on the first rule the plan breaks, naming the slot or field and the value.
+- `normal_slot_label(slot)`: the game's name for a normal slot, `group-column`, both counted from 1: slot 0 is `1-1`, slot 63 is `16-4`. `GamePlan.NORMAL_PLAYS_PER_GROUP` is the 4 slots of a group. Every tool that names a slot uses it.
 - `CustomPlayRef`: `filename`, `play_category`, `special_category`, `user_category`, `name`. `StockPlayRef`: `play_name`, `data_offset` and `data_size` (where the play's data sits in `STOCK98.DAT`), the same three category bytes, `name`. `SpecialSlot`: `custom`, `stock`.
 - `InvalidGamePlanError`: any structural deviation from the format, and any model rule a parsed file breaks; the conditions are the validity rules in [`formats/pln.md`](../formats/pln.md).
 - Writing recomputes the J95 counts and the parity pad; `write_gameplan(read_gameplan(p), q)` reproduces `p` byte for byte.
@@ -91,7 +92,7 @@ pytest
 ```
 src/athc/fbpro98_gameplan/
 ├── __init__.py    # public API re-exports
-├── model.py       # GamePlan + validate(), PlayRef (CustomPlayRef | StockPlayRef), ProfileType, new_gameplan
+├── model.py       # GamePlan + validate(), PlayRef (CustomPlayRef | StockPlayRef), ProfileType, new_gameplan, normal_slot_label
 ├── reader.py      # parse_gameplan, read_gameplan, InvalidGamePlanError
 ├── writer.py      # build_gameplan, write_gameplan
 └── schema.py      # struct format strings for G95/J95/S98 blocks, the stock special plays
@@ -147,7 +148,7 @@ Model (`GamePlan.validate()` raises `ValueError`; a parsed file that breaks one 
 
 ### Testing
 
-- `tests/unit/fbpro98_gameplan/test_model.py` — `validate()` on synthesized instances: every rule, each limit at the limit and one past it; editing by assignment; `new_gameplan` per side
+- `tests/unit/fbpro98_gameplan/test_model.py` — `validate()` on synthesized instances: every rule, each limit at the limit and one past it; editing by assignment; `new_gameplan` per side; `normal_slot_label` at the first and last slot
 - `tests/unit/fbpro98_gameplan/test_reader.py` — real-fixture parsing + structural error paths via byte-corrupted fixture copies
 - `tests/unit/fbpro98_gameplan/test_writer.py` — round-trip byte equality, edits by assignment read back, a refused write, no temp file left
 

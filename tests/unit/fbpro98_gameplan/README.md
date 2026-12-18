@@ -42,6 +42,7 @@ Inputs: game-saved `offense.pln` / `defense.pln` in `data/` (+ `data/expected/*_
 | `new_gameplan` per side `[P]`: build then parse gives it back | ☑ |
 | `new_gameplan` file size follows the side (offense even, defense odd) | ☑ |
 | Two `new_gameplan` results edit apart | ☑ |
+| `normal_slot_label` `[P]`: slot 0 `1-1`, slot 3 `1-4`, slot 4 `2-1`, slot 63 `16-4` | ☑ |
 
 ## writer.py — `test_writer.py`
 | Area | Status |

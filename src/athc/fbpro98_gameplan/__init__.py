@@ -8,6 +8,7 @@ from athc.fbpro98_gameplan.model import (
     SpecialSlot,
     StockPlayRef,
     new_gameplan,
+    normal_slot_label,
 )
 from athc.fbpro98_gameplan.reader import (
     InvalidGamePlanError,
@@ -29,6 +30,7 @@ __all__ = [
     "StockPlayRef",
     "build_gameplan",
     "new_gameplan",
+    "normal_slot_label",
     "parse_gameplan",
     "read_gameplan",
     "write_gameplan",

@@ -36,6 +36,22 @@ def _default_weights(*, play_category: int = 0x00, weight1: int = 0) -> Category
     )
 
 
+@pytest.mark.parametrize(
+    ("weights", "expected"),
+    [
+        ((0x02, 0, 0x03, 0, 0x04, 0), frozenset()),
+        ((0x02, 1, 0x03, 0, 0x04, 0), {0x02}),
+        ((0x02, 0, 0x03, 10, 0x04, 1), {0x03, 0x04}),
+        ((0x02, 5, 0x02, 5, 0x04, 0), {0x02}),
+    ],
+    ids=["no weight", "one weight", "a zero beside two", "one category twice"],
+)
+def test_categories_with_weight(
+    weights: tuple[int, int, int, int, int, int], expected: frozenset[int]
+) -> None:
+    assert CategoryWeights(*weights).categories_with_weight() == expected
+
+
 def _default_situation(*, stop_clock: bool = False, weight1: int = 0) -> Situation:
     return Situation(
         stop_clock=stop_clock, category_weights=_default_weights(weight1=weight1)

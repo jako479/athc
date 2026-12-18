@@ -4,6 +4,13 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-18 — **Repeated code in one place**: changing what a tie is worth
+  took the same edit in five files, because the win percentage was written
+  out five times. A scan found more of the kind, and five groups were
+  fixed: the win percentage, the game plan slot name, the rules-file loading
+  and value checks, the profile's weighted categories and the scheduler
+  writers' games by week. Each now lives once, in the module whose subject it
+  is, and the other places call it. Nothing a user sees changed.
 - 2026-12-18 — **Tie-breakers stay the manual's**: the Sierra source notes
   left athc's tie-breakers open against the source's own list. athc keeps
   the manual's, which gives every real PNFL playoff field and host since

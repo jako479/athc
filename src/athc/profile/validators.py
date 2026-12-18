@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
-from athc.fbpro98_profile import CategoryWeights, Profile, ProfileType
+from athc.fbpro98_profile import Profile, ProfileType
 from athc.plural import count_noun
 from athc.profile.display import category_name
 from athc.profile.model import RuleName, RuleViolation
@@ -159,7 +159,7 @@ def _validate_situations(profile: Profile, rules: ProfileRules) -> list[RuleViol
 
     violations: list[RuleViolation] = []
     for number, state, situation in profile.iter_situations():
-        cats = _categories_with_weight(situation.category_weights)
+        cats = situation.category_weights.categories_with_weight()
         matching = [
             rule
             for rule in side_rules
@@ -269,19 +269,6 @@ def _category_list(codes: frozenset[int], profile_type: ProfileType) -> str:
     pass group for its three directions."""
     names = [category_name(code, profile_type) for code in sorted(codes)]
     return ", ".join(dict.fromkeys(names))
-
-
-def _categories_with_weight(weights: CategoryWeights) -> frozenset[int]:
-    """Distinct play-category codes that appear with weight > 0."""
-    return frozenset(
-        cat
-        for cat, weight in (
-            (weights.play_category1, weights.weight1),
-            (weights.play_category2, weights.weight2),
-            (weights.play_category3, weights.weight3),
-        )
-        if weight > 0
-    )
 
 
 __all__ = [

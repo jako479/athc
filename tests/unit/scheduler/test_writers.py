@@ -24,6 +24,26 @@ SCHEDULE = Schedule(
 
 
 # ---------------------------------------------------------------------------
+# Schedule.games_by_week
+# ---------------------------------------------------------------------------
+
+
+def test_games_by_week_orders_the_weeks_and_each_weeks_games() -> None:
+    gamma = Team("Gamma", _CONFERENCE, _DIVISION)
+    delta = Team("Delta", _CONFERENCE, _DIVISION)
+    late = Game(week=2, home=BETA, away=ALPHA)
+    second = Game(week=1, home=gamma, away=delta)
+    first = Game(week=1, home=ALPHA, away=BETA)
+    by_week = Schedule((late, second, first)).games_by_week()
+    # Weeks in order; a week's games by away team (Beta before Delta).
+    assert list(by_week.items()) == [(1, [first, second]), (2, [late])]
+
+
+def test_games_by_week_of_no_games_is_empty() -> None:
+    assert Schedule(()).games_by_week() == {}
+
+
+# ---------------------------------------------------------------------------
 # writer registry
 # ---------------------------------------------------------------------------
 

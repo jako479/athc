@@ -21,7 +21,7 @@ from enum import StrEnum
 
 from athc.fbpro98_gameplan import GamePlan, PlayRef
 from athc.fbpro98_play import resolve_category
-from athc.fbpro98_profile import CategoryWeights, Profile
+from athc.fbpro98_profile import Profile
 from athc.profile.display import category_name
 from athc.profile.rules import (
     FAKE_FIELD_GOAL_PASS,
@@ -168,22 +168,10 @@ def _used_categories(profile: Profile) -> frozenset[int]:
     """Distinct play-category codes weighted > 0 across situations and PATs."""
     codes: set[int] = set()
     for situation in profile.situations:
-        codes |= _weighted(situation.category_weights)
+        codes |= situation.category_weights.categories_with_weight()
     for pat in profile.pat_situations:
-        codes |= _weighted(pat.category_weights)
+        codes |= pat.category_weights.categories_with_weight()
     return frozenset(codes)
-
-
-def _weighted(weights: CategoryWeights) -> frozenset[int]:
-    return frozenset(
-        cat
-        for cat, weight in (
-            (weights.play_category1, weights.weight1),
-            (weights.play_category2, weights.weight2),
-            (weights.play_category3, weights.weight3),
-        )
-        if weight > 0
-    )
 
 
 def _present_normal_codes(

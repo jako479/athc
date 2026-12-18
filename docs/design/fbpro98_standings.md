@@ -57,6 +57,7 @@ race.chances([game.home for game in race.games])  # every team's Chances, by id(
 - `TeamTouchdownRecord(team_id, touchdowns_scored, touchdowns_allowed)`: a team's regular-season touchdowns, `team_id` its number in the ranked file (1 to N in file order); `net_touchdowns` is scored less allowed.
 - `bracket_of(lge)`: `Bracket(places, byes)` per conference, from the file's playoff games; `NoBracket(reason)` when there are none, the field or the byes do not split evenly between the conferences, or a conference has more divisions than places.
 - `PlayoffRace(lge, bracket, *, touchdowns=(), seed=None)`: the regular-season games not played yet (`games`, by week, then file order; `weeks`, each game's week). `chances(winners, conference=None)`: one winner per game; every team's `Chances(berth, division, bye)`, keyed by `id(team)`, or only `conference`'s. `named_field`: the playoff teams the file's playoff games name, by `id(team)`, once they name every one; else `None`.
+- `wlt_percentage(wins, ties, games)`: the W-L-T % of a record, exact (`Fraction`); 0 with no game. The one place that says what a tie is worth (`TIE_VALUE` in `steps.py`); the steps and the standings tool both use it.
 - `StandingsError`: the two files, the team moves and the touchdown records do not fit together: a record for a team the ranked file does not have, or a team repeated.
 
 ## How it works
@@ -77,11 +78,12 @@ Tie-breaking is a game rule, not part of the file format, so it lives here. The 
 ```
 src/athc/fbpro98_standings/
 ├── __init__.py    # public API: Standings, StandingsError, TeamTouchdownRecord, touchdown_records,
-│                  #   TieBreak, StepName, Bracket, NoBracket, Chances, PlayoffRace, bracket_of
+│                  #   TieBreak, StepName, Bracket, NoBracket, Chances, PlayoffRace, bracket_of,
+│                  #   wlt_percentage
 ├── standings.py   # Standings, TieBreak; Ranker, the one ranking engine, in tiers
 ├── playoffs.py    # the bracket's places and byes; one imagined season's field
 ├── rules.py       # the division list and the rankings list, as data; the tie-breakers' names
-├── steps.py       # one function per step
+├── steps.py       # one function per step; wlt_percentage and the tie's value
 ├── moves.py       # match the previous season's teams to the current season's
 ├── season.py      # one LgeFile as numbered teams, results, playoff facts and net touchdowns;
 │                  #   imagined games as open results
@@ -91,7 +93,7 @@ src/athc/fbpro98_standings/
 
 ### Steps
 
-Each step's value, as coded. Every W-L-T, points and touchdowns value counts regular-season games only; the playoff round comes from the playoff games. W-L-T % is (wins + ties / 4) / games: a tie counts as a quarter of a win, as in the game, and a team with no game in the set has 0.
+Each step's value, as coded. Every W-L-T, points and touchdowns value counts regular-season games only; the playoff round comes from the playoff games. W-L-T % is (wins + ties / 4) / games (`wlt_percentage`): a tie counts as a quarter of a win, as in the game, and a team with no game in the set has 0.
 
 | Step | Value |
 | :--- | :--- |

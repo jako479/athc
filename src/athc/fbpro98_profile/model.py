@@ -263,6 +263,18 @@ class CategoryWeights:
     weight3: int
     """Weight of play_category3, 0-10."""
 
+    def categories_with_weight(self) -> frozenset[int]:
+        """The distinct play-category codes whose weight is above 0."""
+        return frozenset(
+            category
+            for category, weight in (
+                (self.play_category1, self.weight1),
+                (self.play_category2, self.weight2),
+                (self.play_category3, self.weight3),
+            )
+            if weight > 0
+        )
+
 
 # The file's field widths: a play category code and a weight.
 _PLAY_CATEGORY_MAX = 0x1A

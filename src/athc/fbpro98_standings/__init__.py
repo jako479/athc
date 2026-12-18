@@ -12,6 +12,7 @@ from athc.fbpro98_standings.playoffs import (
 )
 from athc.fbpro98_standings.rules import StepName
 from athc.fbpro98_standings.standings import Standings, TieBreak
+from athc.fbpro98_standings.steps import wlt_percentage
 from athc.fbpro98_standings.touchdowns import TeamTouchdownRecord, touchdown_records
 
 __all__ = [
@@ -26,4 +27,5 @@ __all__ = [
     "TieBreak",
     "bracket_of",
     "touchdown_records",
+    "wlt_percentage",
 ]

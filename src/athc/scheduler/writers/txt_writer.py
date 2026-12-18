@@ -11,15 +11,6 @@ from athc.scheduler.domain.schedule import Game, Schedule
 StrPath = str | PathLike[str]
 
 
-def _week_games(schedule: Schedule) -> dict[int, list[Game]]:
-    games_by_week: dict[int, list[Game]] = {}
-    for game in sorted(
-        schedule.games, key=lambda g: (g.week, g.away.metro, g.home.metro)
-    ):
-        games_by_week.setdefault(game.week, []).append(game)
-    return games_by_week
-
-
 def _format_week_game(game: Game) -> str:
     return f"{game.away.metro}#{game.home.metro}"
 
@@ -38,7 +29,7 @@ class TxtScheduleWriter:
         )
 
     def render(self, schedule: Schedule) -> str:
-        games_by_week = _week_games(schedule)
+        games_by_week = schedule.games_by_week()
         weeks = sorted(games_by_week)
 
         lines: list[str] = []

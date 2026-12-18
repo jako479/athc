@@ -8,20 +8,17 @@ config/release/leagues/PNFL/profile.toml.
 
 from __future__ import annotations
 
-import tomllib
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
+from athc import tomlfile
 from athc.errors import (
-    TOML_NOT_UTF8,
     RulesFileError,
     dotted,
     invalid,
     invalid_section,
-    reason_of,
-    toml_reason,
     unknown_names,
 )
 from athc.fbpro98_play import (
@@ -31,6 +28,7 @@ from athc.fbpro98_play import (
     PlayCategory,
 )
 from athc.fbpro98_profile import Down, FieldPosition, MinutesRemaining, YardsToGo
+from athc.rulesfile import merge_rules_files
 
 # ---------------------------------------------------------------------------
 # Play-category codes (.prf category byte values)
@@ -354,36 +352,13 @@ def load_rules(paths: Iterable[Path | str], *, labels: CategoryLabels) -> Profil
     `[substitutions]` merges per position group (a later file's same position
     replaces it); per-situation rules are replaced by section label.
     """
-    path_list = [Path(p) for p in paths]
-    if not path_list:
-        raise RulesFileError("At least one rules file is required.")
-
     merged = _MergedData()
-    errors: list[str] = []
-    for path in path_list:
-        try:
-            data = _read_toml(path)
-        except RulesFileError as e:
-            errors.extend(e.errors)
-            continue
-        _merge_file(merged, data, errors, source=path, labels=labels)
 
-    if errors:
-        raise RulesFileError(errors)
+    def merge(data: Mapping[str, Any], errors: list[str], source: Path) -> None:
+        _merge_file(merged, data, errors, source=source, labels=labels)
+
+    merge_rules_files(paths, merge)
     return _build_rules(merged)
-
-
-def _read_toml(path: Path) -> Mapping[str, Any]:
-    try:
-        text = path.read_text(encoding="utf-8-sig")
-    except OSError as e:
-        raise RulesFileError(reason_of(e), path) from e
-    except UnicodeDecodeError as e:
-        raise RulesFileError(TOML_NOT_UTF8, path) from e
-    try:
-        return tomllib.loads(text)
-    except tomllib.TOMLDecodeError as e:
-        raise RulesFileError(toml_reason(e), path) from e
 
 
 def _merge_file(
@@ -406,7 +381,7 @@ def _merge_file(
                 else:
                     bad.append(invalid(key, value))
             case "min_categories":
-                count = _count(value)
+                count = tomlfile.count(value)
                 if count is None:
                     bad.append(invalid(key, value))
                 else:
@@ -512,7 +487,7 @@ def _situation_rule(
         "allowed": lambda v: _expand_categories(v, category_map),
         "disallowed": lambda v: _expand_categories(v, category_map),
         "mandatory": lambda v: _mandatory(v, category_map),
-        "min_categories": _count,
+        "min_categories": tomlfile.count,
     }
     values: dict[str, Any] = {}
     for key, value in section.items():  # file order
@@ -627,7 +602,7 @@ def _substitution_rule(
     for key, value in group.items():  # file order
         if key not in _ALLOWED_SUB_KEYS:
             continue
-        percent = _percent(value)
+        percent = tomlfile.percent(value)
         if percent is None:
             problems.append(invalid(key, value, name))
         else:
@@ -679,23 +654,6 @@ def _fields(value: object) -> frozenset[FieldPosition] | None:
             return None
         out.add(position)
     return frozenset(out)
-
-
-def _whole(value: object) -> int | None:
-    # TOML's true and false are not numbers here, though Python's bool is an int.
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
-
-
-def _count(value: object) -> int | None:
-    """A count, 0 or more."""
-    n = _whole(value)
-    return n if n is not None and n >= 0 else None
-
-
-def _percent(value: object) -> int | None:
-    """A whole-number percent, 0 to 100."""
-    n = _whole(value)
-    return n if n is not None and 0 <= n <= 100 else None
 
 
 def _build_rules(m: _MergedData) -> ProfileRules:

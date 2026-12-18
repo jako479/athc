@@ -8,7 +8,7 @@ from fractions import Fraction
 from typing import Literal, get_args
 
 from athc.fbpro98_lge import Division, LgeFile, Team
-from athc.fbpro98_standings import NoBracket, Standings
+from athc.fbpro98_standings import NoBracket, Standings, wlt_percentage
 from athc.standings.race import Picture, TeamOutlook, chance_text
 from athc.standings.records import Row, Split, rows_of
 
@@ -112,13 +112,11 @@ def conference_names(lge: LgeFile) -> list[str]:
 
 
 def percentage(split: Split) -> str:
-    """(W + T / 4) / games, a tie a quarter of a win as in the game, to three
-    decimals, no leading zero below one: `.800`, `1.000`; `.000` before any
-    game. A half rounds up, as ESPN prints it: 13-3 is `.813`."""
+    """The record's W-L-T % to three decimals, no leading zero below one:
+    `.800`, `1.000`; `.000` before any game. A half rounds up, as ESPN prints
+    it: 13-3 is `.813`."""
     games = split.wins + split.losses + split.ties
-    if not games:
-        return ".000"
-    return three_places(Fraction(4 * split.wins + split.ties, 4 * games))
+    return three_places(wlt_percentage(split.wins, split.ties, games))
 
 
 def three_places(share: Fraction) -> str:

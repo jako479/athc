@@ -1,23 +1,20 @@
 from __future__ import annotations
 
 import math
-import tomllib
 from collections.abc import Callable, Mapping
 from dataclasses import Field, dataclass, field, fields
 from os import PathLike
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from athc import tomlfile
 from athc.config import league_dir
 from athc.errors import (
-    TOML_NOT_UTF8,
     ConfigFileError,
     dotted,
     invalid,
     invalid_section,
     missing_reason,
-    reason_of,
-    toml_reason,
     unknown_names,
 )
 from athc.scheduler.domain.league import (
@@ -195,14 +192,7 @@ def load_scheduler_config(path: StrPath, *, required: bool = True) -> SchedulerC
         if required:
             raise ConfigFileError(missing_reason(resolved), resolved)
         return SchedulerConfig(source=resolved)
-    try:
-        data = tomllib.loads(resolved.read_text(encoding="utf-8-sig"))
-    except OSError as error:
-        raise ConfigFileError(reason_of(error), resolved) from error
-    except UnicodeDecodeError as error:
-        raise ConfigFileError(TOML_NOT_UTF8, resolved) from error
-    except tomllib.TOMLDecodeError as error:
-        raise ConfigFileError(toml_reason(error), resolved) from error
+    data = tomlfile.read(resolved, ConfigFileError)
     # A misspelled or retired section or key would otherwise leave its settings
     # at the defaults without a word.
     names = _unknown_names(data)
@@ -235,29 +225,15 @@ def _positive_number(value: object) -> float | None:
     return number if number is not None and number > 0 else None
 
 
-def _flag(value: object) -> bool | None:
-    return value if isinstance(value, bool) else None
-
-
-def _whole(value: object) -> int | None:
-    # TOML's true and false are not numbers here, though Python's bool is an int.
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
-
-
-def _not_negative(value: object) -> int | None:
-    count = _whole(value)
-    return count if count is not None and count >= 0 else None
-
-
 def _workers(value: object) -> SolverWorkers | None:
     if value == AUTO_WORKERS:
         return AUTO_WORKERS
-    count = _whole(value)
+    count = tomlfile.whole(value)
     return count if count is not None and count >= 1 else None
 
 
 def _weeks(value: object) -> int | None:
-    weeks = _whole(value)
+    weeks = tomlfile.whole(value)
     return weeks if weeks is not None and weeks > 0 and weeks % 2 == 0 else None
 
 
@@ -287,8 +263,10 @@ _NON_NEGATIVE_PHASE2_KEYS = frozenset(
 
 def _phase2_parser(field_: Field[Any]) -> Callable[[object], Any]:
     if isinstance(field_.default, bool):
-        return _flag
-    return _not_negative if field_.name in _NON_NEGATIVE_PHASE2_KEYS else _whole
+        return tomlfile.flag
+    return (
+        tomlfile.count if field_.name in _NON_NEGATIVE_PHASE2_KEYS else tomlfile.whole
+    )
 
 
 # Each section scheduler.toml may hold: its keys, each with the parser that
@@ -302,10 +280,10 @@ _PARSERS: Final[Mapping[str, Mapping[str, Callable[[object], Any]]]] = {
         "phase2_time_limit": _positive_number,
         "solver_workers": _workers,
     },
-    "phase1": {"difficulty_slope": _number, "random_nonconference": _flag},
+    "phase1": {"difficulty_slope": _number, "random_nonconference": tomlfile.flag},
     "phase2": {f.name: _phase2_parser(f) for f in fields(Phase2Config)},
     # Without `pairs` there are no rivalries.
-    "rivalries": {"pairs": _pairs, "rotate_home_by_season": _flag},
+    "rivalries": {"pairs": _pairs, "rotate_home_by_season": tomlfile.flag},
 }
 _SECTIONS: Final[Mapping[str, Callable[..., Any]]] = {
     "league": LeagueConfig,

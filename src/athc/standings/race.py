@@ -27,6 +27,7 @@ from athc.fbpro98_standings import (
     PlayoffRace,
     TeamTouchdownRecord,
     bracket_of,
+    wlt_percentage,
 )
 from athc.standings.elo import home_chance, ratings
 from athc.standings.records import Split, rows_of
@@ -262,10 +263,9 @@ def _members(conference: Conference) -> list[Team]:
 
 
 def _percentage(split: Split, wins: int, losses: int) -> Fraction:
+    """The record's W-L-T % with `wins` and `losses` more games."""
     games = split.wins + split.losses + split.ties + wins + losses
-    if not games:
-        return Fraction(0)
-    return Fraction(4 * (split.wins + wins) + split.ties, 4 * games)
+    return wlt_percentage(split.wins + wins, split.ties, games)
 
 
 def _winners(race: PlayoffRace, result: int, games: Sequence[int]) -> list[Team]:

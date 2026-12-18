@@ -133,6 +133,9 @@ class GamePlan:
     NUMBER_NORMAL_PLAYS: ClassVar[int] = 64
     """Number of normal (non-special) play slots."""
 
+    NORMAL_PLAYS_PER_GROUP: ClassVar[int] = 4
+    """The game shows the normal slots in groups of this many: 16 groups."""
+
     NUMBER_SPECIAL_CATEGORIES: ClassVar[int] = 12
     """Special categories 1-12; `special_plays` has one slot per category."""
 
@@ -342,6 +345,14 @@ def new_gameplan(profile_type: ProfileType) -> GamePlan:
         normal_plays=[None] * GamePlan.NUMBER_NORMAL_PLAYS,
         special_plays=special_plays,
     )
+
+
+def normal_slot_label(slot: int) -> str:
+    """The game's name for a normal slot, `group-column`, both counted from
+    1: slot 0 is `1-1`, slot 63 is `16-4`. `slot` is the index in
+    `normal_plays`."""
+    group, column = divmod(slot, GamePlan.NORMAL_PLAYS_PER_GROUP)
+    return f"{group + 1}-{column + 1}"
 
 
 def _check_play_fields(label: str, play: PlayRef) -> None:

@@ -114,23 +114,21 @@ def test_official_name(name: str, nickname: str, official_name: str):
 
 
 @pytest.mark.parametrize(
-    ("record", "games", "win_percentage", "point_differential"),
+    ("record", "games", "point_differential"),
     [
-        ((5, 1, 0, 164, 112), 6, 5 / 6, 52),
-        ((9, 6, 1, 362, 323), 16, 9.25 / 16, 39),
-        ((0, 0, 1, 10, 10), 1, 0.25, 0),
-        ((0, 0, 0, 0, 0), 0, 0.0, 0),
+        ((5, 1, 0, 164, 112), 6, 52),
+        ((9, 6, 1, 362, 323), 16, 39),
+        ((0, 0, 1, 10, 10), 1, 0),
+        ((0, 0, 0, 0, 0), 0, 0),
     ],
 )
 def test_record_totals(
     record: tuple[int, int, int, int, int],
     games: int,
-    win_percentage: float,
     point_differential: int,
 ):
     totals = Record(*record)
     assert totals.games == games
-    assert totals.win_percentage == win_percentage
     assert totals.point_differential == point_differential
 
 

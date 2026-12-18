@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 import re
-import tomllib
 from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -10,19 +9,16 @@ from typing import Any, Final
 
 from platformdirs import user_config_path
 
-from athc import gametext
+from athc import gametext, tomlfile
 from athc.errors import (
     DIRECTORY_INVALID,
     FILE_NOT_FOUND,
     PATH_NOT_FOUND,
-    TOML_NOT_UTF8,
     ConfigFileError,
     LeagueError,
     StrPath,
     dotted,
     invalid,
-    reason_of,
-    toml_reason,
     unknown_names,
 )
 from athc.fbpro98_play import CategoryLabels, DefensiveCategory, OffensiveCategory
@@ -157,24 +153,8 @@ def read_config() -> tuple[dict[str, Any], list[str]]:
     path = config_file()
     if not path.exists():
         return {}, []
-    try:
-        data = tomllib.loads(_read_text(path))
-    except tomllib.TOMLDecodeError as e:
-        raise ConfigFileError(toml_reason(e), path) from e
+    data = tomlfile.read(path, ConfigFileError)
     return data, _unknown_names(data, ATHC_TOML_NAMES)
-
-
-def _read_text(path: Path) -> str:
-    """A settings file's text, a UTF-8 byte-order mark (Notepad) dropped.
-    ConfigFileError, naming the file, when it cannot be opened or is not
-    UTF-8."""
-    try:
-        return path.read_text(encoding="utf-8-sig")
-    except OSError as e:
-        raise ConfigFileError(reason_of(e), path) from e
-    except UnicodeDecodeError as e:
-        # Saved as ANSI by an editor, an accent in a comment is enough.
-        raise ConfigFileError(TOML_NOT_UTF8, path) from e
 
 
 def _unknown_names(
@@ -346,10 +326,7 @@ def load_league_config(league: str | None = None) -> LeagueConfig:
     path = folder / LEAGUE_FILE
     if not path.is_file():
         return LeagueConfig(name=name, dir=folder, values={})
-    try:
-        data = tomllib.loads(_read_text(path))
-    except tomllib.TOMLDecodeError as e:
-        raise ConfigFileError(toml_reason(e), path) from e
+    data = tomlfile.read(path, ConfigFileError)
     names = _unknown_names(data, LEAGUE_TOML_NAMES)
     bad: list[str] = []
     values: dict[str, str] = {}
@@ -406,13 +383,9 @@ def _string_values(
 def _rollout_margin(value: object, current: int, problems: list[str]) -> int:
     """`value` when it is a whole number from 0 to `ROLLOUT_MARGIN_MAX`; else
     `current`, and its line goes to `problems`."""
-    # TOML's true and false are Python ints; neither is a distance.
-    if (
-        isinstance(value, int)
-        and not isinstance(value, bool)
-        and 0 <= value <= ROLLOUT_MARGIN_MAX
-    ):
-        return value
+    margin = tomlfile.whole(value)
+    if margin is not None and 0 <= margin <= ROLLOUT_MARGIN_MAX:
+        return margin
     problems.append(invalid(ROLLOUT_MARGIN_KEY, value, PLAYPOOL_SECTION))
     return current
 
@@ -539,7 +512,7 @@ def set_config_value(key: str, value: str) -> Path:
     # Read through load_config, so a file it cannot read fails the same way.
     data = load_config(check=False)
     exists = "athc" in data
-    old = _read_text(path) if path.exists() else ""
+    old = tomlfile.read_text(path, ConfigFileError) if path.exists() else ""
     document = tomlkit.parse(old)
     if not exists and all(isinstance(document[k], Table | AoT) for k in document):
         # tomlkit would add the table at the end; [athc] leads the file.
@@ -584,12 +557,9 @@ def set_league_value(league: str | None, key: str, value: str) -> Path:
     import tomlkit  # only this writer needs it
 
     path = league_file(league)
-    text = _read_text(path)
-    try:
-        # Parsed by tomllib first so a malformed file gets the readers' wording.
-        tomllib.loads(text)
-    except tomllib.TOMLDecodeError as e:
-        raise ConfigFileError(toml_reason(e), path) from e
+    text = tomlfile.read_text(path, ConfigFileError)
+    # Parsed by tomllib first so a malformed file gets the readers' wording.
+    tomlfile.parse(text, path, ConfigFileError)
     document = tomlkit.parse(text)
     section = _SECTION_OF.get(key, LEAGUE_SECTION)
     table = document.get(section)

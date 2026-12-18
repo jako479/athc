@@ -14,6 +14,7 @@ from athc.fbpro98_gameplan import (
     StockPlayRef,
     build_gameplan,
     new_gameplan,
+    normal_slot_label,
     parse_gameplan,
     read_gameplan,
 )
@@ -482,3 +483,12 @@ def test_new_gameplans_edit_apart():
     assert stock_a is not None and stock_b is not None
     stock_a.play_name = "CHANGED"
     assert stock_b.play_name == "FGPAT"
+
+
+@pytest.mark.parametrize(
+    ("slot", "label"),
+    [(0, "1-1"), (3, "1-4"), (4, "2-1"), (63, "16-4")],
+    ids=["first slot", "a group's last column", "the next group", "last slot"],
+)
+def test_normal_slot_label(slot: int, label: str):
+    assert normal_slot_label(slot) == label

@@ -68,7 +68,7 @@ src/athc/scheduler/                 # subsystem source
 ├── cpu.py                          # this CPU's name and fast threads (Windows), for solver_workers = "auto"
 ├── domain/
 │   ├── league.py                   # League, Conference, Division, Team; build_league()
-│   └── schedule.py                 # Schedule, Game
+│   └── schedule.py                 # Schedule, Game; games_by_week(), the order both schedule writers use
 ├── schedulers/
 │   ├── scheduler.py                # the scheduler entry: phase 1 then phase 2
 │   ├── matchup_builder.py          # phase 1: MatchupBuilder (structure, same-place pairs, rivalries, CP-SAT line or random)

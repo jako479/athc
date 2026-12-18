@@ -53,6 +53,7 @@ No `test_schema.py`: the reader and writer tests pin every constant.
 | Deep copy, then edit | the original unchanged | `test_deep_copy_edits_apart` | ☑ |
 | `SubstitutionSettings.default` | every group 80/90, each its own object; `pairs()` in file order | `test_substitution_settings_default_uses_80_90`, `test_substitution_settings_default_gives_each_group_its_own_pair`, `test_substitution_settings_pairs_in_file_order` | ☑ |
 | `Situation` / `PatSituation` fields | `stop_clock`, `category_weights` / `category_weights` only | `test_situation_holds_only_its_rules` | ☑ |
+| `CategoryWeights.categories_with_weight()` `[P]`: no weight; one weight; a weight of 0 beside two above; one category in two slots | `{}` / that category / the two weighted / the category once | `test_categories_with_weight` `[P]` | ☑ |
 | `validate()`: profile type −1 / 2 | `ValueError` "profile_type: Must be 0 or 1, got ..." | `test_validate_rejects_a_profile_type_past_the_limits` `[P]` | ☑ |
 | `validate()`: a pair 0/0, 0/100, 100/100, 50/50 | accepted | `test_substitution_pair_at_the_limits_accepted` `[P]` | ☑ |
 | `validate()`: a pair out −1 / 101, in −1 / 101, out > in | `ValueError` naming `substitutions.quarterbacks.<field>` | `test_substitution_pair_past_the_limits_rejected` `[P]` | ☑ |

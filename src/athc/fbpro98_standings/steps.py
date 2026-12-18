@@ -46,24 +46,30 @@ class Context(Protocol):
 Step = Callable[[Sequence[int], Context], Values | Open | None]
 
 
-def percentage(results: Iterable[Result]) -> Fraction:
-    """W-L-T percentage, a tie counting a quarter of a win, as in the game;
-    0 with no game."""
-    # A plain loop: this runs for every team of every imagined season.
-    points = games = 0
-    for game in results:
-        games += 1
-        if game.scored > game.allowed:
-            points += 4
-        elif game.scored == game.allowed:
-            points += 1
-    return _percentage(points, games)
+TIE_VALUE: Final = Fraction(1, 4)
+"""What a tie counts as: a quarter of a win, as in the game."""
 
 
 @cache
-def _percentage(points: int, games: int) -> Fraction:
-    # Few records are possible, so each value is made once.
-    return Fraction(points, 4 * games) if games else Fraction(0)
+def wlt_percentage(wins: int, ties: int, games: int) -> Fraction:
+    """W-L-T percentage of `games` played: the wins plus each tie's
+    `TIE_VALUE`, over the games; 0 with no game."""
+    # Cached: `percentage` asks for every team of every imagined season, and
+    # few records are possible, so each value is made once.
+    return (wins + ties * TIE_VALUE) / games if games else Fraction(0)
+
+
+def percentage(results: Iterable[Result]) -> Fraction:
+    """W-L-T percentage of the results (`wlt_percentage`); 0 with no game."""
+    # A plain loop: this runs for every team of every imagined season.
+    wins = ties = games = 0
+    for game in results:
+        games += 1
+        if game.scored > game.allowed:
+            wins += 1
+        elif game.scored == game.allowed:
+            ties += 1
+    return wlt_percentage(wins, ties, games)
 
 
 def win_percentage(group: Sequence[int], context: Context) -> Values:

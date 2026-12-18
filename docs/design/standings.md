@@ -24,6 +24,9 @@ Usage, the order, the page, output and exit codes: [usage/standings.txt](../usag
   opponents' combined W-L-T %, an opponent once per game against it, SOV
   over the games won; the record against each division, in file order.
   Playoff games never count.
+- Every W-L-T % (PCT, SOS, SOV, the race's best and worst records) is
+  `fbpro98_standings.wlt_percentage`, so what a tie is worth is said once,
+  in the library.
 - `views.py` lays out the console's text: each column as wide as its
   widest entry across every division, names left-aligned, numbers
   right-aligned. The default output is each division in file order, a blank

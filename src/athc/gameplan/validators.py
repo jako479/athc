@@ -13,7 +13,7 @@ import math
 from collections.abc import Iterable, Mapping
 from fractions import Fraction
 
-from athc.fbpro98_gameplan import GamePlan
+from athc.fbpro98_gameplan import GamePlan, normal_slot_label
 from athc.fbpro98_play import DefensiveFront, resolve_category
 from athc.gameplan.model import RuleName, RuleViolation
 from athc.gameplan.rules import DefenseCategoryRule, OffenseCategoryRule, Rules
@@ -359,8 +359,8 @@ def _group_by_category(
 
 def _slot_label(slot: int) -> str:
     """Format a 0-based normal slot as `slot N (G-C)` — 1-based number, then the
-    in-game grid position (group 1..16 of 4, column 1..4)."""
-    return f"slot {slot + 1} ({slot // 4 + 1}-{slot % 4 + 1})"
+    game's `group-column` name for it."""
+    return f"slot {slot + 1} ({normal_slot_label(slot)})"
 
 
 __all__ = ["validate_gameplan"]

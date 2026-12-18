@@ -80,6 +80,18 @@ athc standings                  DONE
 
 Umbrella concerns: CLI, config, logging, docs, project tooling, install.
 
+### Shared code (2026-12-18)
+
+- Five pieces of code that were written out several times each live in one
+  place: W-L-T % and what a tie is worth (`wlt_percentage` in
+  `fbpro98_standings`), a normal slot's `group-column` name
+  (`normal_slot_label` in `fbpro98_gameplan`), reading a TOML file and
+  checking a value's kind (`athc/tomlfile.py`) with the rules-file loading on
+  top (`athc/rulesfile.py`), a situation's weighted categories
+  (`CategoryWeights.categories_with_weight` in `fbpro98_profile`) and a
+  schedule's games by week (`Schedule.games_by_week`). Nothing athc does,
+  prints or writes changed.
+
 ### Game text (2026-10-27)
 
 - Every text field of a game file (team, player and play names, file names)

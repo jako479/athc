@@ -74,7 +74,10 @@ minimum above its maximum or an exact out above the exact in, is `Invalid
 section '<name>'.` Any error aborts `check` with each logged (exit 2). The
 league comes from `--league` / `[athc] league` (config found via
 `ATHC_CONFIG_DIR` / the default config dir; no `--config` flag); `check` has no
-rules override.
+rules override. The files are read and walked in order by
+`athc.rulesfile.merge_rules_files`, shared with the gameplan rules; the checks
+on a value's kind are `athc.tomlfile`'s
+([architecture.md](architecture.md#config)).
 
 ### Profile keys
 

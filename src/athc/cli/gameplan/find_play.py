@@ -22,13 +22,8 @@ from athc.cli.gameplan._common import (
 from athc.config import resolve_league
 from athc.console import console
 from athc.errors import AthcError, error_line
-from athc.fbpro98_gameplan import PlayRef, read_gameplan
+from athc.fbpro98_gameplan import PlayRef, normal_slot_label, read_gameplan
 from athc.plural import count_noun
-
-
-def _normal_slot_label(index: int) -> str:
-    """Game-grid coord for a 0-based normal slot: slot 0 -> `1-1`, slot 63 -> `16-4`."""
-    return f"{index // 4 + 1}-{index % 4 + 1}"
 
 
 def format_hit_line(
@@ -44,7 +39,7 @@ def format_hit_line(
     parts: list[str] = []
     if normal_hits:
         section = "slot" if len(normal_hits) == 1 else "slots"
-        slots = ", ".join(_normal_slot_label(i) for i, _ in normal_hits)
+        slots = ", ".join(normal_slot_label(i) for i, _ in normal_hits)
         parts.append(f"'{play_name}' found in {section} {slots}")
     for number, play in special_hits:
         parts.append(

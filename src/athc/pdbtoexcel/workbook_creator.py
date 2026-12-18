@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterator
 from os import PathLike
 
 from athc import gametext
-from athc.fbpro98_gameplan import GamePlan
+from athc.fbpro98_gameplan import GamePlan, normal_slot_label
 from athc.fbpro98_play import PlayCategory
 from athc.pdbtoexcel.config import Config
 from athc.pdbtoexcel.excel_workbook import ExcelPdbWorkbook
@@ -221,7 +221,7 @@ class PdbWorkbookCreator:
     def _format_slot(slot: int | None) -> str:
         if slot is None:
             return ""
-        return f"{slot // 4 + 1}-{slot % 4 + 1}"
+        return normal_slot_label(slot)
 
     def _add_total_plays(
         self, workbook: ExcelPdbWorkbook, combined_plays: dict[bytes, PLAY_DATA]

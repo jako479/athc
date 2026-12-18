@@ -31,6 +31,7 @@ from athc.fbpro98_gameplan import (
     CustomPlayRef,
     GamePlan,
     PlayRef,
+    normal_slot_label,
     read_gameplan,
     write_gameplan,
 )
@@ -50,11 +51,6 @@ def _label(play: PlayRef, labels: CategoryLabels) -> str:
     return labels.label(category_of(play))
 
 
-def _slot_label(index: int) -> str:
-    """Game-grid coord for a 0-based normal slot: 0 -> `1-1`, 63 -> `16-4`."""
-    return f"{index // 4 + 1}-{index % 4 + 1}"
-
-
 def format_replacement_lines(
     path: Path,
     normal_hits: Hits,
@@ -70,7 +66,7 @@ def format_replacement_lines(
     new = f"'{entry.name}' ({_label(entry, labels)})"
     lines: list[str] = []
     if normal_hits:
-        slots = ", ".join(_slot_label(i) for i, _ in normal_hits)
+        slots = ", ".join(normal_slot_label(i) for i, _ in normal_hits)
         word = noun(len(normal_hits), "slot")
         old = normal_hits[0][1]  # same play in every hit; first is representative
         old_desc = f"'{old.name}' ({_label(old, labels)})"

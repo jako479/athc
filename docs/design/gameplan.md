@@ -61,7 +61,7 @@ src/athc/cli/gameplan/    # CLI group
 src/athc/cli/_team.py     # shared team layer (check-ppp, gameplan, profile, convert-pdb, injuries): league files, team, file locations
 ```
 
-`list-specials` and `find-play` with a path read a `.pln` and report names/slots — no pool, rules, or config; `list-normals` reads the league too, for the category labels its `--sort category` headers use. `set-*` need the pool (to resolve names) but not the rules — they edit; `check` validates; `replace-play` edits with both, picking a replacement that keeps the rules. `find_in_gameplan` (the case-insensitive normal + custom-special slot search) and `category_of` (a gameplan play's category from its `.pln` bytes) live in `_common.py`; `find-play`, `replace-play` and `list-normals` share them.
+`list-specials` and `find-play` with a path read a `.pln` and report names/slots — no pool, rules, or config; `list-normals` reads the league too, for the category labels its `--sort category` headers use. `set-*` need the pool (to resolve names) but not the rules — they edit; `check` validates; `replace-play` edits with both, picking a replacement that keeps the rules. `find_in_gameplan` (the case-insensitive normal + custom-special slot search) and `category_of` (a gameplan play's category from its `.pln` bytes) live in `_common.py`; `find-play`, `replace-play` and `list-normals` share them. A normal slot is named `G-C` (group-column, `1-1` to `16-4`) by `normal_slot_label` in [fbpro98_gameplan](fbpro98_gameplan.md), wherever a line names one: `find-play`, `replace-play`, `check`'s `slot N (G-C)`, and the play-list errors of `set-normals` and `create`.
 
 ### Your team's game plans
 
@@ -95,7 +95,7 @@ Section labels are the league's category labels from `league.toml` (`load_rules(
 
 Each capped attribute (`qb_runs`, `rollouts`, `timed`, `two_dl`) takes one of three forms — `max_<attr>_count` (whole plays), `max_<attr>_ratio` (`"n/m"` only, like `"1/2"`, an exact `Fraction`) or `max_<attr>_percent` (whole number 0-100). A section may set at most one form per attribute; a second, like an empty section, makes the section invalid (`Invalid section 'offense.RR'.`). Ratio and percent compare the exact play ratio, so nothing rounds; a violation names the plays the cap allows (`3 of 5 timed passes; allows at most 2.` for a 1/2 cap).
 
-Loading reports every problem at once (`RulesFileError.errors`): per file, the unknown names first, then the bad values, each in file order; any error aborts `check` with each logged (exit 2).
+Loading reports every problem at once (`RulesFileError.errors`): per file, the unknown names first, then the bad values, each in file order; any error aborts `check` with each logged (exit 2). The files are read and walked in order by `athc.rulesfile.merge_rules_files`, shared with the profile rules; the checks on a value's kind are `athc.tomlfile`'s ([architecture.md](architecture.md#config)).
 
 Each league's rule set is `config/release/leagues/<NAME>/gameplan.toml` — data a coach supplies as a file, not code.
 

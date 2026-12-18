@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from athc.fbpro98_lge import LgeFile, Team
+from athc.fbpro98_standings import wlt_percentage
 
 _GRASS = 0  # a stadium type: grass and outdoors
 _INDOORS = 2  # turf and indoors; 1 is turf and outdoors
@@ -166,14 +167,13 @@ def _row(
 
 
 def _combined(records: Iterable[Split]) -> Fraction:
-    """The records' combined W-L-T %, a tie a quarter of a win; 0 with no
-    game."""
+    """The records' combined W-L-T %; 0 with no game."""
     wins = ties = games = 0
     for split in records:
         wins += split.wins
         ties += split.ties
         games += split.wins + split.losses + split.ties
-    return Fraction(4 * wins + ties, 4 * games) if games else Fraction(0)
+    return wlt_percentage(wins, ties, games)
 
 
 def _split(games: Iterable[_Game]) -> Split:

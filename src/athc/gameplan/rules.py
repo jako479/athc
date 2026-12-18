@@ -12,21 +12,18 @@ league's labels only.
 from __future__ import annotations
 
 import re
-import tomllib
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 from typing import Any, Final
 
+from athc import tomlfile
 from athc.errors import (
-    TOML_NOT_UTF8,
     RulesFileError,
     dotted,
     invalid,
     invalid_section,
-    reason_of,
-    toml_reason,
     unknown_names,
 )
 from athc.fbpro98_gameplan import GamePlan
@@ -36,6 +33,7 @@ from athc.fbpro98_play import (
     OffensiveCategory,
     SpecialOffensiveCategory,
 )
+from athc.rulesfile import merge_rules_files
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,36 +171,13 @@ def load_rules(paths: Iterable[Path | str], *, labels: CategoryLabels) -> Rules:
     Files merge in order: top-level scalars/lists overwrite; per-category rules
     overwrite per category key.
     """
-    path_list = [Path(p) for p in paths]
-    if not path_list:
-        raise RulesFileError("At least one rules file is required.")
-
     merged = _MergedData()
-    errors: list[str] = []
-    for path in path_list:
-        try:
-            data = _read_toml(path)
-        except RulesFileError as e:
-            errors.extend(e.errors)
-            continue
-        _merge_file(merged, data, errors, source=path, labels=labels)
 
-    if errors:
-        raise RulesFileError(errors)
+    def merge(data: Mapping[str, Any], errors: list[str], source: Path) -> None:
+        _merge_file(merged, data, errors, source=source, labels=labels)
+
+    merge_rules_files(paths, merge)
     return _build_rules(merged)
-
-
-def _read_toml(path: Path) -> Mapping[str, Any]:
-    try:
-        text = path.read_text(encoding="utf-8-sig")
-    except OSError as e:
-        raise RulesFileError(reason_of(e), path) from e
-    except UnicodeDecodeError as e:
-        raise RulesFileError(TOML_NOT_UTF8, path) from e
-    try:
-        return tomllib.loads(text)
-    except tomllib.TOMLDecodeError as e:
-        raise RulesFileError(toml_reason(e), path) from e
 
 
 def _merge_file(
@@ -363,12 +338,12 @@ def _parser(key: str) -> Callable[[object], object | None]:
     """The parser for a rule key's value: the value it gives, or None when
     the value is bad."""
     if key == "required":
-        return _flag
+        return tomlfile.flag
     if key.endswith("_ratio"):
         return _fraction
     if key.endswith("_percent"):
-        return _percent
-    return _count  # min_count, max_count, max_<attr>_count
+        return tomlfile.percent
+    return tomlfile.count  # min_count, max_count, max_<attr>_count
 
 
 def _build_rules(m: _MergedData) -> Rules:
@@ -380,27 +355,6 @@ def _build_rules(m: _MergedData) -> Rules:
         allowed_defensive_categories=m.allowed_defensive or frozenset(),
         custom_special_play_required=bool(m.custom_special_play_required),
     )
-
-
-def _flag(value: object) -> bool | None:
-    return value if isinstance(value, bool) else None
-
-
-def _whole(value: object) -> int | None:
-    # TOML's true and false are not numbers here, though Python's bool is an int.
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
-
-
-def _count(value: object) -> int | None:
-    """A count, 0 or more."""
-    n = _whole(value)
-    return n if n is not None and n >= 0 else None
-
-
-def _percent(value: object) -> int | None:
-    """A whole-number percent, 0 to 100."""
-    n = _whole(value)
-    return n if n is not None and 0 <= n <= 100 else None
 
 
 def _fraction(value: object) -> Fraction | None:
