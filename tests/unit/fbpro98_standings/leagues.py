@@ -20,6 +20,7 @@ from athc.fbpro98_lge import (
     Game,
     LgeFile,
     Record,
+    ScheduledGame,
     Team,
     UnplayedGame,
     parse_lge,
@@ -40,6 +41,8 @@ Shape = Sequence[Sequence[Sequence[str]]]
 Played = tuple[str, int, str, int]
 # An unplayed playoff game's home and away teams; None for one not set yet.
 Pairing = tuple[str | None, str | None]
+# An unplayed regular-season game's home and away teams.
+Scheduled = tuple[str, str]
 
 
 def win(winner: str, loser: str, by: int = 10) -> Played:
@@ -54,12 +57,14 @@ def build_league(
     *,
     unplayed: Sequence[Sequence[Pairing]] = (),
     unplayed_regular: int = 0,
+    left: Sequence[Sequence[Scheduled]] = (),
 ) -> LgeFile:
     """Conferences `C1`.. and divisions `D1`.. in file order; one
-    regular-season week per game; one playoff round per inner list of
-    `playoffs` (played games) and of `unplayed` (games not played yet), as
-    many rounds as the longer has; `unplayed_regular` regular-season games
-    left to play."""
+    regular-season week per game, then one per inner list of `left` (games
+    not played yet); one playoff round per inner list of `playoffs` (played
+    games) and of `unplayed` (games not played yet), as many rounds as the
+    longer has; `unplayed_regular` regular-season games left to play besides
+    the ones `left` names."""
     teams = {
         name: Team(name=name, nickname="", record=NO_GAMES, roster=build_empty_roster())
         for conference in shape
@@ -89,9 +94,14 @@ def build_league(
     rounds = list(zip_longest(playoffs, unplayed, fillvalue=()))
     return LgeFile(
         conferences=conferences,
-        weeks=[[game(played)] for played in games],
+        weeks=[[game(played)] for played in games] + [[] for _ in left],
         playoffs=[[game(played) for played in round_] for round_, _ in rounds],
-        unplayed_regular_games=unplayed_regular,
+        unplayed_regular_games=unplayed_regular + sum(map(len, left)),
+        unplayed_weeks=[[] for _ in games]
+        + [
+            [ScheduledGame(home=teams[home], away=teams[away]) for home, away in week]
+            for week in left
+        ],
         unplayed_playoffs=[
             [pairing(names) for names in round_] for _, round_ in rounds
         ],

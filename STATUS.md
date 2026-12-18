@@ -42,6 +42,16 @@ athc standings                  DONE
 
 ## standings
 
+- Standings page (2026-12-17): the console shows the division standings
+  with `PLAYOFF %`; `--view rankings` stays, the `standings` and `division`
+  views are gone. `--html FILE` writes and opens an ESPN-style page:
+  Standings, Playoff, Expanded and Vs. Division tabs,
+  League/Conference/Division buttons, ESPN's marks, SOS, SOV, REASON,
+  surface, overtime and division records, and with two weeks left a Playoff
+  Picture tab: the teams clinched and eliminated and what each team needs.
+  Chances come from FiveThirtyEight's Elo, every team starting equal, no
+  home edge: exact with at most 12 games that matter left, else 10,000
+  seasons and marks from sound bounds.
 - One rule set (2026-12-11): no `--method`; the game's tie-breakers only.
   `--view standings` (default, the game's screen), `rankings` (1 to N, a
   place shown once nothing left to play can change it), `division` (ESPN's
@@ -397,6 +407,10 @@ Reads conference, division and team names, rosters and the games from a
 league's `.lge`. Docs: [design](docs/design/fbpro98_lge.md),
 [spec](docs/formats/lge.md)
 
+- Games left, season, stadium, overtime (2026-12-17): `unplayed_weeks` keeps
+  each regular-season game not played yet with its teams (`ScheduledGame`),
+  which must be teams of the file; `LgeFile.season` (base year plus seasons
+  played, L03 0x0C), `Team.stadium_type` and `Game.overtime`.
 - Standings gone (2026-12-11): the library no longer ranks teams; the
   standings library does. It now keeps the playoff games not played yet,
   with their teams once the game sets them, and counts the regular season's
@@ -522,6 +536,12 @@ athc applies the rules, each step's arithmetic and the readings), the
 manual's rules in full in [fbpro98-tie-breaking.md](docs/specs/fbpro98-tie-breaking.md),
 other leagues' [side by side](docs/research/standings-tie-breakers.md).
 
+- Playoff field and tie-break reasons (2026-12-17): `bracket_of` splits the
+  file's playoff field between the conferences; `PlayoffRace` gives each
+  team's share of a berth, its division and a bye in one way the games left
+  could go. In such a season a points tie-breaker and the coin are open: the
+  level teams form a tier, in any order. `by_record` orders any teams by
+  record alone; `seed_reasons` names the tie-breaker that placed each seed.
 - One rule set (2026-12-11): the game's, as the manual documents it; the
   NFL's and the scheduler's methods are gone. Rankings: playoff round
   reached (a team in a playoff game not played yet has reached it), record,

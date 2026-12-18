@@ -18,6 +18,9 @@ ID_S03 = b"S03:"  # schedule
 # or team; the count sits in the fixed part.
 LEAGUE_BASE_SIZE = 89
 LEAGUE_CONFERENCES_OFFSET = 0x01
+LEAGUE_BASE_YEAR = Struct("<H")
+LEAGUE_BASE_YEAR_OFFSET = 0x0A
+LEAGUE_SEASONS_PLAYED_OFFSET = 0x0C
 CONFERENCE_BASE_SIZE = 29
 CONFERENCE_DIVISIONS_OFFSET = 0x02
 CONFERENCE_NAME_OFFSET = 0x04
@@ -30,6 +33,7 @@ TEAM_CHUNK_SIZE = 171
 ROSTER_CHUNK_SIZE = 325
 
 # Offsets into the unmasked team bytes, after the clear team number.
+TEAM_STADIUM_TYPE_OFFSET = 0x04
 TEAM_NAME_OFFSET = 0x36
 NICKNAME_OFFSET = 0x47
 TEAM_TEXT_SIZE = 17
@@ -73,4 +77,5 @@ SCHEDULE_REGULAR_WEEKS_OFFSET = 0x00
 SCHEDULE_PLAYOFF_ROUNDS_OFFSET = 0x01
 GAME = Struct("6B")  # home, home score, away, away score, overtime, status
 GAME_PLAYED = 0
+GAME_OVERTIME = 1
 GAME_TEAM_NOT_KNOWN = 0xFF  # an unplayed game's team the game has not set yet

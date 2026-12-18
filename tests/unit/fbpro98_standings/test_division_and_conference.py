@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from athc.fbpro98_lge import LgeFile
-from athc.fbpro98_standings import Standings, TeamTouchdownRecord
+from athc.fbpro98_lge import LgeFile, Team
+from athc.fbpro98_standings import Standings, TeamTouchdownRecord, TieBreak
 from tests.unit.fbpro98_standings.leagues import (
     build_league,
     names,
@@ -428,3 +428,142 @@ def test_conference_without_divisions():
     first, second = lge.conferences
     assert names(standings.conference(first)) == ("B", "A")
     assert names(standings.conference(second)) == ("D", "C")
+
+
+# --- by record and tie-break reasons ---
+
+# Division 1 is A and B, division 2 is C and D: A 2-1, B 1-1, C 1-2 (its
+# division's winner), D 0-1. No two of them level on W-L-T %.
+WINNERS_LEAGUE = build_league(
+    [[["A", "B"], ["C", "D"]], [["X", "Y"]]],
+    [
+        win("A", "B"),
+        win("A", "Y"),
+        win("C", "A"),
+        win("B", "X"),
+        win("X", "C"),
+        win("X", "C"),
+        win("Y", "D"),
+    ],
+)
+
+
+def _team(lge: LgeFile, name: str) -> Team:
+    return next(team for team in lge.teams if team.name == name)
+
+
+def _reasons(
+    standings: Standings, lge: LgeFile, conference: int = 0
+) -> dict[str, tuple[str, tuple[str, ...]]]:
+    # Each reason by team name: the step and the names of the teams it is over.
+    reasons = standings.seed_reasons(lge.conferences[conference])
+    return {
+        team.name: (reasons[id(team)].step, names(reasons[id(team)].over))
+        for team in lge.teams
+        if id(team) in reasons
+    }
+
+
+def test_by_record_ignores_division_winners():
+    standings = Standings(WINNERS_LEAGUE)
+    teams = WINNERS_LEAGUE.conferences[0].divisions
+    conference = [team for division in teams for team in division.teams]
+    assert names(standings.by_record(conference)) == ("A", "B", "C", "D")
+    assert names(standings.conference(WINNERS_LEAGUE.conferences[0])) == (
+        "A",
+        "C",
+        "B",
+        "D",
+    )
+
+
+def test_by_record_of_a_team_not_in_the_file_rejected():
+    other = build_league([[["A"]]])
+    with pytest.raises(ValueError, match="Not a team of the current file: 'A'"):
+        Standings(WINNERS_LEAGUE).by_record(other.teams)
+
+
+def test_seed_reason_head_to_head():
+    # The winners A and B are 2-1; A beat B. C 1-1 and D 0-2 are not level.
+    lge = build_league(
+        [[["A", "C"], ["B", "D"]]],
+        [win("A", "B"), win("C", "A"), win("A", "C"), win("B", "D"), win("B", "D")],
+    )
+    reasons = Standings(lge).seed_reasons(lge.conferences[0])
+    over = (_team(lge, "B"),)
+    assert reasons == {id(_team(lge, "A")): TieBreak("head_to_head", over)}
+
+
+def test_seed_reason_over_two_teams():
+    # W 3-0 wins the division. A, B and C are 2-1: A beat B and C (head-to-
+    # head), then B and C are level through division net points, and B's
+    # 20-point win puts it over C on net points (+20 to +10).
+    lge = build_league(
+        [[["W", "A", "B", "C"]], [["X"]]],
+        [
+            win("W", "X"),
+            win("W", "X"),
+            win("W", "X"),
+            win("A", "B"),
+            win("A", "C"),
+            win("X", "A"),
+            win("B", "X", by=20),
+            win("B", "X"),
+            win("C", "X"),
+            win("C", "X"),
+        ],
+    )
+    assert _reasons(Standings(lge), lge) == {
+        "A": ("head_to_head", ("B", "C")),
+        "B": ("net_points", ("C",)),
+    }
+
+
+def test_seed_reason_for_division_winner():
+    # Everyone 1-1. A beat B by 20 and C beat D: each wins its division
+    # head-to-head. Then A is over C on division net points (+20 to +10): A
+    # shows that seeding tie, as ESPN does, not its division's. C, placed by
+    # no seeding tie, shows the one that won it its division. D is over B on
+    # division net points (-10 to -20).
+    lge = build_league(
+        [[["A", "B"], ["C", "D"]], [["X"]]],
+        [
+            win("A", "B", by=20),
+            win("X", "A"),
+            win("B", "X"),
+            win("C", "D"),
+            win("X", "C"),
+            win("D", "X"),
+        ],
+    )
+    assert _reasons(Standings(lge), lge) == {
+        "A": ("division_net_points", ("C",)),
+        "C": ("head_to_head", ("D",)),
+        "D": ("division_net_points", ("B",)),
+    }
+
+
+def test_no_reason_without_a_tie():
+    assert Standings(WINNERS_LEAGUE).seed_reasons(WINNERS_LEAGUE.conferences[0]) == {}
+
+
+def test_no_reason_before_week_one():
+    # Every team 0-0 would fall to the coin; nothing has placed anyone yet.
+    lge = build_league([[["A", "B"], ["C", "D"]]], unplayed_regular=4)
+    assert Standings(lge, seed=0).seed_reasons(lge.conferences[0]) == {}
+
+
+def test_coin_toss_reason():
+    # A and B each beat C 20-10: level through every step but the coin.
+    lge = build_league([[["A", "B", "C"]]], [win("A", "C"), win("B", "C")])
+    standings = Standings(lge, seed=0)
+    first, second, _ = standings.division(lge.conferences[0].divisions[0])
+    assert standings.seed_reasons(lge.conferences[0]) == {
+        id(first): TieBreak("coin_toss", (second,))
+    }
+
+
+def test_seed_reasons_of_a_conference_not_in_the_file_rejected():
+    other = build_league([[["A"]]])
+    with pytest.raises(ValueError, match="Not a conference of the current file"):
+        Standings(WINNERS_LEAGUE).seed_reasons(other.conferences[0])

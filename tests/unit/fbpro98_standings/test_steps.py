@@ -102,6 +102,39 @@ def test_strength_of_schedule_each_opponent_once_or_every_game():
     assert every([0, 1], context) == {0: Fraction(2, 9), 1: 0}
 
 
+def _imagined(context: _Context, *games: tuple[int, int]) -> _Context:
+    # The context's season with these (winner, loser) games not played yet.
+    return _Context(context.season.imagined(games))
+
+
+def test_net_points_open_while_a_level_team_has_a_game_left():
+    # A has a game left with D; B and C have none.
+    context = _imagined(_context(win("A", "B", by=10)), (A, D))
+    assert steps.net_points([A, B], context) is steps.OPEN
+    assert steps.net_points([B, C], context) == {B: -10, C: 0}
+
+
+def test_net_touchdowns_open_while_a_level_team_has_a_game_left():
+    played = _context(
+        touchdowns=[TeamTouchdownRecord(2, 3, 1), TeamTouchdownRecord(3, 1, 1)]
+    )
+    context = _imagined(played, (D, A))
+    assert steps.net_touchdowns([A, B], context) is steps.OPEN
+    assert steps.net_touchdowns([B, C], context) == {B: 2, C: 0}
+
+
+def test_division_net_points_open_while_a_level_team_has_a_division_game_left():
+    context = _imagined(_context(win("A", "C", by=7)), (B, A))
+    assert steps.division_net_points([A, B], context) is steps.OPEN
+
+
+def test_division_net_points_decide_when_only_non_division_games_are_left():
+    # A and B each have a game left, both outside the division.
+    played = _context(win("A", "C", by=7), win("B", "C", by=3))
+    context = _imagined(played, (A, D), (B, F))
+    assert steps.division_net_points([A, B], context) == {A: 7, B: 3}
+
+
 def test_net_touchdowns_in_all_games():
     # Records are by team number, 1 to N: A is 1, B is 2; C has none.
     context = _context(

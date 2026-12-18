@@ -6,6 +6,7 @@ parsing; built bytes cover the limits and edge cases no real file holds.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -59,6 +60,9 @@ REAL_FILES = (
     "PNFL-2043-after-super-bowl.lge",
     "PNFL-2046-after-super-bowl.lge",
     "PNFL-2048-after-week16.lge",
+    "PNFL-2049-after-week13.lge",
+    "PNFL-2049-after-week14.lge",
+    "PNFL-2049-after-week15.lge",
     "PNFL-after-round1.lge",
     "PNFL-after-round2.lge",
     "PCFL-after-super-bowl.lge",
@@ -720,8 +724,8 @@ def test_record_counts_played_regular_season_games(
 def test_unplayed_games_skipped_and_counted(
     make_chunks, make_chunk, make_schedule_data, make_game, make_lge
 ):
-    # Unplayed games carry 0xFF scores, and 0xFF teams when not yet known.
-    regular = [[make_game(0xFF, 0xFF, 0xFF, 0xFF, status=2)]]
+    # Unplayed games carry 0xFF scores; a regular-season game names its teams.
+    regular = [[make_game(2, 0xFF, 1, 0xFF, status=2)]]
     chunks = _with_schedule(make_chunks, make_chunk, make_schedule_data(regular))
     lge = parse_lge(make_lge(chunks))
     assert [team.record for team in lge.teams] == [NO_GAMES, NO_GAMES]
@@ -729,6 +733,121 @@ def test_unplayed_games_skipped_and_counted(
     assert lge.unplayed_regular_games == 1
     assert lge.unplayed_playoffs == []
     assert lge.unplayed_games == 1
+
+
+def _left(lge: LgeFile, week: int) -> list[tuple[str, str]]:
+    # The week's games not played yet, as (home, away) team names.
+    return [(game.home.name, game.away.name) for game in lge.unplayed_weeks[week - 1]]
+
+
+def test_unplayed_weeks_after_week_15():
+    lge = _parse_fixture("PNFL-2049-after-week15.lge")
+    assert len(lge.unplayed_weeks) == 16
+    assert lge.unplayed_weeks[:15] == [[] for _ in range(15)]
+    left = _left(lge, 16)
+    assert len(left) == 9
+    assert left[0] == ("New York", "Atlanta")
+    assert left[-1] == ("Philadelphia", "Washington")
+    assert lge.unplayed_regular_games == 9
+
+
+def test_unplayed_weeks_after_week_14():
+    lge = _parse_fixture("PNFL-2049-after-week14.lge")
+    assert lge.unplayed_weeks[:14] == [[] for _ in range(14)]
+    assert _left(lge, 15)[:2] == [
+        ("San Diego", "Atlanta"),
+        ("New England", "Baltimore"),
+    ]
+    assert ("Pittsburgh", "Baltimore") in _left(lge, 16)
+    assert ("Denver", "San Francisco") in _left(lge, 16)
+    assert lge.unplayed_regular_games == 18
+
+
+def test_unplayed_weeks_before_week_one():
+    lge = _parse_fixture(BEFORE_WEEK1)
+    assert [len(week) for week in lge.unplayed_weeks] == [9] * 16
+    teams = lge.teams
+    assert all(
+        any(game.home is team for team in teams)
+        and any(game.away is team for team in teams)
+        for week in lge.unplayed_weeks
+        for game in week
+    )
+
+
+def test_no_unplayed_weeks_after_the_super_bowl():
+    assert _parse_fixture(SUPER_BOWL).unplayed_weeks == [[] for _ in range(16)]
+
+
+# --- season, stadium type, overtime ---
+
+
+@pytest.mark.parametrize(
+    ("filename", "played", "season"),
+    [
+        (SUPER_BOWL, 49, 2047),
+        ("PNFL-2048-after-week16.lge", 50, 2048),
+        ("PNFL-2049-after-week15.lge", 51, 2049),
+    ],
+)
+def test_season_of_real_files(filename: str, played: int, season: int):
+    # L03 0x0A is 1998 (CE 07) in every PNFL file; 0x0C is 0x31, 0x32, 0x33.
+    lge = _parse_fixture(filename)
+    assert lge.base_year == 1998
+    assert lge.seasons_played == played
+    assert lge.season == season
+
+
+def test_stadium_types():
+    # T03 0x04, unmasked by hand: Jacksonville 0, San Diego 1, Atlanta 2.
+    teams = {
+        team.name: team for team in _parse_fixture("PNFL-2049-after-week15.lge").teams
+    }
+    assert teams["Jacksonville"].stadium_type == 0
+    assert teams["San Diego"].stadium_type == 1
+    assert teams["Atlanta"].stadium_type == 2
+
+
+def test_overtime_games():
+    # Nine S03 games carry overtime 1, the first in week 2: Denver 17,
+    # Pittsburgh 20.
+    lge = _parse_fixture("PNFL-2049-after-week15.lge")
+    overtime = [game for games in lge.weeks for game in games if game.overtime]
+    assert len(overtime) == 9
+    first = overtime[0]
+    assert (first.home.name, first.home_score, first.away.name, first.away_score) == (
+        "Denver",
+        17,
+        "Pittsburgh",
+        20,
+    )
+    assert first in lge.weeks[1]
+
+
+@pytest.mark.parametrize(("home", "away"), [(1, 2), (2, 1)])
+def test_unplayed_regular_game_with_first_and_last_team_kept(
+    make_chunks, make_chunk, make_schedule_data, make_game, make_lge, home, away
+):
+    data = make_schedule_data([[make_game(home, 0xFF, away, 0xFF, status=2)]])
+    chunks = _with_schedule(make_chunks, make_chunk, data)
+    lge = parse_lge(make_lge(chunks))
+    (game,) = lge.unplayed_weeks[0]
+    assert game.home is lge.teams[home - 1]
+    assert game.away is lge.teams[away - 1]
+
+
+@pytest.mark.parametrize(("home", "away", "bad"), [(0, 2, 0), (1, 3, 3)])
+def test_unplayed_regular_game_outside_the_teams_rejected(
+    make_chunks, make_chunk, make_schedule_data, make_game, make_lge, home, away, bad
+):
+    data = make_schedule_data([[make_game(home, 0xFF, away, 0xFF, status=2)]])
+    chunks = _with_schedule(make_chunks, make_chunk, data)
+    with pytest.raises(InvalidLgeError) as caught:
+        parse_lge(make_lge(chunks))
+    assert re.fullmatch(
+        rf"S03 chunk at 0x[0-9a-f]+, week 1: No team {bad} \(teams are 1-2\)\.",
+        caught.value.reason,
+    )
 
 
 def test_week_with_no_games_read_as_empty(

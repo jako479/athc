@@ -9,9 +9,9 @@ import pytest
 
 from athc.fbpro98_lge import Conference, Division, Game, LgeFile, Team
 from athc.fbpro98_standings import Standings, StandingsError, TeamTouchdownRecord
-from athc.fbpro98_standings.rules import Rules
+from athc.fbpro98_standings.rules import DIVISION, Rules
 from athc.fbpro98_standings.season import season_of
-from athc.fbpro98_standings.standings import _Ranker
+from athc.fbpro98_standings.standings import Ranker
 from athc.fbpro98_standings.steps import Context, Values
 from tests.unit.fbpro98_lge.conftest import build_empty_roster
 from tests.unit.fbpro98_standings.leagues import (
@@ -19,6 +19,7 @@ from tests.unit.fbpro98_standings.leagues import (
     build_league,
     names,
     real_lge,
+    win,
 )
 
 SIX = [[["A", "B", "C", "D", "E", "F"]]]
@@ -43,7 +44,7 @@ def test_regroup_ranks_the_placed_teams_and_the_rest_again():
     # Three level teams: the second step places A and B over C; A and B start
     # over at the first step, which puts A first.
     rules = Rules(sort=(), breakers=(_pairs, _a_and_b_over_c))
-    ranker = _Ranker(season_of(build_league(THREE)), seed=0)
+    ranker = Ranker(season_of(build_league(THREE)), seed=0)
     assert ranker._order([A, B, C], rules) == (A, B, C)
 
 
@@ -154,6 +155,64 @@ def test_every_answer_on_a_season_not_finished(filename):
             assert sorted(names(standings.division(division))) == sorted(
                 names(division.teams)
             )
+
+
+# Conference 1: division 0 is A, B, C; division 1 is D, E. Conference 2: F.
+OPEN_SHAPE = [[["A", "B", "C"], ["D", "E"]], [["F"]]]
+D, E, F = range(3, 6)
+
+
+def _imagined_ranker(
+    games: Sequence[tuple[str, int, str, int]], *left: tuple[int, int]
+) -> Ranker:
+    # A ranker of OPEN_SHAPE's season with `games` played and the `left`
+    # (winner, loser) games imagined.
+    season = season_of(build_league(OPEN_SHAPE, games)).imagined(left)
+    return Ranker(season, seed=0)
+
+
+def test_division_net_points_decide_in_an_imagined_season():
+    # A and B level through conference %, their games left outside the
+    # division: division net points, 7 to 3, put A first.
+    ranker = _imagined_ranker(
+        [win("A", "C", by=7), win("B", "C", by=3)], (A, D), (B, F)
+    )
+    assert ranker.division_tiers(0) == ((A,), (B,), (C,))
+
+
+def test_open_step_leaves_the_level_teams_in_one_tier():
+    # A and B level through division net points; each has a game left, so net
+    # points is open and they share a tier.
+    ranker = _imagined_ranker([win("A", "C"), win("B", "C")], (A, D), (B, E))
+    first, last = ranker.division_tiers(0)
+    assert sorted(first) == [A, B]
+    assert last == (C,)
+    assert ranker.division_order(0) == (*first, C)
+
+
+def test_coin_toss_is_one_tier_in_an_imagined_season():
+    # A, B and C are level on every step, none with a game left; only D and E
+    # have one, but the season is imagined, so the coin is open too.
+    ranker = _imagined_ranker([], (D, E))
+    (tier,) = ranker.division_tiers(0)
+    assert sorted(tier) == [A, B, C]
+    assert ranker.division_tiers(1) == ((D,), (E,))
+
+
+def test_coin_toss_orders_a_played_season_as_before():
+    # No game left: every tier holds one team, in the coin's order.
+    ranker = Ranker(season_of(build_league(OPEN_SHAPE)), seed=0)
+    tiers = ranker.division_tiers(0)
+    assert [len(tier) for tier in tiers] == [1, 1, 1]
+    assert tuple(team for (team,) in tiers) == ranker.division_order(0)
+    coin = ranker._coin
+    assert ranker.division_order(0) == tuple(sorted((A, B, C), key=coin.__getitem__))
+
+
+def test_order_tiers_sorts_then_breaks_ties():
+    # B (imagined) and C are 1-0, A 0-1; C's division win puts it over B.
+    ranker = _imagined_ranker([win("C", "A")], (B, D))
+    assert ranker.order_tiers([A, B, C], DIVISION) == ((C,), (B,), (A,))
 
 
 # Two conferences, three divisions of three; no games, so the coin decides.

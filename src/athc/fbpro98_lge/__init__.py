@@ -8,6 +8,7 @@ from athc.fbpro98_lge.model import (
     Record,
     Roster,
     RosterPlayer,
+    ScheduledGame,
     Team,
     UnplayedGame,
 )
@@ -22,6 +23,7 @@ __all__ = [
     "Record",
     "Roster",
     "RosterPlayer",
+    "ScheduledGame",
     "Team",
     "UnplayedGame",
     "parse_lge",

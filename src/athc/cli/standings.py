@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import webbrowser
+from pathlib import Path
+
 import click
 
 from athc.cli import CONTEXT_SETTINGS, AthcCommand, league_option
@@ -9,11 +12,25 @@ from athc.config import LEAGUE_FILE, LEAGUE_PATH_KEY, load_league_config, not_se
 from athc.console import console
 from athc.errors import ConfigFileError, FileFormatError
 from athc.fbpro98_lge import read_lge
-from athc.fbpro98_standings import Standings, StandingsError, touchdown_records
+from athc.fbpro98_standings import (
+    NoBracket,
+    Standings,
+    StandingsError,
+    touchdown_records,
+)
 from athc.fbpro98_stats import read_stats
-from athc.standings import VIEWS, View, render
+from athc.standings import (
+    VIEWS,
+    View,
+    page,
+    picture_of,
+    rankings_lines,
+    scenarios_of,
+    standings_lines,
+)
 
-# One fixed coin toss, so the same league file always shows the same order.
+# One fixed coin toss, so the same league file always shows the same order;
+# it also draws the playoff picture's seasons when it estimates.
 _SEED = 0
 
 
@@ -22,6 +39,7 @@ EXAMPLES = """Examples:
 \b
   athc standings
   athc standings --view rankings
+  athc standings --html standings.html
 """
 
 
@@ -34,27 +52,50 @@ EXAMPLES = """Examples:
 @click.option(
     "--view",
     type=click.Choice(VIEWS),
-    default="standings",
-    help="Which standings to show (default: standings).",
+    help="Show the league's rankings instead.",
+)
+@click.option(
+    "--html",
+    "html_path",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Write the standings as an HTML page and open it.",
 )
 @league_option
-def standings(view: View, league: str | None) -> None:
+def standings(view: View | None, html_path: Path | None, league: str | None) -> None:
     """Show the league's standings as played so far.
 
     Reads the league's .lge and .dat from the folder 'path' names in league.toml.
     Net touchdowns from the .dat are the last tie-breaker before the coin toss.
     """
+    if view is not None and html_path is not None:
+        raise click.UsageError("--view and --html cannot be used together.")
     config = load_league_config(league)
     folder = config.path(LEAGUE_PATH_KEY)
     if folder is None:
         raise ConfigFileError(not_set_line("path"), config.dir / LEAGUE_FILE)
     lge = read_lge(config.name, folder)
     stats = read_stats(config.name, folder)
+    touchdowns = touchdown_records(stats)
     try:
-        ranked = Standings(lge, seed=_SEED, touchdowns=touchdown_records(stats))
+        ranked = Standings(lge, seed=_SEED, touchdowns=touchdowns)
     except StandingsError as error:
         # The two files do not fit together (a record for a team the .lge
         # does not have); the .lge parsed, so the .dat is the one to name.
         raise FileFormatError(error.args[0], folder / f"{config.name}.dat") from error
-    for line in render(view, lge, ranked, config.name):
-        console.print(line)
+    if view == "rankings":
+        for line in rankings_lines(lge, ranked, config.name):
+            console.print(line)
+        return
+    picture = picture_of(lge, touchdowns=touchdowns, seed=_SEED)
+    if html_path is None:
+        for line in standings_lines(lge, ranked, picture):
+            console.print(line)
+        return
+    scenarios = (
+        () if isinstance(picture, NoBracket) else scenarios_of(picture, lge, ranked)
+    )
+    html = page(config.name, lge, ranked, picture, scenarios)
+    # Text mode: the page's lines end as the system's text files do.
+    html_path.write_text(html, encoding="utf-8")
+    webbrowser.open(html_path.resolve().as_uri())
+    console.ok(f"{html_path}: written")

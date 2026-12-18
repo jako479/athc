@@ -639,17 +639,17 @@ Usage: athc standings [OPTIONS]
   the coin toss.
 
 Options:
-  --view [standings|rankings|division]
-                                  Which standings to show (default:
-                                  standings).
-  --league NAME                   League to use (default: the one set with
-                                  'athc config set league').
-  -h, --help                      Show this message and exit.
+  --view [rankings]  Show the league's rankings instead.
+  --html FILE        Write the standings as an HTML page and open it.
+  --league NAME      League to use (default: the one set with 'athc config set
+                     league').
+  -h, --help         Show this message and exit.
 
   Examples:
 
     athc standings
     athc standings --view rankings
+    athc standings --html standings.html
 """,
 }
 

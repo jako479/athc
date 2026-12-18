@@ -1,8 +1,8 @@
 # standings
 
-Show a league's standings as played so far, from its current `.lge` and `.dat` files.
+Show a league's standings as played so far, from its current `.lge` and `.dat` files: the division standings with each team's playoff chance, or the rankings; with `--html`, an ESPN-style page instead, opened in the browser.
 
-Usage, the views, the order, output and exit codes: [usage/standings.txt](../usage/standings.txt).
+Usage, the order, the page, output and exit codes: [usage/standings.txt](../usage/standings.txt).
 
 ## How it works
 
@@ -10,21 +10,102 @@ Usage, the views, the order, output and exit codes: [usage/standings.txt](../usa
   reads `<league>.lge` with `fbpro98_lge`, then `<league>.dat` with
   `fbpro98_stats`.
 - `fbpro98_standings` counts one touchdown record per team from the `.dat`
-  and orders the teams: the game's division standings and the league's
-  rankings. The command passes one fixed coin-toss seed,
-  so the same files always show the same order.
+  and orders the teams: the game's division standings, any teams by record,
+  each seed's tie-break and the league's rankings. The command passes one
+  fixed coin-toss seed, so the same files always show the same order.
 - A `.dat` that does not fit the `.lge` (a record for a team the file does
   not have) is a `StandingsError` from the library; the command raises it
   again as a `FileFormatError` naming the `.dat`, so the user sees a `FAIL`
   line, never a traceback.
 - `records.py` builds each team's row from the regular-season games only:
   overall, home, away, division and conference records, points for and
-  against, and the streak. Playoff games never count.
-- `views.py` lays the rows out as plain text: each column as wide as its
-  widest entry, names left-aligned, numbers right-aligned. The standings view
-  puts each conference in its own column, side by side. The rankings view
-  shows a place not known yet by its number only.
-- The command prints each line through the console.
+  against, the streak; the records on grass, turf, indoors, outdoors (the
+  home team's stadium type) and in overtime games; SOS and SOV, the
+  opponents' combined W-L-T %, an opponent once per game against it, SOV
+  over the games won; the record against each division, in file order.
+  Playoff games never count.
+- `views.py` lays out the console's text: each column as wide as its
+  widest entry across every division, names left-aligned, numbers
+  right-aligned. The default output is each division in file order, a blank
+  line between, with ESPN's Division-tab columns and `PLAYOFF %` (none
+  without a bracket); a team that has clinched its division on top, and a
+  team's mark leading its name with a dash, as NFL.com writes it
+  (`z-San Diego Chargers`). The
+  rankings (`--view rankings`) show a place not known yet by its number
+  only.
+- `--view` with `--html` is a usage error. With `--html FILE`, the command
+  writes `html.py`'s page, opens it in the default browser, and prints only
+  `OK <path>: written`.
+
+### The playoff chance
+
+- Each game left has its home team's chance from FiveThirtyEight's NFL Elo
+  (`elo.py`, after `forecast.py` of github.com/fivethirtyeight/nfl-elo-game):
+  every team starts the season at 1505, no home edge; each played
+  regular-season game, in week order then file order, moves the two ratings
+  by K = 20 times the margin multiplier times (result − chance). The games
+  left use the ratings after the last played game; they do not move inside
+  an imagined season.
+- Per conference, only the games that can matter count: when each of its
+  teams has a game left, the games with one of its teams (no level group can
+  then reach strength of schedule); otherwise every game left.
+- At most 12 such games (4,096 results): every result is tried with
+  `PlayoffRace.chances`. The chance sums each result's Elo chance (its
+  games' chances multiplied, exact fractions) times the berth share. A mark
+  or a 100%/0% holds in every result.
+- More: 10,000 seasons drawn with the command's seed, each game won by its
+  home team with its chance. The chance is their mean; the marks come only
+  from bounds on each team's best and worst record, which every result
+  agrees with; no bye mark, no scenarios.
+- After the regular season: the final standings, and the file's playoff
+  games once they name every playoff team.
+- Marks, ESPN's: `*` division and bye, `z` division, `y` wild card (no chance
+  at the division), `x` berth, `e` eliminated; the first that applies.
+  `PLAYOFF %`: `100%`/`0%` only when proven, else rounded half up, `>99%` and
+  `<1%` at the ends.
+
+### The page
+
+- ESPN's standings frame only, from the heading to the glossary: Standings,
+  Playoff, Expanded and Vs. Division tabs, each with its heading (`PNFL
+  Standings 2049`: the league's name and the file's season year). One file,
+  inline CSS, no script: hidden radio buttons switch the tabs and groups.
+- Playoff Picture, a tab of its own after ESPN's four, as ESPN and NFL.com
+  keep clinching scenarios apart from the standings: only with two weeks
+  left (the third-from-last week has no game left). Per conference, the
+  teams clinched and eliminated on one line each, then the scenarios, each
+  team's conditions indented under it; no glossary.
+- Every tab but Playoff: League, Conference and Division buttons, Division
+  shown first. Division: each division's table in standings order, a team
+  that has clinched it on top. Conference and League: the teams by record,
+  no division winners first.
+- Vs. Division: W-L-T-PCT, then the record against each division in file
+  order (the AFC's first), a line before each conference's; `AFC E` for AFC
+  East, the whole division name where two of a conference share an
+  initial; `--` with no game, as on Expanded's OVERTIME.
+- Playoff: each conference's teams in conference standings order, numbered
+  (the seeds), with SOS, SOV and REASON: the first tie-breaker that placed
+  the team above teams level with it on W-L-T % while seeding, as ESPN's
+  does; a division winner no seeding tie placed shows its division's.
+  Teams are named as the scenarios name them; `--` when none did.
+- Marks as a superscript before the name on every tab; each table tab ends
+  with a glossary of its columns and the marks the bracket can give, right
+  under its tables.
+- Each group is one table, so every section's columns line up. Tables are
+  never stretched: on every tab, each column is as wide as the widest text
+  of its line group (the columns between two lines), worked out from
+  Arial's character widths, so the data sits evenly spaced and each group's
+  first header sits close to its line. REASON is free text and wraps
+  within the page, at most 880 pixels wide. Text colors, sizes and the
+  glossary's spacing follow ESPN's.
+- Scenarios (exact mode, two weeks left): per goal not settled (division,
+  berth, bye), the results that make it sure, then those that leave it to a
+  points tie-breaker or the coin. Each is reduced to a minimal product of
+  sums and a minimal sum of products (Quine-McCluskey); the one naming fewer
+  results is written ("if all of this happens" on a tie), the other when it
+  has more than 8 lines, else "too many to list" with the share of the ways
+  the games left can go, each way counted once. Each search stops as soon
+  as its form cannot fit in 8 lines.
 
 ### Layout
 
@@ -32,14 +113,22 @@ Usage, the views, the order, output and exit codes: [usage/standings.txt](../usa
 src/athc/standings/        # tool logic (no Click)
 ├── __init__.py            # public API
 ├── records.py             # Split, Row, rows_of(): each team's row values
-└── views.py               # render(): the three views as lines of text
+├── views.py               # standings_lines(), rankings_lines(): the console's text
+├── elo.py                 # ratings(), home_chance(): FiveThirtyEight's Elo
+├── race.py                # picture_of(): marks and chances, exact or estimated
+├── scenarios.py           # scenarios_of(): what each team needs, as sentences
+└── html.py                # page(): the ESPN-style standings page
 
 src/athc/cli/standings.py  # Click leaf command
 ```
 
 ### Boundaries
 
-- Reads the `.lge` and the `.dat` only; never writes a file.
+- Reads the `.lge` and the `.dat` only; writes only the `--html` page, and
+  asks the system to open it.
+- The playoff chance needs a bracket that splits evenly between the
+  conferences; otherwise the console has no `PLAYOFF %` and the page's
+  Playoff tab says why.
 - The game writes one or two conferences; an unnamed one shows as AFC (first)
   or NFC (second).
 - The tool package never prints and never touches Click; the command does
@@ -49,18 +138,25 @@ src/athc/cli/standings.py  # Click leaf command
 
 | Exit | Meaning |
 |---|---|
-| `0` | **Done** — the view printed. |
-| `2` | **Error** — a `FAIL` line: no league, no `path` in `league.toml`, a missing or broken `.lge` or `.dat`, a `.dat` that does not fit the `.lge`; or a bad option (Click). |
+| `0` | **Done** — the standings or rankings printed, or the page written and opened. |
+| `2` | **Error** — a `FAIL` line: no league, no `path` in `league.toml`, a missing or broken `.lge` or `.dat`, a `.dat` that does not fit the `.lge`; a page that cannot be written; or a bad option or `--view` with `--html` (Click). |
 
 The shared scheme: [architecture.md](architecture.md#console-run-log-and-errors).
 
 ### Tests
 
-- `tests/unit/standings/` — row values and the three views on small leagues
-  built in code, and the rows checked against real `.lge` files' own records.
+- `tests/unit/standings/` — row values (surfaces, overtime, SOS, SOV) and
+  the console table and rankings on small leagues built in code, and the
+  rows checked against real `.lge` files; the Elo ratings and chances
+  worked by hand; the race (exact at 12 games, estimate at 13, Elo-weighted,
+  bounds against the exact answer), the scenarios' forms, words and
+  two-weeks gate, and the page's tabs, groups, columns, REASON, marks and
+  glossaries.
 - `tests/integration/test_standings.py` — the command end to end on a real
-  PNFL `.lge` and `.dat` pair from a regular season's end, each view against
-  a golden in `expected/`; a pair from before week 1 for rankings with no
-  place known, and one from after the final with every place known; a
-  missing, broken or ill-fitting `.dat` each gives its
-  `FAIL` line.
+  PNFL `.lge` and `.dat` pair from a regular season's end against a golden
+  in `expected/`; the rankings unchanged; a pair from before week 1 and one
+  from after the final; a missing, broken or ill-fitting `.dat` each gives
+  its `FAIL` line; `--view` with `--html`; `--html` pages for 2049 after
+  weeks 13, 14 and 15, 2048's season end and before week 1 against goldens,
+  the page opened once (never a real browser), and the week-15 marks
+  checked against every way week 16 can go.

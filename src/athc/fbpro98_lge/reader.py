@@ -17,6 +17,7 @@ from athc.fbpro98_lge.model import (
     Record,
     Roster,
     RosterPlayer,
+    ScheduledGame,
     Team,
     UnplayedGame,
 )
@@ -29,6 +30,7 @@ from athc.fbpro98_lge.schema import (
     DIVISION_NAME_OFFSET,
     DIVISION_TEAMS_OFFSET,
     GAME,
+    GAME_OVERTIME,
     GAME_PLAYED,
     GAME_TEAM_NOT_KNOWN,
     ID_C03,
@@ -38,7 +40,10 @@ from athc.fbpro98_lge.schema import (
     ID_S03,
     ID_T03,
     LEAGUE_BASE_SIZE,
+    LEAGUE_BASE_YEAR,
+    LEAGUE_BASE_YEAR_OFFSET,
     LEAGUE_CONFERENCES_OFFSET,
+    LEAGUE_SEASONS_PLAYED_OFFSET,
     MASK_FACTOR,
     NAME_SIZE,
     NICKNAME_OFFSET,
@@ -64,6 +69,7 @@ from athc.fbpro98_lge.schema import (
     SCHEDULE_REGULAR_WEEKS_OFFSET,
     TEAM_CHUNK_SIZE,
     TEAM_NAME_OFFSET,
+    TEAM_STADIUM_TYPE_OFFSET,
     TEAM_TEXT_SIZE,
 )
 
@@ -72,29 +78,35 @@ StrPath = str | PathLike[str]
 # A conference's name and its divisions' names and team counts, in file order.
 _Heads = list[tuple[str, list[tuple[str, int]]]]
 
-# What the tree's chunks give: the heads, then each team's names and roster,
+# What a T03 chunk gives: the team name, nickname and stadium type.
+_TeamFields = tuple[str, str, int]
+
+# What the tree's chunks give: the heads, then each team's fields and roster,
 # in file order.
-_Tree = tuple[_Heads, list[tuple[str, str]], list[Roster]]
+_Tree = tuple[_Heads, list[_TeamFields], list[Roster]]
 
 # A played game as the file has it: home team number, home score, away team
-# number, away score.
-_RawGame = tuple[int, int, int, int]
+# number, away score, overtime.
+_RawGame = tuple[int, int, int, int, bool]
 
 # An unplayed playoff game's home and away team numbers; None for a team the
 # game has not set yet.
 _RawPairing = tuple[int | None, int | None]
 
+# An unplayed regular-season game's home and away team numbers.
+_RawScheduled = tuple[int, int]
+
 
 @dataclass(frozen=True, slots=True)
 class _Schedule:
     """What the S03 chunk gives: each team's record, the played games by
-    regular-season week and by playoff round, the unplayed regular-season
-    count, and each round's unplayed playoff games."""
+    regular-season week and by playoff round, each regular-season week's
+    unplayed games, and each round's unplayed playoff games."""
 
     records: list[Record]
     weeks: list[list[_RawGame]]
     playoffs: list[list[_RawGame]]
-    unplayed_regular: int
+    unplayed_weeks: list[list[_RawScheduled]]
     unplayed_playoffs: list[list[_RawPairing]]
 
 
@@ -116,7 +128,7 @@ def read_lge(league: str, league_dir: StrPath) -> LgeFile:
         InvalidLgeError: If the file is empty; a chunk is cut short, missing,
             out of order or the wrong size; the schedule is cut short or
             followed by data; or a played game, regular season or playoff,
-            names an unknown team.
+            or a regular-season game not played yet names an unknown team.
         OSError: If the file cannot be opened or read.
     """
     file_path = Path(league_dir) / f"{league}.lge"
@@ -138,13 +150,13 @@ def parse_lge(buffer: bytes, path: StrPath = "<buffer>") -> LgeFile:
         InvalidLgeError: If the buffer is empty; a chunk is cut short, missing,
             out of order or the wrong size; the schedule is cut short or
             followed by data; or a played game, regular season or playoff,
-            names an unknown team.
+            or a regular-season game not played yet names an unknown team.
     """
     file_path = Path(path)
     if not buffer:
         raise InvalidLgeError("Empty file.", file_path)
     chunks = _Chunks(buffer, file_path)
-    _, conference_count = chunks.take_counted(
+    league, conference_count = chunks.take_counted(
         ID_L03, LEAGUE_BASE_SIZE, LEAGUE_CONFERENCES_OFFSET
     )
     walk = _walk_grouped if chunks.grouped() else _walk_nested
@@ -161,7 +173,14 @@ def parse_lge(buffer: bytes, path: StrPath = "<buffer>") -> LgeFile:
         conferences=conferences,
         weeks=_games(schedule.weeks, teams),
         playoffs=_games(schedule.playoffs, teams),
-        unplayed_regular_games=schedule.unplayed_regular,
+        unplayed_regular_games=sum(map(len, schedule.unplayed_weeks)),
+        unplayed_weeks=[
+            [
+                ScheduledGame(home=teams[home - 1], away=teams[away - 1])
+                for home, away in games
+            ]
+            for games in schedule.unplayed_weeks
+        ],
         unplayed_playoffs=[
             [
                 UnplayedGame(
@@ -172,6 +191,8 @@ def parse_lge(buffer: bytes, path: StrPath = "<buffer>") -> LgeFile:
             ]
             for pairings in schedule.unplayed_playoffs
         ],
+        base_year=LEAGUE_BASE_YEAR.unpack_from(league, LEAGUE_BASE_YEAR_OFFSET)[0],
+        seasons_played=league[LEAGUE_SEASONS_PLAYED_OFFSET],
     )
 
 
@@ -179,7 +200,7 @@ def _walk_nested(chunks: _Chunks, conference_count: int) -> _Tree:
     # Each conference, then its divisions, each followed by its teams, each
     # followed by its roster.
     heads: _Heads = []
-    names: list[tuple[str, str]] = []
+    names: list[_TeamFields] = []
     rosters: list[Roster] = []
     for _ in range(conference_count):
         name, division_count = _take_conference(chunks)
@@ -218,7 +239,7 @@ def _read_schedule(chunks: _Chunks, team_count: int) -> _Schedule:
     regular_weeks = data[SCHEDULE_REGULAR_WEEKS_OFFSET]
     weeks = regular_weeks + data[SCHEDULE_PLAYOFF_ROUNDS_OFFSET]
     played: list[list[_RawGame]] = []
-    unplayed_regular = 0
+    unplayed_weeks: list[list[_RawScheduled]] = []
     unplayed_playoffs: list[list[_RawPairing]] = []
     position = SCHEDULE_HEADER_SIZE
     for week in range(1, weeks + 1):
@@ -229,8 +250,9 @@ def _read_schedule(chunks: _Chunks, team_count: int) -> _Schedule:
             raise chunks.error(f"{label} is cut short in week {week}.")
         where = f"{label}, week {week}"
         games: list[_RawGame] = []
+        scheduled: list[_RawScheduled] = []
         pairings: list[_RawPairing] = []
-        for home, home_score, away, away_score, _, status in GAME.iter_unpack(
+        for home, home_score, away, away_score, overtime, status in GAME.iter_unpack(
             data[position + 1 : end]
         ):
             if status == GAME_PLAYED:
@@ -240,10 +262,16 @@ def _read_schedule(chunks: _Chunks, team_count: int) -> _Schedule:
                         home_score,
                         _team(chunks, where, away, team_count),
                         away_score,
+                        overtime == GAME_OVERTIME,
                     )
                 )
             elif week <= regular_weeks:
-                unplayed_regular += 1
+                scheduled.append(
+                    (
+                        _team(chunks, where, home, team_count),
+                        _team(chunks, where, away, team_count),
+                    )
+                )
             else:
                 # A playoff game names its teams as they become known.
                 pairings.append(
@@ -255,6 +283,8 @@ def _read_schedule(chunks: _Chunks, team_count: int) -> _Schedule:
         played.append(games)
         if week > regular_weeks:
             unplayed_playoffs.append(pairings)
+        else:
+            unplayed_weeks.append(scheduled)
         position = end
     if position != len(data):
         raise chunks.error(f"{label} has data after the last week.")
@@ -262,7 +292,7 @@ def _read_schedule(chunks: _Chunks, team_count: int) -> _Schedule:
         records=_records(played[:regular_weeks], team_count),
         weeks=played[:regular_weeks],
         playoffs=played[regular_weeks:],
-        unplayed_regular=unplayed_regular,
+        unplayed_weeks=unplayed_weeks,
         unplayed_playoffs=unplayed_playoffs,
     )
 
@@ -286,7 +316,7 @@ def _records(weeks: list[list[_RawGame]], team_count: int) -> list[Record]:
     # number - 1.
     scores: list[list[tuple[int, int]]] = [[] for _ in range(team_count)]
     for games in weeks:
-        for home, home_score, away, away_score in games:
+        for home, home_score, away, away_score, _ in games:
             scores[home - 1].append((home_score, away_score))
             scores[away - 1].append((away_score, home_score))
     return [_record(team_scores) for team_scores in scores]
@@ -300,8 +330,9 @@ def _games(weeks: list[list[_RawGame]], teams: list[Team]) -> list[list[Game]]:
                 home_score=home_score,
                 away=teams[away - 1],
                 away_score=away_score,
+                overtime=overtime,
             )
-            for home, home_score, away, away_score in games
+            for home, home_score, away, away_score, overtime in games
         ]
         for games in weeks
     ]
@@ -319,15 +350,21 @@ def _record(scores: list[tuple[int, int]]) -> Record:
 
 def _build(
     heads: _Heads,
-    names: list[tuple[str, str]],
+    names: list[_TeamFields],
     rosters: list[Roster],
     schedule: _Schedule,
 ) -> tuple[list[Team], list[Conference]]:
     """The teams in file order (team N at index N - 1, the numbers the
     schedule uses) and the conference tree."""
     teams = [
-        Team(name=name, nickname=nickname, record=record, roster=roster)
-        for (name, nickname), roster, record in zip(
+        Team(
+            name=name,
+            nickname=nickname,
+            record=record,
+            roster=roster,
+            stadium_type=stadium_type,
+        )
+        for (name, nickname, stadium_type), roster, record in zip(
             names, rosters, schedule.records, strict=True
         )
     ]
@@ -364,8 +401,7 @@ def _take_division(chunks: _Chunks) -> tuple[str, int]:
     return name, team_count
 
 
-def _take_team(chunks: _Chunks) -> tuple[str, str]:
-    # The team name and nickname.
+def _take_team(chunks: _Chunks) -> _TeamFields:
     where = f"{_tag_name(ID_T03)} chunk at {chunks.offset:#x}"
     data = chunks.take(ID_T03, TEAM_CHUNK_SIZE)
     # Byte 0 is the team number, in clear; it keys the mask on the rest.
@@ -377,6 +413,7 @@ def _take_team(chunks: _Chunks) -> tuple[str, str]:
         _read_text(
             chunks, f"{where}: nickname", fields, NICKNAME_OFFSET, TEAM_TEXT_SIZE
         ),
+        fields[TEAM_STADIUM_TYPE_OFFSET],
     )
 
 

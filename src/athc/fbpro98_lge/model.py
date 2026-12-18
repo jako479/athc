@@ -3,7 +3,7 @@
 The league's conferences, their divisions and the divisions' teams, nested the
 way the file's chunk tree is, in file order, each team with its record and its
 roster; and the games, by regular-season week and by playoff round: the played
-ones, and the playoff games not played yet. Mutable classes, edited by
+ones, and the ones not played yet. Mutable classes, edited by
 assignment; `LgeFile.validate()` checks the roster rules the spec states
 before a write or after an edit (the reader does not call it).
 """
@@ -138,6 +138,9 @@ class Team:
     roster: Roster
     """The team's roster chunk."""
 
+    stadium_type: int = 0
+    """`0` grass and outdoors, `1` turf and outdoors, `2` turf and indoors."""
+
     @property
     def official_name(self) -> str:
         """Team name and nickname, e.g. `Denver Broncos`; just the one present
@@ -153,6 +156,7 @@ class Game:
     home_score: int
     away: Team
     away_score: int
+    overtime: bool = False
 
     @property
     def winner(self) -> Team | None:
@@ -167,6 +171,15 @@ class Game:
         if self.home_score == self.away_score:
             return None
         return self.away if self.home_score > self.away_score else self.home
+
+
+@dataclass(slots=True)
+class ScheduledGame:
+    """One regular-season game not played yet: the schedule names both teams
+    from the start."""
+
+    home: Team
+    away: Team
 
 
 @dataclass(slots=True)
@@ -219,9 +232,24 @@ class LgeFile:
     unplayed_regular_games: int = 0
     """Regular-season games not played yet."""
 
+    unplayed_weeks: list[list[ScheduledGame]] = field(default_factory=list)
+    """The regular season: each week's games not played yet, in file order,
+    one list per week, as `weeks`."""
+
     unplayed_playoffs: list[list[UnplayedGame]] = field(default_factory=list)
     """Each playoff round's games not played yet, in file order: one list per
     round, as `playoffs`."""
+
+    base_year: int = 0
+    """The year of the league's first season."""
+
+    seasons_played: int = 0
+    """Seasons completed before this one."""
+
+    @property
+    def season(self) -> int:
+        """This season's year: the base year plus the seasons played."""
+        return self.base_year + self.seasons_played
 
     @property
     def unplayed_games(self) -> int:

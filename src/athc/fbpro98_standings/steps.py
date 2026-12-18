@@ -2,19 +2,35 @@
 
 Each step gives every level team a value, higher is better, or None when it
 does not apply to these teams; the ranking then skips it. Values are exact
-(`Fraction`), so equal records compare equal.
+(`Fraction`), so equal records compare equal. A step on scores gives `OPEN`
+when a level team has an imagined game it counts: that game's margin is
+unknown, so the step could order the level teams any way.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from fractions import Fraction
-from typing import Protocol
+from functools import cache
+from typing import Final, Protocol
 
 from athc.fbpro98_standings.season import Result, Season
 
 Value = Fraction | int
 Values = Mapping[int, Value]
+
+
+class Open:
+    """The type of `OPEN`."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "OPEN"
+
+
+OPEN: Final = Open()
+"""A step's answer when the games left could order the level teams any way."""
 
 
 class Context(Protocol):
@@ -27,16 +43,26 @@ class Context(Protocol):
         ...
 
 
-Step = Callable[[Sequence[int], Context], Values | None]
+Step = Callable[[Sequence[int], Context], Values | Open | None]
 
 
 def percentage(results: Iterable[Result]) -> Fraction:
     """W-L-T percentage, a tie counting half a win; 0 with no game."""
-    games = tuple(results)
-    if not games:
-        return Fraction(0)
-    points = sum(2 if game.won else 0 if game.lost else 1 for game in games)
-    return Fraction(points, 2 * len(games))
+    # A plain loop: this runs for every team of every imagined season.
+    points = games = 0
+    for game in results:
+        games += 1
+        if game.scored > game.allowed:
+            points += 2
+        elif game.scored == game.allowed:
+            points += 1
+    return _percentage(points, games)
+
+
+@cache
+def _percentage(points: int, games: int) -> Fraction:
+    # Few records are possible, so each value is made once.
+    return Fraction(points, 2 * games) if games else Fraction(0)
 
 
 def win_percentage(group: Sequence[int], context: Context) -> Values:
@@ -92,28 +118,42 @@ def strength_of_schedule(each_opponent_once: bool) -> Step:
     return step
 
 
-def net_points(group: Sequence[int], context: Context) -> Values:
-    """Points for minus points against, in every game."""
+def net_points(group: Sequence[int], context: Context) -> Values | Open:
+    """Points for minus points against, in every game; open while a level
+    team has a game left."""
     results = context.season.results
+    if _any_open(group, context):
+        return OPEN
     return {
         team: sum(game.scored - game.allowed for game in results[team])
         for team in group
     }
 
 
-def division_net_points(group: Sequence[int], context: Context) -> Values:
-    """Net points in division games."""
+def division_net_points(group: Sequence[int], context: Context) -> Values | Open:
+    """Net points in division games; open while a level team has a division
+    game left."""
     results = context.season.results
+    if any(game.open and game.division for team in group for game in results[team]):
+        return OPEN
     return {
         team: sum(game.scored - game.allowed for game in results[team] if game.division)
         for team in group
     }
 
 
-def net_touchdowns(group: Sequence[int], context: Context) -> Values:
-    """Touchdowns scored minus touchdowns allowed, in every game."""
+def net_touchdowns(group: Sequence[int], context: Context) -> Values | Open:
+    """Touchdowns scored minus touchdowns allowed, in every game; open while a
+    level team has a game left."""
     season = context.season
+    if _any_open(group, context):
+        return OPEN
     return {team: season.net_touchdowns[team] for team in group}
+
+
+def _any_open(group: Sequence[int], context: Context) -> bool:
+    results = context.season.results
+    return any(game.open for team in group for game in results[team])
 
 
 def division_finish(group: Sequence[int], context: Context) -> Values | None:

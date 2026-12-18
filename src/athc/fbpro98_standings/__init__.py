@@ -3,7 +3,27 @@ files and the team touchdown records of its `.dat`: division and conference
 standings by the game's tie-breakers, and the league's 1-to-N rankings."""
 
 from athc.fbpro98_standings.errors import StandingsError
-from athc.fbpro98_standings.standings import Standings
+from athc.fbpro98_standings.playoffs import (
+    Bracket,
+    Chances,
+    NoBracket,
+    PlayoffRace,
+    bracket_of,
+)
+from athc.fbpro98_standings.rules import StepName
+from athc.fbpro98_standings.standings import Standings, TieBreak
 from athc.fbpro98_standings.touchdowns import TeamTouchdownRecord, touchdown_records
 
-__all__ = ["Standings", "StandingsError", "TeamTouchdownRecord", "touchdown_records"]
+__all__ = [
+    "Bracket",
+    "Chances",
+    "NoBracket",
+    "PlayoffRace",
+    "Standings",
+    "StandingsError",
+    "StepName",
+    "TeamTouchdownRecord",
+    "TieBreak",
+    "bracket_of",
+    "touchdown_records",
+]

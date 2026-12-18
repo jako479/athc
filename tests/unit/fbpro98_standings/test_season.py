@@ -31,6 +31,21 @@ def test_a_game_counts_for_both_teams():
     )
 
 
+def test_imagined_games_are_open_results_for_both_teams():
+    # C beats A in a game not played yet: a win, its score meaningless.
+    season = season_of(build_league(SHAPE, [("A", 20, "B", 10)]))
+    imagined = season.imagined([(2, 0)])
+    assert imagined.results[0] == (
+        Result(1, 20, 10, True, True),
+        Result(2, 0, 1, False, True, open=True),
+    )
+    assert imagined.results[2] == (Result(0, 1, 0, False, True, open=True),)
+    assert imagined.results[1] == season.results[1]
+    assert imagined.has_open
+    assert not season.has_open
+    assert season.results[2] == ()
+
+
 def test_games_marked_division_and_conference():
     season = season_of(build_league(SHAPE, [("A", 20, "C", 10), ("A", 20, "D", 10)]))
     assert season.results == (

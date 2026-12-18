@@ -1,8 +1,11 @@
-"""The four standings views, on a small league built in code."""
+"""The console's standings table and the rankings view, on a small league
+built in code."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
+from dataclasses import replace
 
 import pytest
 
@@ -12,11 +15,21 @@ from athc.fbpro98_lge import (
     Game,
     LgeFile,
     Record,
+    ScheduledGame,
     Team,
     UnplayedGame,
 )
-from athc.fbpro98_standings import Standings
-from athc.standings import Split, View, difference, percentage, record, render
+from athc.fbpro98_standings import NoBracket, Standings
+from athc.standings import (
+    Picture,
+    Split,
+    difference,
+    percentage,
+    picture_of,
+    rankings_lines,
+    record,
+    standings_lines,
+)
 from tests.unit.fbpro98_lge.conftest import build_empty_roster
 
 NO_GAMES = Record(0, 0, 0, 0, 0)
@@ -84,25 +97,126 @@ GAMES: list[Played] = [
 HEADER = "W  L  T    PCT   HOME   AWAY  DIV  CONF  PF  PA  DIFF  STRK"
 
 
-def _render(view: View, lge: LgeFile | None = None) -> list[str]:
+def _rankings(lge: LgeFile | None = None) -> list[str]:
     lge = lge or _league(SHAPE, GAMES)
-    return render(view, lge, Standings(lge), "PNFL")
+    return rankings_lines(lge, Standings(lge), "PNFL")
 
 
-def test_standings_view() -> None:
-    assert _render("standings") == [
-        "AFC EAST  W  L  T  PF  PA    NFC EAST  W  L  T  PF  PA",
-        "Miami     3  0  0  75  44    Dallas    0  1  1  23  30",
-        "Buffalo   2  2  0  81  60",
-        "",
-        "AFC WEST  W  L  T  PF  PA    NFC WEST  W  L  T  PF  PA",
-        "Denver    1  0  1  24  13    Seattle   2  1  0  64  56",
-        " " * 29 + "Chicago   0  4  0  26  90",
+def _with_bracket(lge: LgeFile) -> LgeFile:
+    """Four playoff teams, two a conference, none set yet."""
+    lge.unplayed_playoffs = [
+        [UnplayedGame(None, None), UnplayedGame(None, None)],
+        [UnplayedGame(None, None)],
     ]
+    return lge
+
+
+def _standings(lge: LgeFile, picture: Picture | NoBracket | None = None) -> list[str]:
+    return standings_lines(
+        lge, Standings(lge), picture_of(lge) if picture is None else picture
+    )
+
+
+TABLE_HEADER = HEADER + "  PLAYOFF %"
+
+
+def _name(line: str) -> str:
+    """A team line's first word, its mark prefix left out."""
+    return re.sub(r"^[*zyxe]-", "", line.split()[0])
+
+
+def test_divisions_in_file_order_with_blank_lines() -> None:
+    # The regular season is over: the division winners take the places and
+    # are marked z-, the rest e-.
+    assert _standings(_with_bracket(_league(SHAPE, GAMES))) == [
+        "AFC EAST            " + TABLE_HEADER,
+        "z-Miami Dolphins    3  0  0  1.000    2-0    1-0  1-0   1-0  75  44   +31    W3       100%",
+        "e-Buffalo Bills     2  2  0   .500    1-0    1-2  0-1   0-1  81  60   +21    W1         0%",
+        "",
+        "AFC WEST            " + TABLE_HEADER,
+        "z-Denver Broncos    1  0  1   .750    1-0  0-0-1  0-0   0-0  24  13   +11     -       100%",
+        "",
+        "NFC EAST            " + TABLE_HEADER,
+        "z-Dallas Cowboys    0  1  1   .250  0-0-1    0-1  0-0   0-0  23  30    -7     -       100%",
+        "",
+        "NFC WEST            " + TABLE_HEADER,
+        "z-Seattle Seahawks  2  1  0   .667    2-0    0-1  1-0   1-0  64  56    +8    W1       100%",
+        "e-Chicago Bears     0  4  0   .000    0-2    0-2  0-1   0-1  26  90   -64    L4         0%",
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize("mark", ["*", "z", "y", "x", "e", None])
+def test_mark_leads_the_name(mark: str | None) -> None:
+    # Each mark as NFL.com writes it, a letter and a dash; none without one.
+    lge = _with_bracket(_league(SHAPE, GAMES))
+    picture = picture_of(lge)
+    assert isinstance(picture, Picture)
+    first, *rest = picture.conferences
+    outlooks = tuple(
+        replace(outlook, mark=mark) if outlook.team.name == "Miami" else outlook
+        for outlook in first.outlooks
+    )
+    changed = replace(picture, conferences=(replace(first, outlooks=outlooks), *rest))
+    miami = _standings(lge, changed)[1]
+    expected = "Miami Dolphins" if mark is None else f"{mark}-Miami Dolphins"
+    assert miami.startswith(expected + " ")
+
+
+def test_no_conference_lines() -> None:
+    # Only division headers, team rows and the blank lines between divisions.
+    lines = _standings(_with_bracket(_league(SHAPE, GAMES)))
+    headers = [line for line in lines if line.endswith("PLAYOFF %")]
+    assert [header.split()[:2] for header in headers] == [
+        ["AFC", "EAST"],
+        ["AFC", "WEST"],
+        ["NFC", "EAST"],
+        ["NFC", "WEST"],
+    ]
+    assert len(lines) == len(headers) + 6 + 3
+
+
+def test_playoff_percent_column() -> None:
+    # Buffalo hosts Miami twice: Buffalo takes the division (and a place)
+    # only by winning both. Denver has its division.
+    lge = _with_bracket(_league(SHAPE, GAMES))
+    teams = {team.name: team for team in lge.teams}
+    game = ScheduledGame(teams["Buffalo"], teams["Miami"])
+    lge.unplayed_weeks = [[game], [replace(game)]]
+    lge.unplayed_regular_games = 2
+    cells = {_name(line): line.split()[-1] for line in _standings(lge) if line}
+    assert cells["Denver"] == "100%"
+    assert cells["Chicago"] == "0%"
+    assert cells["Miami"] not in ("100%", "0%")
+    assert cells["Buffalo"] not in ("100%", "0%")
+
+
+def test_no_column_without_a_bracket() -> None:
+    lge = _league(SHAPE, GAMES)
+    lines = _standings(lge)
+    assert lines[0] == "AFC EAST          " + HEADER
+    assert all("%" not in line for line in lines)
+
+
+def test_clinched_winner_on_top() -> None:
+    # A picture that has Buffalo, second by the game's tie-breakers, clinch
+    # the division: it goes on top.
+    lge = _with_bracket(_league(SHAPE, GAMES))
+    picture = picture_of(lge)
+    assert isinstance(picture, Picture)
+    first, *rest = picture.conferences
+    outlooks = tuple(
+        replace(outlook, clinched_division=outlook.team.name == "Buffalo")
+        if outlook.team.name in ("Miami", "Buffalo")
+        else outlook
+        for outlook in first.outlooks
+    )
+    changed = replace(picture, conferences=(replace(first, outlooks=outlooks), *rest))
+    lines = _standings(lge, changed)
+    assert [_name(line) for line in lines[1:3]] == ["Buffalo", "Miami"]
 
 
 def test_rankings_view() -> None:
-    assert _render("rankings") == [
+    assert _rankings() == [
         "PNFL",
         " " * 21 + HEADER,
         "1  Miami Dolphins    3  0  0  1.000    2-0    1-0  1-0   1-0  75  44   +31    W3",
@@ -121,7 +235,7 @@ def test_rankings_view_shows_an_unknown_place_by_its_number() -> None:
     teams = {team.name: team for team in lge.teams}
     lge.unplayed_playoffs = [[UnplayedGame(home=teams["Miami"], away=teams["Denver"])]]
     # Columns as wide as the teams shown: no 1.000 or 0-0-1 away record.
-    assert _render("rankings", lge) == [
+    assert _rankings(lge) == [
         "PNFL",
         " " * 21 + "W  L  T   PCT   HOME  AWAY  DIV  CONF  PF  PA  DIFF  STRK",
         "1",
@@ -133,53 +247,12 @@ def test_rankings_view_shows_an_unknown_place_by_its_number() -> None:
     ]
 
 
-def test_division_view() -> None:
-    assert _render("division") == [
-        "AFC",
-        "AFC EAST          " + HEADER,
-        "Miami Dolphins    3  0  0  1.000    2-0    1-0  1-0   1-0  75  44   +31    W3",
-        "Buffalo Bills     2  2  0   .500    1-0    1-2  0-1   0-1  81  60   +21    W1",
-        "AFC WEST          " + HEADER,
-        "Denver Broncos    1  0  1   .750    1-0  0-0-1  0-0   0-0  24  13   +11     -",
-        "",
-        "NFC",
-        "NFC EAST          " + HEADER,
-        "Dallas Cowboys    0  1  1   .250  0-0-1    0-1  0-0   0-0  23  30    -7     -",
-        "NFC WEST          " + HEADER,
-        "Seattle Seahawks  2  1  0   .667    2-0    0-1  1-0   1-0  64  56    +8    W1",
-        "Chicago Bears     0  4  0   .000    0-2    0-2  0-1   0-1  26  90   -64    L4",
-    ]
-
-
-def test_standings_view_conference_with_fewer_divisions() -> None:
-    """The second block of the first column stands alone, right-stripped,
-    where the other conference has no second division."""
-    lge = _league(
-        [
-            ("", [("East", [("A", ""), ("B", "")]), ("West", [("C", "")])]),
-            ("", [("East", [("D", "")])]),
-        ],
-        [("A", 20, "B", 10)],
-    )
-    assert _render("standings", lge) == [
-        "AFC EAST  W  L  T  PF  PA    NFC EAST  W  L  T  PF  PA",
-        "A         1  0  0  20  10    D         0  0  0   0   0",
-        "B         0  1  0  10  20",
-        "",
-        "AFC WEST  W  L  T  PF  PA",
-        "C         0  0  0   0   0",
-    ]
-
-
-def test_standings_view_one_conference() -> None:
-    """A named conference keeps its name; one conference is one column."""
+def test_named_conference_keeps_its_name() -> None:
     lge = _league([("Big", [("North", [("A", "")]), ("South", [("B", "")])])])
-    assert _render("standings", lge) == [
-        "BIG NORTH  W  L  T  PF  PA",
-        "A          0  0  0   0   0",
-        "",
-        "BIG SOUTH  W  L  T  PF  PA",
-        "B          0  0  0   0   0",
+    lines = _standings(lge)
+    assert [line.split()[:2] for line in lines if line.endswith("STRK")] == [
+        ["BIG", "NORTH"],
+        ["BIG", "SOUTH"],
     ]
 
 

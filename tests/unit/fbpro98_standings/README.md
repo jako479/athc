@@ -2,7 +2,7 @@
 
 Cases covered for the standings library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-One row per behavior. `[P]` = parametrized. Input: `built` = a league built in code (`leagues.py`), its games played or not, with touchdown records built in code where the row says so; `golden` = a real `.lge` from `tests/unit/fbpro98_lge/data/`, with the season's records from its `.dat` in `tests/unit/fbpro98_stats/data/` (`real_touchdowns`) where the row says so; `lists` = the tables in `rules.py`; `engine, made-up steps` = `_Ranker` run with steps written in the test. A "decides" row holds one built league per step: the teams are level on every earlier step, the step decides them, and the next step would have reversed them; each order was worked by hand from `steps.py`, and the comment above each league gives the deciding values. Status: ☑ done. **Implemented** — `pytest tests/unit/fbpro98_standings` → 147 passing.
+One row per behavior. `[P]` = parametrized. Input: `built` = a league built in code (`leagues.py`), its games played or not, with touchdown records built in code where the row says so; `golden` = a real `.lge` from `tests/unit/fbpro98_lge/data/`, with the season's records from its `.dat` in `tests/unit/fbpro98_stats/data/` (`real_touchdowns`) where the row says so; `lists` = the tables in `rules.py`; `engine, made-up steps` = `Ranker` run with steps written in the test. A "decides" row holds one built league per step: the teams are level on every earlier step, the step decides them, and the next step would have reversed them; each order was worked by hand from `steps.py`, and the comment above each league gives the deciding values. Status: ☑ done. **Implemented** — `pytest tests/unit/fbpro98_standings` → 187 passing.
 
 ## touchdowns.py
 
@@ -27,6 +27,7 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | The field: not named before round 1 is set; four of five / five of five with byes; no playoffs | built | not named; not named / named; named | `test_no_playoff_team_before_the_game_sets_round_one`, `test_the_field_is_named_once_every_bye_team_is` `[P]`, `test_a_league_without_playoffs_names_its_whole_field` | ☑ |
 | Regular season over: 0 / 1 game left | built | over / not | `test_regular_season_over_when_no_game_is_left` `[P]` | ☑ |
 | Net touchdowns by team number; none given | built | (0, 4, 0, 0); all 0 | `test_net_touchdowns_by_team_number`, `test_net_touchdowns_default_to_zero` | ☑ |
+| Imagined games: open results for both teams, after the played ones; the season they came from unchanged | built | results, `has_open` | `test_imagined_games_are_open_results_for_both_teams` | ☑ |
 | Real season after the final; after week 16 | golden | 18 teams, 16 games, Miami 4, Minnesota 3; the eight teams round 1 names | `test_real_season`, `test_real_season_between_the_regular_season_and_round_one` | ☑ |
 
 ## steps.py and rules.py
@@ -40,6 +41,8 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | Net touchdowns; a team without a record | built | 4, -2, 0 | `test_net_touchdowns_in_all_games` | ☑ |
 | Division finish: one division, different divisions | built | values / None | `test_division_finish_*` | ☑ |
 | Playoff round | built | values | `test_playoff_round` | ☑ |
+| Net points and net touchdowns open while a level team has a game left; decided for level teams with none | built | `OPEN`; values | `test_net_points_open_while_a_level_team_has_a_game_left`, `test_net_touchdowns_open_while_a_level_team_has_a_game_left` | ☑ |
+| Division net points open while a level team has a division game left; decided with only non-division games left | built | `OPEN`; 7, 3 | `test_division_net_points_open_while_a_level_team_has_a_division_game_left`, `test_division_net_points_decide_when_only_non_division_games_are_left` | ☑ |
 | The division list is the manual's; its strength of schedule counts each opponent once | lists | the steps; 1/6 | `test_division_list_is_the_manuals`, `test_division_strength_of_schedule_counts_each_opponent_once` | ☑ |
 | The rankings list; its strength of schedule counts every game | lists | the steps; 2/9 | `test_rankings_list`, `test_rankings_strength_of_schedule_counts_every_game` | ☑ |
 
@@ -62,6 +65,22 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | A touchdown record for a team not in the file, through `Standings` | built | `StandingsError`, the whole message | `test_a_touchdown_record_for_a_team_not_in_the_file_rejected` | ☑ |
 | Empty division; teams that look alike | built | `()`; by position | `test_an_empty_division_has_no_standings`, `test_teams_that_look_alike_stay_apart` | ☑ |
 | Every answer before week 1, after week 16, after rounds 1 and 2 | golden | each team once; one known place per team | `test_every_answer_on_a_season_not_finished` `[P]` | ☑ |
+| Tiers in an imagined season: division net points decide; an open step leaves the level teams one tier; the coin is one tier | built | (A), (B), (C); {A, B}, (C); {A, B, C} | `test_division_net_points_decide_in_an_imagined_season`, `test_open_step_leaves_the_level_teams_in_one_tier`, `test_coin_toss_is_one_tier_in_an_imagined_season` | ☑ |
+| Tiers in a played season: one team each, in the coin's order; sort steps before tie-breakers | built | singletons; (C), (B), (A) | `test_coin_toss_orders_a_played_season_as_before`, `test_order_tiers_sorts_then_breaks_ties` | ☑ |
+
+## playoffs.py
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| The bracket: PNFL 2049; a 12-team field with 4 first-round games | golden; built | `Bracket(4, 0)`; `Bracket(6, 2)` | `test_bracket_of_pnfl`, `test_bracket_with_byes` | ☑ |
+| No bracket: no playoff games, field or byes not split evenly, more divisions than places | built | `NoBracket`, the whole sentence | `test_no_bracket` `[P]` | ☑ |
+| As many divisions as places (one more: the row above) | built | `Bracket(2, 0)` | `test_as_many_divisions_as_playoff_places` | ☑ |
+| The games left, by week | golden | 18 games, weeks 15 and 16, San Diego-Atlanta first | `test_games_left_in_week_order` | ☑ |
+| A winner not in its game; 0 / 2 winners for 1 game | built | `ValueError`, the whole message | `test_winner_not_in_the_game_rejected`, `test_wrong_number_of_winners_rejected` `[P]` | ☑ |
+| Shares: a sure berth, division and bye; out; a division's open first tier; a bye shared by level winners; a wild card shared; the other conference | built | 1, 0, 1/2 | `test_certain_berth`, `test_certain_miss`, `test_division_winner_from_an_open_tier`, `test_bye_share`, `test_coin_flip_wild_card_share_is_one_half`, `test_other_conference_ranked_too` | ☑ |
+| Regular season over: no game left, no open tier | golden | every share 0 or 1; 8 berths, one winner per division | `test_regular_season_over_has_no_open_tiers` | ☑ |
+| One conference on request; a conference of another file | built | its teams' shares, as with both; `ValueError`, the whole message | `test_one_conference_ranked_on_request`, `test_a_conference_of_another_file_rejected` | ☑ |
+| The named field: every playoff team named / one not yet | built | their ids; None | `test_named_field_once_every_playoff_team_is_named` | ☑ |
 
 ## Division and conference standings
 
@@ -75,6 +94,8 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | Each conference tie-breaker decides between division winners where the next would reverse; strength of schedule before net touchdowns; net touchdowns either way | built | orders | `test_conference_step_decides_where_the_next_would_reverse` `[P]`, `test_conference_strength_of_schedule_comes_before_net_touchdowns`, `test_conference_net_touchdowns_break_a_tie_between_division_winners` `[P]` | ☑ |
 | Regroup after a step places one team | built | T1, T2, T3 | `test_ranks_the_placed_teams_and_the_rest_again` | ☑ |
 | Conference of one division | built | winner first | `test_conference_without_divisions` | ☑ |
+| By record: no division winners first; a team not in the file | built | A, B, C, D; `ValueError` | `test_by_record_ignores_division_winners`, `test_by_record_of_a_team_not_in_the_file_rejected` | ☑ |
+| Tie-break reasons: head-to-head; over two teams, in standings order; a division winner's seeding decision first, its division's when no seeding tie placed it; none without a tie or before week 1; the coin; a conference not in the file | built | as listed; `ValueError` | `test_seed_reason_head_to_head`, `test_seed_reason_over_two_teams`, `test_seed_reason_for_division_winner`, `test_no_reason_without_a_tie`, `test_no_reason_before_week_one`, `test_coin_toss_reason`, `test_seed_reasons_of_a_conference_not_in_the_file_rejected` | ☑ |
 
 ## Rankings
 

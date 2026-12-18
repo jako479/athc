@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>other_league Standings 2047</title>
+<style>
+body {
+  font-family: "Benton Sans", "Segoe UI", "Helvetica Neue", Helvetica, Arial,
+    sans-serif;
+  color: #2b2c2d;
+  max-width: 880px;
+  margin: 16px;
+}
+.pick { position: absolute; opacity: 0; pointer-events: none; }
+h1 {
+  display: none;
+  font-size: 20px; font-weight: 700; line-height: 26px; color: #444;
+  margin: 0 0 8px;
+}
+.tabs { display: flex; border-bottom: 1px solid #dcdddf; margin-bottom: 16px; }
+.tabs label {
+  padding: 12px 12px 10px; font-size: 12px; font-weight: 600; color: #a5a6a7;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer;
+}
+section, .group-league, .group-conference, .group-division { display: none; }
+.pick-standings:checked ~ .for-standings,
+.pick-playoff:checked ~ .for-playoff,
+.pick-expanded:checked ~ .for-expanded,
+.pick-vs:checked ~ .for-vs,
+.pick-picture:checked ~ .for-picture,
+.pick-standings:checked ~ .tab-standings,
+.pick-playoff:checked ~ .tab-playoff,
+.pick-expanded:checked ~ .tab-expanded,
+.pick-vs:checked ~ .tab-vs,
+.pick-picture:checked ~ .tab-picture,
+.pick-league:checked ~ .group-league,
+.pick-conference:checked ~ .group-conference,
+.pick-division:checked ~ .group-division { display: block; }
+.pick-standings:checked ~ .tabs .for-standings,
+.pick-playoff:checked ~ .tabs .for-playoff,
+.pick-expanded:checked ~ .tabs .for-expanded,
+.pick-vs:checked ~ .tabs .for-vs,
+.pick-picture:checked ~ .tabs .for-picture {
+  color: #151617; border-bottom-color: #c00;
+}
+.buttons {
+  display: inline-flex; margin-bottom: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.48); border-radius: 50px;
+}
+.buttons label {
+  padding: 0 18px; font-size: 12px; font-weight: 600; line-height: 32px;
+  color: rgba(0, 0, 0, 0.72); border-radius: 50px; cursor: pointer;
+}
+.pick-league:checked ~ .buttons .for-league,
+.pick-conference:checked ~ .buttons .for-conference,
+.pick-division:checked ~ .buttons .for-division { background: #121212; color: #fff; }
+.pick-standings:focus-visible ~ .tabs .for-standings,
+.pick-playoff:focus-visible ~ .tabs .for-playoff,
+.pick-expanded:focus-visible ~ .tabs .for-expanded,
+.pick-vs:focus-visible ~ .tabs .for-vs,
+.pick-picture:focus-visible ~ .tabs .for-picture,
+.pick-league:focus-visible ~ .buttons .for-league,
+.pick-conference:focus-visible ~ .buttons .for-conference,
+.pick-division:focus-visible ~ .buttons .for-division { outline: 2px solid #06c; }
+table { border-collapse: collapse; margin-bottom: 24px; font-size: 12px; }
+th {
+  padding: 8px 10px; font-size: 11px; font-weight: 600; line-height: 12px;
+  color: #000; text-align: right; white-space: nowrap;
+  border-top: 1px solid #ccc; border-bottom: 1px solid #ccc;
+}
+td {
+  padding: 8px 10px; line-height: 14px; color: #444; text-align: right;
+  white-space: nowrap;
+}
+th.team { font-size: 12px; }
+.team {
+  padding-left: 8px; text-align: left; color: #000; border-right: 1px solid #ccc;
+}
+.sep { border-left: 1px solid #e1e2e3; }
+.reason { padding-left: 8px; text-align: left; white-space: normal; }
+tr.alt { background: rgba(0, 0, 0, 0.04); }
+tr.gap td { height: 24px; padding: 0; }
+sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
+.seed { display: inline-block; min-width: 20px; color: #6c6d6f; }
+.picture { font-size: 12px; line-height: 16px; }
+.picture h2 { font-size: 14px; font-weight: 600; margin: 20px 0 4px; }
+.picture h2:first-child { margin-top: 0; }
+.picture h3 { font-size: 12px; font-weight: 600; margin: 12px 0 2px; }
+.picture h4 { font-size: 12px; font-weight: 600; margin: 8px 0 0; }
+.picture p { margin: 0; }
+.picture b { font-weight: 600; }
+.picture ul, .picture ol { margin: 0 0 2px; padding-left: 36px; }
+.scenario p { padding-left: 16px; }
+.glossary { margin-top: 24px; padding-top: 8px; border-top: 1px solid #dcdddf; }
+.glossary h3 {
+  margin: 0; padding: 6px 0 5px; font-size: 11px; font-weight: 600;
+  line-height: 12px; color: #000; text-transform: uppercase;
+}
+.glossary ul {
+  margin: 0; padding: 0; list-style: none; columns: 3; font-size: 11px;
+  line-height: 12px; color: #666;
+}
+.glossary li { padding: 6px 0 5px; }
+.glossary b { margin-right: 4px; font-weight: 600; color: #000; }
+.glossary sup { margin-right: 0; }
+</style>
+</head>
+<body>
+<input type="radio" name="tab" id="tab-standings" class="pick pick-standings" checked>
+<input type="radio" name="tab" id="tab-playoff" class="pick pick-playoff">
+<input type="radio" name="tab" id="tab-expanded" class="pick pick-expanded">
+<input type="radio" name="tab" id="tab-vs" class="pick pick-vs">
+<h1 class="for-standings">other_league Standings 2047</h1>
+<h1 class="for-playoff">other_league Playoff Standings 2047</h1>
+<h1 class="for-expanded">other_league Expanded Standings 2047</h1>
+<h1 class="for-vs">other_league Vs. Division Standings 2047</h1>
+<nav class="tabs">
+<label for="tab-standings" class="for-standings">Standings</label>
+<label for="tab-playoff" class="for-playoff">Playoff</label>
+<label for="tab-expanded" class="for-expanded">Expanded</label>
+<label for="tab-vs" class="for-vs">Vs. Division</label>
+</nav>
+<section class="tab-standings">
+<input type="radio" name="standings-group" id="standings-league" class="pick pick-league">
+<input type="radio" name="standings-group" id="standings-conference" class="pick pick-conference">
+<input type="radio" name="standings-group" id="standings-division" class="pick pick-division" checked>
+<div class="buttons">
+<label for="standings-league" class="for-league">League</label>
+<label for="standings-conference" class="for-conference">Conference</label>
+<label for="standings-division" class="for-division">Division</label>
+</div>
+<div class="group-league">
+<table>
+<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 55px"><col style="width: 55px"><col style="width: 55px"><col style="width: 55px"><col style="width: 51px"><col style="width: 51px"><col style="width: 51px"><col style="width: 51px"><col style="width: 86px"></colgroup>
+<tbody>
+<tr class="head"><th class="team">other_league</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">HOME</th><th>AWAY</th><th>DIV</th><th>CONF</th><th class="sep">PF</th><th>PA</th><th>DIFF</th><th>STRK</th><th class="sep">PLAYOFF %</th></tr>
+<tr><td class="team">Philadelphia Eagles</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr class="alt"><td class="team">Atlanta Falcons</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">Jacksonville Jaguars</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">46%</td></tr>
+<tr class="alt"><td class="team">Minnesota Vikings</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr><td class="team">New England Patriots</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr class="alt"><td class="team">Seattle Seahawks</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">New York Giants</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr class="alt"><td class="team">Miami Dolphins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">Las Vegas Raiders</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr class="alt"><td class="team">San Francisco 49ers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">Chicago Cardinals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr class="alt"><td class="team">Cincinnati Bengals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">43%</td></tr>
+<tr><td class="team">Baltimore Ravens</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr class="alt"><td class="team">Pittsburgh Steelers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">43%</td></tr>
+<tr><td class="team">Denver Broncos</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr class="alt"><td class="team">Buffalo Bills</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">Green Bay Packers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr class="alt"><td class="team">Washington Redskins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+</tbody>
+</table>
+</div>
+<div class="group-conference">
+<table>
+<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 55px"><col style="width: 55px"><col style="width: 55px"><col style="width: 55px"><col style="width: 51px"><col style="width: 51px"><col style="width: 51px"><col style="width: 51px"><col style="width: 86px"></colgroup>
+<tbody>
+<tr class="head"><th class="team">AFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">HOME</th><th>AWAY</th><th>DIV</th><th>CONF</th><th class="sep">PF</th><th>PA</th><th>DIFF</th><th>STRK</th><th class="sep">PLAYOFF %</th></tr>
+<tr><td class="team">Jacksonville Jaguars</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">46%</td></tr>
+<tr class="alt"><td class="team">New England Patriots</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">Miami Dolphins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr class="alt"><td class="team">Las Vegas Raiders</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">Cincinnati Bengals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">43%</td></tr>
+<tr class="alt"><td class="team">Baltimore Ravens</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr><td class="team">Pittsburgh Steelers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">43%</td></tr>
+<tr class="alt"><td class="team">Denver Broncos</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr><td class="team">Buffalo Bills</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="14"></td></tr>
+<tr class="head"><th class="team">NFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">HOME</th><th>AWAY</th><th>DIV</th><th>CONF</th><th class="sep">PF</th><th>PA</th><th>DIFF</th><th>STRK</th><th class="sep">PLAYOFF %</th></tr>
+<tr><td class="team">Philadelphia Eagles</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr class="alt"><td class="team">Atlanta Falcons</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">Minnesota Vikings</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr class="alt"><td class="team">Seattle Seahawks</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">New York Giants</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr class="alt"><td class="team">San Francisco 49ers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">Chicago Cardinals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr class="alt"><td class="team">Green Bay Packers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr><td class="team">Washington Redskins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+</tbody>
+</table>
+</div>
+<div class="group-division">
+<table>
+<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 55px"><col style="width: 55px"><col style="width: 55px"><col style="width: 55px"><col style="width: 51px"><col style="width: 51px"><col style="width: 51px"><col style="width: 51px"><col style="width: 86px"></colgroup>
+<tbody>
+<tr class="head"><th class="team">AFC East</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">HOME</th><th>AWAY</th><th>DIV</th><th>CONF</th><th class="sep">PF</th><th>PA</th><th>DIFF</th><th>STRK</th><th class="sep">PLAYOFF %</th></tr>
+<tr><td class="team">Jacksonville Jaguars</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">46%</td></tr>
+<tr class="alt"><td class="team">New England Patriots</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">Miami Dolphins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr class="alt"><td class="team">Buffalo Bills</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="14"></td></tr>
+<tr class="head"><th class="team">AFC West</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">HOME</th><th>AWAY</th><th>DIV</th><th>CONF</th><th class="sep">PF</th><th>PA</th><th>DIFF</th><th>STRK</th><th class="sep">PLAYOFF %</th></tr>
+<tr><td class="team">Las Vegas Raiders</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr class="alt"><td class="team">Cincinnati Bengals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">43%</td></tr>
+<tr><td class="team">Baltimore Ravens</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr class="alt"><td class="team">Pittsburgh Steelers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">43%</td></tr>
+<tr><td class="team">Denver Broncos</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="14"></td></tr>
+<tr class="head"><th class="team">NFC East</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">HOME</th><th>AWAY</th><th>DIV</th><th>CONF</th><th class="sep">PF</th><th>PA</th><th>DIFF</th><th>STRK</th><th class="sep">PLAYOFF %</th></tr>
+<tr><td class="team">Philadelphia Eagles</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr class="alt"><td class="team">Atlanta Falcons</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">New York Giants</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr class="alt"><td class="team">Washington Redskins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="14"></td></tr>
+<tr class="head"><th class="team">NFC West</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">HOME</th><th>AWAY</th><th>DIV</th><th>CONF</th><th class="sep">PF</th><th>PA</th><th>DIFF</th><th>STRK</th><th class="sep">PLAYOFF %</th></tr>
+<tr><td class="team">Minnesota Vikings</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr class="alt"><td class="team">Seattle Seahawks</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr><td class="team">San Francisco 49ers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">45%</td></tr>
+<tr class="alt"><td class="team">Chicago Cardinals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+<tr><td class="team">Green Bay Packers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td>0-0</td><td>0-0</td><td class="sep">0</td><td>0</td><td>0</td><td>-</td><td class="sep">44%</td></tr>
+</tbody>
+</table>
+</div>
+<div class="glossary">
+<h3>Glossary</h3>
+<ul>
+<li><b>W:</b> Wins</li>
+<li><b>L:</b> Losses</li>
+<li><b>T:</b> Ties</li>
+<li><b>PCT:</b> Winning Percentage</li>
+<li><b>HOME:</b> Home Record</li>
+<li><b>AWAY:</b> Away Record</li>
+<li><b>DIV:</b> Division Record</li>
+<li><b>CONF:</b> Conference Record</li>
+<li><b>PF:</b> Total Points For</li>
+<li><b>PA:</b> Total Points Against</li>
+<li><b>DIFF:</b> Point Differential</li>
+<li><b>STRK:</b> Current Streak</li>
+<li><b>PLAYOFF %:</b> Chance of Making the Playoffs</li>
+<li><b><sup>z</sup>:</b> Clinched Division</li>
+<li><b><sup>y</sup>:</b> Clinched Wild Card</li>
+<li><b><sup>x</sup>:</b> Clinched Playoff Berth</li>
+<li><b><sup>e</sup>:</b> Eliminated from Playoff Contention</li>
+</ul>
+</div>
+</section>
+<section class="tab-playoff">
+<table>
+<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 53px"><col style="width: 53px"><col style="width: 45px"><col style="width: 45px"><col></colgroup>
+<tbody>
+<tr class="head"><th class="team">AFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">DIV</th><th>CONF</th><th class="sep">SOS</th><th>SOV</th><th class="sep reason">REASON</th></tr>
+<tr><td class="team"><span class="seed">1</span>Jacksonville Jaguars</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">2</span>Las Vegas Raiders</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">3</span>New England Patriots</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">4</span>Miami Dolphins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">5</span>Cincinnati Bengals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">6</span>Baltimore Ravens</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">7</span>Pittsburgh Steelers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">8</span>Denver Broncos</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">9</span>Buffalo Bills</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="10"></td></tr>
+<tr class="head"><th class="team">NFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">DIV</th><th>CONF</th><th class="sep">SOS</th><th>SOV</th><th class="sep reason">REASON</th></tr>
+<tr><td class="team"><span class="seed">1</span>Philadelphia Eagles</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">2</span>Minnesota Vikings</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">3</span>Atlanta Falcons</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">4</span>Seattle Seahawks</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">5</span>New York Giants</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">6</span>San Francisco 49ers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">7</span>Chicago Cardinals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">8</span>Green Bay Packers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">9</span>Washington Redskins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">.000</td><td>.000</td><td class="sep reason">--</td></tr>
+</tbody>
+</table>
+<div class="glossary">
+<h3>Glossary</h3>
+<ul>
+<li><b>W:</b> Wins</li>
+<li><b>L:</b> Losses</li>
+<li><b>T:</b> Ties</li>
+<li><b>PCT:</b> Winning Percentage</li>
+<li><b>DIV:</b> Division Record</li>
+<li><b>CONF:</b> Conference Record</li>
+<li><b>SOS:</b> Strength of Schedule</li>
+<li><b>SOV:</b> Strength of Victory</li>
+<li><b>REASON:</b> Tie Break Used</li>
+<li><b><sup>z</sup>:</b> Clinched Division</li>
+<li><b><sup>y</sup>:</b> Clinched Wild Card</li>
+<li><b><sup>x</sup>:</b> Clinched Playoff Berth</li>
+<li><b><sup>e</sup>:</b> Eliminated from Playoff Contention</li>
+</ul>
+</div>
+</section>
+<section class="tab-expanded">
+<input type="radio" name="expanded-group" id="expanded-league" class="pick pick-league">
+<input type="radio" name="expanded-group" id="expanded-conference" class="pick pick-conference">
+<input type="radio" name="expanded-group" id="expanded-division" class="pick pick-division" checked>
+<div class="buttons">
+<label for="expanded-league" class="for-league">League</label>
+<label for="expanded-conference" class="for-conference">Conference</label>
+<label for="expanded-division" class="for-division">Division</label>
+</div>
+<div class="group-league">
+<table>
+<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 61px"><col style="width: 61px"><col style="width: 87px"><col style="width: 87px"><col style="width: 81px"></colgroup>
+<tbody>
+<tr class="head"><th class="team">other_league</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team">Philadelphia Eagles</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Atlanta Falcons</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Jacksonville Jaguars</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Minnesota Vikings</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">New England Patriots</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Seattle Seahawks</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">New York Giants</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Miami Dolphins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Las Vegas Raiders</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">San Francisco 49ers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Chicago Cardinals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Cincinnati Bengals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Baltimore Ravens</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Pittsburgh Steelers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Denver Broncos</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Buffalo Bills</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Green Bay Packers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Washington Redskins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+</tbody>
+</table>
+</div>
+<div class="group-conference">
+<table>
+<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 61px"><col style="width: 61px"><col style="width: 87px"><col style="width: 87px"><col style="width: 81px"></colgroup>
+<tbody>
+<tr class="head"><th class="team">AFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team">Jacksonville Jaguars</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">New England Patriots</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Miami Dolphins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Las Vegas Raiders</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Cincinnati Bengals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Baltimore Ravens</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Pittsburgh Steelers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Denver Broncos</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Buffalo Bills</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="10"></td></tr>
+<tr class="head"><th class="team">NFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team">Philadelphia Eagles</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Atlanta Falcons</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Minnesota Vikings</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Seattle Seahawks</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">New York Giants</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">San Francisco 49ers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Chicago Cardinals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Green Bay Packers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Washington Redskins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+</tbody>
+</table>
+</div>
+<div class="group-division">
+<table>
+<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 61px"><col style="width: 61px"><col style="width: 87px"><col style="width: 87px"><col style="width: 81px"></colgroup>
+<tbody>
+<tr class="head"><th class="team">AFC East</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team">Jacksonville Jaguars</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">New England Patriots</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Miami Dolphins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Buffalo Bills</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="10"></td></tr>
+<tr class="head"><th class="team">AFC West</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team">Las Vegas Raiders</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Cincinnati Bengals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Baltimore Ravens</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Pittsburgh Steelers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Denver Broncos</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="10"></td></tr>
+<tr class="head"><th class="team">NFC East</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team">Philadelphia Eagles</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Atlanta Falcons</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">New York Giants</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Washington Redskins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="10"></td></tr>
+<tr class="head"><th class="team">NFC West</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team">Minnesota Vikings</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Seattle Seahawks</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">San Francisco 49ers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team">Chicago Cardinals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+<tr><td class="team">Green Bay Packers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">0-0</td><td>0-0</td><td class="sep">0-0</td><td>0-0</td><td class="sep">--</td></tr>
+</tbody>
+</table>
+</div>
+<div class="glossary">
+<h3>Glossary</h3>
+<ul>
+<li><b>W:</b> Wins</li>
+<li><b>L:</b> Losses</li>
+<li><b>T:</b> Ties</li>
+<li><b>PCT:</b> Winning Percentage</li>
+<li><b>GRASS:</b> Record on Grass</li>
+<li><b>TURF:</b> Record on Turf</li>
+<li><b>INDOORS:</b> Record Indoors</li>
+<li><b>OUTDOORS:</b> Record Outdoors</li>
+<li><b>OVERTIME:</b> Record in Overtime Games</li>
+<li><b><sup>z</sup>:</b> Clinched Division</li>
+<li><b><sup>y</sup>:</b> Clinched Wild Card</li>
+<li><b><sup>x</sup>:</b> Clinched Playoff Berth</li>
+<li><b><sup>e</sup>:</b> Eliminated from Playoff Contention</li>
+</ul>
+</div>
+</section>
+<section class="tab-vs">
+<input type="radio" name="vs-group" id="vs-league" class="pick pick-league">
+<input type="radio" name="vs-group" id="vs-conference" class="pick pick-conference">
+<input type="radio" name="vs-group" id="vs-division" class="pick pick-division" checked>
+<div class="buttons">
+<label for="vs-league" class="for-league">League</label>
+<label for="vs-conference" class="for-conference">Conference</label>
+<label for="vs-division" class="for-division">Division</label>
+</div>
+<div class="group-league">
+<table>
+<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 58px"><col style="width: 58px"><col style="width: 58px"><col style="width: 58px"></colgroup>
+<tbody>
+<tr class="head"><th class="team">other_league</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">AFC E</th><th>AFC W</th><th class="sep">NFC E</th><th>NFC W</th></tr>
+<tr><td class="team">Philadelphia Eagles</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Atlanta Falcons</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Jacksonville Jaguars</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Minnesota Vikings</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">New England Patriots</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Seattle Seahawks</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">New York Giants</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Miami Dolphins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Las Vegas Raiders</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">San Francisco 49ers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Chicago Cardinals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Cincinnati Bengals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Baltimore Ravens</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Pittsburgh Steelers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Denver Broncos</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Buffalo Bills</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Green Bay Packers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Washington Redskins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+</tbody>
+</table>
+</div>
+<div class="group-conference">
+<table>
+<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 58px"><col style="width: 58px"><col style="width: 58px"><col style="width: 58px"></colgroup>
+<tbody>
+<tr class="head"><th class="team">AFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">AFC E</th><th>AFC W</th><th class="sep">NFC E</th><th>NFC W</th></tr>
+<tr><td class="team">Jacksonville Jaguars</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">New England Patriots</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Miami Dolphins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Las Vegas Raiders</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Cincinnati Bengals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Baltimore Ravens</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Pittsburgh Steelers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Denver Broncos</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Buffalo Bills</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="9"></td></tr>
+<tr class="head"><th class="team">NFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">AFC E</th><th>AFC W</th><th class="sep">NFC E</th><th>NFC W</th></tr>
+<tr><td class="team">Philadelphia Eagles</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Atlanta Falcons</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Minnesota Vikings</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Seattle Seahawks</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">New York Giants</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">San Francisco 49ers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Chicago Cardinals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Green Bay Packers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Washington Redskins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+</tbody>
+</table>
+</div>
+<div class="group-division">
+<table>
+<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 58px"><col style="width: 58px"><col style="width: 58px"><col style="width: 58px"></colgroup>
+<tbody>
+<tr class="head"><th class="team">AFC East</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">AFC E</th><th>AFC W</th><th class="sep">NFC E</th><th>NFC W</th></tr>
+<tr><td class="team">Jacksonville Jaguars</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">New England Patriots</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Miami Dolphins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Buffalo Bills</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="9"></td></tr>
+<tr class="head"><th class="team">AFC West</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">AFC E</th><th>AFC W</th><th class="sep">NFC E</th><th>NFC W</th></tr>
+<tr><td class="team">Las Vegas Raiders</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Cincinnati Bengals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Baltimore Ravens</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Pittsburgh Steelers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Denver Broncos</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="9"></td></tr>
+<tr class="head"><th class="team">NFC East</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">AFC E</th><th>AFC W</th><th class="sep">NFC E</th><th>NFC W</th></tr>
+<tr><td class="team">Philadelphia Eagles</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Atlanta Falcons</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">New York Giants</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Washington Redskins</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+</tbody>
+<tbody>
+<tr class="gap"><td colspan="9"></td></tr>
+<tr class="head"><th class="team">NFC West</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">AFC E</th><th>AFC W</th><th class="sep">NFC E</th><th>NFC W</th></tr>
+<tr><td class="team">Minnesota Vikings</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Seattle Seahawks</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">San Francisco 49ers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr class="alt"><td class="team">Chicago Cardinals</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+<tr><td class="team">Green Bay Packers</td><td class="sep">0</td><td>0</td><td>0</td><td>.000</td><td class="sep">--</td><td>--</td><td class="sep">--</td><td>--</td></tr>
+</tbody>
+</table>
+</div>
+<div class="glossary">
+<h3>Glossary</h3>
+<ul>
+<li><b>W:</b> Wins</li>
+<li><b>L:</b> Losses</li>
+<li><b>T:</b> Ties</li>
+<li><b>PCT:</b> Winning Percentage</li>
+<li><b>AFC E:</b> Record vs AFC East</li>
+<li><b>AFC W:</b> Record vs AFC West</li>
+<li><b>NFC E:</b> Record vs NFC East</li>
+<li><b>NFC W:</b> Record vs NFC West</li>
+<li><b><sup>z</sup>:</b> Clinched Division</li>
+<li><b><sup>y</sup>:</b> Clinched Wild Card</li>
+<li><b><sup>x</sup>:</b> Clinched Playoff Berth</li>
+<li><b><sup>e</sup>:</b> Eliminated from Playoff Contention</li>
+</ul>
+</div>
+</section>
+</body>
+</html>

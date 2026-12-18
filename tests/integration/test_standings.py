@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import re
 import shutil
+import webbrowser
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from athc.cli.standings import standings
+from athc.errors import PATH_NOT_FOUND
+from athc.fbpro98_lge import Game, LgeFile, Team, parse_lge
+from athc.fbpro98_standings import NoBracket, Standings, touchdown_records
+from athc.fbpro98_stats import read_stats
+from athc.standings import picture_of
 from tests.conftest import (
     FILE_NOT_FOUND,
     LEAGUE,
@@ -115,7 +123,7 @@ def _expected(view: str) -> list[str]:
 
 
 def _espn_rows(lines: list[str]) -> list[list[str]]:
-    """The cells of each team row of an ESPN view: the lines whose last cell
+    """The cells of each team row of the rankings: the lines whose last cell
     is a streak (`W3`, `L2`, `-`)."""
     rows: list[list[str]] = []
     for line in lines:
@@ -125,28 +133,48 @@ def _espn_rows(lines: list[str]) -> list[list[str]]:
     return rows
 
 
-@pytest.mark.parametrize("view", ["standings", "rankings", "division"])
-def test_view_matches_golden(runner, view: str) -> None:
-    result = runner.invoke(standings, ["--view", view])
+def _table_rows(lines: list[str]) -> list[list[str]]:
+    """The cells of each team row of the standings table: the lines whose
+    last cell is a `PLAYOFF %` value."""
+    return [
+        cells
+        for cells in map(str.split, lines)
+        if cells and cells[-1].endswith("%") and cells[-1] != "%"
+    ]
+
+
+@pytest.fixture
+def few_seasons(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Estimates draw 100 seasons, for tests that never read a chance."""
+    monkeypatch.setattr("athc.standings.race.SIMULATIONS", 100)
+
+
+def test_default_output(runner) -> None:
+    """The division standings with `PLAYOFF %`: the regular season is over
+    and round 1 named, so every team is in (100%) or out (0%)."""
+    result = runner.invoke(standings, [])
     assert result.exit_code == 0
     assert result.stderr == ""
-    assert result.stdout.splitlines() == _expected(view)
+    assert result.stdout.splitlines() == _expected("default")
 
 
-def test_default_is_the_standings_view(runner) -> None:
-    default = runner.invoke(standings, [])
-    chosen = runner.invoke(standings, ["--view", "standings"])
-    assert default.exit_code == 0
-    assert default.stdout == chosen.stdout
+def test_rankings_unchanged(runner) -> None:
+    result = runner.invoke(standings, ["--view", "rankings"])
+    assert result.exit_code == 0
+    assert result.stderr == ""
+    assert result.stdout.splitlines() == _expected("rankings")
 
 
 def test_records_match_the_file(runner) -> None:
     """W, L, T, PF and PA of every team equal the ones tallied by hand from
     the file's scores."""
-    result = runner.invoke(standings, ["--view", "division"])
-    rows = _espn_rows(result.stdout.splitlines())
+    result = runner.invoke(standings, [])
+    rows = _table_rows(result.stdout.splitlines())
+    # A team's mark leads its name (`z-Miami Dolphins`); the name alone keys it.
     shown = {
-        " ".join(cells[:-12]): tuple(map(int, [*cells[-12:-9], *cells[-4:-2]]))
+        re.sub(r"^[*zyxe]-", "", " ".join(cells[:-13])): tuple(
+            map(int, [*cells[-13:-10], *cells[-5:-3]])
+        )
         for cells in rows
     }
     assert len(rows) == 18
@@ -185,15 +213,15 @@ def test_after_the_final_every_place_is_known(
 
 
 def test_before_week_one_shows_every_team_at_zero(
-    runner, make_league: MakeLeague, tmp_path: Path
+    runner, make_league: MakeLeague, tmp_path: Path, few_seasons: None
 ) -> None:
     _install(make_league, tmp_path, OTHER_LEAGUE, BEFORE_WEEK_ONE, BEFORE_WEEK_ONE_DAT)
-    result = runner.invoke(standings, ["--view", "division", "--league", OTHER_LEAGUE])
+    result = runner.invoke(standings, ["--league", OTHER_LEAGUE])
     assert result.exit_code == 0
-    rows = _espn_rows(result.stdout.splitlines())
+    rows = _table_rows(result.stdout.splitlines())
     assert len(rows) == 18
     for cells in rows:
-        assert cells[-12:] == [
+        assert cells[-13:-1] == [
             "0", "0", "0", ".000", "0-0", "0-0", "0-0", "0-0", "0", "0", "0", "-",
         ]  # fmt: skip
 
@@ -210,10 +238,12 @@ def test_before_week_one_every_place_is_blank(
     ]
 
 
-def test_same_file_same_order(runner, make_league: MakeLeague, tmp_path: Path) -> None:
+def test_same_file_same_order(
+    runner, make_league: MakeLeague, tmp_path: Path, few_seasons: None
+) -> None:
     """Before week 1 every team is level, so the coin decides every place."""
     _install(make_league, tmp_path, OTHER_LEAGUE, BEFORE_WEEK_ONE, BEFORE_WEEK_ONE_DAT)
-    args = ["--view", "division", "--league", OTHER_LEAGUE]
+    args = ["--league", OTHER_LEAGUE]
     first = runner.invoke(standings, args).stdout
     assert all(runner.invoke(standings, args).stdout == first for _ in range(4))
 
@@ -308,11 +338,163 @@ def test_dat_of_another_league(runner, league: Path) -> None:
     assert result.stdout == ""
 
 
+# --- the HTML page ---
+
+
+def _week(number: int) -> tuple[Path, Path]:
+    """The PNFL's 2049 .lge and .dat after week `number`."""
+    name = f"PNFL-2049-after-week{number}"
+    return LGE_DATA / f"{name}.lge", STATS_DATA / f"{name}.dat"
+
+
+@pytest.fixture(autouse=True)
+def opened(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Each URL `--html` opens, never in a real browser."""
+    urls: list[str] = []
+    monkeypatch.setattr(webbrowser, "open", lambda url, *_, **__: urls.append(url))
+    return urls
+
+
+def _html(runner, tmp_path: Path, *args: str) -> str:
+    """Run with `--html` into tmp_path; the page."""
+    path = tmp_path / "standings.html"
+    result = runner.invoke(standings, ["--html", str(path), *args])
+    assert result.exit_code == 0, result.output
+    assert result.stderr == ""
+    return path.read_text(encoding="utf-8")
+
+
+def _golden(name: str) -> str:
+    return (EXPECTED / f"standings_{name}.html").read_text(encoding="utf-8")
+
+
+# Each page's golden, the PNFL league files it is written from: 2049 after
+# weeks 13 (an estimate), 14 and 15 (exact, with the playoff picture and the
+# scenarios), 2048 after week 16 (the regular season over) and 2047 before
+# week 1 (an estimate, nobody marked).
+PAGES = [
+    ("week13", *_week(13)),
+    ("week14", *_week(14)),
+    ("week15", *_week(15)),
+    ("season_end", SEASON_END, SEASON_END_DAT),
+    ("before_week1", BEFORE_WEEK_ONE, BEFORE_WEEK_ONE_DAT),
+]
+
+
+@pytest.mark.parametrize(("golden", "lge", "dat"), PAGES, ids=[p[0] for p in PAGES])
+def test_html_pages(
+    runner, make_league: MakeLeague, tmp_path: Path, golden: str, lge: Path, dat: Path
+) -> None:
+    _install(make_league, tmp_path, OTHER_LEAGUE, lge, dat)
+    html = _html(runner, tmp_path, "--league", OTHER_LEAGUE)
+    assert html == _golden(golden)
+
+
+def test_html_opens_the_page(runner, tmp_path: Path, opened: list[str]) -> None:
+    path = tmp_path / "standings.html"
+    _html(runner, tmp_path)
+    assert opened == [path.resolve().as_uri()]
+
+
+def test_html_prints_only_the_written_line(runner, tmp_path: Path) -> None:
+    path = tmp_path / "standings.html"
+    result = runner.invoke(standings, ["--html", str(path)])
+    assert result.exit_code == 0
+    assert result.stdout == f"OK   {path}: written\n"
+    assert result.stderr == ""
+
+
+def test_view_and_html_together_is_a_usage_error(runner, tmp_path: Path) -> None:
+    path = tmp_path / "standings.html"
+    result = runner.invoke(standings, ["--view", "rankings", "--html", str(path)])
+    assert result.exit_code == 2
+    assert result.stderr.endswith("Error: --view and --html cannot be used together.\n")
+    assert result.stdout == ""
+    assert not path.exists()
+
+
+def test_html_into_a_missing_folder(runner, tmp_path: Path, opened: list[str]) -> None:
+    path = tmp_path / "missing" / "standings.html"
+    result = runner.invoke(standings, ["--html", str(path)])
+    assert result.exit_code == 2
+    assert result.stderr == f"FAIL {path}: {PATH_NOT_FOUND}\n"
+    assert result.stdout == ""
+    assert opened == []
+
+
+def test_html_into_a_folder_is_a_usage_error(runner, tmp_path: Path) -> None:
+    result = runner.invoke(standings, ["--html", str(tmp_path)])
+    assert result.exit_code == 2
+    assert "Invalid value for '--html'" in result.stderr
+
+
+def _played(lge: LgeFile, winners: list[Team], by: int) -> LgeFile:
+    """The file with its last week played: `winners[i]` wins game i by `by`."""
+    week: list[Game] = []
+    for game, winner in zip(lge.unplayed_weeks[-1], winners, strict=True):
+        home = 10 + by if winner is game.home else 10
+        away = 10 + by if winner is game.away else 10
+        week.append(Game(game.home, home, game.away, away))
+    return replace(
+        lge,
+        weeks=[*lge.weeks[:-1], week],
+        unplayed_weeks=[*lge.unplayed_weeks[:-1], []],
+        unplayed_regular_games=0,
+    )
+
+
+def test_week_15_certainties_hold_in_plain_standings() -> None:
+    """Every way week 16 can go, played with the winner by 1 or by 40: each
+    team the race calls in is in the first 4 of its conference, each it
+    calls out is not, and each division it calls won is."""
+    lge_path, dat_path = _week(15)
+    lge = parse_lge(lge_path.read_bytes(), lge_path)
+    touchdowns = touchdown_records(read_stats(dat_path.stem, dat_path.parent))
+    picture = picture_of(lge, touchdowns=touchdowns)
+    assert not isinstance(picture, NoBracket)
+    outlooks = [outlook for race in picture.conferences for outlook in race.outlooks]
+    games = lge.unplayed_weeks[-1]
+    assert len(games) == 9
+    for result in range(1 << len(games)):
+        winners = [
+            game.home if result >> index & 1 else game.away
+            for index, game in enumerate(games)
+        ]
+        for by in (1, 40):
+            played = _played(lge, winners, by)
+            ranked = Standings(played, seed=0, touchdowns=touchdowns)
+            field = {
+                id(team)
+                for conference in played.conferences
+                for team in ranked.conference(conference)[:4]
+            }
+            leaders = {
+                id(ranked.division(division)[0])
+                for conference in played.conferences
+                for division in conference.divisions
+            }
+            for outlook in outlooks:
+                if outlook.clinched_berth:
+                    assert id(outlook.team) in field
+                if outlook.eliminated:
+                    assert id(outlook.team) not in field
+                if outlook.clinched_division:
+                    assert id(outlook.team) in leaders
+
+
 @pytest.mark.parametrize("view", ["bogus", "game", "league", "conference"])
 def test_bad_view_is_a_usage_error(runner, view: str) -> None:
     result = runner.invoke(standings, ["--view", view])
     assert result.exit_code == 2
     assert "Invalid value for '--view'" in result.stderr
+    assert result.stdout == ""
+
+
+@pytest.mark.parametrize("view", ["standings", "division"])
+def test_old_views_rejected(runner, view: str) -> None:
+    result = runner.invoke(standings, ["--view", view])
+    assert result.exit_code == 2
+    assert "'rankings'" in result.stderr
     assert result.stdout == ""
 
 

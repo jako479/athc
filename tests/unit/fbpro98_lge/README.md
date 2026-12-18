@@ -2,7 +2,7 @@
 
 Cases covered for the `.lge` league file library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-One row per behavior. `[P]` = parametrized over variants. Input: `make_chunks()` = constructed bytes (one team unless a shape is given; `make_roster_data()` builds one R03), laid out and masked by the tests' own copy of lge.md, `golden` = real `.lge` in `data/` (`08_TEAMS.lge`, `10_TEAMS.LGE`, `12_TEAMS.LGE` one conference; `PNFL.lge` 18 teams, custom, 2049 after week 6; `NFLPA94.lge` 28; `NFLPI97R.LGE` 30; grouped by chunk kind: `NFLPA93E.LGE` 28, `_default.lge` 30; the PNFL's 2047 season: `PNFL-before-week1.lge`, `PNFL-after-week16.lge`, `PNFL-after-round1.lge`, `PNFL-after-round2.lge`, `PNFL-after-super-bowl.lge`; seasons' ends: `PNFL-2043-after-super-bowl.lge`, `PNFL-2046-after-super-bowl.lge`, `PNFL-2048-after-week16.lge`, and the PCFL's `PCFL-after-super-bowl.lge` (18 teams, 12 weeks); read by the fbpro98_standings tests only, each with its `.dat` in `../fbpro98_stats/data/`: `PNFL-2044-after-week16.lge`, `PNFL-2045-after-week16.lge`, `PNFL-2046-after-week16.lge`, and the starts of 2047 and 2048: `PNFL-2047-after-week1.lge`, `PNFL-2048-after-week1.lge`). Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_lge` → 216 passing.
+One row per behavior. `[P]` = parametrized over variants. Input: `make_chunks()` = constructed bytes (one team unless a shape is given; `make_roster_data()` builds one R03), laid out and masked by the tests' own copy of lge.md, `golden` = real `.lge` in `data/` (`08_TEAMS.lge`, `10_TEAMS.LGE`, `12_TEAMS.LGE` one conference; `PNFL.lge` 18 teams, custom, 2049 after week 6; `NFLPA94.lge` 28; `NFLPI97R.LGE` 30; grouped by chunk kind: `NFLPA93E.LGE` 28, `_default.lge` 30; the PNFL's 2047 season: `PNFL-before-week1.lge`, `PNFL-after-week16.lge`, `PNFL-after-round1.lge`, `PNFL-after-round2.lge`, `PNFL-after-super-bowl.lge`; seasons' ends: `PNFL-2043-after-super-bowl.lge`, `PNFL-2046-after-super-bowl.lge`, `PNFL-2048-after-week16.lge`, and the PCFL's `PCFL-after-super-bowl.lge` (18 teams, 12 weeks); read by the fbpro98_standings tests only, each with its `.dat` in `../fbpro98_stats/data/`: `PNFL-2044-after-week16.lge`, `PNFL-2045-after-week16.lge`, `PNFL-2046-after-week16.lge`, and the starts of 2047 and 2048: `PNFL-2047-after-week1.lge`, `PNFL-2048-after-week1.lge`; and 2049 after weeks 13, 14 and 15: `PNFL-2049-after-week13.lge`, `PNFL-2049-after-week14.lge`, `PNFL-2049-after-week15.lge`, also read here). Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_lge` → 235 passing.
 
 ## reader.py — `parse_lge` / `read_lge`
 
@@ -61,7 +61,9 @@ One row per behavior. `[P]` = parametrized over variants. Input: `make_chunks()`
 | Playoff games not counted | golden | records after the Super Bowl = after week 16 | `test_playoff_games_do_not_count` | ☑ |
 | Before week 1 | golden | all records zero | `test_before_week_one_records_are_zero` | ☑ |
 | A win and an overtime tie | make_chunks | 1-0-1 31-24 / 0-1-1 24-31 | `test_record_counts_played_regular_season_games` | ☑ |
-| Unplayed regular-season game, `0xFF` teams | make_chunks | skipped; empty week, 1 unplayed regular-season game | `test_unplayed_games_skipped_and_counted` | ☑ |
+| Unplayed regular-season game | make_chunks | skipped; empty week, 1 unplayed regular-season game | `test_unplayed_games_skipped_and_counted` | ☑ |
+| Unplayed regular-season game with team 1 / N | make_chunks | kept with its teams | `test_unplayed_regular_game_with_first_and_last_team_kept` `[P]` | ☑ |
+| Unplayed regular-season game with team 0 / N+1 | make_chunks | `InvalidLgeError`, the whole message (`S03 chunk at 0x…, week 1: No team T (teams are 1-2).`) | `test_unplayed_regular_game_outside_the_teams_rejected` `[P]` | ☑ |
 | Week with 0 games | make_chunks | empty week, 0 unplayed | `test_week_with_no_games_read_as_empty` | ☑ |
 | Played playoff game | make_chunks | skipped | `test_playoff_games_skipped` | ☑ |
 | Played game with team 1 / N, team 0 / N+1 | make_chunks | counted / "no team T (teams are 1-N)" | `test_played_game_with_first_and_last_team_accepted` `[P]` / `test_played_game_with_unknown_team_rejected` `[P]` | ☑ |
@@ -75,6 +77,10 @@ One row per behavior. `[P]` = parametrized over variants. Input: `make_chunks()`
 | Season over | golden | 16 weeks of 9 games; rounds of 4, 2, 1; Miami over Minnesota 14-10; 0 unplayed | `test_games_and_playoffs_after_the_super_bowl` | ☑ |
 | Regular season over | golden | three empty rounds; round 1's four games not played with their teams set, rounds 2 and 3 without; 7 unplayed | `test_no_playoff_game_before_the_playoffs` | ☑ |
 | Before week 1 | golden | 16 empty weeks; 144 unplayed regular-season games, every playoff team not set; 151 unplayed | `test_no_game_before_week_one` | ☑ |
+| Games not played yet, by week: 2049 after week 15, after week 14; before week 1; after the Super Bowl | golden | weeks 1-15 empty, week 16's nine from New York-Atlanta to Philadelphia-Washington; week 15 from San Diego-Atlanta, New England-Baltimore, week 16 with Pittsburgh-Baltimore and Denver-San Francisco; 16 × 9 games of the file's teams; 16 empty weeks | `test_unplayed_weeks_after_week_15`, `test_unplayed_weeks_after_week_14`, `test_unplayed_weeks_before_week_one`, `test_no_unplayed_weeks_after_the_super_bowl` | ☑ |
+| Season year: 2047, 2048, 2049 | golden | base year 1998, seasons played 49, 50, 51 | `test_season_of_real_files` `[P]` | ☑ |
+| Stadium type 0, 1, 2 | golden (2049 after week 15) | Jacksonville 0, San Diego 1, Atlanta 2 | `test_stadium_types` | ☑ |
+| Overtime games | golden (2049 after week 15) | 9; the first Denver 17, Pittsburgh 20 in week 2 | `test_overtime_games` | ☑ |
 | Games name the file's team objects | golden | 54 games after six weeks; records = two per game | `test_games_reference_the_file_teams` | ☑ |
 | Tie | make_chunks | `winner` and `loser` None | `test_tied_game_has_no_winner_or_loser` | ☑ |
 | Unplayed playoff game with team 1 / N set | make_chunks | kept with its teams, counted | `test_unplayed_playoff_game_keeps_its_first_and_last_team` `[P]` | ☑ |

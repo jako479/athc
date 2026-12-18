@@ -17,14 +17,19 @@ Shows the league's standings from its .lge and .dat files, in the folder
 set as path in league.toml. Records count regular-season games only; the
 rankings also go by how far each team got in the playoffs.
 
+With --html, it writes the standings as an HTML page and opens it in your
+browser instead (see THE PAGE).
+
 
 OPTIONS
 -------
 
-   --view standings|rankings|division
-                     which standings to show (default: standings)
+   --view rankings   show the league's rankings instead
+   --html FILE       write the standings as an HTML page and open it
    --league NAME     use another league
    -h, --help        show the help
+
+--view and --html cannot be used together.
 
 
 EXAMPLES
@@ -32,28 +37,80 @@ EXAMPLES
 
    athc standings
    athc standings --view rankings
+   athc standings --html standings.html
 
 
-VIEWS
------
+THE STANDINGS
+-------------
 
-   standings     the game's own standings screen
-   rankings      every team, ranked 1 to the last
-   division      ESPN's Division tab: each division's teams
+Each division, in the league file's order, with ESPN's columns: W, L, T,
+PCT, HOME, AWAY, DIV, CONF, PF, PA, DIFF, STRK, then PLAYOFF %, each
+team's chance to make the playoffs. A team that has clinched its division
+is on top. A team's mark (see THE PAGE) leads its name with a dash:
+z-San Diego Chargers.
 
 Division ties follow the game's manual: head-to-head, division record,
 conference record, net points in division games, net points, strength of
-schedule, net touchdowns.
+schedule, net touchdowns. Teams still tied after all that are ordered by a
+fixed coin toss.
 
-Rankings go by playoff round reached, record, strength of schedule, then
-division finish and net points.
 
-A place in the rankings shows its team only once nothing left to play can
-change it: a team out of the playoffs once the regular season is over, a
-playoff team once its round is over. Until then the place shows its number
-only.
+THE RANKINGS
+------------
 
-Teams still tied after all that are ordered by a fixed coin toss.
+Every team, ranked 1 to the last, by playoff round reached, record,
+strength of schedule, then division finish and net points.
+
+A place shows its team only once nothing left to play can change it: a
+team out of the playoffs once the regular season is over, a playoff team
+once its round is over. Until then the place shows its number only.
+
+
+PLAYOFF %
+---------
+
+Each game left has a chance from FiveThirtyEight's Elo ratings: every
+team starts the season equal, and each game played moves its two teams'
+ratings. With few games left, every way they can go is tried; otherwise
+10,000 seasons are played out. 100% and 0% mean clinched and eliminated;
+otherwise the chance shows from <1% to >99%.
+
+After the regular season the final standings decide, and the playoff
+games in the league file decide who is in once they name every team.
+
+
+THE PAGE
+--------
+
+The page has ESPN's four tabs:
+
+   Standings      the standings' columns and PLAYOFF %
+   Playoff        each conference's teams in order, numbered, with W, L, T,
+                  PCT, DIV, CONF, SOS (strength of schedule), SOV
+                  (strength of victory) and REASON (the tie-breaker that
+                  set a team's seed)
+   Expanded       W, L, T, PCT, then the records on grass, on turf,
+                  indoors, outdoors and in overtime games (-- with none)
+   Vs. Division   W, L, T, PCT, then the record against each division,
+                  the AFC's first (AFC E is AFC East; -- with no game)
+
+All but Playoff have League, Conference and Division buttons. Each ends
+with a glossary right under its tables.
+
+A mark before a team's name:
+
+   *   clinched division and first-round bye
+   z   clinched division
+   y   clinched wild card
+   x   clinched playoff berth
+   e   eliminated
+
+The glossary lists only the marks the league's playoffs can give.
+
+With two weeks left, a fifth tab, Playoff Picture, lists the teams
+clinched and eliminated, one line each, and says what each team still in
+the race needs to happen. A tie on points, or one only the coin toss would
+break, counts as either way.
 
 
 EXIT CODES
@@ -69,6 +126,10 @@ IF SOMETHING GOES WRONG
 "The system cannot find the file specified."
    The .lge or .dat is missing. See what path is set to:
       athc config get path
+
+"The system cannot find the path specified."
+   The folder for the --html page does not exist. Create it, or name
+   another file.
 
 "Touchdown record for team ...: Not a team in the file ..."
    The .dat isn't from the same league as the .lge. Use the two files

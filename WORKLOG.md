@@ -4,6 +4,14 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-17 — **Standings page**: the standings showed who leads, not who
+  is in, out or still racing. `athc standings` now prints the division
+  standings with each team's playoff chance, and `--html` writes and opens a
+  page laid out like ESPN's NFL standings: Standings, Playoff, Expanded and
+  Vs. Division tabs, clinch marks, the tie-breaker behind each seed and,
+  with two weeks left, a Playoff Picture tab with what each team needs. Chances come from FiveThirtyEight's Elo, so a
+  stronger team's games count for more; a tie on points or the coin counts
+  either way, so a mark is never wrong.
 - 2026-12-17 — **FILE.DAT spec**: the end zone names and field logos are in
   the game's `FILE.DAT` archive, which had no spec, so `docs/formats/file.md`
   and an ImHex pattern now describe the archive, its name hash and its

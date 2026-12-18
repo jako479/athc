@@ -69,7 +69,7 @@ athc/
     scheduler/       config.py  main.py   league_files.py  domain/  schedulers/  writers/
     pdbtoexcel/      config.py  main.py  pdb.py  workbook_creator.py  excel_workbook.py
     autocontinue/    config.py  main.py  images/
-    standings/       records.py  views.py
+    standings/       records.py  views.py  elo.py  race.py  scenarios.py  html.py
 
     # LIBRARIES (importable by tools and by other libs; playpool also has a CLI)
     playpool/                  py.typed  model.py  reader.py
@@ -80,7 +80,7 @@ athc/
     fbpro98_play/              py.typed  schema.py  model.py  reader.py  labels.py
     fbpro98_profile/           py.typed  schema.py  model.py  reader.py  writer.py
     fbpro98_pyr/               py.typed  schema.py  model.py  reader.py
-    fbpro98_standings/         py.typed  standings.py  rules.py  steps.py  moves.py  season.py  touchdowns.py  errors.py
+    fbpro98_standings/         py.typed  standings.py  rules.py  steps.py  moves.py  season.py  touchdowns.py  playoffs.py  errors.py
     fbpro98_stats/             py.typed  ctree/  football/
 ```
 
