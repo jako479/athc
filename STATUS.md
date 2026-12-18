@@ -282,7 +282,9 @@ leagues\
   section.
 - Setup is `uv sync` and commands run through `uv run`. Dev tools sit in a
   `dev` dependency group and `uv.lock` is committed.
-- Coverage runs with every test run and fails below 92%. Slow tests are
+- Tests run in parallel, one worker per CPU core (pytest-xdist); the Windows
+  Sandbox game tests share one worker. Coverage runs with every test run and
+  fails below 92%. Slow tests are
   skipped unless `pytest --runslow` is given. Ruff gained the
   pathlib, simplify, comprehension and pycodestyle-warning groups; pytest turns
   warnings into errors.

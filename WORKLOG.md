@@ -4,6 +4,10 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-18 — **Tests run in parallel**: the suite of about 5,000 tests took
+  about 5 minutes running one test at a time. pytest-xdist now runs it on
+  every CPU core, in under a minute. The Windows Sandbox game tests share one
+  worker, since only one sandbox runs at a time.
 - 2026-12-18 — **A tie is a quarter of a win**: athc counted a tie as half
   a win, but the game counts a quarter ((4 × wins + ties) ÷ games), so a team
   with two ties could be placed differently than the game places it. Every

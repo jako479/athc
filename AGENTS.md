@@ -33,8 +33,8 @@ From the repository root, one command per call, never chained:
       uv run ruff format .
       uv run pyright
 
-All four green before you call it done. `pytest` measures coverage and fails
-below 92%. Long scheduler solver tests are marked `slow` and skipped by
+All four green before you call it done. `pytest` runs the tests in parallel,
+measures coverage and fails below 92%. Long scheduler solver tests are marked `slow` and skipped by
 default; run them too with `uv run pytest --runslow`.
 
 Never run any of the four as a baseline check before you have changed

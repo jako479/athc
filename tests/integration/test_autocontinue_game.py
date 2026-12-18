@@ -39,6 +39,9 @@ import numpy
 import pytest
 from cv2.typing import MatLike
 
+# Only one Windows Sandbox runs at a time, so these tests share one worker.
+pytestmark = pytest.mark.xdist_group("sandbox")
+
 ROOT = Path(__file__).resolve().parents[2]
 DATA = Path(__file__).parent / "data" / "autocontinue_game"
 # The menus' images: the test's own, then the ones autocontinue ships.

@@ -68,3 +68,7 @@ OSS treats the **test suite as the spec** (well-named tests + CI coverage), not 
 ## Coverage
 
 `coverage.py` (`pytest --cov`) measures which lines/branches the tests execute — a measurement *over* whatever suite runs, not a test tier of its own. It runs on every `uv run pytest`: `--cov=athc` is in `addopts`, and `fail_under = 92` fails the run if coverage drops. The floor catches a real drop; treat surprise gaps as missing tests, not a number to chase.
+
+## Parallel runs
+
+`pytest-xdist` runs the tests on one worker per CPU core: `-n auto --dist loadgroup` is in `addopts`. Tests that must not run at the same time share an `xdist_group`, which keeps them on one worker; the Windows Sandbox game tests do, since only one sandbox runs at a time.

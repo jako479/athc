@@ -82,7 +82,7 @@ $env:ATHC_CONFIG_DIR = "$PWD\config\dev"
 uv run pytest
 ```
 
-Coverage runs with every test run and fails below 92%.
+Tests run in parallel, one worker per CPU core. Coverage runs with every test run and fails below 92%.
 
 The real-game tests are slow and skipped by default; they play the game in Windows Sandbox:
 

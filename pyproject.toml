@@ -34,7 +34,15 @@ dependencies = [
 # PyInstaller, for packaging/release-build.ps1 only; locked so every release
 # builds the same way.
 build = ["pyinstaller>=6.22.3"]
-dev =["pytest", "pytest-cov", "pyright==1.1.409", "ruff", "ipython", "openpyxl>=3.1"]
+dev =[
+    "pytest",
+    "pytest-cov",
+    "pyright==1.1.409",
+    "ruff",
+    "ipython",
+    "openpyxl>=3.1",
+    "pytest-xdist>=3.9.0",
+]
 
 [project.scripts]
 athc = "athc.cli:main"
@@ -65,7 +73,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers --strict-config --import-mode=importlib --cov=athc --cov-report=term-missing"
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib --cov=athc --cov-report=term-missing -n auto --dist loadgroup"
 filterwarnings = ["error"]
 # A parametrize list built from files on disk must never come up empty and skip.
 empty_parameter_set_mark = "fail_at_collect"
