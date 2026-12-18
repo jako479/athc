@@ -365,8 +365,6 @@ Working. Checks profiles with their gameplans, and how they fit. Docs:
   mismatches still report. A side mismatch stops two-file mode; in a
   directory it is that pair's error line.
 
-Open: PCFL's `.lg2` doesn't exist yet.
-
 ## fbpro98_gameplan (library)
 
 Reads and writes `.pln` game plans. Docs:
@@ -587,6 +585,9 @@ athc applies the rules, each step's arithmetic and the readings), the
 manual's rules in full in [fbpro98-tie-breaking.md](docs/specs/fbpro98-tie-breaking.md),
 other leagues' [side by side](docs/research/standings-tie-breakers.md).
 
+- Tie-breakers stay the manual's (2026-12-18): Sierra's source has its own
+  list, but the manual's gives every real PNFL playoff field and host since
+  2009, so athc keeps it.
 - Tie value (2026-12-18): a tie counts as a quarter of a win in every
   W-L-T %, as Sierra's source counts it; it counted as half before.
 - Playoff field and tie-break reasons (2026-12-17): `bracket_of` splits the
@@ -898,8 +899,7 @@ Working. Docs: [scheduler.md](docs/design/scheduler.md) ·
 
 Open: simplify the ruleset — 50 `[phase2]` keys, some redundant by
 construction, never pruned · then the quirk budget in
-[quirk-budget.md](docs/design/TODO/quirk-budget.md) · delete the obsolete
-`TEST_DATA/scheduler_integration/` at the workspace root.
+[quirk-budget.md](docs/design/TODO/quirk-budget.md).
 
 ## Decisions
 

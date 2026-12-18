@@ -68,7 +68,7 @@ The game's own code ranks differently from the manual ([sierra-source.md](../res
 - A tied playoff game, or final, goes to the visitor (`SCHTEMP.CPP:493-497`; `LEAGUE.CPP:5000-5013`).
 - Draft order: by record, the champion last, the runner-up second to last (`SCHEDULE.CPP:418-452`; `LEAGUE.CPP:4628-4636`); every round in the same order (`DRAFT.CPP:376-384`).
 
-athc follows the manual's list, not this; the 2.0.0 TODO to fold the source findings into the specs and the code is open.
+athc follows the manual's list, not this.
 
 ## What the manual does not say
 

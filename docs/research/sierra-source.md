@@ -4,7 +4,7 @@
 - Citations are `FILE:line` in `FBPRO98\src` unless marked "Formats.txt" (`FBPRO98\doc\Fb98 File Formats.txt`) or "fbcodesml".
 - "Inference" marks a point the code does not prove.
 - Our docs named here are compared as they stood on 2026-10-16.
-- The planned spec and doc changes are in sections 14 and 15, for the 2.0.0 TODOs.
+- The spec and doc changes made from these findings are in sections 14 and 15.
 
 ## 1. What the source is
 
@@ -646,7 +646,7 @@ Manual: `E:\Docs and Hints\Games\Front Page Sports Football Pro '98\Official Con
   - The manual says the default is OUT 70%, IN 85% (pages 59 and 112), as does the source's blank profile.
   - The game's one default profile holds 75/85 (user).
   - In real profiles the other side's unused group bytes hold 80/90.
-  - Every group the game shows can be edited (user); prf.md's "non-editable groups" is wrong.
+  - Every group the game shows can be edited (user); prf.md's "non-editable groups" was wrong and is gone.
   - New profiles are copies of an existing one, so no default is documented (user).
 - **Field goal range:**
   - 5-50 yards (page 114).
@@ -803,7 +803,7 @@ Applied to [README.md](../formats/README.md) on 2026-12-17; ticked items are don
   - [x] Healing by EN fills the rows the doc has not seen yet.
   - [x] Weeks out truncates 1.5 × EN first.
   - [x] An existing injury level can grow in the source (engine use unknown).
-  - [x] The standings note: the source's quarter-win tie and tie-breaker list, against athc's half win and the manual's list.
+  - [x] The standings note: the source's quarter-win tie and tie-breaker list, against the manual's list.
 - **Code comments:**
   - [x] `fbpro98_profile/model.py`: drop "non-editable groups" and "the game's 80/90 default" (also in `profile/rules.py` and [fbpro98_profile.md](../design/fbpro98_profile.md)).
   - [x] `fbpro98_gameplan/model.py`: the stock offset and size point into the stock play data file, not `STOCK98.MAP`.
@@ -817,10 +817,9 @@ Applied to [README.md](../formats/README.md) on 2026-12-17; ticked items are don
   - [x] Weight: read as the real data shows.
 - **Other docs:**
   - [x] [pnfl-formats.md](pnfl-formats.md): the `.dft` header is u8 count, u8 current pick, u8 round; `.tmn` is team news; the R03 and T03 unknowns are named.
-  - [x] The standings docs ([fbpro98_lge.md](../design/fbpro98_lge.md), [fbpro98_standings.md](../design/fbpro98_standings.md), [standings-tie-breakers.md](standings-tie-breakers.md)): they already carry the source's two lists and its quarter-win tie beside athc's half win; the source's draft order was added on 2026-12-18.
-- **athc code differences to weigh** (none breaks the PNFL today):
+  - [x] The standings docs ([fbpro98_lge.md](../design/fbpro98_lge.md), [fbpro98_standings.md](../design/fbpro98_standings.md), [standings-tie-breakers.md](standings-tie-breakers.md)): they carry the source's two lists and its quarter-win tie; the source's draft order was added on 2026-12-18.
+- **athc code differences** (none breaks the PNFL today):
   - [x] Tie value: athc now counts a quarter of a win, as the source does (2026-12-18).
-  - Tie-breakers: the manual's list, against the source's.
   - The profile reader rejects specific-play codes (128+) and their count; the PNFL doesn't support profiles with plays.
   - The profile reader rejects weights 11-15; the game's screen limits weights to 0-10.
   - The profile reader rejects the PAT Stop Clock bit; no real profile has it.

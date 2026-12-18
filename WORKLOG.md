@@ -4,6 +4,10 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-18 — **Tie-breakers stay the manual's**: the Sierra source notes
+  left athc's tie-breakers open against the source's own list. athc keeps
+  the manual's, which gives every real PNFL playoff field and host since
+  2009, so the open item is gone from the notes.
 - 2026-12-18 — **Tests run in parallel**: the suite of about 5,000 tests took
   about 5 minutes running one test at a time. pytest-xdist now runs it on
   every CPU core, in under a minute. The Windows Sandbox game tests share one
