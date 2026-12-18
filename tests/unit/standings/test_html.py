@@ -388,7 +388,7 @@ def test_expanded_columns():
         "W", "L", "T", "PCT", "GRASS", "TURF", "INDOORS", "OUTDOORS", "OVERTIME",
     ]  # fmt: skip
     assert _row(expanded, "A").endswith(
-        '<td class="sep">1</td><td>0</td><td>1</td><td>.750</td>'
+        '<td class="sep">1</td><td>0</td><td>1</td><td>.625</td>'
         '<td class="sep">0-0</td><td>1-0-1</td>'
         '<td class="sep">1-0-1</td><td>0-0</td>'
         '<td class="sep">1-0</td>'

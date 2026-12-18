@@ -166,13 +166,14 @@ def _row(
 
 
 def _combined(records: Iterable[Split]) -> Fraction:
-    """The records' combined W-L-T %, a tie half a win; 0 with no game."""
+    """The records' combined W-L-T %, a tie a quarter of a win; 0 with no
+    game."""
     wins = ties = games = 0
     for split in records:
         wins += split.wins
         ties += split.ties
         games += split.wins + split.losses + split.ties
-    return Fraction(2 * wins + ties, 2 * games) if games else Fraction(0)
+    return Fraction(4 * wins + ties, 4 * games) if games else Fraction(0)
 
 
 def _split(games: Iterable[_Game]) -> Split:

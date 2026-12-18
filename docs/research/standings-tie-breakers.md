@@ -9,7 +9,7 @@ The game's, the PNFL's and the NFL's rules for ordering teams, side by side. ath
 - **NFL**: [NFL Tiebreaking Procedures](https://www.nfl.com/standings/tie-breaking-procedures): division, wild card, draft order.
 - **PNFL**: the league's own ranking, stated by the league.
 
-Every record and every step counts regular-season games only; the playoff round reached is the one playoff fact used. A tie game counts as half a win; the manual does not say, and athc reads it so for the game too ([readings](../design/fbpro98_standings.md#readings)). Each tie-breaker applies only to the teams still level after the earlier steps.
+Every record and every step counts regular-season games only; the playoff round reached is the one playoff fact used. A tie game counts as a quarter of a win, as in Sierra's source; the manual does not say ([readings](../design/fbpro98_standings.md#readings)). Each tie-breaker applies only to the teams still level after the earlier steps.
 
 ## Overall standings
 

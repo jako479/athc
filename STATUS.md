@@ -585,6 +585,8 @@ athc applies the rules, each step's arithmetic and the readings), the
 manual's rules in full in [fbpro98-tie-breaking.md](docs/specs/fbpro98-tie-breaking.md),
 other leagues' [side by side](docs/research/standings-tie-breakers.md).
 
+- Tie value (2026-12-18): a tie counts as a quarter of a win in every
+  W-L-T %, as Sierra's source counts it; it counted as half before.
 - Playoff field and tie-break reasons (2026-12-17): `bracket_of` splits the
   file's playoff field between the conferences; `PlayoffRace` gives each
   team's share of a berth, its division and a bye in one way the games left

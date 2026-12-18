@@ -19,7 +19,7 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | Surfaces: stadium 0, 1, 2, the home team's | built | grass/turf, indoors/outdoors for both teams | `test_surface_splits` `[P]` | ☑ |
 | A tie on turf outdoors | built | `0-0-1` in its splits | `test_tie_counts_in_its_surface` | ☑ |
 | Overtime: a win, a regulation loss, a tie | built | `1-0-1`, `0-1` | `test_overtime_split` | ☑ |
-| SOS: an opponent met twice counts twice; ties count half | built | 4/9; 1/2 | `test_sos_counts_each_game`, `test_sos_with_ties` | ☑ |
+| SOS: an opponent met twice counts twice; a tie counts a quarter of a win | built | 4/9; 1/4 | `test_sos_counts_each_game`, `test_sos_with_ties` | ☑ |
 | SOV: the games won only | built | 2/6; 0 with no win | `test_sov_counts_wins_only`, `test_sos_with_ties` | ☑ |
 | No games: SOS and SOV 0, splits 0-0 | built | 0 | `test_no_games_zero` | ☑ |
 | Record against each division, file order across conferences | built | A: 1-0, 0-1, 0-0-1 | `test_vs_divisions_in_file_order` | ☑ |
@@ -46,7 +46,7 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | A mark leads the name with a dash: `*`, `z`, `y`, `x`, `e`; none without | built picture | `z-Miami Dolphins`; `Miami Dolphins` | `test_mark_leads_the_name` `[P]` | ☑ |
 | Rankings view: title, header, every team numbered | built | exact lines | `test_rankings_view` | ☑ |
 | Rankings view: two places not known show their number only; columns as wide as the teams shown | built | exact lines | `test_rankings_view_shows_an_unknown_place_by_its_number` | ☑ |
-| PCT: no games, no wins, half, a tie, above a half, below a half, a half rounds up (two), all wins | values | `.000` `.000` `.500` `.500` `.667` `.333` `.813` `.563` `1.000` | `test_percentage` `[P]` | ☑ |
+| PCT: no games, no wins, half, a tie, above a half, below a half, a half rounds up (two), all wins | values | `.000` `.000` `.500` `.250` `.667` `.333` `.813` `.563` `1.000` | `test_percentage` `[P]` | ☑ |
 | Record: no ties, ties, no games | values | `2-1` `0-1-1` `0-0` | `test_record` `[P]` | ☑ |
 | DIFF: ahead, behind, even | values | `+23` `-8` `0` | `test_difference` `[P]` | ☑ |
 

@@ -639,7 +639,7 @@ Manual: `E:\Docs and Hints\Games\Front Page Sports Football Pro '98\Official Con
 
 - **Tie value:**
   - The manual never says what a tie is worth; it ranks by "won-lost-tied percentage" (page 129).
-  - athc counts a tie as half a win; the source counts it as a quarter win (section 11).
+  - athc counts a tie as a quarter of a win, as the source does (section 11); it counted half until 2026-12-18.
   - No PNFL season in the test files has a team with two or more ties, so the files cannot tell which one the shipped game uses.
 - **Tie-breakers:** athc's division and conference standings follow the manual's 8 steps (page 129); the source's list differs (section 11).
 - **Substitution %:**
@@ -819,7 +819,7 @@ Applied to [README.md](../formats/README.md) on 2026-12-17; ticked items are don
   - [x] [pnfl-formats.md](pnfl-formats.md): the `.dft` header is u8 count, u8 current pick, u8 round; `.tmn` is team news; the R03 and T03 unknowns are named.
   - [x] The standings docs ([fbpro98_lge.md](../design/fbpro98_lge.md), [fbpro98_standings.md](../design/fbpro98_standings.md), [standings-tie-breakers.md](standings-tie-breakers.md)): they already carry the source's two lists and its quarter-win tie beside athc's half win; the source's draft order was added on 2026-12-18.
 - **athc code differences to weigh** (none breaks the PNFL today):
-  - Tie value: half a win, against the source's quarter.
+  - [x] Tie value: athc now counts a quarter of a win, as the source does (2026-12-18).
   - Tie-breakers: the manual's list, against the source's.
   - The profile reader rejects specific-play codes (128+) and their count; the PNFL doesn't support profiles with plays.
   - The profile reader rejects weights 11-15; the game's screen limits weights to 0-10.

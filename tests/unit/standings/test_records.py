@@ -152,10 +152,10 @@ def test_sov_counts_wins_only() -> None:
 
 
 def test_sos_with_ties() -> None:
-    # A tied D; D is 0-0-1: a tie is half a win.
+    # A tied D; D is 0-0-1: a tie is a quarter of a win.
     lge = build_league(SHAPE, [("A", 7, "D", 7)])
     row = _row(lge, "A")
-    assert row.sos == Fraction(1, 2)
+    assert row.sos == Fraction(1, 4)
     assert row.sov == 0
 
 

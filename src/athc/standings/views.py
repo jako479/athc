@@ -112,13 +112,13 @@ def conference_names(lge: LgeFile) -> list[str]:
 
 
 def percentage(split: Split) -> str:
-    """(W + T / 2) / games to three decimals, no leading zero below one:
-    `.800`, `1.000`; `.000` before any game. A half rounds up, as ESPN
-    prints it: 13-3 is `.813`."""
+    """(W + T / 4) / games, a tie a quarter of a win as in the game, to three
+    decimals, no leading zero below one: `.800`, `1.000`; `.000` before any
+    game. A half rounds up, as ESPN prints it: 13-3 is `.813`."""
     games = split.wins + split.losses + split.ties
     if not games:
         return ".000"
-    return three_places(Fraction(2 * split.wins + split.ties, 2 * games))
+    return three_places(Fraction(4 * split.wins + split.ties, 4 * games))
 
 
 def three_places(share: Fraction) -> str:

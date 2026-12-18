@@ -34,7 +34,7 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Percentage: tie half a win, no game 0 | built | 3/4, 0 | `test_percentage_counts_a_tie_as_half_a_win_and_no_game_as_zero` | ☑ |
+| Percentage: tie a quarter of a win, no game 0 | built | 5/8, 0 | `test_percentage_counts_a_tie_as_a_quarter_win_and_no_game_as_zero` | ☑ |
 | W-L-T %; head-to-head among the level teams only; division and conference % | built | values | `test_win_percentage_counts_every_game`, `test_head_to_head_counts_only_games_among_the_level_teams`, `test_division_and_conference_percentage` | ☑ |
 | Net points: division, all | built | values | `test_net_points_by_kind_of_game` | ☑ |
 | Strength of schedule, each opponent once or every game | built | 1/6, 2/9 | `test_strength_of_schedule_each_opponent_once_or_every_game` | ☑ |

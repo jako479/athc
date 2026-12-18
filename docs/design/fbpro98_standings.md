@@ -91,7 +91,7 @@ src/athc/fbpro98_standings/
 
 ### Steps
 
-Each step's value, as coded. Every W-L-T, points and touchdowns value counts regular-season games only; the playoff round comes from the playoff games. W-L-T % is (wins + ties / 2) / games: a tie counts as half a win, and a team with no game in the set has 0.
+Each step's value, as coded. Every W-L-T, points and touchdowns value counts regular-season games only; the playoff round comes from the playoff games. W-L-T % is (wins + ties / 4) / games: a tie counts as a quarter of a win, as in the game, and a team with no game in the set has 0.
 
 | Step | Value |
 | :--- | :--- |
@@ -130,7 +130,7 @@ An unplayed playoff game decides nothing: its teams have reached its round, but 
 
 Where a source is silent, athc chose:
 
-- The manual never says what a tie is worth: athc counts it as half a win.
+- The manual never says what a tie is worth: athc counts it as a quarter of a win, as Sierra's source does.
 - The manual does not say how a level group goes on once a step separates some of its teams: athc regroups, as above.
 - The manual's list is one list for every tie and says only that division champions advance and wild cards are the best of the rest: athc puts the division winners first in conference standings.
 - The manual's "each division opponent counted once" in strength of schedule is read as every opponent counted once.

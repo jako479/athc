@@ -47,13 +47,14 @@ Step = Callable[[Sequence[int], Context], Values | Open | None]
 
 
 def percentage(results: Iterable[Result]) -> Fraction:
-    """W-L-T percentage, a tie counting half a win; 0 with no game."""
+    """W-L-T percentage, a tie counting a quarter of a win, as in the game;
+    0 with no game."""
     # A plain loop: this runs for every team of every imagined season.
     points = games = 0
     for game in results:
         games += 1
         if game.scored > game.allowed:
-            points += 2
+            points += 4
         elif game.scored == game.allowed:
             points += 1
     return _percentage(points, games)
@@ -62,7 +63,7 @@ def percentage(results: Iterable[Result]) -> Fraction:
 @cache
 def _percentage(points: int, games: int) -> Fraction:
     # Few records are possible, so each value is made once.
-    return Fraction(points, 2 * games) if games else Fraction(0)
+    return Fraction(points, 4 * games) if games else Fraction(0)
 
 
 def win_percentage(group: Sequence[int], context: Context) -> Values:

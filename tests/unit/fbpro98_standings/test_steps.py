@@ -34,9 +34,9 @@ def _context(
     return _Context(season_of(build_league(shape, games, playoffs or []), touchdowns))
 
 
-def test_percentage_counts_a_tie_as_half_a_win_and_no_game_as_zero():
+def test_percentage_counts_a_tie_as_a_quarter_win_and_no_game_as_zero():
     context = _context(win("A", "B"), ("A", 10, "D", 10))
-    assert steps.percentage(context.season.results[A]) == Fraction(3, 4)
+    assert steps.percentage(context.season.results[A]) == Fraction(5, 8)
     assert steps.percentage(context.season.results[F]) == 0
 
 

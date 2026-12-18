@@ -47,10 +47,11 @@ class Record:
 
     @property
     def win_percentage(self) -> float:
-        """Wins plus half the ties, over games played; 0.0 before any game."""
+        """Wins plus a quarter of the ties, over games played, as in the game;
+        0.0 before any game."""
         if not self.games:
             return 0.0
-        return (self.wins + self.ties / 2) / self.games
+        return (self.wins + self.ties / 4) / self.games
 
     @property
     def point_differential(self) -> int:

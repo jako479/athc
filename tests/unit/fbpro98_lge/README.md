@@ -127,7 +127,7 @@ No real file has a training camp set up, so the camp's offset and row order are 
 | Problem in the second team, its roster numbered 7 | "team 2: roster: Assigned: Must be 34 slots, got 0" (its position, not the roster's number) | `test_problem_in_a_later_team_names_that_team` | ☑ |
 | Bad team 1 and bad team 2 | team 1's message | `test_first_problem_in_file_order_reported` | ☑ |
 | Official name, either part empty | `"Denver Broncos"`, `"Denver"`, `"Broncos"`, `""` | `test_official_name` `[P]` | ☑ |
-| Record totals | games, win percentage (ties half, 0.0 with no games), point differential | `test_record_totals` `[P]` | ☑ |
+| Record totals | games, win percentage (a tie a quarter of a win, 0.0 with no games), point differential | `test_record_totals` `[P]` | ☑ |
 | Game winner and loser | home win, away win, tie (None) | `test_game_winner_and_loser` `[P]` | ☑ |
 
 No `test_schema.py`: the reader tests pin every constant.

@@ -117,8 +117,8 @@ def test_official_name(name: str, nickname: str, official_name: str):
     ("record", "games", "win_percentage", "point_differential"),
     [
         ((5, 1, 0, 164, 112), 6, 5 / 6, 52),
-        ((9, 6, 1, 362, 323), 16, 9.5 / 16, 39),
-        ((0, 0, 1, 10, 10), 1, 0.5, 0),
+        ((9, 6, 1, 362, 323), 16, 9.25 / 16, 39),
+        ((0, 0, 1, 10, 10), 1, 0.25, 0),
         ((0, 0, 0, 0, 0), 0, 0.0, 0),
     ],
 )

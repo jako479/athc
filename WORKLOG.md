@@ -4,6 +4,12 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-18 — **A tie is a quarter of a win**: athc counted a tie as half
+  a win, but the game counts a quarter ((4 × wins + ties) ÷ games), so a team
+  with two ties could be placed differently than the game places it. Every
+  W-L-T % athc works out now uses a quarter: the standings order and its
+  tie-break steps, strength of schedule and victory, the playoff race and
+  the PCT column.
 - 2026-12-18 — **PCFL team art**: the college teams show no art of their
   own, and the logos, helmets and banners live in the game's `boa` image
   archives, which had no spec. `docs/formats/boa.md` and an ImHex pattern now

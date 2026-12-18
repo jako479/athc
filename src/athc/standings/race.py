@@ -265,7 +265,7 @@ def _percentage(split: Split, wins: int, losses: int) -> Fraction:
     games = split.wins + split.losses + split.ties + wins + losses
     if not games:
         return Fraction(0)
-    return Fraction(2 * (split.wins + wins) + split.ties, 2 * games)
+    return Fraction(4 * (split.wins + wins) + split.ties, 4 * games)
 
 
 def _winners(race: PlayoffRace, result: int, games: Sequence[int]) -> list[Team]:
