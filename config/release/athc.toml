@@ -6,7 +6,8 @@
 # names) and rule files (gameplan.toml, profile.toml, scheduler.toml).
 # Set play_path and path in leagues\PNFL\league.toml (athc config edit
 # league opens it): the folders that hold the league's plays and its files.
-# For check-ppp, gameplan, profile and convert-pdb, also set team: your team.
+# For check-ppp, gameplan, profile, convert-pdb and injuries, also set team:
+# your team.
 #
 # Every table/key is optional and falls back to a sensible default. This file
 # itself documents every setting; 'athc <command> --help' covers the rest.

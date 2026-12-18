@@ -4,11 +4,11 @@ Where things stand now, per component: what is in, how it is laid out, what
 is open, and the decisions behind it. The details of a change live here, not
 in CHANGELOG.
 
-Updated 2026-12-17. Task list: [TODO.md](TODO.md). History:
+Updated 2026-12-18. Task list: [TODO.md](TODO.md). History:
 [WORKLOG.md](WORKLOG.md). Detail: [docs/](docs).
 
 Game plan, profile and league tools for Front Page Sports Football Pro '98.
-Nine commands are in. 0.1.0 (2026-12-11) is the first release.
+Ten commands are in. 0.1.0 (2026-12-11) is the first release.
 
 All non-scheduler work was committed in one batch on 2026-07-19, so git dates
 for it are not when the work happened.
@@ -33,12 +33,22 @@ athc gameplan replace-play      DONE
 athc gameplan set-normals       DONE
 athc gameplan set-specials      DONE
 athc generate-schedule          DONE
+athc injuries                   DONE
 athc playpool check             DONE
 athc profile check              DONE
 athc profile copy               DONE
 athc profile diff               DONE
 athc standings                  DONE
 ```
+
+## injuries
+
+- `athc injuries` (2026-12-18): one team's injured players as a table, each
+  one's status now and after the next weekly healing, from the league's
+  `.lge` and `.pyr` and the game's `injury.dat` in the `path` folder. The
+  rules are Sierra's and the manual's; more than 20 weeks out shows as 20,
+  as on the game's screen. The team helpers now take the `.lge` alone, so
+  the command needs no `.lg2`. Docs: [injuries.md](docs/design/injuries.md).
 
 ## standings
 
@@ -123,7 +133,7 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
 - Your team: `team` and `ppp_path` in `league.toml`, `--team NAME` for one
   run, and the keys `off1`, `def1`, `off2`, `def2` for its four game plans or
   profiles, shared by check-ppp, gameplan, profile and convert-pdb
-  (`athc/cli/_team.py`).
+  (`athc/cli/_team.py`); `injuries` uses `team` and `--team` too.
 - Usage errors end with a period, added in the one place.
 
 ### Console, run log and errors
@@ -383,6 +393,7 @@ Reads the injury names from the game's `injury.dat`; a `.pyr` injury byte n
 names `names[n]`. Docs: [design](docs/design/fbpro98_injury.md),
 [spec](docs/formats/injury.md).
 
+- Used by `athc injuries` (2026-12-18) for the injury names.
 - Reader in (2026-12-17), read-only, on the mutable-model shape of every
   file library; unit tests on the game's real `injury.dat` and on `msg.dat`,
   which has the same layout.

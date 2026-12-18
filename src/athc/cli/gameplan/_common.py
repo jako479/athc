@@ -206,10 +206,10 @@ def team_game_plans(team: str | None, league: str | None, *, way: str) -> TeamGa
         raise ConfigFileError(path_not_set(way), league_file)
     files = load_league_files(config.name, league_path)
     if team is not None:
-        number = option_team(team, files)
+        number = option_team(team, files.lge)
     else:
         assert yours is not None  # checked above: no --team needs `team`
-        number = setting_team(yours, files, league_file)
+        number = setting_team(yours, files.lge, league_file)
     mine = is_yours(yours, files, number)
     folder = None
     if mine and (ppp_path := config.path(PPP_PATH_KEY)) is not None:

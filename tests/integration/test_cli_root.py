@@ -28,6 +28,7 @@ from athc.cli.gameplan.replace_play import replace_play
 from athc.cli.gameplan.set_normals import set_normals
 from athc.cli.gameplan.set_specials import set_specials
 from athc.cli.generate_schedule import generate_schedule
+from athc.cli.injuries import injuries
 from athc.cli.profile.check import check as profile_check
 from athc.cli.profile.copy import copy as profile_copy
 from athc.cli.profile.diff import diff as profile_diff
@@ -52,6 +53,7 @@ LEAGUE_COMMANDS = [
     check_ppp,
     convert_pdb,
     generate_schedule,
+    injuries,
     standings,
 ]
 
@@ -74,6 +76,7 @@ def test_root_help_lists_every_command_but_generate_schedule(runner) -> None:
         "config",
         "convert-pdb",
         "gameplan",
+        "injuries",
         "playpool",
         "profile",
         "standings",
@@ -124,7 +127,7 @@ def _unknown_league_args(command: click.Command, tmp_path: Path) -> list[str]:
         return [str(OFF1), str(GP_OFFENSE)]
     if command is convert_pdb:
         return [str(DATA / "48W17.pdb"), str(tmp_path / "out.xlsx")]
-    if command is standings:
+    if command in (injuries, standings):
         return []
     return ["--season", "2048", "--previous", str(tmp_path)]  # generate_schedule
 
@@ -294,6 +297,7 @@ USAGE_CASES = [
     (("playpool", "check"), "athc playpool check [OPTIONS] [FOLDER]"),
     (("check-ppp",), "athc check-ppp [OPTIONS] [FOLDER | FILE FILE]"),
     (("convert-pdb",), "athc convert-pdb [OPTIONS] PDB_FILE [OUTPUT]"),
+    (("injuries",), "athc injuries [OPTIONS]"),
     (("standings",), "athc standings [OPTIONS]"),
 ]
 

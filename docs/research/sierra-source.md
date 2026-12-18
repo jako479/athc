@@ -197,7 +197,7 @@ Free agents, `RosPlayer::Retire` (`ROSPLYR.CPP:1215-1244`, table 381-390):
   | 91+ | 150 |
 
 - Every team heals before each week's games, byes and IR included (`LEAGUE.CPP:3826-3891`).
-- Weeks out = 1 + points / (EN × 3 / 2), with EN × 3 / 2 truncated first (`ROSPLYR.CPP:1441-1461`).
+- Weeks out = 1 + points / (EN × 3 / 2), with EN × 3 / 2 truncated first; EN 0 counts as a divisor of 1 (`ROSPLYR.CPP:1441-1461`).
 - IR needs 6 or more weeks out (`ROSPLYR.H:131-134`; `ROSPLYR.CPP:1476-1481`).
 - A new injury rolls the body part, and the points at that moment pick the name, e.g. ankle: up to 75 bruised, 300 strained, 525 sprained, more broken (`ROSPLYR.CPP:1549-1686`).
 - A second injury adds points to the existing level and keeps the first type and week (`ROSPLYR.CPP:1543-1545, 1680-1684`); whether the engine does this is unknown.

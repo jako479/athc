@@ -91,6 +91,8 @@ Name: "{autoprograms}\Assistant to the Head Coach\gameplan"; \
     Filename: "{app}\gameplan.txt"
 Name: "{autoprograms}\Assistant to the Head Coach\generate-schedule"; \
     Filename: "{app}\generate-schedule.txt"
+Name: "{autoprograms}\Assistant to the Head Coach\injuries"; \
+    Filename: "{app}\injuries.txt"
 Name: "{autoprograms}\Assistant to the Head Coach\playpool"; \
     Filename: "{app}\playpool.txt"
 Name: "{autoprograms}\Assistant to the Head Coach\profile"; \

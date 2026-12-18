@@ -200,10 +200,10 @@ def location_hint(way: str) -> str:
     return f"Run 'athc config set ppp_path FOLDER' or pass {way}."
 
 
-def option_team(name: str, files: LeagueFiles) -> int:
+def option_team(name: str, lge: LgeFile) -> int:
     """The team `--team` names; a usage error when it names none or two."""
     try:
-        return resolve_team(name, files.lge)
+        return resolve_team(name, lge)
     except AthcError as error:
         # Click's "Invalid value for '--team': " starts the sentence.
         reason = error.reason[:1].lower() + error.reason[1:]
@@ -212,11 +212,11 @@ def option_team(name: str, files: LeagueFiles) -> int:
         ) from error
 
 
-def setting_team(name: str, files: LeagueFiles, league_file: Path) -> int:
+def setting_team(name: str, lge: LgeFile, league_file: Path) -> int:
     """The team `team` in league.toml names; ConfigFileError when it names
     none or two."""
     try:
-        return resolve_team(name, files.lge)
+        return resolve_team(name, lge)
     except AthcError as error:
         raise ConfigFileError(
             invalid(TEAM_KEY, name, LEAGUE_SECTION), league_file

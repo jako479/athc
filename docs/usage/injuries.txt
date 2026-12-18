@@ -1,0 +1,104 @@
+athc injuries
+=============
+
+Shows a team's injured players, now and after the next weekly healing.
+
+
+USAGE
+-----
+
+   athc injuries [OPTIONS]
+
+
+DESCRIPTION
+-----------
+
+Lists one team's injured players from the league's .lge and .pyr files and
+the game's injury.dat, all in the folder set as path in league.toml. Each
+player's status shows now and once the game's next weekly healing has run,
+so you can see who will still be hurt for the next game.
+
+
+OPTIONS
+-------
+
+   --team NAME       the team to show (default: team in league.toml)
+   --league NAME     use another league
+   -h, --help        show the help
+
+
+EXAMPLES
+--------
+
+   athc injuries
+   athc injuries --team Broncos
+
+
+COLUMNS
+-------
+
+   Name      first and last name
+   Pos       position, with the depth number for A and O players (WR1)
+   Slot      A Assigned, O Open Active, I Open Inactive, IF Injured Reserve
+   Score     injury points
+   Injury    the injury
+   Current   status now
+   After     status after the next weekly healing
+
+Players are listed in the league's position order: QB, HB, FB, WR, TE, C,
+G, T, DT, DE, LB, CB, S, K, P. A team with nobody hurt shows "No injured
+players."
+
+
+STATUS
+------
+
+   OK        healthy
+   P-1       a letter and the weeks out
+   CEI       career-ending injury; it never heals
+
+The letter goes by the injury points: P 1-150, Q 151-300, D 301-450, O 451
+and up. More than 20 weeks out shows as 20, as on the game's screen.
+
+
+SETTINGS
+--------
+
+In league.toml. To open it:
+
+   athc config edit league
+
+   path             the folder with the league's files and injury.dat
+   team             your team's name or nickname
+
+
+EXIT CODES
+----------
+
+   0   done
+   2   could not do it (see IF SOMETHING GOES WRONG)
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+
+"Team is not set."
+   Set your team, or name one:
+      athc config set team Denver
+      athc injuries --team Broncos
+
+"The system cannot find the file specified."
+   The .lge, .pyr or injury.dat is missing. injury.dat is the game's own
+   file; if your league files are not in the game's folder, copy it from
+   there. See what path is set to:
+      athc config get path
+
+"Player ... is on the roster but not in the file."
+   The .pyr isn't from the same league as the .lge. Use the two files
+   from the same league folder.
+
+
+SEE ALSO
+--------
+
+README.txt: setup, settings, and the exit codes every command shares.

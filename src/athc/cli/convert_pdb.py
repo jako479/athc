@@ -286,10 +286,10 @@ def team_plans(folder: Path | None, team: str | None, league: str | None) -> Pla
         raise ConfigFileError(PATH_NOT_SET, league_file)
     files = load_league_files(config.name, league_path)
     if team is not None:
-        number = option_team(team, files)
+        number = option_team(team, files.lge)
     else:
         assert yours is not None  # checked above: one of the two is set
-        number = setting_team(yours, files, league_file)
+        number = setting_team(yours, files.lge, league_file)
     # `ppp_path` and the hint are for your team, named either way.
     mine = is_yours(yours, files, number)
 

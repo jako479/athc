@@ -58,7 +58,7 @@ src/athc/cli/gameplan/    # CLI group
 ├── set_normals.py        # `athc gameplan set-normals`
 └── set_specials.py       # `athc gameplan set-specials`
 
-src/athc/cli/_team.py     # shared team layer (check-ppp, gameplan, profile, convert-pdb): league files, team, file locations
+src/athc/cli/_team.py     # shared team layer (check-ppp, gameplan, profile, convert-pdb, injuries): league files, team, file locations
 ```
 
 `list-specials` and `find-play` with a path read a `.pln` and report names/slots — no pool, rules, or config; `list-normals` reads the league too, for the category labels its `--sort category` headers use. `set-*` need the pool (to resolve names) but not the rules — they edit; `check` validates; `replace-play` edits with both, picking a replacement that keeps the rules. `find_in_gameplan` (the case-insensitive normal + custom-special slot search) and `category_of` (a gameplan play's category from its `.pln` bytes) live in `_common.py`; `find-play`, `replace-play` and `list-normals` share them.

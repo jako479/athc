@@ -1113,7 +1113,7 @@ In [test_cli_help.py](test_cli_help.py). The ranges are checked on constructed t
 | Every summary fits the command list | each command and group | 55 characters or fewer | `test_summary_fits_the_command_list` `[P]` | ☑ |
 | Every description and example count in range | each leaf command | 1 to 4 description lines; 1 to 6 examples | `test_description_fits_the_range` / `test_examples_fit_the_range` `[P]` | ☑ |
 | Argument help lines | `--help` | each argument's help in "Positional arguments", under its bare name (`GAME_PLAN`, `FOLDER`); check-ppp's two rows `FOLDER` and `FILE` | `test_argument_help_line` `[P]` | ☑ |
-| Whole help screens | `--help` on `autocontinue`, `check-ppp`, `standings`, `gameplan` and each of its subcommands, 80-column console | stdout equals the screen exactly | `test_help_screen` `[P]` | ☑ |
+| Whole help screens | `--help` on `autocontinue`, `check-ppp`, `injuries`, `standings`, `gameplan` and each of its subcommands, 80-column console | stdout equals the screen exactly | `test_help_screen` `[P]` | ☑ |
 | Windows words | `--help` on each command and group | no "directory", "glob", "config dir", "CTRL-C", "file manager" | `test_help_uses_windows_words` `[P]` | ☑ |
 | Defaults one way | `--help` on each command and group | no `[default:` or "by default" | `test_help_writes_defaults_one_way` `[P]` | ☑ |
 | Commands quoted | `--help` on each command and group, usage line and examples left out | no `athc <command>` outside single quotes | `test_help_quotes_commands` `[P]` | ☑ |
@@ -1233,6 +1233,29 @@ In [test_config.py](test_config.py). `league` through `resolve_league()`; the ot
 | Key written as an array | `play_path` / `team` = `['x']` | exit 2; stderr: `FAIL <league.toml>: Invalid '<key>' in section '<section>'.` (`playpool` / `league`) | `test_get_array_value_fails` `[P]` | ☑ |
 | `--league NAME` | two leagues | stdout: that league's value | `test_get_reads_the_named_league` | ☑ |
 | League key, no league set | no athc.toml | exit 2; stderr: `FAIL League is not set ...`; stdout empty | `test_get_league_key_with_no_league_set` | ☑ |
+
+---
+
+# `athc injuries`
+
+In [test_injuries.py](test_injuries.py). The selected league's `path` holds the PNFL's 2048 week 14 `PNFL.lge` and `PNFL.pyr` (`data/48PNFL14/`) as `test_league.lge` and `test_league.pyr`, and the game's `injury.dat`; `team` is Denver (an autouse fixture). Goldens in `expected/injuries_{denver,philadelphia,cincinnati}.txt`, each written once from the command and every row checked by hand against the league files, the game's screen and the week 15 files. Exit 0 done / 2 error.
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| Your team | no `--team` | stdout equals the Denver golden; stderr empty | `test_your_team_matches_golden` | ☑ |
+| `--team` | `Eagles`, `Bengals` | stdout equals the team's golden | `test_team_option_matches_golden` `[P]` | ☑ |
+| Current as the game's screen showed it | six players on six teams | `D-3`, `D-4`, `D-4`, `O-7`, `O-8`, `O-20` | `test_current_matches_the_game_screen` `[P]` | ☑ |
+| Nobody injured | `--team Raiders` | exit 0; stdout: `No injured players.` | `test_no_injured_players` | ☑ |
+| `--team` with `team` unset | `--team Broncos` | the Denver golden | `test_team_option_without_team` | ☑ |
+| `team` not set | no `team`, no `--team` | exit 2; stderr: `FAIL <league.toml>: Team is not set. Run 'athc config set team NAME' or pass --team.` | `test_team_not_set` | ☑ |
+| `team` not set shows before `path` | neither set | the `team` line | `test_team_not_set_shows_before_path` | ☑ |
+| `team` names no team | `team = 'Denvr'` | exit 2; stderr: `FAIL <league.toml>: Invalid 'team=Denvr' in section 'league'.` | `test_unknown_team` | ☑ |
+| `--team` names no team | `--team Denvr` | exit 2; stderr ends `Error: Invalid value for '--team': no team named 'Denvr'.` | `test_unknown_team_option` | ☑ |
+| `path` not set | `team`, `--team` | exit 2; stderr: `FAIL <league.toml>: League files folder is not set. Run 'athc config set path FOLDER'.` | `test_path_not_set` `[P]` | ☑ |
+| Missing `.lge`, `.pyr` | file removed | exit 2; stderr: `FAIL <file>: The system cannot find the file specified.` | `test_missing_league_file` `[P]` | ☑ |
+| Missing `injury.dat` | file removed | exit 2; stderr: `FAIL <injury.dat>: The system cannot find the file specified.` | `test_missing_injury_dat` | ☑ |
+| Broken `injury.dat` | empty file | exit 2; stderr: `FAIL <injury.dat>: Empty file.` | `test_broken_injury_dat` | ☑ |
+| Roster player not in the `.pyr` | `.pyr` cut after player 8483 | exit 2; stderr: `FAIL <pyr>: Player 8484 is on the roster but not in the file.` | `test_player_missing_from_pyr` | ☑ |
 
 ---
 

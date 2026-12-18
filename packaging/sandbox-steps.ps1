@@ -63,7 +63,8 @@ function Short([string]$text, [string[]]$paths) {
 Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$out\install1.log" -Wait
 Check 'install: athc.exe present' (Test-Path $exe)
 foreach ($doc in 'README.txt', 'autocontinue.txt', 'check-ppp.txt', 'config.txt',
-                 'convert-pdb.txt', 'gameplan.txt', 'generate-schedule.txt', 'playpool.txt', 'profile.txt',
+                 'convert-pdb.txt', 'gameplan.txt', 'generate-schedule.txt', 'injuries.txt',
+                 'playpool.txt', 'profile.txt',
                  'standings.txt', 'LICENSE.txt') {
     Check "install: $doc in the install folder" (Test-Path (Join-Path $app $doc))
 }
@@ -73,7 +74,7 @@ foreach ($file in 'athc.toml', 'leagues\PNFL\league.toml', 'leagues\PNFL\gamepla
     Check "install: $file seeded" (Test-Path (Join-Path $cfgDir $file))
 }
 foreach ($doc in 'README', 'autocontinue', 'check-ppp', 'config', 'convert-pdb', 'gameplan',
-                 'generate-schedule', 'playpool', 'profile', 'standings') {
+                 'generate-schedule', 'injuries', 'playpool', 'profile', 'standings') {
     Check "install: start-menu shortcut $doc present" (Test-Path (Join-Path $menu "$doc.lnk"))
 }
 $regPath = (Get-ItemProperty 'HKCU:\Environment' -ErrorAction SilentlyContinue).Path
@@ -129,7 +130,7 @@ foreach ($case in $schedules) {
 # --- every command and group answers -h ----------------------------------
 # generate-schedule is hidden from the list on purpose; it is called below.
 $r = Athc @('--help')
-$missing = @('autocontinue', 'check-ppp', 'config', 'convert-pdb', 'gameplan', 'playpool', 'profile' |
+$missing = @('autocontinue', 'check-ppp', 'config', 'convert-pdb', 'gameplan', 'injuries', 'playpool', 'profile', 'standings' |
     Where-Object { $r.Out -notmatch "(?m)^\s+$([regex]::Escape($_))\s" })
 Check "athc --help lists every command (missing: $($missing -join ', '))" (($r.Code -eq 0) -and ($missing.Count -eq 0))
 $commands = @(
@@ -138,7 +139,7 @@ $commands = @(
     'gameplan list-specials', 'gameplan replace-play', 'gameplan set-normals',
     'gameplan set-specials', 'playpool', 'playpool check',
     'profile', 'profile check', 'profile copy', 'profile diff',
-    'autocontinue', 'check-ppp', 'convert-pdb', 'generate-schedule'
+    'autocontinue', 'check-ppp', 'convert-pdb', 'generate-schedule', 'injuries', 'standings'
 )
 foreach ($command in $commands) {
     $r = Athc (($command -split ' ') + '-h')

@@ -1,0 +1,7 @@
+Name                    Pos   Slot  Score  Injury                 Current  After
+----------------------  ----  ----  -----  ---------------------  -------  -----
+D'Andre Swift           HB1   A        11  Turf toe               P-1      OK
+Rachaad White           HB2   A        22  Hip pointer            P-1      OK
+Graham Barton           C1    A        22  Mild concussion        P-1      OK
+Tyler Booker            G2    A         4  Sore knee              P-1      OK
+Adrian Brown            S3    O        15  Strained chest muscle  P-1      OK

@@ -243,10 +243,10 @@ def check_teams(
     if all_teams:
         numbers = list(range(1, len(files.lge.teams) + 1))
     elif team is not None:
-        numbers = [option_team(team, files)]
+        numbers = [option_team(team, files.lge)]
     else:
         assert yours is not None  # checked above: no flag needs `team`
-        numbers = [setting_team(yours, files, league_file)]
+        numbers = [setting_team(yours, files.lge, league_file)]
     # `ppp_path` and the hint are for your team, named either way.
     your_team_alone = not all_teams and is_yours(yours, files, numbers[0])
 

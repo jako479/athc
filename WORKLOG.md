@@ -4,6 +4,12 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-18 — **athc injuries**: a coach could not tell from the game's
+  P-1 whether a player would still be hurt for the next game, so a new
+  command lists one team's injured players with each one's status now and
+  after the next weekly healing, worked out by Sierra's rules. The goldens
+  were checked by hand against the league's week 14 files, the game's
+  screen and the week 15 files.
 - 2026-12-17 — **Standings page**: the standings showed who leads, not who
   is in, out or still racing. `athc standings` now prints the division
   standings with each team's playoff chance, and `--html` writes and opens a

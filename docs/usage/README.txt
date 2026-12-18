@@ -3,8 +3,8 @@ athc - Assistant to the Head Coach
 
 Tools for Front Page Sports Football Pro '98 coaches and league managers:
 check and edit game plans and profiles, check the play pool, turn
-WinLogStats PDBs into Excel workbooks, show the standings, and click the
-game's Continue button for you.
+WinLogStats PDBs into Excel workbooks, show the standings and a team's
+injured players, and click the game's Continue button for you.
 
 
 WHAT YOU NEED
@@ -14,7 +14,7 @@ WHAT YOU NEED
 needs no internet and no admin rights.
 
    Windows 8.1 or newer:   check-ppp, config, convert-pdb, gameplan,
-                           playpool, profile, standings
+                           injuries, playpool, profile, standings
    Windows 10 or newer:    autocontinue, generate-schedule
 
 
@@ -34,8 +34,9 @@ with these files beside it:
                             options, settings, exit codes and what to do
                             when something goes wrong
                             (autocontinue, check-ppp, config, convert-pdb,
-                            gameplan, playpool, profile, standings, and
-                            generate-schedule for the league commissioner)
+                            gameplan, injuries, playpool, profile,
+                            standings, and generate-schedule for the league
+                            commissioner)
    LICENSE.txt              the license
 
 The Start menu's "Assistant to the Head Coach" folder has a shortcut to
@@ -96,6 +97,7 @@ Every command:
    athc playpool check          check the league's play pool
    athc convert-pdb             make an Excel workbook from a PDB
    athc standings               show the standings and rankings, or a page
+   athc injuries                show a team's injured players
    athc autocontinue            click the game's Continue button for you
 
    athc config get              show a setting

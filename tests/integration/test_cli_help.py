@@ -629,6 +629,24 @@ Options:
     athc gameplan create off1 normals.txt specials.txt
     athc gameplan create plans\\NEW-O1 normals.txt specials.txt
 """,
+    ("injuries",): """\
+Usage: athc injuries [OPTIONS]
+
+  Show a team's injured players, now and after healing.
+
+  Reads the .lge, .pyr and injury.dat in the folder 'path' names.
+
+Options:
+  --team NAME    Team to show (default: 'team' in league.toml).
+  --league NAME  League to use (default: the one set with 'athc config set
+                 league').
+  -h, --help     Show this message and exit.
+
+  Examples:
+
+    athc injuries
+    athc injuries --team Broncos
+""",
     ("standings",): """\
 Usage: athc standings [OPTIONS]
 

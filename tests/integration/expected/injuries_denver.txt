@@ -1,0 +1,7 @@
+Name                    Pos   Slot  Score  Injury                 Current  After
+----------------------  ----  ----  -----  ---------------------  -------  -----
+Drew Dalman             C1    A        32  Sprained wrist         P-1      OK
+Jacob Gardner           C2    O       409  Broken thumb           D-4      Q-3
+Tre Williams            DT    I        93  Strained hamstring     P-1      OK
+Felix Anudike-Uzom      DE4   O       173  Sprained ankle         Q-2      P-1
+Greg Newsome            CB    IF     9360  Knee-cartilage injury  O-20     O-20

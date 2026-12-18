@@ -1,0 +1,5 @@
+Name                    Pos   Slot  Score  Injury                 Current  After
+----------------------  ----  ----  -----  ---------------------  -------  -----
+Anthony Gould           WR1   A        82  Sprained ankle         P-1      OK
+Daiyan Henley           LB    IF      918  Torn rotator cuff      O-7      O-6
+JL Skinner              S1    A         7  Sore ankle             P-1      OK

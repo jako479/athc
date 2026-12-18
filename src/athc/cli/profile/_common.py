@@ -154,10 +154,10 @@ def team_profiles(
         raise ConfigFileError(PATH_NOT_SET, league_file)
     files = load_league_files(config.name, league_path)
     if team is not None:
-        number = option_team(team, files)
+        number = option_team(team, files.lge)
     else:
         assert setting is not None  # checked above: no --team needs `team`
-        number = setting_team(setting, files, league_file)
+        number = setting_team(setting, files.lge, league_file)
     yours = is_yours(setting, files, number)
     # `ppp_path` holds your team's files only; another team's are where the
     # league file puts them.

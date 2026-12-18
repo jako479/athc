@@ -96,8 +96,8 @@ The build makes `dist\athc-<ver>-setup.exe`, with the version from
 The seeded `athc.toml` selects PNFL, and `leagues\PNFL\league.toml` points
 `path` at `C:\SIERRA\FBPRO98` and `play_path` at `C:\SIERRA\FBPRO98\PNFL`. A
 user sets those two when the game is elsewhere, and `team` to work on their
-team's files (check-ppp, gameplan, profile, convert-pdb), with `athc config
-set`. Layout: [architecture.md](design/architecture.md#config).
+team's files (check-ppp, gameplan, profile, convert-pdb) or see its injured
+players (injuries), with `athc config set`. Layout: [architecture.md](design/architecture.md#config).
 
 ## Install, upgrade, reinstall, uninstall
 
