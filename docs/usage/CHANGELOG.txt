@@ -7,5 +7,6 @@ Newest first.
 UNRELEASED
 ----------
 
+- injuries: new athc injuries command shows a team's injured players, now and after the next weekly healing
 - standings: the --html page's Playoff Picture tab says what each team needs to make the playoffs
 - athc: the file specs and their ImHex patterns updated from the Sierra source findings
