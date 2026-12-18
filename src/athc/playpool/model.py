@@ -39,7 +39,8 @@ class Play:
 
     @property
     def category(self) -> PlayCategory:
-        """The play's category; `UNKNOWN_CATEGORY` if the code is unrecognized."""
+        """The play's category; `UNKNOWN_CATEGORY` if its special code is
+        unrecognized."""
         return self.play_file.category
 
     @property

@@ -38,8 +38,8 @@ def _make_custom(*, special_category: int = 1, play_category: int = 0) -> Custom
 def _make_stock(*, special_category: int = 1, play_category: int = 0) -> StockPlayRef:
     return StockPlayRef(
         play_name="X",
-        map_offset=0,
-        map_size=0,
+        data_offset=0,
+        data_size=0,
         play_category=play_category,
         special_category=special_category,
         user_category=0,
@@ -255,8 +255,8 @@ def _with_normal(play: PlayRef) -> GamePlan:
 def _with_stock(**fields: object) -> GamePlan:
     stock = StockPlayRef(
         play_name="RUNRIGHT",
-        map_offset=0,
-        map_size=0,
+        data_offset=0,
+        data_size=0,
         play_category=0,
         special_category=0,
         user_category=0,
@@ -299,14 +299,11 @@ def test_validate_rejects_a_category_byte_below_0():
     _rejects(_with_normal(play), "Normal slot 0: user_category: Must be 0-255, got -1")
 
 
-def test_validate_rejects_an_unrecognized_category():
+def test_validate_accepts_a_category_code_outside_the_tables():
+    # 0x3E is in no table; the game names it Goal Line Pass from its bits.
     play = _make_custom(special_category=0)
-    play.user_category = 0x3E  # no defense category has code 0x3E
-    _rejects(
-        _with_normal(play),
-        r"Normal slot 0: Unrecognized play category \(play_category=0x00, "
-        r"special_category=0x00, user_category=0x3E\)",
-    )
+    play.user_category = 0x3E
+    _with_normal(play).validate()
 
 
 def test_validate_accepts_an_accented_filename():
@@ -359,21 +356,21 @@ def test_validate_rejects_a_stock_play_name_outside_the_code_page():
     )
 
 
-def test_validate_accepts_map_offset_and_size_at_their_maximum():
-    _with_stock(map_offset=0xFFFF_FFFF, map_size=0xFFFF).validate()
+def test_validate_accepts_data_offset_and_size_at_their_maximum():
+    _with_stock(data_offset=0xFFFF_FFFF, data_size=0xFFFF).validate()
 
 
-def test_validate_rejects_map_offset_past_u32():
+def test_validate_rejects_data_offset_past_u32():
     _rejects(
-        _with_stock(map_offset=0x1_0000_0000),
-        "Normal slot 0: map_offset: Must be 0-4294967295, got 4294967296",
+        _with_stock(data_offset=0x1_0000_0000),
+        "Normal slot 0: data_offset: Must be 0-4294967295, got 4294967296",
     )
 
 
-def test_validate_rejects_map_size_past_u16():
+def test_validate_rejects_data_size_past_u16():
     _rejects(
-        _with_stock(map_size=0x1_0000),
-        "Normal slot 0: map_size: Must be 0-65535, got 65536",
+        _with_stock(data_size=0x1_0000),
+        "Normal slot 0: data_size: Must be 0-65535, got 65536",
     )
 
 
@@ -443,8 +440,8 @@ def test_custom_play_name_extracts_stem(filename: str, expected: str) -> None:
 def test_stock_play_name_is_its_play_name() -> None:
     play = StockPlayRef(
         play_name="RUNCLOCK",
-        map_offset=0,
-        map_size=0,
+        data_offset=0,
+        data_size=0,
         play_category=1,
         special_category=11,
         user_category=1,

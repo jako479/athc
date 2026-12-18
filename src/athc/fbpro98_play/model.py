@@ -16,6 +16,10 @@ from enum import Enum
 from pathlib import Path
 
 from athc.fbpro98_play.schema import (
+    CATEGORY_DIRECTION_MASK,
+    CATEGORY_DISTANCE_MASK,
+    CATEGORY_PASS_BIT,
+    CATEGORY_SIDE_BIT,
     COMMAND_CHECK_RECEIVERS,
     COMMAND_MOVE_TO,
     COMMAND_RUN,
@@ -112,10 +116,10 @@ class SpecialDefensiveCategory(PlayCategory, Enum):
     KICK_RETURN = (0x02, "Kick Return")
     PUNT_RETURN = (0x03, "Punt Return")
     ONSIDE_RETURN = (0x04, "Onside Return")
-    FAKE_FG_RUN_DEFENSE = (0x05, "Fake FG Run Defense")
-    FAKE_FG_PASS_DEFENSE = (0x06, "Fake FG Pass Defense")
-    FAKE_PUNT_RUN_DEFENSE = (0x07, "Fake Punt Run Defense")
-    FAKE_PUNT_PASS_DEFENSE = (0x08, "Fake Punt Pass Defense")
+    FAKE_FG_RUN = (0x05, "Fake FG Run")
+    FAKE_FG_PASS = (0x06, "Fake FG Pass")
+    FAKE_PUNT_RUN = (0x07, "Fake Punt Run")
+    FAKE_PUNT_PASS = (0x08, "Fake Punt Pass")
     FREE_KICK_RETURN = (0x09, "Free Kick Return")
     SQUIB_RETURN = (0x0A, "Squib Return")
 
@@ -125,8 +129,12 @@ _DEFENSE_BY_CODE = {c.code: c for c in DefensiveCategory}
 _SPECIAL_OFFENSE_BY_CODE = {c.code: c for c in SpecialOffensiveCategory}
 _SPECIAL_DEFENSE_BY_CODE = {c.code: c for c in SpecialDefensiveCategory}
 
+_USER_SPECIFIC_CODES = frozenset(
+    {OffensiveCategory.USER_SPECIFIC.code, DefensiveCategory.USER_SPECIFIC.code}
+)
+
 UNKNOWN_CATEGORY = PlayCategory(-1, "Unknown")
-"""Returned for a play whose category code isn't recognized."""
+"""Returned for a play whose special category code isn't recognized."""
 
 
 class DefensiveFront(Enum):
@@ -155,22 +163,41 @@ def resolve_category(
     play_category: int, special_category: int, user_category: int
 ) -> PlayCategory:
     """Resolve a play's category from its raw bytes; `UNKNOWN_CATEGORY` for an
-    unrecognized code.
+    unrecognized special code.
 
     The byte-level namer: used by `PlayFile.category` and by callers holding
     category bytes without a `PlayFile` (e.g. a gameplan or profile play). Side
-    comes from `play_category` parity; special plays use `special_category`;
-    normal plays look up `user_category`, falling back to `user_category & 0x3F`
-    (the top two bits vary within a category).
+    comes from `play_category` parity; special plays use `special_category`.
+    A normal play is named from the bits of `user_category`, as the game
+    names it, so every code has a category and only a special code can be
+    unknown: 0xFF or 0xFE is User Specific; else Goal Line wins over the
+    direction and Razzle Dazzle over the distance; a run has no distance and
+    a defensive pass no direction (docs/formats/ply.md section 3).
     """
     offense = play_category % 2 == 1
     if special_category != 0:
         table = _SPECIAL_OFFENSE_BY_CODE if offense else _SPECIAL_DEFENSE_BY_CODE
         return table.get(special_category) or UNKNOWN_CATEGORY
-    table = _OFFENSE_BY_CODE if offense else _DEFENSE_BY_CODE
-    return (
-        table.get(user_category) or table.get(user_category & 0x3F) or UNKNOWN_CATEGORY
-    )
+    if user_category in _USER_SPECIFIC_CODES:
+        user_specific = OffensiveCategory if offense else DefensiveCategory
+        return user_specific.USER_SPECIFIC
+    is_pass = user_category & CATEGORY_PASS_BIT
+    direction = user_category & CATEGORY_DIRECTION_MASK
+    distance = user_category & CATEGORY_DISTANCE_MASK
+    if distance == CATEGORY_DISTANCE_MASK:  # Goal Line wins over the direction
+        named = distance
+    elif direction == CATEGORY_DIRECTION_MASK or not is_pass:
+        # Razzle Dazzle wins over the distance, and a run has none.
+        named = direction
+    elif offense:
+        named = distance | direction
+    else:  # a defensive pass has no direction
+        named = distance
+    # The bits that name the category are the code of one of the side's
+    # members, so the lookup never misses.
+    if offense:
+        return _OFFENSE_BY_CODE[named | is_pass | CATEGORY_SIDE_BIT]
+    return _DEFENSE_BY_CODE[named | is_pass]
 
 
 @dataclass(slots=True)
@@ -287,14 +314,16 @@ class PlayFile:
 
     @property
     def category(self) -> PlayCategory:
-        """This play's category; `UNKNOWN_CATEGORY` if the code is unrecognized."""
+        """This play's category; `UNKNOWN_CATEGORY` if its special code is
+        unrecognized."""
         return resolve_category(
             self.play_category, self.special_category, self.user_category
         )
 
     @property
     def category_name(self) -> str:
-        """The long game-category name ('Unknown' if the code is unrecognized)."""
+        """The long game-category name ('Unknown' if the special code is
+        unrecognized)."""
         return self.category.long
 
     @property

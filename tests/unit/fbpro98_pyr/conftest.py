@@ -38,12 +38,15 @@ def build_record(
     years: int = 0,
     height: int = 0,
     weight: int = 0,
-    unknown: bytes = bytes(6),
+    skin_color: int = 0,
+    nfl_team: int = 0,
+    nfl_jersey: int = 0,
+    unknown: bytes = bytes(3),
 ) -> bytes:
     """One plain 60-byte player record (pyr.md section 4); names NUL-padded."""
-    assert len(first) <= 13 and len(last) <= 13
+    assert len(first) <= 13 and len(last) <= 13 and len(unknown) == 3
     return struct.pack(
-        "<H13s13s8B4sBB8BBBH6s",
+        "<H13s13s8B4sBB8BBBHBBB3s",
         player_id,
         first,
         last,
@@ -55,17 +58,29 @@ def build_record(
         years,
         height,
         weight,
+        skin_color,
+        nfl_team,
+        nfl_jersey,
         unknown,
     )
 
 
 def build_header(
-    *, key: int = 0xCE5F, name: bytes = b"", unknown: bytes = bytes(6)
+    *,
+    key: int = 0xCE5F,
+    name: bytes = b"",
+    skin_color: int = 0,
+    nfl_team: int = 0,
+    nfl_jersey: int = 0,
+    unknown: bytes = bytes(3),
 ) -> bytes:
-    """The 60-byte header (pyr.md section 2): key, name and the unknown bytes,
-    zeros between."""
-    assert len(name) <= 13 and len(unknown) == 6
-    return struct.pack("<H13x13s26x6s", key, name, unknown)
+    """The 60-byte header (pyr.md section 2): key and name, zeros between,
+    then the six bytes a record has there: skin color, NFL team, NFL jersey
+    and three unknown bytes."""
+    assert len(name) <= 13 and len(unknown) == 3
+    return struct.pack(
+        "<H13x13s26xBBB3s", key, name, skin_color, nfl_team, nfl_jersey, unknown
+    )
 
 
 def build_pyr(

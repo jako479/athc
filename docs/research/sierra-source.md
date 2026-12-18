@@ -720,9 +720,9 @@ Applied to [ply.md](../formats/ply.md) and `ply.hexpat` on 2026-12-17; ticked it
 - [x] Argument count: only the low 4 bits count; the game reads arguments only for counts 1 and 2 and recomputes the count on save.
 - [x] New plays start as Off_Wiz / Def_Wiz with 0xFF / 0xFE, shown as User Specific.
 - Old format, first offset 24:
-  - [x] no user-category byte; the game uses the play category instead;
+  - [x] no user-category byte; the game still reads such a play. Applied as: an older layout the spec does not cover, so such a file is invalid there;
   - [ ] the game converts such plays and rewrites them: not applied; the converter handles an older block, and nothing in the source calls it.
-- [x] The game names every category value: goal line beats side, Razzle Dazzle beats distance. Special codes 13-16 are the random run and pass plays.
+- [x] The game names every category value: goal line beats side, Razzle Dazzle beats distance. The game's list of names also has special codes 13-16, the random run and pass plays; no play file and no stock play holds them, so the spec calls them invalid in a file.
 - [x] Side comes from the play category's bit 0; coaches change only the user category.
 
 ### prf.md
@@ -732,7 +732,8 @@ Applied to [prf.md](../formats/prf.md), `prf.hexpat` and `prf.hsl` on 2026-12-17
 - [x] Info block +1 is the count of specific-play picks, 0 in profiles without plays.
 - [x] Pick codes 128 and up mean the play in game-plan slot (code − 128); codes 27-127 are unused.
 - [x] Codes 23-26 are the random-direction member of the run and pass long, medium and short groups.
-- [x] Field goal range is a yard line on the defense's side, 5-50; it moves the edge between the "DEF 5" and "DEF 35" field-position bands (manual page 114).
+- [x] Field goal range is a yard line on the defense's side, 5-50.
+- [ ] It moves the edge between the "DEF 5" and "DEF 35" field-position bands (manual page 114): not applied; the bands keep their DEF 35 names.
 - [x] Drop the "non-editable groups" and "game's default 80/90" sentence; the other side's groups are unused.
 
 ### pln.md
@@ -796,33 +797,34 @@ Applied to [README.md](../formats/README.md) on 2026-12-17; ticked items are don
 
 ## 15. Other planned changes
 
-- **[fbpro98-game-behavior.md](fbpro98-game-behavior.md):**
-  - add sections 2-5, 10.4, 11 and 12: potential boosts and key ratings; creation, camp, aging, retirement; injuries; computer teams; standings; draft order; season stages; awards; weather rolls;
-  - healing by EN fills the rows the doc has not seen yet;
-  - weeks out truncates 1.5 × EN first;
-  - an existing injury level can grow in the source (engine use unknown);
-  - the standings note: the source's quarter-win tie and tie-breaker list, against athc's half win and the manual's list.
+- **[fbpro98-game-behavior.md](fbpro98-game-behavior.md):** applied on 2026-12-18, only what fits that doc.
+  - [x] Added from sections 2-4, 10.4, 11 and 12: hidden boosts and key ratings; camp, aging, retirement; injuries; draft order; the order between seasons; awards. Weather was already there.
+  - Not added, kept here only: computer teams (section 5), the generation ranges, the award bugs.
+  - [x] Healing by EN fills the rows the doc has not seen yet.
+  - [x] Weeks out truncates 1.5 × EN first.
+  - [x] An existing injury level can grow in the source (engine use unknown).
+  - [x] The standings note: the source's quarter-win tie and tie-breaker list, against athc's half win and the manual's list.
 - **Code comments:**
-  - `fbpro98_profile/model.py`: drop "non-editable groups" and "the game's 80/90 default" (also in `profile/rules.py` and [fbpro98_profile.md](../design/fbpro98_profile.md)).
-  - `fbpro98_gameplan/model.py`: the stock offset and size point into the stock play data file, not `STOCK98.MAP`.
-- **Decoder `research/pnfl_decode.py`:**
-  - T03: the head coach is 25 bytes, not "owner" (17 read).
-  - T03: stop printing the password bytes (they sit inside `unknown_128_145`).
-  - T03: name the NFL team id; 0xA1 is the draft profile, not "uniform".
-  - R03: name `perm9` and `const60` (strategy ranks, rating weights).
-  - Stats: name categories 12 and 14-16.
-  - `.tmn`: team news.
-  - Weight: read as the real data shows.
+  - [x] `fbpro98_profile/model.py`: drop "non-editable groups" and "the game's 80/90 default" (also in `profile/rules.py` and [fbpro98_profile.md](../design/fbpro98_profile.md)).
+  - [x] `fbpro98_gameplan/model.py`: the stock offset and size point into the stock play data file, not `STOCK98.MAP`.
+- **Decoder `research/pnfl_decode.py`:** applied on 2026-12-18.
+  - [x] T03: the head coach is 25 bytes, not "owner" (17 read).
+  - [x] T03: stop printing the password bytes (they sit inside `unknown_128_145`).
+  - [x] T03: name the NFL team id; 0xA1 is the draft profile, not "uniform".
+  - [x] R03: name `perm9` and `const60` (strategy ranks, rating weights).
+  - [x] Stats: name categories 12 and 14-16.
+  - [x] `.tmn`: team news.
+  - [x] Weight: read as the real data shows.
 - **Other docs:**
-  - [pnfl-formats.md](pnfl-formats.md): the `.dft` header is u8 count, u8 current pick, u8 round; `.tmn` is team news; the R03 and T03 unknowns are named.
-  - The standings docs ([fbpro98_lge.md](../design/fbpro98_lge.md), [fbpro98_standings.md](../design/fbpro98_standings.md), [standings-tie-breakers.md](standings-tie-breakers.md)): revisit with ties and tie-breakers.
+  - [x] [pnfl-formats.md](pnfl-formats.md): the `.dft` header is u8 count, u8 current pick, u8 round; `.tmn` is team news; the R03 and T03 unknowns are named.
+  - [x] The standings docs ([fbpro98_lge.md](../design/fbpro98_lge.md), [fbpro98_standings.md](../design/fbpro98_standings.md), [standings-tie-breakers.md](standings-tie-breakers.md)): they already carry the source's two lists and its quarter-win tie beside athc's half win; the source's draft order was added on 2026-12-18.
 - **athc code differences to weigh** (none breaks the PNFL today):
   - Tie value: half a win, against the source's quarter.
   - Tie-breakers: the manual's list, against the source's.
   - The profile reader rejects specific-play codes (128+) and their count; the PNFL doesn't support profiles with plays.
   - The profile reader rejects weights 11-15; the game's screen limits weights to 0-10.
   - The profile reader rejects the PAT Stop Clock bit; no real profile has it.
-  - The play and game plan readers reject category values not on athc's list; the game names any value.
+  - The play and game plan readers name every normal category value as the game does; they reject only a special category outside the spec's table, the game's random names 13-16 included, which no file holds.
 
 ## 16. Open questions
 

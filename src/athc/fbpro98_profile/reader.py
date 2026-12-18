@@ -106,7 +106,7 @@ def parse_profile(buffer: bytes, path: StrPath = "<buffer>") -> Profile:
         f95_use_audibles,
     ) = _parse_f95(buffer, file_path)
     i95_start = F95_HEADER.size + F95_DATA_SIZE
-    profile_type, i95_fg_range, i95_use_audibles, num_game_plan_blocks = _parse_i95(
+    profile_type, i95_fg_range, i95_use_audibles, plan_flag = _parse_i95(
         buffer, i95_start, file_path
     )
 
@@ -124,7 +124,7 @@ def parse_profile(buffer: bytes, path: StrPath = "<buffer>") -> Profile:
         )
 
     body_end = i95_start + I95_HEADER.size + I95_DATA_SIZE
-    _check_unsupported_variants(buffer, body_end, num_game_plan_blocks, file_path)
+    _check_unsupported_variants(buffer, body_end, plan_flag, file_path)
     _validate_trailer(buffer, body_end, profile_type, file_path)
 
     situations = [
@@ -282,11 +282,15 @@ def _parse_i95(
             f"I95 data size {data_size:#x} != expected {I95_DATA_SIZE:#x}.", path
         )
 
-    profile_type_raw, reserved, fg_range, num_game_plan_blocks, use_audibles = (
+    profile_type_raw, specific_plays, fg_range, plan_flag, use_audibles = (
         I95_DATA.unpack_from(buffer, i95_start + I95_HEADER.size)
     )
-    if reserved != 0:
-        raise InvalidProfileError(f"I95 reserved field {reserved:#x} != 0.", path)
+    # A profile with a game plan counts its specific picks; without one the
+    # count must be 0.
+    if plan_flag == 0 and specific_plays != 0:
+        raise InvalidProfileError(
+            f"I95 specific-play count {specific_plays} != 0.", path
+        )
     try:
         profile_type = ProfileType(profile_type_raw)
     except ValueError:
@@ -304,15 +308,15 @@ def _parse_i95(
             f"I95 use_audibles {use_audibles} not in {{0, 1}}.", path
         )
 
-    return profile_type, fg_range, use_audibles, num_game_plan_blocks
+    return profile_type, fg_range, use_audibles, plan_flag
 
 
 def _check_unsupported_variants(
-    buffer: bytes, body_end: int, num_game_plan_blocks: int, path: Path
+    buffer: bytes, body_end: int, plan_flag: int, path: Path
 ) -> None:
-    if num_game_plan_blocks != 0:
+    if plan_flag != 0:
         raise UnsupportedProfileError(
-            f"Embedded game plan blocks ({num_game_plan_blocks}) not supported.", path
+            f"Embedded game plan (plan flag {plan_flag}) not supported.", path
         )
     if len(buffer) >= body_end + 4:
         block_peek = bytes(buffer[body_end : body_end + 4])

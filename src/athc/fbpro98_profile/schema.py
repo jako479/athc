@@ -12,7 +12,8 @@ F95_CATEGORY_WEIGHTS = Struct("<6B")  # 3 x (play_category, weight)
 F95_FIELD_GOAL_RANGE = Struct("<B")
 F95_USE_AUDIBLES = Struct("<I")
 I95_HEADER = Struct("<4sI")
-I95_DATA = Struct("<BHBHI")  # profile_type, reserved, fg_range, n_blocks, use_audibles
+# profile_type, specific_plays, fg_range, plan_flag, use_audibles
+I95_DATA = Struct("<BHBHI")
 
 ID_F95 = b"F95:"
 ID_I95 = b"I95:"

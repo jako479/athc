@@ -41,10 +41,10 @@ class SubstitutionPair:
 class SubstitutionSettings:
     """All eight position groups' substitution thresholds.
 
-    All eight pairs are physically present in both offense and defense profiles.
-    The game UI exposes only the five offensive groups (OL, QB, RB, WR, K) when
-    editing an offense profile and the three defensive groups (DL, LB, DB) when
-    editing a defense profile; the rest hold the game's `80/90` default.
+    All eight pairs are present in both offense and defense profiles. An offense
+    profile uses only the five offense groups (OL, QB, RB, WR, K) and a defense
+    profile only the three defense groups (DL, LB, DB); the other side's groups
+    are unused.
     """
 
     offensive_linemen: SubstitutionPair
@@ -70,7 +70,7 @@ class SubstitutionSettings:
 
     @classmethod
     def default(cls) -> SubstitutionSettings:
-        """Return a SubstitutionSettings with every pair at the game's default 80/90.
+        """Return a SubstitutionSettings with every pair at 80/90.
 
         Returns:
             A SubstitutionSettings whose every pair is `SubstitutionPair(80, 90)`,
@@ -289,7 +289,8 @@ class Profile:
     situations: list[Situation]
     pat_situations: list[PatSituation]
     field_goal_range: int
-    """Max FG attempt distance; in [FIELD_GOAL_RANGE_MIN, FIELD_GOAL_RANGE_MAX]."""
+    """Yard line on the defense's side, in [FIELD_GOAL_RANGE_MIN,
+    FIELD_GOAL_RANGE_MAX]."""
 
     use_audibles: bool
 

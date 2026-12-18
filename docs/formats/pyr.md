@@ -32,15 +32,18 @@ player 2  id 101
 
 Starts at 0x0000.
 
-| Offset | Size | Type     | Name    | Description                                                                                                                                           |
-| -----: | ---: | :------- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0x0000 |    2 | u16      | Key     | Random, picked when the file is made: low byte start `0`-`255`, high byte step `1`-`255`; builds the coding table (section 3); `0xCE5F` in `PNFL.pyr` |
-| 0x0002 |   13 | u8[13]   | Zero    | All `0x00`                                                                                                                                            |
-| 0x000F |   13 | char[13] | Name    | `"SYNERGISTIC1"` in stock files, with `O` in place of the NUL in some; zeros in `PNFL.pyr`                                                            |
-| 0x001C |   26 | u8[26]   | Zero    | All `0x00`                                                                                                                                            |
-| 0x0036 |    6 | u8[6]    | Unknown | `0` in `PNFL.pyr`; `00 FF FF 00 00 00` in most stock files; `FF FF 00 00 00 00` in `1994.PYR`, `1995.PYR`, `1996.PYR` and `NFLPI96E.PYR`              |
+| Offset | Size | Type     | Name       | Description                                                                                                                                           |
+| -----: | ---: | :------- | :--------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0x0000 |    2 | u16      | Key        | Random, picked when the file is made: low byte start `0`-`255`, high byte step `1`-`255`; builds the coding table (section 3); `0xCE5F` in `PNFL.pyr` |
+| 0x0002 |   13 | u8[13]   | Zero       | All `0x00`                                                                                                                                            |
+| 0x000F |   13 | char[13] | Name       | `"SYNERGISTIC1"` in stock files, with `O` in place of the NUL in some; zeros in `PNFL.pyr`                                                            |
+| 0x001C |   26 | u8[26]   | Zero       | All `0x00`                                                                                                                                            |
+| 0x0036 |    1 | u8       | Skin color | As in a player record (section 4)                                                                                                                     |
+| 0x0037 |    1 | u8       | NFL team   | As in a player record (section 4)                                                                                                                     |
+| 0x0038 |    1 | u8       | NFL jersey | As in a player record (section 4)                                                                                                                     |
+| 0x0039 |    3 | u8[3]    | Unknown    |                                                                                                                                                       |
 
-The header is laid out like a player record: the key sits where the id goes, the name where the last name goes, and its unknown bytes where the record's are (section 4). Sierra's notes call it a junk record whose first two bytes are the key, and Sierra's source counts it as the record of id 99. The header is not coded.
+The header is laid out like a player record (section 4): the key at the id, the name at the last name, the same last six bytes. Sierra's notes call it a junk record whose first two bytes are the key, and Sierra's source counts it as the record of id 99. The header is not coded.
 
 ---
 

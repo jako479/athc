@@ -133,10 +133,10 @@ DEFENSIVE_SPECIAL_NAMES = [
     (0x02, "Kick Return"),
     (0x03, "Punt Return"),
     (0x04, "Onside Return"),
-    (0x05, "Fake FG Run Defense"),
-    (0x06, "Fake FG Pass Defense"),
-    (0x07, "Fake Punt Run Defense"),
-    (0x08, "Fake Punt Pass Defense"),
+    (0x05, "Fake FG Run"),
+    (0x06, "Fake FG Pass"),
+    (0x07, "Fake Punt Run"),
+    (0x08, "Fake Punt Pass"),
     (0x09, "Free Kick Return"),
     (0x0A, "Squib Return"),
 ]
@@ -166,6 +166,16 @@ def test_defensive_special_names(code, name):
     assert play.category_name == name
 
 
+def test_defensive_fakes_carry_the_offense_member_names():
+    fakes = [m for m in SpecialDefensiveCategory if m.name.startswith("FAKE")]
+    assert [(m.name, m.code) for m in fakes] == [
+        ("FAKE_FG_RUN", 0x05),
+        ("FAKE_FG_PASS", 0x06),
+        ("FAKE_PUNT_RUN", 0x07),
+        ("FAKE_PUNT_PASS", 0x08),
+    ]
+
+
 def test_category_returns_enum_member():
     play = _play(play_category=0x01, user_category=0x03)
     assert play.category is OffensiveCategory.PASS_SHORT_RIGHT
@@ -173,7 +183,8 @@ def test_category_returns_enum_member():
 
 
 def test_category_name_of_an_unrecognized_code_is_unknown():
-    play = _play(play_category=0x01, user_category=0x3F)
+    # Only a special code can be unrecognized: 0x0D is one past Stop Clock.
+    play = _play(play_category=0x01, special_category=0x0D)
     assert play.category is UNKNOWN_CATEGORY
     assert play.category_name == "Unknown"
 
@@ -232,13 +243,72 @@ def test_user_specific_is_a_full_byte_code():
     assert resolve_category(0x00, 0x00, 0xFE) is DefensiveCategory.USER_SPECIFIC
 
 
+def test_user_specific_takes_its_side_from_the_play_category():
+    """Either marker is User Specific on the side the play category names."""
+    assert resolve_category(0x01, 0x00, 0xFE) is OffensiveCategory.USER_SPECIFIC
+    assert resolve_category(0x00, 0x00, 0xFF) is DefensiveCategory.USER_SPECIFIC
+
+
 @pytest.mark.parametrize(
-    ("play_category", "user_category"),
-    [(0x01, 0x3F), (0x00, 0x3E)],
+    ("user_category", "category"),
+    [
+        # A run has no distance.
+        (0x11, OffensiveCategory.RUN_RIGHT),
+        (0x21, OffensiveCategory.RUN_RIGHT),
+        (0x15, OffensiveCategory.RUN_LEFT),
+        (0x29, OffensiveCategory.RUN_MIDDLE),
+        # Goal Line wins over the direction.
+        (0x3F, OffensiveCategory.GOAL_LINE_PASS),
+        (0x37, OffensiveCategory.GOAL_LINE_PASS),
+        (0x3D, OffensiveCategory.GOAL_LINE_RUN),
+        # Razzle Dazzle wins over the distance.
+        (0x1F, OffensiveCategory.RAZZLE_DAZZLE_PASS),
+        (0x2F, OffensiveCategory.RAZZLE_DAZZLE_PASS),
+        (0x1D, OffensiveCategory.RAZZLE_DAZZLE_RUN),
+        # An even code: the side comes from the play category.
+        (0x02, OffensiveCategory.PASS_SHORT_RIGHT),
+    ],
+)
+def test_offense_code_outside_the_table_is_named_from_its_bits(
+    user_category: int, category: OffensiveCategory
+):
+    assert resolve_category(0x01, 0x00, user_category) is category
+
+
+@pytest.mark.parametrize(
+    ("user_category", "category"),
+    [
+        # A defensive pass has no direction.
+        (0x06, DefensiveCategory.PASS_SHORT),
+        (0x0A, DefensiveCategory.PASS_SHORT),
+        (0x16, DefensiveCategory.PASS_MEDIUM),
+        (0x2A, DefensiveCategory.PASS_LONG),
+        # A run has no distance.
+        (0x10, DefensiveCategory.RUN_RIGHT),
+        # Goal Line wins over the direction, Razzle Dazzle over the distance.
+        (0x3E, DefensiveCategory.GOAL_LINE_PASS),
+        (0x1E, DefensiveCategory.RAZZLE_DAZZLE_PASS),
+        # An odd code: the side comes from the play category.
+        (0x03, DefensiveCategory.PASS_SHORT),
+    ],
+)
+def test_defense_code_outside_the_table_is_named_from_its_bits(
+    user_category: int, category: DefensiveCategory
+):
+    assert resolve_category(0x00, 0x00, user_category) is category
+
+
+@pytest.mark.parametrize(
+    ("play_category", "side"),
+    [(0x01, OffensiveCategory), (0x00, DefensiveCategory)],
     ids=["offense", "defense"],
 )
-def test_unknown_normal_code(play_category, user_category):
-    assert resolve_category(play_category, 0x00, user_category) is UNKNOWN_CATEGORY
+@pytest.mark.parametrize("user_category", range(64))
+def test_every_normal_code_has_a_category_of_its_side(
+    play_category: int, side: type, user_category: int
+):
+    """The game names all 64 codes, so none is `UNKNOWN_CATEGORY`."""
+    assert isinstance(resolve_category(play_category, 0x00, user_category), side)
 
 
 @pytest.mark.parametrize(
@@ -541,13 +611,12 @@ def test_pass_defense_front_from_down_linemen(category, down_linemen, front):
         DefensiveCategory.RAZZLE_DAZZLE_RUN.code,
         DefensiveCategory.GOAL_LINE_RUN.code,
         DefensiveCategory.USER_SPECIFIC.code,
-        0x3E,
     ],
-    ids=["run-dazzle", "goal-line-run", "user-specific", "unrecognized"],
+    ids=["run-dazzle", "goal-line-run", "user-specific"],
 )
 def test_no_front_for_other_defenses(code, down_linemen):
-    """Razzle Dazzle Run, Goal Line Run, User Specific and an unrecognized category
-    have no front at any count that names one elsewhere."""
+    """Razzle Dazzle Run, Goal Line Run and User Specific have no front at any
+    count that names one elsewhere."""
     assert _defense(down_linemen, code).defensive_front is None
 
 

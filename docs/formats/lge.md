@@ -267,7 +267,7 @@ Each row holds one byte per attribute (the screen's rows), in the `.pyr` ratings
 | :-------- | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | Attribute | AC  | AG  | DI  | EN  | HA  | IN  | SP  | ST  |
 
-Each byte is a percentage, `0`-`100`. A set row totals exactly 100. All zeros means camp was never set up, or has already run: running camp clears every row. The P/K row covers both kickers and punters.
+Each byte is a percentage, `0`-`100`; a row totals at most 100, exactly 100 once camp is set. All zeros means camp was never set up, or has already run: running camp clears every row. The P/K row covers both kickers and punters.
 
 Rating weights (0x107): 15 rows of 4 bytes, one per position in `.pyr` position order (QB, FB, HB, TE, WR, C, G, T, DE, DT, LB, CB, S, K, P). Each row holds 8 four-bit weights, low nibble first, in `.pyr` ratings order: byte 0 holds AC and AG, byte 1 DI and EN, byte 2 HA and IN, byte 3 SP and ST. A weight is how much that rating counts when the computer values a player at that position. Every team holds the same table, because the game writes its own on every save (as in all 125 copies of the 2048 season and in the 2049 sample):
 

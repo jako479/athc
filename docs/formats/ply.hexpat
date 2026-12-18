@@ -87,17 +87,13 @@ fn defense_category_name(u8 code) {
     }
 };
 
-// The fakes and the random plays have one name on both sides.
+// The fakes have one name on both sides.
 fn special_name(u8 special, bool offense) {
     match (special) {
         (0x05): return "Fake FG Run";
         (0x06): return "Fake FG Pass";
         (0x07): return "Fake Punt Run";
         (0x08): return "Fake Punt Pass";
-        (0x0D): return "Run Random";
-        (0x0E): return "Pass Long Random";
-        (0x0F): return "Pass Medium Random";
-        (0x10): return "Pass Short Random";
     }
     if (offense) {
         match (special) {
@@ -315,10 +311,7 @@ struct P95 {
     PlayerSlot players[11];
     Category playCategory [[comment("Assigned by the game")]];
     u8 specialCategory [[format("special_format")]];
-    // A first offset of 0x18: no user-category byte; the game uses the play
-    // category.
-    if (players[0].offset != 0x18)
-        Category userCategory [[comment("Chosen by the coach")]];
+    Category userCategory [[comment("Chosen by the coach")]];
     std::assert(id == "P95:", "P95 block expected");
     std::assert(8 + size == std::mem::size(), "File length must equal 8 + size");
 };

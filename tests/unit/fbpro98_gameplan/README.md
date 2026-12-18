@@ -1,6 +1,6 @@
 # fbpro98_gameplan — Test Matrix
 
-Covers reader / model / writer for the `.pln` gameplan library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md). **Implemented** — `pytest tests/unit/fbpro98_gameplan` → 121 passing. Status: ☑ done. `[P]` = parametrized.
+Covers reader / model / writer for the `.pln` gameplan library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md). **Implemented** — `pytest tests/unit/fbpro98_gameplan` → 122 passing. Status: ☑ done. `[P]` = parametrized.
 
 Inputs: game-saved `offense.pln` / `defense.pln` in `data/` (+ `data/expected/*_normal_by_slot.txt`, the 64-slot name dumps); the error tests mutate or cut a copy of the offense bytes (`offense_bytes` in `conftest.py`) at offsets from the tests' own copy of the pln.md layout. `both_sides` in `conftest.py` runs a test on both files. Writer tests split the written bytes at the pln.md offsets and compare them with the real files' bytes and hand-written records and counts; nothing is read back.
 
@@ -24,7 +24,7 @@ Inputs: game-saved `offense.pln` / `defense.pln` in `data/` (+ `data/expected/*_
 | Truncated play header; truncated stock play record (G95 end moved into the last record) | ☑ |
 | Bad G95 / J95 / S98 block id, each naming its offset | ☑ |
 | Play offset below the records; at the G95 end | ☑ |
-| Missing null terminator; a byte outside ASCII in a filename; a NUL inside a stock play name; stock flag 2; unrecognized play category; custom record in a clock slot (`validate()` error wrapped, `<buffer>` path) | ☑ |
+| Missing null terminator; a byte outside ASCII in a filename; a NUL inside a stock play name; stock flag 2; an unrecognized special category (`0x0D`); a normal play with a category code outside the tables (`0x3F`) read; custom record in a clock slot (`validate()` error wrapped, `<buffer>` path) | ☑ |
 | J95 size 6 / 8 `[P]`; profile type 2; J95 count mismatch | ☑ |
 | S98 size 11 / 13 `[P]`; S98 content | ☑ |
 | Wrong parity, offense and defense `[P]` | ☑ |
@@ -34,7 +34,7 @@ Inputs: game-saved `offense.pln` / `defense.pln` in `data/` (+ `data/expected/*_
 |---|---|
 | Editing by assignment, then `validate()`; a deep copy edits apart | ☑ |
 | `validate()`: profile type −1 / 2 rejected `[P]`; slot counts (normal 63 / 65 and special 11 / 13 rejected `[P]`); stock-only clock categories by side; custom/stock typing; `special_category` alignment; side-of-ball parity (normal/special); special-in-normal-slot | ☑ |
-| `validate()` field widths: a category byte 0 / 255 accepted, −1 / 256 rejected; an unrecognized category; a non-ASCII or NUL-holding filename; a stock play name of 8 / 9 characters, non-ASCII; `map_offset` and `map_size` at their maximum / one past; other audible bytes; another map filename; a record offset of 65,535 / 65,536 | ☑ |
+| `validate()` field widths: a category byte 0 / 255 accepted, −1 / 256 rejected; a category code outside the tables (`0x3E`) accepted; a non-ASCII or NUL-holding filename; a stock play name of 8 / 9 characters, non-ASCII; `data_offset` and `data_size` at their maximum / one past; other audible bytes; another map filename; a record offset of 65,535 / 65,536 | ☑ |
 | Properties `is_offense` / `is_defense` | ☑ |
 | `custom_special_plays` view (10 entries, correct slots) | ☑ |
 | `CustomPlayRef.name` stem extraction `[P]` | ☑ |

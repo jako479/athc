@@ -23,6 +23,8 @@ from athc.fbpro98_play.model import (
 from athc.fbpro98_play.schema import (
     ID_P95,
     PLY_ARGUMENT,
+    PLY_ARGUMENT_COUNT_MASK,
+    PLY_ARGUMENT_COUNT_MAX,
     PLY_BOX,
     PLY_BOX_COUNT,
     PLY_COMMAND,
@@ -45,7 +47,7 @@ _INVALID_PLAY_FILE = "The play file is invalid or corrupted."
 
 class InvalidPlayFileError(FileFormatError):
     """Raised when a `.ply` file is structurally invalid or has an unrecognized
-    play category."""
+    special category."""
 
 
 def read_play(path: StrPath) -> PlayFile:
@@ -59,7 +61,7 @@ def read_play(path: StrPath) -> PlayFile:
 
     Raises:
         InvalidPlayFileError: If the file is not a valid .ply (bad block ID,
-            size mismatch, or truncated structure) or its play category is
+            size mismatch, or truncated structure) or its special category is
             unrecognized.
         OSError: If the file cannot be opened or read (subclasses include
             FileNotFoundError, PermissionError, IsADirectoryError).
@@ -188,7 +190,10 @@ def _parse_boxes(record: bytes, offset: int) -> tuple[list[LogicBox], int]:
             code, argument_count = PLY_COMMAND.unpack_from(record, offset)
             offset += PLY_COMMAND.size
             arguments: list[int] = []
-            for _ in range(argument_count):
+            count = argument_count & PLY_ARGUMENT_COUNT_MASK
+            if count > PLY_ARGUMENT_COUNT_MAX:
+                count = 0
+            for _ in range(count):
                 (argument,) = PLY_ARGUMENT.unpack_from(record, offset)
                 offset += PLY_ARGUMENT.size
                 arguments.append(argument)

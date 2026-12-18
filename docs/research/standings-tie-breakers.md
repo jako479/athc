@@ -43,8 +43,8 @@ Order:
 
 | Step | Manual | Game regular season | Game end of season | NFL | PNFL |
 | ---: | :--- | :--- | :--- | :--- | :--- |
-| 1 | Every team but the champion and the Super Bowl loser, by W-L-T %, worst first | Not checked | Not checked | Non-playoff clubs by W-L-T %, worst first; then wild-card losers, divisional losers and conference final losers, each group by W-L-T %, worst first | The final overall standings, read from the bottom |
-| 2 | The Super Bowl loser, then the champion | | | The Super Bowl loser, then the winner | |
+| 1 | Every team but the champion and the Super Bowl loser, by W-L-T %, worst first | Set at the end of the season | Every team but the champion and the Super Bowl loser, by record | Non-playoff clubs by W-L-T %, worst first; then wild-card losers, divisional losers and conference final losers, each group by W-L-T %, worst first | The final overall standings, read from the bottom |
+| 2 | The Super Bowl loser, then the champion | | The Super Bowl loser, then the champion | The Super Bowl loser, then the winner | |
 
 Tie-breakers:
 

@@ -56,14 +56,14 @@ from athc.fbpro98_lge.schema import (
     ROSTER_NUMBERS_OFFSET,
     ROSTER_OPEN_ACTIVE_SLOTS,
     ROSTER_OPEN_INACTIVE_SLOTS,
-    ROSTER_PERMUTATION_OFFSET,
-    ROSTER_PERMUTATION_SIZE,
     ROSTER_PLAYERS,
     ROSTER_PLAYERS_OFFSET,
+    ROSTER_RATING_WEIGHTS_OFFSET,
+    ROSTER_RATING_WEIGHTS_SIZE,
     ROSTER_SLOTS,
+    ROSTER_STRATEGY_RANKS_OFFSET,
+    ROSTER_STRATEGY_RANKS_SIZE,
     ROSTER_TEAM_SIZE,
-    ROSTER_UNKNOWN_OFFSET,
-    ROSTER_UNKNOWN_SIZE,
     SCHEDULE_HEADER_SIZE,
     SCHEDULE_PLAYOFF_ROUNDS_OFFSET,
     SCHEDULE_REGULAR_WEEKS_OFFSET,
@@ -435,7 +435,9 @@ def _take_roster(chunks: _Chunks) -> Roster:
         open_active=list(islice(slots, ROSTER_OPEN_ACTIVE_SLOTS)),
         open_inactive=list(islice(slots, ROSTER_OPEN_INACTIVE_SLOTS)),
         injured_reserve=list(islice(slots, ROSTER_INJURED_RESERVE_SLOTS)),
-        permutation=_field(fields, ROSTER_PERMUTATION_OFFSET, ROSTER_PERMUTATION_SIZE),
+        draft_strategy_ranks=_field(
+            fields, ROSTER_STRATEGY_RANKS_OFFSET, ROSTER_STRATEGY_RANKS_SIZE
+        ),
         training_camp=[
             list(
                 ROSTER_CAMP_ROW.unpack_from(
@@ -444,7 +446,9 @@ def _take_roster(chunks: _Chunks) -> Roster:
             )
             for row in range(ROSTER_CAMP_ROWS)
         ],
-        unknown=_field(fields, ROSTER_UNKNOWN_OFFSET, ROSTER_UNKNOWN_SIZE),
+        rating_weights=_field(
+            fields, ROSTER_RATING_WEIGHTS_OFFSET, ROSTER_RATING_WEIGHTS_SIZE
+        ),
     )
 
 

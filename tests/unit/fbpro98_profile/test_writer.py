@@ -114,9 +114,9 @@ def _from_scratch_bytes(profile_type: int, trailer: bytes) -> bytes:
         + AUDIBLES_OFF
         + I95_HEADER
         + bytes([profile_type])
-        + b"\x00\x00"  # reserved
+        + b"\x00\x00"  # specific-play count
         + bytes([30])
-        + b"\x00\x00"  # no embedded game plans
+        + b"\x00\x00"  # plan flag: no game plan
         + AUDIBLES_OFF
         + trailer
     )

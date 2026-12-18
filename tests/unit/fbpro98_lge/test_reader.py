@@ -69,7 +69,7 @@ REAL_FILES = (
 )
 NO_GAMES = Record(0, 0, 0, 0, 0)
 NO_CAMP = [[0] * 8 for _ in range(8)]
-# The 60-byte table of lge.md section 6.
+# The rating weights of lge.md section 6.
 SPEC_TABLE = bytes.fromhex(
     "11 22 53 42 23 21 12 54 23 21 14 25 "
     "23 21 14 52 23 31 15 14 23 22 13 52 "
@@ -1093,9 +1093,9 @@ def test_custom_league_roster():
     assert roster.assigned[0] == RosterPlayer(6283, 6)
     assert roster.injured_reserve[9] == RosterPlayer(6404, 80)
     assert len(roster.players) == 63
-    assert roster.permutation == bytes([2, 6, 4, 8, 3, 7, 9, 5, 1, 0])
+    assert roster.draft_strategy_ranks == bytes([2, 6, 4, 8, 3, 7, 9, 5, 1, 0])
     assert roster.training_camp == NO_CAMP
-    assert roster.unknown == SPEC_TABLE
+    assert roster.rating_weights == SPEC_TABLE
 
 
 def test_empty_slots_are_none_and_not_players():
@@ -1148,9 +1148,9 @@ def test_roster_fields_read_at_their_offsets(
         1,
         ids=[11, *[0] * 61, 65535],
         numbers=[99, *[0] * 61, 255],
-        permutation=bytes(range(10, 20)),
+        draft_strategy_ranks=bytes(range(10, 20)),
         camp=camp,
-        unknown=bytes(range(60)),
+        rating_weights=bytes(range(60)),
     )
     roster = _only_team(
         parse_lge(make_lge(_with_roster(make_chunks, make_chunk, data)))
@@ -1159,9 +1159,9 @@ def test_roster_fields_read_at_their_offsets(
     assert roster.assigned[1] is None
     assert roster.injured_reserve[9] == RosterPlayer(65535, 255)
     assert roster.players == [roster.assigned[0], roster.injured_reserve[9]]
-    assert roster.permutation == bytes(range(10, 20))
+    assert roster.draft_strategy_ranks == bytes(range(10, 20))
     assert roster.training_camp == [[100, 0, 0, 0, 0, 0, 0, 0], camp[1], *NO_CAMP[2:]]
-    assert roster.unknown == bytes(range(60))
+    assert roster.rating_weights == bytes(range(60))
 
 
 def test_slots_split_into_the_status_groups_at_their_boundaries(

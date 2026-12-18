@@ -144,10 +144,8 @@ The 2520-entry array is ordered by the cross-product of five game-state buckets,
 | Minutes remaining |           5 | >5, >2-5, >1-2, >:15-1, 0-:15                                         |
 | Down              |           4 | 1, 2, 3, 4                                                            |
 | Yards to go       |           4 | 0-1, 2-5, 6-10, >10                                                   |
-| Field position    |           5 | <DEF 5, DEF 5 - FG range, FG range - OFF 35, OFF 35 - OFF 5, <OFF 5   |
+| Field position    |           5 | <DEF 5, DEF 5 - DEF 35, DEF 35 - OFF 35, OFF 35 - OFF 5, <OFF 5       |
 | Point spread      |           7 | Ahead by 8+, 4-7, 1-3; Tied; Behind by 1-3, 4-7, 8+                   |
-
-FG range is the profile's field goal range (section 2.4): the two middle field-position bands meet at that yard line, DEF 35 when it is 35.
 
 Dense product is 5 × 4 × 4 × 5 × 7 = 2800. The 280 missing entries are the structurally-invalid combinations where the field position is <DEF 5 and yards to go is 6-10 or >10 (you can't have 6+ yards to a first down when the goal line is within 5 yards). Per (minutes, down) block, the layout is:
 
@@ -169,8 +167,6 @@ Stop Clock is bit 7 of weight 1 on disk (section 2.3.3).
 | Offset | Size | Type | Name             | Description                                 |
 | -----: | ---: | :--- | :--------------- | :------------------------------------------ |
 | 0x3B30 |    1 | u8   | Field goal range | Yard line on the defense's side, `5`–`50`   |
-
-It also sets where two field-position bands meet (section 2.3.4).
 
 ### 2.5 PAT Category Weights (360 bytes, data offset 0x3B31)
 
@@ -261,7 +257,7 @@ A file is invalid when any of these holds:
 
 - A bad block ID or size
 - An F95 size other than `0x3C9D`; an I95 size other than `0x0A`
-- A profile type other than `0` or `1`; an I95 specific-play count other than `0`
+- A profile type other than `0` or `1`; an I95 specific-play count other than `0` without a game plan
 - A field goal range outside `5`–`50` in F95 or I95
 - F95 and I95 disagreeing on the field goal range or use audibles
 - Use audibles other than `0` or `1` in either block

@@ -133,8 +133,8 @@ def test_offense_clock_categories_hold_stock_plays() -> None:
         SpecialSlot(
             stock=StockPlayRef(
                 play_name="RUNCLOCK",
-                map_offset=12765,
-                map_size=333,
+                data_offset=12765,
+                data_size=333,
                 play_category=1,
                 special_category=11,
                 user_category=1,
@@ -143,8 +143,8 @@ def test_offense_clock_categories_hold_stock_plays() -> None:
         SpecialSlot(
             stock=StockPlayRef(
                 play_name="STOPCLOK",
-                map_offset=13098,
-                map_size=333,
+                data_offset=13098,
+                data_size=333,
                 play_category=1,
                 special_category=12,
                 user_category=1,
@@ -160,7 +160,7 @@ def test_defense_clock_categories_are_empty() -> None:
 
 # offense.pln's special plays, read by hand from its records (pln.md
 # section 2.3), categories 1-12 in order: the custom play's file, if any, then
-# the stock play's name, map offset and map size. Every special record holds
+# the stock play's name, data offset and data size. Every special record holds
 # play and user category 0x01.
 OFFENSE_SPECIAL_RECORDS = (
     ("PNFL\\Special\\BCFGPAT.ply", "FGPAT", 0x217F, 305),
@@ -439,18 +439,27 @@ def test_invalid_stock_flag_raises(offense_bytes: bytearray) -> None:
 
 
 def test_unrecognized_play_category_raises(offense_bytes: bytearray) -> None:
-    # Slot 0 is a normal slot: its category resolves by user_category.
-    offense_bytes[_record_offset(offense_bytes, 0) + 3] = 0x3F  # a code no table knows
+    # Only a special code can be unrecognized: 0x0D is one past Stop Clock.
+    offense_bytes[_record_offset(offense_bytes, 0) + 2] = 0x0D
     with pytest.raises(
         InvalidGamePlanError, match="Unrecognized play category at slot 0"
     ):
         parse_gameplan(bytes(offense_bytes))
 
 
+def test_normal_play_with_a_category_code_outside_the_tables_reads(
+    offense_bytes: bytearray,
+) -> None:
+    # 0x3F is in no table; the game names it Goal Line Pass from its bits.
+    offense_bytes[_record_offset(offense_bytes, 0) + 3] = 0x3F
+    play = parse_gameplan(bytes(offense_bytes)).normal_plays[0]
+    assert play is not None and play.user_category == 0x3F
+
+
 def test_custom_play_in_clock_slot_raises(offense_bytes: bytearray) -> None:
     """A clock slot holding a custom record is a model violation, not a crash."""
     # Turn the Stop Clock stock record into a custom record (stock flag 0): its
-    # body then reads as a filename up to the first NUL inside map_offset, and
+    # body then reads as a filename up to the first NUL inside data_offset, and
     # its special_category stays 12. Bump the J95 special count so the count
     # check passes and the model gets to judge the slot.
     offense_bytes[_record_offset(offense_bytes, LAST_SLOT)] = 0

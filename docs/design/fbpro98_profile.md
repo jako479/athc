@@ -28,7 +28,7 @@ from athc.fbpro98_profile import read_profile, write_profile
 profile = read_profile("TST-OFF1.prf")
 
 profile.profile_type           # ProfileType.OFFENSE / DEFENSE
-profile.field_goal_range       # int, 5-50
+profile.field_goal_range       # int, 5-50: a yard line on the defense's side
 profile.use_audibles           # bool
 profile.substitutions          # SubstitutionSettings (8 position groups)
 profile.situations             # list of 2520 Situation; situations[number - 1]
@@ -50,7 +50,7 @@ write_profile(profile, "TST-OFF1.prf")
 ## API
 
 - `read_profile(path)` reads a `.prf` and returns a `Profile`; `write_profile(profile, path)` writes one atomically. `parse_profile(buffer, path)` and `build_profile(profile)` are the bytes-in / bytes-out pair, `path` only naming the source in errors (`<path>: <reason>`).
-- `Profile`: `profile_type` (`ProfileType.OFFENSE` / `DEFENSE`), `substitutions` (a `SubstitutionSettings` of eight `SubstitutionPair`s, each `out_percent` / `in_percent`; `SubstitutionSettings.default()` is the game's 80/90 for every group, each its own object; `pairs()` walks the groups in file order), `situations` (2520 `Situation`), `pat_situations` (60 `PatSituation`), `field_goal_range`, `use_audibles`; `is_offense` / `is_defense`; `iter_situations()` / `iter_pat_situations()`; `stop_clock_situations`. `validate()` raises `ValueError` on the first rule the profile breaks, naming the record or field and the value.
+- `Profile`: `profile_type` (`ProfileType.OFFENSE` / `DEFENSE`), `substitutions` (a `SubstitutionSettings` of eight `SubstitutionPair`s, each `out_percent` / `in_percent`; `SubstitutionSettings.default()` is 80/90 for every group, each its own object; `pairs()` walks the groups in file order; a profile uses only its own side's groups), `situations` (2520 `Situation`), `pat_situations` (60 `PatSituation`), `field_goal_range` (a yard line on the defense's side), `use_audibles`; `is_offense` / `is_defense`; `iter_situations()` / `iter_pat_situations()`; `stop_clock_situations`. `validate()` raises `ValueError` on the first rule the profile breaks, naming the record or field and the value.
 - `Situation`: `stop_clock`, `category_weights`. `PatSituation`: `category_weights`. A situation's number is its place in the list, from 1.
 - `Profile.game_state(number)` decodes a situation number (1-2520) into a `GameState`: `minutes_remaining`, `down`, `yards_to_go`, `field_position`, `point_spread`. `Profile.pat_game_state(number)` decodes a PAT number (1-60) into a `PatGameState`: `minutes_remaining`, `point_spread`. A number outside the range raises `ValueError`.
 - `iter_situations()` / `iter_pat_situations()` walk every slot in order as `(number, state, situation)`. `stop_clock_situations` is the walk's entries with Stop Clock set.
@@ -58,7 +58,7 @@ write_profile(profile, "TST-OFF1.prf")
 - `InvalidProfileError`: malformed bytes, and any model rule a parsed file breaks; the conditions are the validity rules in [`formats/prf.md`](../formats/prf.md).
 - `UnsupportedProfileError`: a structurally valid profile in a variant the library does not handle:
   - **Stock layout** — the older format of game-shipped profiles (`OFF1.PRF`, `DEF1.PRF`), detected by an F95 size of `0x3F69` or `0x4509`. Re-saving a stock profile in the game converts it to the saved layout (`0x3C9D`).
-  - **Embedded game plans** — a profile saved with a game plan holds a G95 + S98 pair where a plain profile's I95 sits, then I95; detected by a non-zero I95 game plan block count or a `G95:` / `J95:` / `S98:` ID in I95's place or after it.
+  - **Embedded game plans** — a profile saved with a game plan holds a G95 + S98 pair where a plain profile's I95 sits, then I95; detected by a non-zero I95 plan flag or a `G95:` / `J95:` / `S98:` ID in I95's place or after it. Such a profile counts its specific-play picks in I95; a count other than 0 is invalid only when the plan flag is 0.
 - The writer never emits either variant. It rebuilds every byte from the model, mirrors the field goal range and use audibles into I95, packs the Stop Clock flag into bit 7 of weight 1 and ends with the NUL trailer; `write_profile(read_profile(p), q)` reproduces `p` byte for byte.
 
 ## Testing
@@ -89,13 +89,13 @@ The library follows the file-library conventions in [architecture.md](architectu
 ### What this package does
 
 - Reads `.prf` files into a typed, mutable in-memory model and writes them back, including in-place updates of existing files and from-scratch construction; a write is whole or nothing.
-- Validates structural correctness on read (block magics, sizes, redundant F95/I95 agreement, trailer length and bytes), then the model in one place, `Profile.validate()`: the profile type; 2520 situations and 60 PAT situations; the field goal range 5-50; each substitution pair 0-100 with out at most in; each record's play categories 0x00-0x1A and weights 0-10. The same `validate()` runs before every write.
+- Validates structural correctness on read (block magics, sizes, an I95 specific-play count of 0 without a game plan, redundant F95/I95 agreement, trailer length and bytes), then the model in one place, `Profile.validate()`: the profile type; 2520 situations and 60 PAT situations; the field goal range 5-50; each substitution pair 0-100 with out at most in; each record's play categories 0x00-0x1A and weights 0-10. The same `validate()` runs before every write.
 - Decodes situation numbers into game-state buckets; walks the situations with their numbers and game states; exposes `Profile.stop_clock_situations` for situations with the Stop-Clock flag set.
 
 ### What this package does NOT do
 
 - Handle the older "stock" on-disk layout — `F95.size` ∈ {`0x3F69`, `0x4509`} → `UnsupportedProfileError`.
-- Handle profiles saved with embedded game plans — `I95.num_game_plan_blocks ≠ 0` or G95/J95/S98 magic in I95's place or after I95 → `UnsupportedProfileError`.
+- Handle profiles saved with embedded game plans — a non-zero I95 plan flag or G95/J95/S98 magic in I95's place or after I95 → `UnsupportedProfileError`.
 
 See [formats/prf.md](../formats/prf.md) sections 6-7 for the full reader validation and writer contract.
 

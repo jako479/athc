@@ -52,14 +52,14 @@ PARITY = {OFFENSE_PATH: 0, DEFENSE_PATH: 1}
 # A stock play in a normal slot: offense Run Right, as the game writes stock records.
 STOCK_NORMAL = StockPlayRef(
     play_name="RUNRIGHT",
-    map_offset=1,
-    map_size=2,
+    data_offset=1,
+    data_size=2,
     play_category=1,
     special_category=0,
     user_category=1,
 )
 # Its record (section 2.3): stock flag 1, categories 0x01 / 0x00 / 0x01, the
-# NUL-padded 8-byte name, the u32 map offset and the u16 map size.
+# NUL-padded 8-byte name, the u32 data offset and the u16 data size.
 STOCK_NORMAL_RECORD = (
     b"\x01\x01\x00\x01" + b"RUNRIGHT" + b"\x01\x00\x00\x00" + b"\x02\x00"
 )
@@ -194,7 +194,7 @@ def test_write_leaves_no_temp_file(tmp_path: Path) -> None:
 
 
 def test_special_plays_survive_a_normal_plays_write(tmp_path: Path) -> None:
-    """The special records, stock map offsets and sizes included, are
+    """The special records, stock data offsets and sizes included, are
     offense.pln's own bytes, moved to follow the one new normal record."""
     copy_path = _copy_fixture(OFFENSE_PATH, tmp_path)
     edited = _with_normals(read_gameplan(copy_path), [_make_play("TEST01")])

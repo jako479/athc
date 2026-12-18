@@ -51,7 +51,10 @@ def _player(
         weight=0,
         potential=ratings(),
         actual=ratings(),
-        unknown=bytes(6),
+        skin_color=0,
+        nfl_team=0,
+        nfl_jersey=0,
+        unknown=bytes(3),
     )
 
 

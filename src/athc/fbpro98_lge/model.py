@@ -19,8 +19,8 @@ from athc.fbpro98_lge.schema import (
     ROSTER_INJURED_RESERVE_SLOTS,
     ROSTER_OPEN_ACTIVE_SLOTS,
     ROSTER_OPEN_INACTIVE_SLOTS,
-    ROSTER_PERMUTATION_SIZE,
-    ROSTER_UNKNOWN_SIZE,
+    ROSTER_RATING_WEIGHTS_SIZE,
+    ROSTER_STRATEGY_RANKS_SIZE,
 )
 
 CAMP_PERCENT_MAX = 100
@@ -91,18 +91,20 @@ class Roster:
     injured_reserve: list[RosterPlayer | None]
     """The 10 Injured Reserve slots ("IF")."""
 
-    permutation: bytes
-    """The 10 bytes at 0xBD, as read; a permutation of 0-9 in every sampled
-    file, meaning unknown."""
+    draft_strategy_ranks: bytes
+    """The 10 draft strategy ranks at 0xBD, as read: one rank, 0-9, per
+    strategy, in the order run inside, run outside, pass long, pass short,
+    defend run, defend pass, rush pass, kicking, punting, trade."""
 
     training_camp: list[list[int]]
     """The Training Camp screen: one row per position group in the screen's
     order (QB, RB, REC, OL, DL, LB, DB, P/K), each row one percentage per
-    rating in `.pyr` order (AC, AG, DI, EN, HA, IN, SP, ST); all zero for a
-    team never set up."""
+    rating in `.pyr` order (AC, AG, DI, EN, HA, IN, SP, ST); all zero when
+    camp was never set up or has already run."""
 
-    unknown: bytes
-    """The 60 bytes at 0x107, as read; the same in every sampled team."""
+    rating_weights: bytes
+    """The 60 rating-weight bytes at 0x107, as read: 15 positions by 8
+    four-bit weights; the same in every team."""
 
     @property
     def players(self) -> list[RosterPlayer]:
@@ -311,7 +313,11 @@ def _check_roster(label: str, roster: Roster) -> None:
             place = f"{label}: {name} slot {slot}"
             _check_range(f"{place}: player_id", player.player_id, _U16_MAX, low=1)
             _check_range(f"{place}: jersey", player.jersey, _U8_MAX)
-    _check_length(f"{label}: permutation", roster.permutation, ROSTER_PERMUTATION_SIZE)
+    _check_length(
+        f"{label}: draft_strategy_ranks",
+        roster.draft_strategy_ranks,
+        ROSTER_STRATEGY_RANKS_SIZE,
+    )
     camp = roster.training_camp
     camp_label = f"{label}: training camp"
     if len(camp) != len(ROSTER_CAMP_GROUPS):
@@ -329,7 +335,9 @@ def _check_roster(label: str, roster: Roster) -> None:
             raise ValueError(
                 f"{row_label}: Must total at most {CAMP_PERCENT_MAX}, got {sum(row)}"
             )
-    _check_length(f"{label}: unknown", roster.unknown, ROSTER_UNKNOWN_SIZE)
+    _check_length(
+        f"{label}: rating_weights", roster.rating_weights, ROSTER_RATING_WEIGHTS_SIZE
+    )
 
 
 def _check_range(location: str, value: int, limit: int, low: int = 0) -> None:

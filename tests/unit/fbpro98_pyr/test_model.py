@@ -27,7 +27,10 @@ def _player(player_id: int, **overrides: object) -> Player:
         weight=0,
         potential=Ratings(67, 63, 84, 69, 57, 92, 65, 80),
         actual=Ratings(60, 63, 84, 69, 57, 92, 57, 80),
-        unknown=bytes(6),
+        skin_color=0,
+        nfl_team=0,
+        nfl_jersey=0,
+        unknown=bytes(3),
     )
     for name, value in overrides.items():
         setattr(player, name, value)
@@ -38,7 +41,10 @@ def _pyr_file(*players: Player) -> PyrFile:
     return PyrFile(
         key=0xCE5F,
         name="",
-        unknown=bytes(6),
+        skin_color=0,
+        nfl_team=0,
+        nfl_jersey=0,
+        unknown=bytes(3),
         coding_table={plain: plain for plain in range(256)},
         players={player.id: player for player in players},
     )
@@ -54,7 +60,9 @@ def test_valid_file_passes():
 
 
 def test_file_without_players_passes():
-    PyrFile(key=0, name="", unknown=bytes(6)).validate()
+    PyrFile(
+        key=0, name="", skin_color=0, nfl_team=0, nfl_jersey=0, unknown=bytes(3)
+    ).validate()
 
 
 # --- header ---
@@ -62,7 +70,16 @@ def test_file_without_players_passes():
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("key", 0), ("key", 0xFFFF), ("unknown", bytes(6)), ("name", "SYNERGISTIC1O")],
+    [
+        ("key", 0),
+        ("key", 0xFFFF),
+        ("name", "SYNERGISTIC1O"),
+        ("skin_color", 0),
+        ("skin_color", 255),
+        ("nfl_team", 255),
+        ("nfl_jersey", 255),
+        ("unknown", b"\x01\x02\x03"),
+    ],
 )
 def test_header_field_at_its_limit_accepted(field: str, value: object):
     pyr = _pyr_file()
@@ -75,9 +92,13 @@ def test_header_field_at_its_limit_accepted(field: str, value: object):
     [
         ("key", 0x10000, "key: Must be 0-65535, got 65536"),
         ("key", -1, "key: Must be 0-65535, got -1"),
-        ("unknown", bytes(5), "unknown: Must be 6 bytes, got 5"),
-        ("unknown", bytes(7), "unknown: Must be 6 bytes, got 7"),
         ("name", "SYNERGISTIC1OX", "name: Must be at most 13 bytes, got 14"),
+        ("skin_color", 256, "skin_color: Must be 0-255, got 256"),
+        ("skin_color", -1, "skin_color: Must be 0-255, got -1"),
+        ("nfl_team", 256, "nfl_team: Must be 0-255, got 256"),
+        ("nfl_jersey", 256, "nfl_jersey: Must be 0-255, got 256"),
+        ("unknown", bytes(2), "unknown: Must be 3 bytes, got 2"),
+        ("unknown", bytes(4), "unknown: Must be 3 bytes, got 4"),
     ],
 )
 def test_header_field_past_its_limit_rejected(field: str, value: object, message: str):
@@ -215,7 +236,15 @@ def test_group_outside_the_spec_table_rejected(group: int):
 
 
 @pytest.mark.parametrize(
-    ("field", "limit"), [("years", 255), ("height", 255), ("weight", 65535)]
+    ("field", "limit"),
+    [
+        ("years", 255),
+        ("height", 255),
+        ("weight", 65535),
+        ("skin_color", 255),
+        ("nfl_team", 255),
+        ("nfl_jersey", 255),
+    ],
 )
 def test_numeric_field_limits(field: str, limit: int):
     _pyr_file(_player(100, **{field: limit})).validate()
@@ -248,11 +277,15 @@ def test_injury_field_limits(field: str, limit: int):
     )
 
 
-@pytest.mark.parametrize("size", [5, 7])
-def test_unknown_not_six_bytes_rejected(size: int):
+def test_unknown_of_three_bytes_accepted():
+    _pyr_file(_player(100, unknown=b"\x01\x00\x01")).validate()
+
+
+@pytest.mark.parametrize("size", [2, 4])
+def test_unknown_not_three_bytes_rejected(size: int):
     _rejects(
         _pyr_file(_player(100, unknown=bytes(size))),
-        f"player 100: unknown: Must be 6 bytes, got {size}",
+        f"player 100: unknown: Must be 3 bytes, got {size}",
     )
 
 

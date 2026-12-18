@@ -538,7 +538,7 @@ def _category_lines(gp: GamePlan, labels: CategoryLabels) -> list[str]:
     order = _OFFENSE_CATEGORY_ORDER if gp.is_offense else _DEFENSE_CATEGORY_ORDER
     plays = [(category_of(p), p.name) for p in gp.normal_plays if p is not None]
     lines: list[str] = []
-    # The reader rejects an unrecognized category, and the GamePlan invariants
+    # Every normal category code names a category, and the GamePlan invariants
     # (side parity, no special play in a normal slot) keep every play's
     # category inside `order`, so none is dropped here.
     for category in order:

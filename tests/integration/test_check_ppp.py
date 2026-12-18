@@ -893,7 +893,7 @@ def _compat_off_clean_report() -> str:
 
     Every situation of the profile weights Run Middle, Pass Short Left and
     Pass Medium Left (codes 03, 0D, 0A), every PAT Field Goal/PAT, and its QB
-    substitution is the game's 80/90. By the situation layout in
+    substitution is 80/90. By the situation layout in
     docs/formats/prf.md 2.3.4, profile_rules.toml's >5:00 rules then catch
     every 2nd down (127-224), whose allowed lists leave out PSL and PML, and
     the 3rd downs that need PSR (2-5, 295-315), PMR (6-10, 323-343) or PLR

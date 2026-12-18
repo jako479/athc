@@ -32,9 +32,9 @@ def _roster(team_number: int = 1, **overrides: object) -> Roster:
         open_active=[None] * 12,
         open_inactive=[None] * 7,
         injured_reserve=[None] * 10,
-        permutation=bytes(10),
+        draft_strategy_ranks=bytes(10),
         training_camp=[[0] * 8 for _ in range(8)],
-        unknown=bytes(60),
+        rating_weights=bytes(60),
     )
     for name, value in overrides.items():
         setattr(roster, name, value)
@@ -216,8 +216,8 @@ def test_file_without_teams_passes():
     [
         ("team_number", 0),
         ("team_number", 65535),
-        ("permutation", bytes(10)),
-        ("unknown", bytes(60)),
+        ("draft_strategy_ranks", bytes(10)),
+        ("rating_weights", bytes(60)),
     ],
 )
 def test_roster_field_at_its_limit_accepted(field: str, value: object):
@@ -231,10 +231,18 @@ def test_roster_field_at_its_limit_accepted(field: str, value: object):
     [
         ("team_number", 65536, "team_number: Must be 0-65535, got 65536"),
         ("team_number", -1, "team_number: Must be 0-65535, got -1"),
-        ("permutation", bytes(9), "permutation: Must be 10 bytes, got 9"),
-        ("permutation", bytes(11), "permutation: Must be 10 bytes, got 11"),
-        ("unknown", bytes(59), "unknown: Must be 60 bytes, got 59"),
-        ("unknown", bytes(61), "unknown: Must be 60 bytes, got 61"),
+        (
+            "draft_strategy_ranks",
+            bytes(9),
+            "draft_strategy_ranks: Must be 10 bytes, got 9",
+        ),
+        (
+            "draft_strategy_ranks",
+            bytes(11),
+            "draft_strategy_ranks: Must be 10 bytes, got 11",
+        ),
+        ("rating_weights", bytes(59), "rating_weights: Must be 60 bytes, got 59"),
+        ("rating_weights", bytes(61), "rating_weights: Must be 60 bytes, got 61"),
         ("training_camp", [[0] * 8] * 7, "training camp: Must be 8 rows, got 7"),
         ("training_camp", [[0] * 8] * 9, "training camp: Must be 8 rows, got 9"),
     ],
@@ -364,6 +372,6 @@ def test_problem_in_a_later_team_names_that_team():
 
 def test_first_problem_in_file_order_reported():
     _rejects(
-        _file(_roster(unknown=bytes(59)), _roster(2, assigned=[])),
-        "team 1: roster: unknown: Must be 60 bytes, got 59",
+        _file(_roster(rating_weights=bytes(59)), _roster(2, assigned=[])),
+        "team 1: roster: rating_weights: Must be 60 bytes, got 59",
     )

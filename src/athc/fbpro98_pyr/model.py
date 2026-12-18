@@ -68,10 +68,10 @@ class Injury:
     stay after the player heals."""
 
     level: int
-    """Injury level; 0 is healthy."""
+    """Injury level; 0 is healthy, 9999 career-ending."""
 
     injury: int
-    """Injury name index into `injury.dat`."""
+    """Injury type: index into `injury.dat`'s names."""
 
     week: int
     """Week injured - 1, as stored."""
@@ -93,10 +93,10 @@ class Player:
 
     injury: Injury
     height: int
-    """Inches; 0 except for the newest draft class."""
+    """Inches; 0 is not set."""
 
     weight: int
-    """Pounds; 0 except for the newest draft class."""
+    """Pounds; 0 is not set."""
 
     potential: Ratings
     """Not shown in the game."""
@@ -104,8 +104,18 @@ class Player:
     actual: Ratings
     """The ratings the game shows."""
 
+    skin_color: int
+    """Byte 0x36; named only in Sierra's notes, values unknown."""
+
+    nfl_team: int
+    """The real NFL team of a 1997 stock player, 1-30, or 31-37 on its
+    rookies; 0xFF or 0 is none."""
+
+    nfl_jersey: int
+    """The real NFL jersey number of a 1997 stock player; 0xFF is none."""
+
     unknown: bytes
-    """The six bytes at 0x36, as read."""
+    """The three bytes at 0x39, as read."""
 
 
 @dataclass(slots=True)
@@ -113,14 +123,22 @@ class PyrFile:
     """Full in-memory representation of a `.pyr` player file."""
 
     key: int
-    """Header key; picks the coding table."""
+    """Header key: low byte start, high byte step; builds the coding table."""
 
     name: str
     """Header name: `SYNERGISTIC1` in stock files, empty in the PNFL's."""
 
+    skin_color: int
+    """The header's byte at 0x36: where a record keeps its skin color."""
+
+    nfl_team: int
+    """The header's byte at 0x37: where a record keeps its NFL team."""
+
+    nfl_jersey: int
+    """The header's byte at 0x38: where a record keeps its NFL jersey."""
+
     unknown: bytes
-    """The header's last six bytes, as read: the same spot as a record's
-    unknown bytes."""
+    """The header's three bytes at 0x39, as read."""
 
     coding_table: dict[int, int] = field(default_factory=dict)
     """Plain byte value -> the byte written to disk; the entries the file's ids
@@ -139,7 +157,7 @@ class PyrFile:
         """
         _check_range("key", self.key, _U16_MAX)
         _check_text("name", self.name)
-        _check_unknown("unknown", self.unknown)
+        _check_tail("", self)
         self._check_coding_table()
         expected = range(FIRST_ID, FIRST_ID + len(self.players))
         for index, key in enumerate(self.players):
@@ -193,12 +211,18 @@ def _check_player(player: Player) -> None:
     _check_range(f"{label}: weight", player.weight, _U16_MAX)
     for name, limit in _INJURY_LIMITS:
         _check_range(f"{label}: injury.{name}", getattr(player.injury, name), limit)
-    _check_unknown(f"{label}: unknown", player.unknown)
+    _check_tail(f"{label}: ", player)
 
 
-def _check_unknown(location: str, value: bytes) -> None:
-    if len(value) != UNKNOWN_SIZE:
-        raise ValueError(f"{location}: Must be {UNKNOWN_SIZE} bytes, got {len(value)}")
+def _check_tail(prefix: str, record: Player | PyrFile) -> None:
+    """The last six bytes of a record, or of the header, which is laid out
+    like one: three bytes, then the unknown bytes."""
+    for name in ("skin_color", "nfl_team", "nfl_jersey"):
+        _check_range(f"{prefix}{name}", getattr(record, name), _U8_MAX)
+    if len(record.unknown) != UNKNOWN_SIZE:
+        raise ValueError(
+            f"{prefix}unknown: Must be {UNKNOWN_SIZE} bytes, got {len(record.unknown)}"
+        )
 
 
 def _check_range(location: str, value: int, limit: int) -> None:

@@ -83,8 +83,10 @@ src/athc/playpool/
 - Classifies each play **from its file**:
   - side from the category bytes (`is_offensive` / `is_defensive` /
     `is_special`);
-  - `category` (an `fbpro98_play` enum member; a file with an unrecognized
-    category is skipped) from the play's category bytes; run/pass is `category.is_run` / `category.is_pass`;
+  - `category` (an `fbpro98_play` enum member) from the play's category bytes:
+    a normal play with any category code has one, named as the game names it,
+    and only a file with an unrecognized special category is skipped; run/pass
+    is `category.is_run` / `category.is_pass`;
   - offense `qb_run` (run plays), `rollout` and `pass_logic` (pass plays) from
     the `PlayFile`'s `is_qb_run`, `is_rollout(rollout_margin)` and
     `is_timed_pass` (Timed, else Check Receivers);

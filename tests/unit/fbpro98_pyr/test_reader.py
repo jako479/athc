@@ -63,8 +63,16 @@ PNFL_TABLE = dict(
 )
 
 HEALTHY = Injury(level=0, injury=0, week=0)
-NEWEST_CLASS = b"\x00\xff\xff\x00\x00\x00"  # the unknown bytes of a rookie
-OLD_LAYOUT = b"\xff\xff\x00\x00\x00\x00"  # the unknown bytes of 1994.PYR
+NEWEST_CLASS = b"\x00\xff\xff\x00\x00\x00"  # bytes 0x36-0x3B of a rookie
+OLD_LAYOUT = b"\xff\xff\x00\x00\x00\x00"  # bytes 0x36-0x3B in 1994.PYR
+
+
+def _tail(record: Player | PyrFile) -> bytes:
+    """Bytes 0x36-0x3B of a record, or of the header, which is laid out like
+    one: skin color, NFL team, NFL jersey and the three unknown bytes."""
+    return (
+        bytes([record.skin_color, record.nfl_team, record.nfl_jersey]) + record.unknown
+    )
 
 
 def _rejects(buffer: bytes, message: str) -> None:
@@ -77,7 +85,9 @@ def _rejects(buffer: bytes, message: str) -> None:
 
 def test_custom_league_header():
     pyr = read_pyr(LEAGUE, FIXTURE_DIR)
-    assert (pyr.key, pyr.name, pyr.unknown) == (0xCE5F, "", bytes(6))
+    assert (pyr.key, pyr.name) == (0xCE5F, "")
+    assert (pyr.skin_color, pyr.nfl_team, pyr.nfl_jersey) == (0, 0, 0)
+    assert pyr.unknown == bytes(3)
     assert len(pyr.players) == 9192
     assert list(pyr.players) == list(range(100, 9292))
 
@@ -120,7 +130,10 @@ def test_custom_league_player():
             speed=81,
             strength=95,
         ),
-        unknown=bytes(6),
+        skin_color=0,
+        nfl_team=0,
+        nfl_jersey=0,
+        unknown=bytes(3),
     )
 
 
@@ -158,8 +171,8 @@ def test_newest_draft_class_has_height_weight_and_marker():
     players = read_pyr(LEAGUE, FIXTURE_DIR).players
     rookies = [p for p in players.values() if p.height]
     assert len(rookies) == 555
-    assert all(p.weight and p.unknown == NEWEST_CLASS for p in rookies)
-    assert all(p.unknown == bytes(6) for p in players.values() if not p.height)
+    assert all(p.weight and _tail(p) == NEWEST_CLASS for p in rookies)
+    assert all(_tail(p) == bytes(6) for p in players.values() if not p.height)
     assert players[5565] == Player(
         id=5565,
         first_name="Darren",
@@ -172,7 +185,10 @@ def test_newest_draft_class_has_height_weight_and_marker():
         weight=204,
         potential=Ratings(50, 47, 59, 36, 40, 43, 49, 57),
         actual=Ratings(36, 32, 37, 19, 21, 36, 30, 49),
-        unknown=NEWEST_CLASS,
+        skin_color=0,
+        nfl_team=0xFF,
+        nfl_jersey=0xFF,
+        unknown=bytes(3),
     )
 
 
@@ -190,7 +206,9 @@ def test_group_not_matching_the_position_is_read():
 def test_stock_league_header():
     pyr = parse_pyr(STOCK.read_bytes())
     assert (pyr.key, pyr.name) == (0xEE0F, "SYNERGISTIC1")
-    assert pyr.unknown == b"\x00\xff\xff\x00\x00\x00"
+    # `00 FF FF 00 00 00` at 0x36: no NFL team, no NFL jersey.
+    assert (pyr.skin_color, pyr.nfl_team, pyr.nfl_jersey) == (0, 255, 255)
+    assert pyr.unknown == bytes(3)
     assert len(pyr.players) == 2100
     assert pyr.coding_table[0] == 0x0F
 
@@ -228,7 +246,10 @@ def test_stock_league_first_and_last_player():
             speed=71,
             strength=76,
         ),
-        unknown=b"\x00\x01\x0f\x01\x00\x01",
+        skin_color=0,
+        nfl_team=1,
+        nfl_jersey=15,
+        unknown=b"\x01\x00\x01",
     )
     assert players[2199] == Player(
         id=2199,
@@ -242,7 +263,10 @@ def test_stock_league_first_and_last_player():
         weight=0,
         potential=Ratings(98, 94, 94, 97, 97, 98, 97, 93),
         actual=Ratings(50, 50, 50, 50, 50, 50, 50, 51),
-        unknown=NEWEST_CLASS,
+        skin_color=0,
+        nfl_team=0xFF,
+        nfl_jersey=0xFF,
+        unknown=bytes(3),
     )
 
 
@@ -277,9 +301,11 @@ def test_old_stock_layout_reads():
     # 1994.PYR holds `FF FF` at 0x36 of the header and of every record, one
     # byte before where the later stock files hold it.
     pyr = parse_pyr(OLD_STOCK.read_bytes())
-    assert (pyr.key, pyr.name, pyr.unknown) == (0xACE2, "SYNERGISTIC1", OLD_LAYOUT)
+    assert (pyr.key, pyr.name) == (0xACE2, "SYNERGISTIC1")
+    assert (pyr.skin_color, pyr.nfl_team, pyr.nfl_jersey) == (255, 255, 0)
+    assert pyr.unknown == bytes(3)
     assert list(pyr.players) == list(range(100, 1581))
-    assert all(p.unknown == OLD_LAYOUT for p in pyr.players.values())
+    assert all(_tail(p) == OLD_LAYOUT for p in pyr.players.values())
     assert not any(p.height or p.weight for p in pyr.players.values())
 
 
@@ -315,10 +341,11 @@ def test_built_file_parses(make_record, make_pyr):
         years=5,
         height=72,
         weight=204,
-        unknown=NEWEST_CLASS,
+        nfl_team=0xFF,
+        nfl_jersey=0xFF,
     )
     pyr = parse_pyr(make_pyr([record]))
-    assert (pyr.key, pyr.name, pyr.unknown) == (0xCE5F, "", bytes(6))
+    assert (pyr.key, pyr.name, _tail(pyr)) == (0xCE5F, "", bytes(6))
     assert pyr.coding_table == dict(enumerate(TABLE))
     assert len(pyr.players) == 256
     assert pyr.players[100] == Player(
@@ -333,12 +360,37 @@ def test_built_file_parses(make_record, make_pyr):
         weight=204,
         potential=Ratings(81, 81, 83, 86, 71, 91, 81, 95),
         actual=Ratings(79, 79, 83, 83, 70, 89, 78, 94),
-        unknown=NEWEST_CLASS,
+        skin_color=0,
+        nfl_team=0xFF,
+        nfl_jersey=0xFF,
+        unknown=bytes(3),
     )
     ones = Ratings(1, 1, 1, 1, 1, 1, 1, 1)
     assert pyr.players[355] == Player(
-        355, "No", "One", Position.QB, 0, 0, HEALTHY, 0, 0, ones, ones, bytes(6)
+        355,
+        "No",
+        "One",
+        Position.QB,
+        0,
+        0,
+        HEALTHY,
+        0,
+        0,
+        ones,
+        ones,
+        0,
+        0,
+        0,
+        bytes(3),
     )
+
+
+def test_record_tail_read_at_its_offsets(make_record, make_pyr):
+    # Bytes 0x36-0x3B: skin color, NFL team, NFL jersey, three unknown bytes.
+    record = make_record(100)[:0x36] + bytes.fromhex("05 0b 20 01 00 01")
+    player = parse_pyr(make_pyr([record])).players[100]
+    assert (player.skin_color, player.nfl_team, player.nfl_jersey) == (5, 11, 32)
+    assert player.unknown == b"\x01\x00\x01"
 
 
 def test_header_name_filling_its_field_read_whole(make_header, make_pyr):
@@ -357,12 +409,21 @@ def test_header_key_takes_any_value(make_header, make_pyr, key: int):
 
 
 @pytest.mark.parametrize(
-    "unknown",
-    [bytes(6), NEWEST_CLASS, OLD_LAYOUT, b"\x01\x02\x03\x04\x05\x06"],
+    ("tail", "fields"),
+    [
+        (bytes(6), (0, 0, 0, bytes(3))),
+        (NEWEST_CLASS, (0, 255, 255, bytes(3))),
+        (OLD_LAYOUT, (255, 255, 0, bytes(3))),
+        (b"\x01\x02\x03\x04\x05\x06", (1, 2, 3, b"\x04\x05\x06")),
+    ],
 )
-def test_header_unknown_bytes_kept_as_read(make_header, make_pyr, unknown: bytes):
-    header = make_header(unknown=unknown)
-    assert parse_pyr(make_pyr(header=header)).unknown == unknown
+def test_header_tail_read_at_its_offsets(
+    make_header, make_pyr, tail: bytes, fields: tuple[int, int, int, bytes]
+):
+    # Bytes 0x36-0x3B, as in a record: skin color, NFL team, NFL jersey, three
+    # unknown bytes; never checked, so any value reads.
+    pyr = parse_pyr(make_pyr(header=make_header()[:0x36] + tail))
+    assert (pyr.skin_color, pyr.nfl_team, pyr.nfl_jersey, pyr.unknown) == fields
 
 
 def test_player_name_filling_its_field_read_whole(make_record, make_pyr):

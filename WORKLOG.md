@@ -4,6 +4,21 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-18 — **Sierra source into the other docs**: what was read from
+  Sierra's source sat only in the research notes, so the game behavior doc
+  still said "not seen yet" where the source had the answer. That doc now
+  carries the parts that fit it (injuries, new players, camp, aging,
+  retirement, awards, draft order, the order between seasons), each marked
+  as from an earlier build and not checked in the game; the research decoder
+  and the old format notes use the specs' names.
+- 2026-12-18 — **Libraries match the specs**: the specs were filled in from
+  Sierra's source, but the libraries still used the old names (`permutation`,
+  `unknown`, `map_offset`, `reserved`) and a few old rules, so code and spec
+  told two stories. Each library now uses the spec's names and checks the
+  spec's rules: every play category code is named as the game names it, and
+  a profile's specific-play count is judged with its plan flag. The `.pyr`
+  got no new limits: the file is the game's, and athc only reads it. Six
+  spec sentences the work proved wrong were fixed on the way.
 - 2026-12-18 — **athc injuries**: a coach could not tell from the game's
   P-1 whether a player would still be hurt for the next game, so a new
   command lists one team's injured players with each one's status now and

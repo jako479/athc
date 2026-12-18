@@ -30,11 +30,11 @@ P95  play
 | 0x0004 |      4 | Size             | Data size in bytes (everything after this field)                           |         |
 | 0x0008 |     22 | Offsets          | 11 player record offsets (u16), relative to 0x0008                         | 2       |
 | 0x001E |      1 | Play category    | Category code (bits 5–0) assigned by the game; bits 7–6 shared with 0x0020 | 3       |
-| 0x001F |      1 | Special category | `0x00` = normal play, `0x01`–`0x10` = special                              | 3.3     |
+| 0x001F |      1 | Special category | `0x00` = normal play, `0x01`–`0x0C` = special                              | 3.3     |
 | 0x0020 |      1 | User category    | Category code (bits 5–0) chosen by the coach; bits 7–6 shared with 0x001E  | 3       |
 | 0x0021 | varies | Players          | 11 variable-length player records                                          | 2       |
 
-The first offset is `0x0019` in every sampled file, so the player records start at 0x0021, directly after the category bytes. A first offset of `0x0018` means the play has no user-category byte, and the game uses the play category as the user category.
+The first offset is `0x0019` in every sampled file, so the player records start at 0x0021, directly after the category bytes. A first offset of `0x0018` is an older layout, invalid here (section 6).
 
 ---
 
@@ -161,7 +161,7 @@ Play category and user category bits:
 
 Bits 5–0 are the category code: mask with 0x3F before looking a byte up in section 3.1 or 3.2. Bit 0 is the side of ball in both bytes: odd = offense / kicking side, even = defense / receiving side, special plays included. The game takes the side from the play category.
 
-The game names any bits 5–0 value, not just those in sections 3.1 and 3.2: Goal Line wins over the direction, and Razzle Dazzle wins over the distance.
+The game names any bits 5–0 value, not just those in sections 3.1 and 3.2: Goal Line wins over the direction, and Razzle Dazzle wins over the distance. A run has no distance, and a defensive pass has no direction.
 
 Bits 7–6 hold the same pair in the play category and user category bytes. Game plans copy the pair unchanged (pln.md section 2.3).
 
@@ -213,26 +213,22 @@ A new play from the game's Play Wizard starts as `Off_Wiz` with both category by
 
 Special category: `0x00` = normal play; otherwise:
 
-| Value  | Offense Name       | Defense Name           |
-| :----- | :----------------- | :--------------------- |
-| `0x01` | Field Goal/PAT     | Field Goal/PAT Defense |
-| `0x02` | Kickoff            | Kick Return            |
-| `0x03` | Punt               | Punt Return            |
-| `0x04` | Onside Kick        | Onside Return          |
-| `0x05` | Fake FG Run        | Fake FG Run            |
-| `0x06` | Fake FG Pass       | Fake FG Pass           |
-| `0x07` | Fake Punt Run      | Fake Punt Run          |
-| `0x08` | Fake Punt Pass     | Fake Punt Pass         |
-| `0x09` | Free Kick          | Free Kick Return       |
-| `0x0A` | Squib Kick         | Squib Return           |
-| `0x0B` | Run Clock          | —                      |
-| `0x0C` | Stop Clock         | —                      |
-| `0x0D` | Run Random         | Run Random             |
-| `0x0E` | Pass Long Random   | Pass Long Random       |
-| `0x0F` | Pass Medium Random | Pass Medium Random     |
-| `0x10` | Pass Short Random  | Pass Short Random      |
+| Value  | Offense Name   | Defense Name           |
+| :----- | :------------- | :--------------------- |
+| `0x01` | Field Goal/PAT | Field Goal/PAT Defense |
+| `0x02` | Kickoff        | Kick Return            |
+| `0x03` | Punt           | Punt Return            |
+| `0x04` | Onside Kick    | Onside Return          |
+| `0x05` | Fake FG Run    | Fake FG Run            |
+| `0x06` | Fake FG Pass   | Fake FG Pass           |
+| `0x07` | Fake Punt Run  | Fake Punt Run          |
+| `0x08` | Fake Punt Pass | Fake Punt Pass         |
+| `0x09` | Free Kick      | Free Kick Return       |
+| `0x0A` | Squib Kick     | Squib Return           |
+| `0x0B` | Run Clock      | —                      |
+| `0x0C` | Stop Clock     | —                      |
 
-Both sides of the same special category share the same value. Defense has no clock plays. On defense the game shows the fakes (`0x05`–`0x08`) with the offense names. `0x0D`–`0x10` are the random run and pass plays.
+Both sides of the same special category share the same value. Defense has no clock plays. On defense the game shows the fakes (`0x05`–`0x08`) with the offense names. `0x0D`–`0x10` (the game's random run and pass names) are invalid in a file.
 
 In a special play the play category and user category are both `0x01` (offense) or `0x00` (defense), with bits 7–6 = `00`.
 
@@ -334,7 +330,7 @@ A file is invalid when any of these holds:
 - A player record offset below `0x0019`, the first byte after the category bytes
 - A player record offset with no room for the record's first 4 bytes
 - A player record too short for its box lists (section 2)
-- Play category bytes that no category table recognizes (section 3)
+- A special category outside section 3.3's table for the play's side
 
 ---
 

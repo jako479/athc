@@ -18,6 +18,7 @@ from athc.fbpro98_play import (
     DefensiveFront,
     InvalidPlayFileError,
     LogicBox,
+    OffensiveCategory,
     PlayerHeader,
     PlayerLogic,
     parse_play,
@@ -25,7 +26,11 @@ from athc.fbpro98_play import (
 )
 from tests.unit.fbpro98_play.conftest import (
     ID_P95,
+    PLY_ARGUMENT,
+    PLY_BOX,
+    PLY_BOX_COUNT,
     PLY_HEADER,
+    PLY_PLAYER_HEADER,
     build_ply,
     build_record,
 )
@@ -433,6 +438,63 @@ def test_bytes_after_the_logic_are_ignored() -> None:
     assert play.player_logic[0] == QB_LOGIC
 
 
+def test_argument_count_is_the_low_four_bits() -> None:
+    """Bits 7-4 of the count byte are ignored: 0x12 is two arguments and 0x10
+    none, so the commands after them still line up."""
+    box = (
+        PLY_BOX.pack(0, -300, 3)
+        + bytes([0x02, 0x12])
+        + PLY_ARGUMENT.pack(40)
+        + PLY_ARGUMENT.pack(-380)
+        + bytes([0x06, 0x10])
+        + bytes([0x0C, 0x01])
+        + PLY_ARGUMENT.pack(2)
+    )
+    record = (
+        PLY_PLAYER_HEADER.pack(1, 0, 0x20)
+        + PLY_BOX_COUNT.pack(0)
+        + PLY_BOX_COUNT.pack(1)
+        + box
+    )
+    play = parse_play(_play_with_qb(record))
+    assert play.player_logic[0].after_snap == [
+        LogicBox(
+            0,
+            -300,
+            [Command(0x02, [40, -380]), Command(0x06, []), Command(0x0C, [2])],
+        )
+    ]
+    assert play.player_logic[1] == PlayerLogic()
+
+
+def test_arguments_are_read_for_counts_one_and_two_only() -> None:
+    """A count of 2 reads two arguments; a count of 3, one past the limit,
+    reads none, as in the game, so the next command starts right after it."""
+    box = (
+        PLY_BOX.pack(0, -300, 3)
+        + bytes([0x02, 0x02])
+        + PLY_ARGUMENT.pack(40)
+        + PLY_ARGUMENT.pack(-380)
+        + bytes([0x06, 0x03])
+        + bytes([0x0C, 0x01])
+        + PLY_ARGUMENT.pack(2)
+    )
+    record = (
+        PLY_PLAYER_HEADER.pack(1, 0, 0x20)
+        + PLY_BOX_COUNT.pack(0)
+        + PLY_BOX_COUNT.pack(1)
+        + box
+    )
+    play = parse_play(_play_with_qb(record))
+    assert play.player_logic[0].after_snap == [
+        LogicBox(
+            0,
+            -300,
+            [Command(0x02, [40, -380]), Command(0x06, []), Command(0x0C, [2])],
+        )
+    ]
+
+
 @pytest.mark.parametrize(
     "record",
     [
@@ -470,14 +532,21 @@ def test_read_play_accepts_str_and_pathlike(make_ply, tmp_path) -> None:
     assert read_play(path).file_path == path
 
 
+def test_read_play_reads_a_normal_play_of_any_category_code(make_ply, tmp_path) -> None:
+    # 0x3F is in no table; the game names it Goal Line Pass from its bits.
+    path = tmp_path / "goal.ply"
+    path.write_bytes(make_ply(user_category=0x3F))
+    assert read_play(path).category is OffensiveCategory.GOAL_LINE_PASS
+
+
 def test_read_play_rejects_unknown_category(make_ply, tmp_path) -> None:
     path = tmp_path / "weird.ply"
-    path.write_bytes(make_ply(user_category=0x3F))  # 0x3F is not a known category
+    path.write_bytes(make_ply(special_category=0x0D))  # one past Stop Clock
     with pytest.raises(InvalidPlayFileError) as exc:
         read_play(path)
     assert str(exc.value) == (
         f"{path}: Unrecognized play category (play_category=0x01, "
-        "special_category=0x00, user_category=0x3F)."
+        "special_category=0x0D, user_category=0x01)."
     )
     assert exc.value.path == path
 
@@ -485,7 +554,7 @@ def test_read_play_rejects_unknown_category(make_ply, tmp_path) -> None:
 def test_parse_play_keeps_an_unknown_category(make_ply) -> None:
     """Only `read_play` rejects an unrecognized category; `parse_play` returns
     the play with `UNKNOWN_CATEGORY`."""
-    assert parse_play(make_ply(user_category=0x3F)).category is UNKNOWN_CATEGORY
+    assert parse_play(make_ply(special_category=0x0D)).category is UNKNOWN_CATEGORY
 
 
 @pytest.mark.parametrize("buffer", [b"", b"P95", b"P95:abc"])

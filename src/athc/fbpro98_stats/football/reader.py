@@ -74,7 +74,7 @@ from athc.fbpro98_stats.football.schema import (
     PLAYER_SEASON,
     PUNT_RETURNS,
     PUNTING,
-    PUNTING_UNUSED_VALUE,
+    PUNTING_TOUCHDOWNS_VALUE,
     RECEIVING,
     RUSHING,
     SACKS,
@@ -296,8 +296,8 @@ def _field_goals(values: _Values) -> FieldGoals:
 
 def _punting(values: _Values) -> Punting:
     return Punting(
-        *values[:PUNTING_UNUSED_VALUE],
-        *values[PUNTING_UNUSED_VALUE + 1 : VALUES_PER_RECORD],
+        *values[:PUNTING_TOUCHDOWNS_VALUE],
+        *values[PUNTING_TOUCHDOWNS_VALUE + 1 : VALUES_PER_RECORD],
     )
 
 

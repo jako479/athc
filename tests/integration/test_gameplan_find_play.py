@@ -136,8 +136,8 @@ def test_find_skips_stock_special_slots() -> None:
     gp = build_gameplan(ProfileType.OFFENSE)
     stock = StockPlayRef(
         play_name="STOCKFG",
-        map_offset=0,
-        map_size=128,
+        data_offset=0,
+        data_size=128,
         play_category=1,
         special_category=1,
         user_category=0,

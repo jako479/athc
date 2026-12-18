@@ -79,7 +79,7 @@ def _validate_substitutions(
     profile: Profile, rules: ProfileRules
 ) -> list[RuleViolation]:
     """Check each configured position group against the profile, for the profile's
-    side only (the other side's groups aren't user-editable). Each side (out/in)
+    side only (the other side's groups are unused). Each side (out/in)
     that breaks its bound is its own violation."""
     side = "offense" if profile.is_offense else "defense"
     violations: list[RuleViolation] = []

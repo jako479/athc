@@ -228,7 +228,7 @@ A file is invalid when any of these holds:
 - No NUL on a custom play filename
 - A byte outside the Windows ANSI code page in a custom play filename or a stock play name, or a NUL inside a stock play name
 - A stock flag other than `0` or `1`
-- Play category bytes that no category table recognizes (see ply.md section 3)
+- A special category outside ply.md section 3.3's table for the play's side
 - A profile type other than `0` or `1`
 - Audible bytes other than `00 01 02 03`
 - J95 counts that don't match the play records

@@ -38,7 +38,7 @@ for slot, play in enumerate(plan.normal_plays):
         print(slot, play.name)
 ```
 
-Each filled slot is either a `CustomPlayRef` (a user-authored play, referenced by filename) or a `StockPlayRef` (a built-in play referenced into `STOCK98.MAP`). Both expose a `.name` property.
+Each filled slot is either a `CustomPlayRef` (a user-authored play, referenced by filename) or a `StockPlayRef` (a stock play: its entry in `STOCK98.MAP`, the index of the stock plays in `STOCK98.DAT`). Both expose a `.name` property.
 
 ### Editing and writing
 
@@ -73,8 +73,8 @@ Edit by assignment: a slot of `normal_plays`, the `custom` or `stock` of a `spec
 ## API
 
 - `read_gameplan(path)` reads a `.pln` and returns a `GamePlan`; `write_gameplan(gameplan, path)` writes one atomically; `new_gameplan(profile_type)` returns a blank one. `parse_gameplan(buffer, path)` and `build_gameplan(gameplan)` are the bytes-in / bytes-out pair, `path` only naming the source in errors (`<path>: <reason>`).
-- `GamePlan`: `profile_type` (`ProfileType.OFFENSE` / `DEFENSE`), `normal_plays` (64 `PlayRef | None`), `special_plays` (12 `SpecialSlot`, one per special category), `audible`, `map_filename`; `is_offense` / `is_defense`; `custom_special_plays` (the custom play of categories 1-10, a list). `validate()` raises `ValueError` on the first rule the plan breaks, naming the slot or field and the value.
-- `CustomPlayRef`: `filename`, `play_category`, `special_category`, `user_category`, `name`. `StockPlayRef`: `play_name`, `map_offset`, `map_size`, the same three category bytes, `name`. `SpecialSlot`: `custom`, `stock`.
+- `GamePlan`: `profile_type` (`ProfileType.OFFENSE` / `DEFENSE`), `normal_plays` (64 `PlayRef | None`), `special_plays` (12 `SpecialSlot`, one per special category), `audible` (the four audible play indices: Up, Down, Left, Right), `map_filename`; `is_offense` / `is_defense`; `custom_special_plays` (the custom play of categories 1-10, a list). `validate()` raises `ValueError` on the first rule the plan breaks, naming the slot or field and the value.
+- `CustomPlayRef`: `filename`, `play_category`, `special_category`, `user_category`, `name`. `StockPlayRef`: `play_name`, `data_offset` and `data_size` (where the play's data sits in `STOCK98.DAT`), the same three category bytes, `name`. `SpecialSlot`: `custom`, `stock`.
 - `InvalidGamePlanError`: any structural deviation from the format, and any model rule a parsed file breaks; the conditions are the validity rules in [`formats/pln.md`](../formats/pln.md).
 - Writing recomputes the J95 counts and the parity pad; `write_gameplan(read_gameplan(p), q)` reproduces `p` byte for byte.
 
@@ -122,7 +122,7 @@ Structural (raise `InvalidGamePlanError`):
 - Custom play filenames null-terminated
 - Custom play filenames and stock play names decode in the Windows ANSI code page
 - `stock_flag` ∈ {0, 1}; `profile_type` ∈ {0, 1}
-- Every play's category bytes resolve to a known category (`fbpro98_play.resolve_category`)
+- Every play's special category is one its side has (`fbpro98_play.resolve_category`); a normal play's category code always names a category
 - J95 declared counts match actual play counts
 - S98 data = `STOCK98.MAP\0`
 - File-size parity (offense even, defense odd)
@@ -134,7 +134,7 @@ Model (`GamePlan.validate()` raises `ValueError`; a parsed file that breaks one 
 - Categories 11 (Run Clock) and 12 (Stop Clock) are stock-only: `custom` is None; offense requires their `stock`, defense forbids it
 - Play `play_category` parity matches profile (offense odd, defense even)
 - Normal-slot plays have `special_category == 0`
-- Each play's category bytes are 0-255 and name a known category; a custom play's `filename` is in the Windows ANSI code page without NUL; a stock play's `play_name` is at most 8 bytes in that code page, its `map_offset` fits a u32 and its `map_size` a u16
+- Each play's category bytes are 0-255; a custom play's `filename` is in the Windows ANSI code page without NUL; a stock play's `play_name` is at most 8 bytes in that code page, its `data_offset` fits a u32 and its `data_size` a u16
 - `audible` is `00 01 02 03` and `map_filename` is `STOCK98.MAP`, as the game writes them
 - The play records fit the offsets table: each record's offset, counted from the table's start, is at most 65,535
 

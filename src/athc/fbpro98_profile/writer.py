@@ -113,9 +113,9 @@ def _build_f95(profile: Profile) -> bytes:
 def _build_i95(profile: Profile) -> bytes:
     data = I95_DATA.pack(
         int(profile.profile_type),
-        0,
+        0,  # specific_plays: none without a game plan
         profile.field_goal_range,
-        0,
+        0,  # plan_flag: no game plan
         1 if profile.use_audibles else 0,
     )
     assert len(data) == I95_DATA_SIZE, f"I95 data size {len(data)} != {I95_DATA_SIZE}"

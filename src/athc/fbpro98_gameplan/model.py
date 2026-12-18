@@ -24,7 +24,6 @@ from athc.fbpro98_gameplan.schema import (
     OFFENSE_STOCK_SPECIALS,
     S98_EXPECTED_DATA,
 )
-from athc.fbpro98_play import UNKNOWN_CATEGORY, resolve_category
 
 
 class ProfileType(IntEnum):
@@ -64,7 +63,8 @@ class CustomPlayRef:
 
 @dataclass(slots=True)
 class StockPlayRef:
-    """A built-in play referenced from `STOCK98.MAP` (`stock_flag = 1`).
+    """A stock play (`stock_flag = 1`): its entry in `STOCK98.MAP`, the stock
+    play index.
 
     See docs/formats/pln.md section 2.3 for the on-disk layout.
     """
@@ -73,11 +73,11 @@ class StockPlayRef:
     """Play name as stored on disk, at most eight bytes in the Windows ANSI
     code page (with trailing nulls/spaces stripped)."""
 
-    map_offset: int
-    """Byte offset into `STOCK98.MAP` where this play's bytes begin."""
+    data_offset: int
+    """Offset of the play's data in `STOCK98.DAT`."""
 
-    map_size: int
-    """Number of bytes this play occupies inside `STOCK98.MAP`."""
+    data_size: int
+    """Size of that data in bytes."""
 
     play_category: int
     """Game category byte; bit 0 = side of ball
@@ -109,13 +109,13 @@ class SpecialSlot:
     stock: StockPlayRef | None = None
 
 
-# The file's field widths: a category byte, the stock play name, its map
+# The file's field widths: a category byte, the stock play name, its data
 # offset (u32) and size (u16), and a record's offset in the offsets table
 # (u16, counted from the table's start).
 _BYTE_MAX = 0xFF
 _PLAY_NAME_LENGTH = 8
-_MAP_OFFSET_MAX = 0xFFFF_FFFF
-_MAP_SIZE_MAX = 0xFFFF
+_DATA_OFFSET_MAX = 0xFFFF_FFFF
+_DATA_SIZE_MAX = 0xFFFF
 _RECORD_OFFSET_MAX = 0xFFFF
 _MAP_FILENAME = S98_EXPECTED_DATA.rstrip(b"\x00").decode("ascii")
 
@@ -154,7 +154,8 @@ class GamePlan:
     """One SpecialSlot per special category; index = category - 1."""
 
     audible: bytes = b"\x00\x01\x02\x03"
-    """Four-byte audible play reference stored in the G95 block."""
+    """The four audible play indices (Up, Down, Left, Right) in the G95 block;
+    always `00 01 02 03`."""
 
     map_filename: str = "STOCK98.MAP"
     """Filename of the stock-play map this gameplan references (stored in the
@@ -168,8 +169,8 @@ class GamePlan:
         categories); each special slot's types, category alignment and the
         stock-only clock categories by side; each play's side parity; no
         special play in a normal slot; then each play's fields: category
-        bytes that name a known category, a filename in the Windows ANSI
-        code page without NUL, a stock play name of at most 8 bytes, its map
+        bytes of 0-255, a filename in the Windows ANSI
+        code page without NUL, a stock play name of at most 8 bytes, its data
         offset (u32) and size (u16); the audible bytes and the map filename
         the game writes; and the play records fitting the offsets table
         (u16).
@@ -327,11 +328,11 @@ def new_gameplan(profile_type: ProfileType) -> GamePlan:
     )
     category_byte = int(profile_type)
     special_plays = [SpecialSlot() for _ in range(GamePlan.NUMBER_SPECIAL_CATEGORIES)]
-    for category, (play_name, map_offset, map_size) in enumerate(stock, start=1):
+    for category, (play_name, data_offset, data_size) in enumerate(stock, start=1):
         special_plays[category - 1].stock = StockPlayRef(
             play_name=play_name,
-            map_offset=map_offset,
-            map_size=map_size,
+            data_offset=data_offset,
+            data_size=data_size,
             play_category=category_byte,
             special_category=category,
             user_category=category_byte,
@@ -344,20 +345,12 @@ def new_gameplan(profile_type: ProfileType) -> GamePlan:
 
 
 def _check_play_fields(label: str, play: PlayRef) -> None:
-    """One play's fields: its category bytes, which must name a category, and,
-    by kind, its filename or its stock name, map offset and map size."""
+    """One play's fields: its category bytes and, by kind, its filename or its
+    stock name, data offset and data size. Every category the slot checks let
+    through has a name: a normal play's from the bits of its user category, a
+    special play's from its slot."""
     for field_name in ("play_category", "special_category", "user_category"):
         _check_range(label, field_name, getattr(play, field_name), 0, _BYTE_MAX)
-    category = resolve_category(
-        play.play_category, play.special_category, play.user_category
-    )
-    if category is UNKNOWN_CATEGORY:
-        raise ValueError(
-            f"{label}: Unrecognized play category "
-            f"(play_category=0x{play.play_category:02X}, "
-            f"special_category=0x{play.special_category:02X}, "
-            f"user_category=0x{play.user_category:02X})"
-        )
     if isinstance(play, CustomPlayRef):
         _check_text(f"{label}: filename", play.filename)
         return
@@ -367,8 +360,8 @@ def _check_play_fields(label: str, play: PlayRef) -> None:
             f"{label}: play_name: Must be at most {_PLAY_NAME_LENGTH} bytes, "
             f"got {len(data)}"
         )
-    _check_range(label, "map_offset", play.map_offset, 0, _MAP_OFFSET_MAX)
-    _check_range(label, "map_size", play.map_size, 0, _MAP_SIZE_MAX)
+    _check_range(label, "data_offset", play.data_offset, 0, _DATA_OFFSET_MAX)
+    _check_range(label, "data_size", play.data_size, 0, _DATA_SIZE_MAX)
 
 
 def _record_size(play: PlayRef) -> int:

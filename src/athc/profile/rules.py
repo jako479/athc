@@ -94,8 +94,7 @@ PASS_SHORT_ANY: Final[frozenset[int]] = frozenset(
 # Substitution position groups (prf spec section 2.2)
 # ---------------------------------------------------------------------------
 
-# Label -> (display name, side). The game exposes a side's own groups only; the
-# other side's stay at the 80/90 default and aren't user-editable.
+# Label -> (display name, side). A profile uses only its own side's groups.
 SUBSTITUTION_POSITIONS: Final[Mapping[str, tuple[str, str]]] = {
     "OL": ("Offensive linemen", "offense"),
     "QB": ("Quarterbacks", "offense"),

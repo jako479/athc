@@ -13,7 +13,8 @@ from athc.fbpro98_pyr.schema import (
     FIRST_ID,
     HEADER_NAME_OFFSET,
     HEADER_SIZE,
-    HEADER_UNKNOWN_OFFSET,
+    HEADER_TAIL,
+    HEADER_TAIL_OFFSET,
     HEADER_ZERO_FIELDS,
     INJURY,
     KEY_OFFSET,
@@ -22,7 +23,6 @@ from athc.fbpro98_pyr.schema import (
     RECORD,
     RECORD_SIZE,
     U16,
-    UNKNOWN_SIZE,
 )
 
 StrPath = str | PathLike[str]
@@ -95,7 +95,8 @@ def parse_pyr(buffer: bytes, path: StrPath = "<buffer>") -> PyrFile:
             f"{MAX_PLAYERS} fit.",
             file_path,
         )
-    key, name, unknown = _parse_header(buffer, file_path)
+    key, name, tail = _parse_header(buffer, file_path)
+    skin_color, nfl_team, nfl_jersey, unknown = tail
     table = _learn_table(buffer, count, file_path)
     body = _decode(buffer[HEADER_SIZE:], table, file_path)
     players: dict[int, Player] = {}
@@ -109,7 +110,14 @@ def parse_pyr(buffer: bytes, path: StrPath = "<buffer>") -> PyrFile:
             ) from e
         players[player.id] = player
     pyr = PyrFile(
-        key=key, name=name, unknown=unknown, coding_table=table, players=players
+        key=key,
+        name=name,
+        skin_color=skin_color,
+        nfl_team=nfl_team,
+        nfl_jersey=nfl_jersey,
+        unknown=unknown,
+        coding_table=table,
+        players=players,
     )
     try:
         pyr.validate()
@@ -118,8 +126,11 @@ def parse_pyr(buffer: bytes, path: StrPath = "<buffer>") -> PyrFile:
     return pyr
 
 
-def _parse_header(buffer: bytes, path: Path) -> tuple[int, str, bytes]:
-    """The key, name and unknown bytes; every other header byte must be zero."""
+def _parse_header(
+    buffer: bytes, path: Path
+) -> tuple[int, str, tuple[int, int, int, bytes]]:
+    """The key, the name and the last six bytes (skin color, NFL team, NFL
+    jersey, unknown); every other header byte must be zero."""
     for offset, size in HEADER_ZERO_FIELDS:
         zeros = buffer[offset : offset + size]
         if any(zeros):
@@ -136,8 +147,7 @@ def _parse_header(buffer: bytes, path: Path) -> tuple[int, str, bytes]:
         )
     except ValueError as e:  # a byte the code page lacks
         raise InvalidPyrError(f"Header: {e}.", path) from e
-    unknown = buffer[HEADER_UNKNOWN_OFFSET : HEADER_UNKNOWN_OFFSET + UNKNOWN_SIZE]
-    return key, name, unknown
+    return key, name, HEADER_TAIL.unpack_from(buffer, HEADER_TAIL_OFFSET)
 
 
 def _learn_table(buffer: bytes, count: int, path: Path) -> dict[int, int]:
@@ -194,7 +204,8 @@ def _parse_player(values: tuple[Any, ...]) -> Player:
     potential = values[3:11]
     injury, group, position = values[11:14]
     actual = values[14:22]
-    years, height, weight, unknown = values[22:26]
+    years, height, weight = values[22:25]
+    skin_color, nfl_team, nfl_jersey, unknown = values[25:29]
     return Player(
         id=player_id,
         first_name=_read_text(first, "first_name"),
@@ -207,6 +218,9 @@ def _parse_player(values: tuple[Any, ...]) -> Player:
         weight=weight,
         potential=Ratings(*potential),
         actual=Ratings(*actual),
+        skin_color=skin_color,
+        nfl_team=nfl_team,
+        nfl_jersey=nfl_jersey,
         unknown=unknown,
     )
 

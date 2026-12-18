@@ -1,8 +1,8 @@
 """Read-only decoder for FbPro98 league files (PNFL.*). Stdlib only.
 
-usage: python pnfl_decode.py <game folder> <what> [arg]
+usage: python pnfl_decode.py <league folder> <what> [arg]
   what: league | teams | roster <team#> | player <id> | freeagents | schedule |
-        champions | draft | tmn | stats <id|team#> | dump
+        champions | draft | tmn (team news) | stats <id|team#> | dump
 
 Findings this is based on: docs/research/pnfl-formats.md.
 """
@@ -34,23 +34,43 @@ ATTR = ["AC", "AG", "DI", "EN", "HA", "IN", "SP", "ST"]  # file order (alphabeti
 STAT_CAT = {
     0: "extra points (att, made)",
     # Values 1-5 each pack two bytes: low byte made, high byte att.
-    1: "field goals (long, <20, 20-29, 30-39, 40-49, 50+)",
+    1: "field goals (long, 10-19, 20-29, 30-39, 40-49, 50+)",
     2: "rushing (att, yds, long, td)",
     3: "passing (att, yds, long, td, comp, int, sacked, sack yds)",
     4: "receiving (rec, yds, long, td)",
     5: "interceptions (int, yds, long, td)",
-    6: "punting (punts, yds, long, ?, ?, ?, return yds, touchbacks)",
-    7: "punt returns (ret, yds, long, td, ?)",
+    6: "punting (punts, yds, long, td, blocked, returns, return yds, touchbacks)",
+    7: "punt returns (ret, yds, long, td, fair catches)",
     8: "kick returns (ret, yds, long, td)",
     9: "fumbles (n)",
     10: "fumble recoveries (n, yds, long, td)",
     11: "sacks (n)",
-    12: "unknown defensive count (career only)",
+    12: "safeties (n)",
     13: "tackles (n)",
-    14: "unresolved",
-    15: "unresolved",
-    16: "team: last opponent, ?, ?, possession secs, ?, ?",
     17: "two-point conversions (att, made)",
+}
+# Categories 14-16 hold different values by block: player last game, player
+# season, player career, then team and opponents. A player category 15 record
+# has its own id, not a player id (docs/formats/stats.md, section 5.2).
+STAT_CAT_BY_BLOCK = {
+    14: (
+        "Hall of Fame points (count, conference, points)",
+        "Hall of Fame points (count, conference, points)",
+        "Hall of Fame points (count, conference, points)",
+        "first downs (total, rushing, passing, penalty)",
+    ),
+    15: (
+        "Player of the Game (points, player id, team, opponent)",
+        "All-Pro team (?, player id); id 4096 Coach of the Year (?, team)",
+        "awards (?, player id)",
+        "first downs, third downs (att, made), fourth downs (att, made)",
+    ),
+    16: (
+        "penalties (n)",
+        "unused",
+        "Hall of Fame nominee (?, points, year retired, year elected)",
+        "team: opponent, penalties, penalty yds, possession secs, score, fumbles lost",
+    ),
 }
 STAT_BLOCK = [
     (0, 32, "player, last game"),
@@ -111,11 +131,12 @@ def parse_players(pyr: bytes) -> dict[int, dict]:
             "pos": POS.get(p[41], str(p[41])),
             "actual": dict(zip(ATTR, p[42:50], strict=True)),
             "years": p[50],
-            "height_in": p[51],
-            "weight_lb": struct.unpack_from("<H", p, 52)[
-                0
-            ],  # only filled for newest draft class
-            "tail": tuple(p[54:60]),
+            "height_in": p[51],  # 0 = not set
+            "weight_lb": struct.unpack_from("<H", p, 52)[0],  # 0 = not set
+            "skin_color": p[54],
+            "nfl_team": p[55],  # 0xFF or 0 = none
+            "nfl_jersey": p[56],  # 0xFF = none
+            "unknown_57_59": tuple(p[57:60]),
         }
     return out
 
@@ -159,7 +180,7 @@ def parse_lge(lge: bytes) -> dict:
                 "conf": p[0],
                 "div": p[1],
                 "slot": p[2],
-                "city_index": p[3],
+                "city_id": p[3],  # CITIES.DAT city id
                 "stadium_type": p[4],
                 "colors": [
                     tuple(p[9 + 3 * k : 12 + 3 * k]) for k in range(11)
@@ -168,9 +189,12 @@ def parse_lge(lge: bytes) -> dict:
                 "nickname": cstr(p[71:88]),
                 "abbr": cstr(p[88:93]),
                 "stadium": cstr(p[93:110]),
-                "owner": cstr(p[110:127]),
-                "unknown_128_145": p[128:146].hex(" "),
-                "uniform": cstr(p[161:170]),
+                "head_coach": cstr(p[110:135]),
+                # 9 bytes at 135; the value is never read out or printed.
+                "password": "<not shown>",
+                "nfl_team_id": p[144],
+                "unused_145_160": p[145:161].hex(" "),
+                "draft_profile": cstr(p[161:170]),
             }
         elif tag == "R03:":
             n = struct.unpack_from("<H", d, 0)[0]
@@ -179,8 +203,8 @@ def parse_lge(lge: bytes) -> dict:
             nums = list(p[126:189])
             league["rosters"][n] = {
                 "slots": [(pid, num) for pid, num in zip(ids, nums, strict=True)],
-                "perm9": list(p[189:198]),
-                "const60": p[263:323].hex(" "),
+                "draft_strategy_ranks": list(p[189:199]),
+                "rating_weights": p[263:323].hex(" "),
             }
         elif tag == "S03:":
             weeks = []
@@ -206,15 +230,30 @@ def parse_idlist(buf: bytes) -> list[int]:  # PNFL.PYF / PNFL.PYC ("PPD:")
     return list(struct.unpack_from(f"<{(len(buf) - 8) // 2}H", buf, 8))
 
 
-def parse_dft(buf: bytes) -> list[int]:  # draft order, team numbers
+def parse_dft(buf: bytes) -> dict:  # draft order
     body = buf[8:]
-    return [body[i] for i in range(3, len(body), 2)]
+    return {
+        "team_count": body[0],
+        "current_pick": body[1],
+        "round": body[2],
+        # (team number, still drafting) pairs in draft order
+        "order": [(body[i], body[i + 1]) for i in range(3, len(body) - 1, 2)],
+    }
 
 
-def parse_tmn(buf: bytes) -> list[tuple[int, int]]:  # (team, player id)
-    return [
-        (buf[i], struct.unpack_from("<H", buf, i + 1)[0]) for i in range(3, len(buf), 3)
-    ]
+def parse_tmn(buf: bytes) -> list[tuple[str, int, int]]:
+    """Team news: (team u8, player id u16) entries. Career-ending injuries come
+    first, then a -1, -1 marker (FF FF FF), then retirements. Every sampled
+    file starts with the marker, so none shows an entry before it."""
+    out = []
+    kind = "career-ending injury"
+    for i in range(0, len(buf) - 2, 3):
+        team, pid = buf[i], struct.unpack_from("<H", buf, i + 1)[0]
+        if (team, pid) == (0xFF, 0xFFFF):
+            kind = "retirement"
+            continue
+        out.append((kind, team, pid))
+    return out
 
 
 def parse_lgc(buf: bytes) -> list[tuple[str, int, str, int]]:  # championship history
@@ -227,7 +266,8 @@ def parse_lgc(buf: bytes) -> list[tuple[str, int, str, int]]:  # championship hi
 
 # ---------------------------------------------------------------- stats (.dat)
 def parse_stats(dat: bytes) -> list[tuple[int, int, tuple[int, ...]]]:
-    """140-byte header, then 20-byte slots: type u16, id u16, 8 x int16.
+    """128-byte header, 12 bytes of fill, then 20-byte slots from offset 140:
+    type u16, id u16, 8 x int16.
     A deleted slot starts with 0xFF. Unused trailing fields hold leftover
     memory, not zeros."""
     slots_end = struct.unpack_from("<I", dat, 8)[0]  # last byte of the last slot
@@ -241,9 +281,13 @@ def parse_stats(dat: bytes) -> list[tuple[int, int, tuple[int, ...]]]:
 
 
 def stat_label(ty: int) -> str:
-    for base, width, name in STAT_BLOCK:
+    for block, (base, width, name) in enumerate(STAT_BLOCK):
         if base <= ty < base + width:
-            return f"{name}: {STAT_CAT.get(ty - base, '?')}"
+            cat = ty - base
+            if cat in STAT_CAT_BY_BLOCK:
+                # Blocks 3-6 are the team and opponents' blocks: one layout.
+                return f"{name}: {STAT_CAT_BY_BLOCK[cat][min(block, 3)]}"
+            return f"{name}: {STAT_CAT.get(cat, '?')}"
     return "?"
 
 
@@ -280,9 +324,9 @@ def main(argv: list[str]) -> None:
                 "|",
                 t["stadium"],
                 "|",
-                t["owner"],
+                t["head_coach"],
                 "|",
-                t["uniform"],
+                t["draft_profile"],
                 "| colors",
                 t["colors"][:3],
                 "...",
@@ -322,10 +366,24 @@ def main(argv: list[str]) -> None:
         for k, (w, ws, loser, ls) in enumerate(parse_lgc(rd("pnfl.lgc")), start=1):
             print(f"{k:2d} {w} {ws} - {loser} {ls}")
     elif what == "draft":
-        print([(n, lg["teams"][n]["city"]) for n in parse_dft(rd("PNFL.dft"))])
+        dft = parse_dft(rd("PNFL.dft"))
+        print(
+            "team count",
+            dft["team_count"],
+            "current pick",
+            dft["current_pick"],
+            "round",
+            dft["round"],
+        )
+        print(
+            [
+                (n, lg["teams"][n]["city"], still_drafting)
+                for n, still_drafting in dft["order"]
+            ]
+        )
     elif what == "tmn":
-        for team, pid in parse_tmn(rd("PNFL.tmn")):
-            print(team, lg["teams"][team]["city"], pid, name(pid))
+        for kind, team, pid in parse_tmn(rd("PNFL.tmn")):
+            print(kind, team, lg["teams"][team]["city"], pid, name(pid))
     elif what == "stats":
         key = int(arg)
         for ty, rid, st in sorted(parse_stats(rd("PNFL.dat"))):

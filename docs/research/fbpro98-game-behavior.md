@@ -28,7 +28,8 @@ The amount is fixed per player and the same every week; it is not random.
 ### Endurance
 
 EN sets the weekly healing amount: 120 at EN 84-90, 150 at EN 91. Other EN
-values not seen yet.
+values have not been seen; Sierra's source lists them
+([below](#sierras-source-on-injuries)).
 
 ### Injury status
 
@@ -47,7 +48,8 @@ The letter comes from the injury level alone:
 The number is the weeks out the game displays. It is not stored; the game
 calculates it from the injury level and EN:
 
-Weeks displayed = injury level ÷ (1.5 × EN), drop the decimals, then add 1.
+Weeks displayed = injury level ÷ (1.5 × EN, decimals dropped), drop the
+decimals, then add 1.
 
 - Corum, EN 86: 525 ÷ 129 = 4.07 → 4, plus 1 = O-5.
 - Fields, EN 88: 389 ÷ 132 = 2.95 → 2, plus 1 = D-3.
@@ -59,19 +61,19 @@ the calculation gives 72.
 
 The displayed weeks assume the player heals 1.5 × EN a week, but he really
 heals 120. A player showing P-1 is still injured for the next game when his
-injury level is above 120 and below 1.5 × EN:
+injury level is above 120 and below 1.5 × EN (decimals dropped):
 
 | EN  | Injury levels that stay P-1 | Left after healing |
 | :-- | :-------------------------- | :----------------- |
-| 81  | 121                         | 1                  |
+| 81  | None                        |                    |
 | 82  | 121-122                     | 1-2                |
-| 83  | 121-124                     | 1-4                |
+| 83  | 121-123                     | 1-3                |
 | 84  | 121-125                     | 1-5                |
-| 85  | 121-127                     | 1-7                |
+| 85  | 121-126                     | 1-6                |
 | 86  | 121-128                     | 1-8                |
-| 87  | 121-130                     | 1-10               |
+| 87  | 121-129                     | 1-9                |
 | 88  | 121-131                     | 1-11               |
-| 89  | 121-133                     | 1-13               |
+| 89  | 121-132                     | 1-12               |
 | 90  | 121-134                     | 1-14               |
 
 - EN 81-83 assume 120 a week; not seen yet.
@@ -98,6 +100,31 @@ dropped:
 |                |        | Shown   | 62 | 63 | 62 | 88 | 55 | 77 | 94 | 95 |
 | Tuipulotu (DT) | D      | Normal  | 59 | 54 | 63 | 97 | 55 | 88 | 86 | 88 |
 |                |        | Shown   | 17 | 16 | 18 | 29 | 16 | 26 | 86 | 88 |
+
+### Sierra's source on injuries
+
+From Sierra's source ([sierra-source.md](sierra-source.md#4-injuries)); not
+checked in the game unless noted.
+
+- Weekly healing by EN, with 15 more on IR; the league files match it at EN
+  84-91:
+
+  | EN        | Healed |
+  | :-------- | -----: |
+  | Up to 30  |     30 |
+  | 31-50     |     60 |
+  | 51-70     |     90 |
+  | 71-90     |    120 |
+  | 91 and up |    150 |
+
+- Every team's players heal before each week's games, teams on a bye
+  included.
+- An injury level of 9999 is career-ending: the player never heals and
+  retires after the season. Levels stop at 9999.
+- A second injury adds to an injured player's level and keeps the first
+  injury's name and week; the league files have not shown this.
+- A player can go on IR only when he shows 6 or more weeks out.
+- An injured player released to free agency is healed at once.
 
 ## Weather
 
@@ -436,6 +463,15 @@ mattered were settled by steps 1-3; none reached net points or strength of
 schedule. The games between the tied clubs count however many were played:
 2043 Chicago took the first seed over Washington on one win.
 
+Sierra's source counts a tie as a quarter win and uses another list from the
+playoffs on ([standings-tie-breakers.md](standings-tie-breakers.md)).
+
+### Draft order
+
+From Sierra's source ([sierra-source.md](sierra-source.md#11-standings-playoffs-and-draft-order));
+not checked in the game. Teams pick by record, with the Super Bowl loser
+second to last and the champion last. Every round uses the same order.
+
 ### The standings screen
 
 The League Standings screen sorts tied teams two ways:
@@ -482,6 +518,131 @@ Layout: [stats spec](../formats/stats.md).
 
 - Playoff games change last-game records only; every season, career and award
   record is byte for byte the same before and after the playoffs.
+
+### Awards
+
+From Sierra's source ([sierra-source.md](sierra-source.md#104-awards)); not
+checked in the game.
+
+- A Player of the Game is named after each regular-season game: the player
+  with the most points for the game.
+- The season awards, the All-Pro team and the Hall of Fame vote come in the
+  last regular-season week.
+- For the awards, defense is LB, DB and DL; every other position counts as
+  offense, kickers and offensive linemen included.
+- Rookie of the year is the first-year player with the most points for the
+  season.
+- All-Pro picks by position: QB 2, FB 2, HB 1, TE 2, WR 3, C 2, G 3, T 1,
+  DE 4, LB 5, CB 4, S 3, K 1, P 1. No DT is ever named.
+- A player is nominated for the Hall of Fame when he retires and can be
+  elected 5 years later.
+- No award changes a player's ratings.
+
+## Players
+
+From Sierra's source ([sierra-source.md](sierra-source.md#2-bonus-ratings));
+not checked in the game.
+
+### New players
+
+The game rolls each new player's potential, then his actual ratings as a
+share of it. Potential is never shown.
+
+Hidden boosts when a player is created:
+
+| Boost            | Who                                                             | Effect                                         |
+| :--------------- | :-------------------------------------------------------------- | :--------------------------------------------- |
+| Range boost      | 5% of new players                                               | Every potential range 25% higher, 99 at most   |
+| Blessed position | Every player of one random position group, once a college class | +5 to +10 potential on the 3 key ratings       |
+| Superstar        | 1 in 1,024 new players                                          | +15 to +30 potential on the same 3 key ratings |
+
+Key ratings:
+
+| Position | Ratings    |
+| :------- | :--------- |
+| QB       | IN, HA, DI |
+| FB       | ST, AC, AG |
+| HB       | HA, SP, AG |
+| TE       | ST, HA, AG |
+| WR       | SP, HA, AC |
+| C        | HA, ST, EN |
+| G, T     | ST, EN, AC |
+| DE       | AC, ST, SP |
+| DT       | ST, EN, AG |
+| LB       | SP, AG, IN |
+| CB       | ST, SP, AC |
+| S        | SP, HA, AG |
+| K, P     | ST, HA, AC |
+
+- A college player nobody drafts becomes a free agent at 75% of his ratings,
+  for good.
+- Every rating stops at 99.
+
+### Training camp
+
+Camp moves each actual rating toward potential; the further below, the bigger
+the gain:
+
+| Actual as a share of potential | Gain per 5% of camp time, as a share of potential |
+| :----------------------------- | ------------------------------------------------: |
+| Below 66%                      |                                              2.0% |
+| 66% to under 71%               |                                              1.5% |
+| 71% to under 76%               |                                              1.3% |
+| 76% to under 81%               |                                              1.0% |
+| 81% to under 86%               |                                              0.8% |
+| 86% to under 91%               |                                              0.5% |
+| 91% to under 96%               |                                              0.3% |
+| 96% and up                     |                                              0.2% |
+
+- A rating given 0% loses 15% of its potential; 1-4% neither gains nor loses.
+- A rating never passes its potential.
+- Example: potential 80, actual 70: 20% of camp time gives 71; 0% gives 58.
+- Only rostered players train; players on IR and free agents do not.
+- K and P share one row of the camp screen.
+- Camp runs only once every team's rows each total 100.
+
+### Aging
+
+- A player's years go up by 1 each season; aging starts at year 7.
+- AC, AG, EN, HA, SP and ST lose a little potential each season, more with
+  each year; DI and IN never age. Actual keeps its share of potential.
+- Positions age at different speeds, slowest first: K; QB, OL and DL; P; RB
+  and LB; REC and DB.
+- Example: a QB at year 7 loses 0-1 per rating; a WR at year 15 loses 1-5.
+- Every player ages: rostered, on IR and free agents.
+
+### Retirement
+
+Each team retires 4 to 11 players a season, human teams included:
+
+- Always, whatever the number: players with a career-ending injury and
+  players at their position's last year: QB 16, RB 14, REC 13, OL 15, DL 14,
+  LB 15, DB 13, K 16, P 12.
+- Then, while short: maybe one player of 5 years or fewer, maybe one or two
+  of 6 or more, then those closest to their last year.
+- After retirements the game re-sorts the team's depth chart, human teams
+  included.
+
+A free agent's chance to retire grows with his years: 1% at 1 year, 11% at 5,
+31% at 7, 67% at 10, 99% at 15.
+
+## Season
+
+From Sierra's source ([sierra-source.md](sierra-source.md#12-season-flow));
+not checked in the game. What a continuing league does between seasons:
+
+1. After the last playoff game: the season count goes up, and players age and
+   retire.
+2. Every team must empty its IR.
+3. Free agents are wiped and a new college class is made; the draft order,
+   schedule and records are reset.
+4. The college draft; players nobody drafts become free agents.
+5. The supplemental draft.
+6. Training camp: the season stats are wiped and rostered players train.
+7. The season: each week players heal, then the games are played.
+
+A single-season league skips aging, retirement, the college class and the
+draft, and every player is fully healed at season end.
 
 ## Positions
 

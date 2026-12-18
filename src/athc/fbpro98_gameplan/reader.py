@@ -58,7 +58,7 @@ def read_gameplan(path: StrPath) -> GamePlan:
     Raises:
         InvalidGamePlanError: If the file is not a structurally valid .pln (bad
             block IDs, mismatched sizes, truncated structure, a play whose
-            category bytes are unrecognized, J95 counts that don't match the
+            special category is unrecognized, J95 counts that don't match the
             parsed plays, wrong file-size parity for the profile type, or
             parsed data that fails `GamePlan.validate()`, such as a special
             slot holding a play with the wrong `special_category`).
@@ -83,7 +83,7 @@ def parse_gameplan(buffer: bytes, path: StrPath = "<buffer>") -> GamePlan:
     Raises:
         InvalidGamePlanError: If the buffer does not contain a valid G95+J95+S98
             block sequence. Triggered by wrong block IDs, mismatched sizes,
-            truncated structure, a play whose category bytes are unrecognized,
+            truncated structure, a play whose special category is unrecognized,
             J95 counts that disagree with the parsed plays, wrong file-size
             parity for the profile type, or parsed data that fails
             `GamePlan.validate()`.
@@ -223,7 +223,7 @@ def _parse_play(buffer: bytes, start: int, end: int, slot: int, path: Path) -> P
             raise InvalidGamePlanError(
                 f"Truncated stock play record at {body_start:#x}.", path
             )
-        name_bytes, map_offset, map_size = G95_STOCK_PLAY_BODY.unpack_from(
+        name_bytes, data_offset, data_size = G95_STOCK_PLAY_BODY.unpack_from(
             buffer, body_start
         )
         try:
@@ -233,8 +233,8 @@ def _parse_play(buffer: bytes, start: int, end: int, slot: int, path: Path) -> P
             raise _bad_byte(body_start, at, buffer[at], path) from None
         return StockPlayRef(
             play_name=play_name,
-            map_offset=map_offset,
-            map_size=map_size,
+            data_offset=data_offset,
+            data_size=data_size,
             play_category=play_category,
             special_category=special_category,
             user_category=user_category,

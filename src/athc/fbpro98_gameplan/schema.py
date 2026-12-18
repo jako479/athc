@@ -22,7 +22,7 @@ ID_G95 = b"G95:"
 ID_J95 = b"J95:"
 ID_S98 = b"S98:"
 
-# The game's stock special plays, (play_name, map_offset, map_size) in special
+# The game's stock special plays, (play_name, data_offset, data_size) in special
 # category order. Every game plan carries this set, one per side; defense has
 # no stock play in categories 11-12.
 OFFENSE_STOCK_SPECIALS: tuple[tuple[str, int, int], ...] = (

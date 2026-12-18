@@ -209,7 +209,10 @@ struct Header {
     u8 zero0[13];
     char name[13] [[comment("SYNERGISTIC1 in stock files")]];
     u8 zero1[26];
-    u8 unknown[6];
+    u8 skinColor [[comment("As in a player record")]];
+    u8 nflTeam [[comment("0xFF = none")]];
+    u8 nflJersey [[comment("0xFF = none")]];
+    u8 unknown[3];
 };
 
 struct Player {
@@ -227,7 +230,7 @@ struct Player {
     CU8 skinColor [[comment("Named only in Sierra's Fb98 File Formats.txt")]];
     CU8 nflTeam [[comment("Real NFL team of a 1997 stock player, 1-30, or 31-37 on its rookies; 0xFF or 0 = none")]];
     CU8 nflJersey [[comment("Real NFL jersey number of a 1997 stock player; 0xFF = none")]];
-    CBytes<3> flags [[comment("Three of the four flags in Sierra's Fb98 File Formats.txt: B&W picture, color picture, player card, audio play-by-play")]];
+    CBytes<3> unknown [[comment("Three of the four flags in Sierra's Fb98 File Formats.txt: B&W picture, color picture, player card, audio play-by-play")]];
 } [[format("player_format")]];
 
 fn player_format(ref auto p) {

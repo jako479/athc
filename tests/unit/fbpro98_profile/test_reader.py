@@ -438,10 +438,14 @@ def test_invalid_profile_type_rejected() -> None:
         parse_profile(bytes(data))
 
 
-def test_nonzero_reserved_rejected() -> None:
+@pytest.mark.parametrize("count", [1, 3])
+def test_specific_play_count_without_a_game_plan_rejected(count: int) -> None:
+    # A count of 0 is every real profile here; the plan flag stays 0.
     data = _bytes_of(OFF1)
-    struct.pack_into("<H", data, I95_DATA_OFFSET + 1, 1)
-    with pytest.raises(InvalidProfileError, match="reserved"):
+    struct.pack_into("<H", data, I95_DATA_OFFSET + 1, count)
+    with pytest.raises(
+        InvalidProfileError, match=rf"I95 specific-play count {count} != 0\.$"
+    ):
         parse_profile(bytes(data))
 
 
@@ -508,10 +512,18 @@ def test_embedded_block_before_i95_rejected(block_id: bytes) -> None:
         parse_profile(bytes(data))
 
 
-def test_embedded_game_plan_count_rejected() -> None:
+@pytest.mark.parametrize("plan_flag", [1, 2])
+@pytest.mark.parametrize("specific_plays", [0, 3])
+def test_plan_flag_rejected_as_unsupported(plan_flag: int, specific_plays: int) -> None:
+    # A profile with a game plan counts its specific picks, so the count is
+    # not an error there: the file is unsupported, not invalid.
     data = _bytes_of(OFF1)
-    struct.pack_into("<H", data, I95_DATA_OFFSET + 4, 1)
-    with pytest.raises(UnsupportedProfileError, match=r"blocks \(1\) not supported"):
+    struct.pack_into("<H", data, I95_DATA_OFFSET + 1, specific_plays)
+    struct.pack_into("<H", data, I95_DATA_OFFSET + 4, plan_flag)
+    with pytest.raises(
+        UnsupportedProfileError,
+        match=rf"Embedded game plan \(plan flag {plan_flag}\) not supported\.$",
+    ):
         parse_profile(bytes(data))
 
 

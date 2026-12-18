@@ -15,7 +15,10 @@ One row per behavior. `[P]` = parametrized over variants. Input: `make_ply()` = 
 | Every real player has logic | golden (10) | 11 `PlayerLogic`s, each with an after-snap box | `test_every_fixture_player_has_logic` `[P]` | ☑ |
 | Built logic decodes | make_ply | boxes in order; commands with 2, 1 and 0 arguments | `test_decodes_built_logic` | ☑ |
 | Bytes after the logic | make_ply | ignored; logic still read | `test_bytes_after_the_logic_are_ignored` | ☑ |
-| Unrecognized category (`parse_play`) | make_ply | parses; `category is UNKNOWN_CATEGORY` | `test_parse_play_keeps_an_unknown_category` | ☑ |
+| Argument count byte with bits 7–4 set | make_ply, count bytes `0x12` and `0x10` | two arguments and none; the next command still reads | `test_argument_count_is_the_low_four_bits` | ☑ |
+| Argument count at the limit and one past it | make_ply, counts `2` and `3` | two arguments and none; the next command still reads | `test_arguments_are_read_for_counts_one_and_two_only` | ☑ |
+| Unrecognized special category `0x0D` (`parse_play`) | make_ply | parses; `category is UNKNOWN_CATEGORY` | `test_parse_play_keeps_an_unknown_category` | ☑ |
+| Normal play with a code outside the tables (`read_play`) | tmp_path, user category `0x3F` | read; Goal Line Pass | `test_read_play_reads_a_normal_play_of_any_category_code` | ☑ |
 | Default path sentinel | make_ply | `file_path == Path("<buffer>")` | `test_default_path_sentinel` | ☑ |
 | Explicit path | make_ply | `file_path == Path(path)` | `test_explicit_path` | ☑ |
 | `read_play` accepts str + PathLike | tmp_path | parses; `file_path` set | `test_read_play_accepts_str_and_pathlike` | ☑ |
@@ -29,7 +32,7 @@ One row per behavior. `[P]` = parametrized over variants. Input: `make_ply()` = 
 
 ### Error → `InvalidPlayFileError`
 
-Every damaged file gets one message, "The play file is invalid or corrupted."; only a wrong block id and an unrecognized category say what they found. Both sides of a size limit share that message, so each limit is probed one byte past it.
+Every damaged file gets one message, "The play file is invalid or corrupted."; only a wrong block id and an unrecognized special category say what they found. Both sides of a size limit share that message, so each limit is probed one byte past it.
 
 | Case | Input | Expected message | Test | Status |
 |---|---|---|---|---|
@@ -43,7 +46,7 @@ Every damaged file gets one message, "The play file is invalid or corrupted."; o
 | Player offset 24, one below the first record byte (25 is the minimal buffer) | make_ply | "The play file is invalid or corrupted." | `test_rejects_offset_inside_the_header` | ☑ |
 | Record too short for its logic (one byte short, no after-snap list, header only) | make_ply | "The play file is invalid or corrupted." | `test_rejects_truncated_player_record` `[P]` | ☑ |
 | Box count past the record | golden, count + 1 | "The play file is invalid or corrupted." | `test_rejects_box_count_past_the_record` | ☑ |
-| Unrecognized category (`read_play`) | tmp_path | exactly `<path>: Unrecognized play category (play_category=0x01, special_category=0x00, user_category=0x3F).`; `.path` set | `test_read_play_rejects_unknown_category` | ☑ |
+| Unrecognized special category (`read_play`) | tmp_path | exactly `<path>: Unrecognized play category (play_category=0x01, special_category=0x0D, user_category=0x01).`; `.path` set | `test_read_play_rejects_unknown_category` | ☑ |
 
 ### Error → other (not `InvalidPlayFileError`)
 | Case | Input | Expected | Test | Status |
@@ -60,8 +63,9 @@ Every damaged file gets one message, "The play file is invalid or corrupted."; o
 | Defensive normal category names | PlayFile | every ply.md 3.2 code → its name | `test_defensive_category_name` `[P]` | ☑ |
 | Offensive special names | PlayFile | every ply.md 3.3 code → its name; `0x01` spelled out as Field Goal/PAT | `test_offensive_special_names` `[P]` | ☑ |
 | Defensive special names | PlayFile | every ply.md 3.3 code → its name; `0x01` spelled out as Field Goal/PAT Defense | `test_defensive_special_names` `[P]` | ☑ |
+| Defensive fakes | enum | members `FAKE_FG_RUN`, `FAKE_FG_PASS`, `FAKE_PUNT_RUN`, `FAKE_PUNT_PASS` at `0x05`–`0x08` | `test_defensive_fakes_carry_the_offense_member_names` | ☑ |
 | `category` / `category_name` | PlayFile | the enum member and its `long` | `test_category_returns_enum_member` | ☑ |
-| Unrecognized code | PlayFile | `category is UNKNOWN_CATEGORY`; `category_name == "Unknown"` | `test_category_name_of_an_unrecognized_code_is_unknown` | ☑ |
+| Unrecognized special code `0x0D` | PlayFile | `category is UNKNOWN_CATEGORY`; `category_name == "Unknown"` | `test_category_name_of_an_unrecognized_code_is_unknown` | ☑ |
 | Edit by assignment | PlayFile | a changed category byte changes `category`; a list field takes an append | `test_play_file_is_edited_by_assignment` | ☑ |
 | `is_run` / `is_pass` from the long name | enum | run / pass / neither (User Specific) | `test_is_run_is_pass` | ☑ |
 
@@ -72,7 +76,10 @@ Every damaged file gets one message, "The play file is invalid or corrupted."; o
 | Every member resolves from its code | the bytes of each member of the 4 enums | that member (side from the play byte's parity; the special table, else the side's table) | `test_resolve_category_names_every_member` `[P]` | ☑ |
 | Bits 7–6 ignored | `0xC9` offense, `0xC8` defense | Run Middle | `test_high_bits_are_masked` | ☑ |
 | User Specific is a full-byte code | `0xFF` offense, `0xFE` defense | `USER_SPECIFIC` | `test_user_specific_is_a_full_byte_code` | ☑ |
-| Unknown normal code | `0x3F` offense, `0x3E` defense | `UNKNOWN_CATEGORY` | `test_unknown_normal_code` `[P]` | ☑ |
+| User Specific on the other side's marker | `0xFE` offense, `0xFF` defense | the play category's side's `USER_SPECIFIC` | `test_user_specific_takes_its_side_from_the_play_category` | ☑ |
+| Offense code outside the table | `0x11`, `0x21`, `0x15`, `0x29`; `0x3F`, `0x37`, `0x3D`; `0x1F`, `0x2F`, `0x1D`; `0x02` | a run has no distance; Goal Line wins over the direction; Razzle Dazzle wins over the distance; an even code is still offense | `test_offense_code_outside_the_table_is_named_from_its_bits` `[P]` | ☑ |
+| Defense code outside the table | `0x06`, `0x0A`, `0x16`, `0x2A`; `0x10`; `0x3E`, `0x1E`; `0x03` | a pass has no direction; a run has no distance; Goal Line and Razzle Dazzle win; an odd code is still defense | `test_defense_code_outside_the_table_is_named_from_its_bits` `[P]` | ☑ |
+| Every normal code | all 64 codes, both sides | a member of the side's enum, never `UNKNOWN_CATEGORY` | `test_every_normal_code_has_a_category_of_its_side` `[P]` | ☑ |
 | Unknown special code | offense `0x0D` (one past Stop Clock); defense `0x0B`, `0x0C` (no clock plays) | `UNKNOWN_CATEGORY` | `test_unknown_special_code` `[P]` | ☑ |
 
 ## model.py — play attributes
@@ -100,7 +107,7 @@ Constructed plays: tackles at x -300 and 300 unless a row says otherwise; margin
 | Two QBs | the second QB throws wide / runs | either QB counts | `test_any_qb_counts` | ☑ |
 | Run defense front from down linemen | Run Left, Middle, Right × 2-5 DT/DE | None, 3-4, 4-3, None | `test_run_defense_front_from_down_linemen` `[P]` | ☑ |
 | Pass defense front from down linemen | Pass Short, Medium, Long, Dazzle, Goal Line Pass × 1-3 DT/DE | None, 2-DL, None | `test_pass_defense_front_from_down_linemen` `[P]` | ☑ |
-| No front on other defenses | Razzle Dazzle Run, Goal Line Run, User Specific, unrecognized `0x3E` × 2-4 DL | None | `test_no_front_for_other_defenses` `[P]` | ☑ |
+| No front on other defenses | Razzle Dazzle Run, Goal Line Run, User Specific × 2-4 DL | None | `test_no_front_for_other_defenses` `[P]` | ☑ |
 | Offense attributes on defense / special plays | QB Run, Move to, Timed pass on a defense / a Fake FG Pass | all False | `test_offense_attributes_only_on_normal_offense` `[P]` | ☑ |
 | Front on offense / special plays | 3 DT on an offense / a Kick Return | None | `test_front_only_on_normal_defense` `[P]` | ☑ |
 | No logic | PlayFile without `player_logic` | all False / None | `test_no_logic_means_no_attributes` | ☑ |

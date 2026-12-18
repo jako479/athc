@@ -125,7 +125,7 @@ def _build_play(play: PlayRef) -> bytes:
         return header + gametext.encode(play.filename) + b"\x00"
     # validate() keeps the name to 8 bytes; the pack pads it.
     return header + G95_STOCK_PLAY_BODY.pack(
-        gametext.encode(play.play_name), play.map_offset, play.map_size
+        gametext.encode(play.play_name), play.data_offset, play.data_size
     )
 
 

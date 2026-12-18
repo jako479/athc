@@ -175,6 +175,8 @@ Values are listed in order from value 0; the values after the last one listed ho
 |     `16` | By block, section 5.2 | players: penalties, Hall of Fame nominee; teams: game details                             |
 |     `17` | Two-point conversions | attempts, made                                                                            |
 
+Punting's touchdowns would be a touchdown by the punter, which makes no sense, so the value is always `0`.
+
 ### 5.1 Field Goal Ranges
 
 Values 1-5 of category 1 each hold two bytes: low byte made, high byte attempts. Each count wraps at 256.

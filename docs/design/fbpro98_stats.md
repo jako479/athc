@@ -88,7 +88,7 @@ The football layer also holds the one rule the model applies, `TeamStats.touchdo
 
 - Reads every record of a `.dat` into a typed model.
 - Reads values signed, as the game shows them: a total past 32,767 reads negative. Field goal ranges and the game score are split from the unsigned 16 bits, each byte 0-255.
-- Leaves out leftover memory (the values past a category's last one, and the nominee's value 0) and punting's value 3, always 0.
+- Leaves out leftover memory (the values past a category's last one, and the nominee's value 0) and punting's value 3, touchdowns, always 0.
 - `GameDetails`: opponent and score are the team's own, in its opponents' blocks too: the last game's, or in season blocks the latest regular-season game's; the other values are the block's own.
 - `HallOfFameNominee.year_elected` is `None` while the file holds 0.
 - Decodes the honor ids:

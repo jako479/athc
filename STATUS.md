@@ -367,13 +367,17 @@ Open: PCFL's `.lg2` doesn't exist yet.
 Reads and writes `.pln` game plans. Docs:
 [spec](docs/formats/pln.md)
 
+- Spec names (2026-12-18): a stock play's `data_offset` and `data_size` say
+  where its data sits in `STOCK98.DAT`; `STOCK98.MAP` is the index. A normal
+  play with any category code reads; only an unrecognized special category
+  is a reader error.
 - Windows ANSI code page (2026-10-27): play filenames and stock play names
   are read and written in the code page, one byte per character; `validate()`
   says `Must be in the Windows ANSI code page` for a character it lacks and
   counts a stock play name in bytes (at most 8).
 - Mutable model (2026-10-26): edit by assignment; `GamePlan.validate()`
   covers the slot rules and every field width (a stock play name of at most
-  8 bytes, the category bytes, the map offset and size, the audible
+  8 bytes, the category bytes, the data offset and size, the audible
   bytes, the map filename, the u16 offsets table); `build_gameplan` runs it
   and `write_gameplan` writes atomically. The `set-*` and `replace-play`
   commands edit the plan in place; `replace-play` tries each replacement on
@@ -382,7 +386,7 @@ Reads and writes `.pln` game plans. Docs:
   size limit at the limit and one past it; the goldens are the two slot dumps.
 - One typed custom/stock slot per special category 1-12; the clock categories
   (11 Run Clock, 12 Stop Clock) are stock-only and offense-only. A play whose
-  category bytes are unrecognized is a reader error.
+  special category is unrecognized is a reader error.
 - The `.pln` spec gained a whole-file map and a slot layout section of its own:
   86 offsets, slots 1-1 through 16-4, then the special plays.
 - Updated for the `PlayRef` rename.
@@ -418,6 +422,9 @@ Reads conference, division and team names, rosters and the games from a
 league's `.lge`. Docs: [design](docs/design/fbpro98_lge.md),
 [spec](docs/formats/lge.md)
 
+- Spec names (2026-12-18): a roster's 10 bytes at 0xBD are
+  `draft_strategy_ranks` and its 60 bytes at 0x107 `rating_weights`, both
+  still kept as read.
 - Games left, season, stadium, overtime (2026-12-17): `unplayed_weeks` keeps
   each regular-season game not played yet with its teams (`ScheduledGame`),
   which must be teams of the file; `LgeFile.season` (base year plus seasons
@@ -432,8 +439,8 @@ league's `.lge`. Docs: [design](docs/design/fbpro98_lge.md),
 - Rosters (2026-10-26): each team's players by `.pyr` id with jersey
   numbers, in the roster screen's four status groups (Assigned, Open
   Active, Open Inactive, Injured Reserve) and slot order with `None` for an
-  empty slot, the training camp table, and the permutation and 60-byte
-  table kept as read; `team_of(player_id)` finds a player's team. For a
+  empty slot, the training camp table, and the draft strategy ranks and
+  rating weights kept as read; `team_of(player_id)` finds a player's team. For a
   tool that needs each team's players and depth. `LgeFile.validate()`
   checks the roster rules the spec states (group sizes, id and jersey
   ranges, byte lengths, camp percentages 0-100 and a row at most 100) for
@@ -464,6 +471,16 @@ the players; `fbpro98_stats`, the stats). Docs:
 [stats spec](docs/formats/stats.md), [FILE.DAT spec](docs/formats/file.md),
 [notes](docs/research/pnfl-formats.md).
 
+- The research notes' other planned changes are done (2026-12-18): the game
+  behavior doc carries what Sierra's source says about injuries, new
+  players, camp, aging, retirement, awards, draft order and the order
+  between seasons; the research decoder and `pnfl-formats.md` use the specs'
+  names. Computer teams stay in the research notes only.
+- Spec fixes (2026-12-18): special categories `0x0D`-`0x10` are not file
+  values; a `.ply` whose first offset is `0x0018` is an older layout the
+  spec does not cover; a camp row totals at most 100; a profile's
+  specific-play count is invalid only without a game plan. The libraries now use the specs' names and
+  rules.
 - Every spec carries what Sierra's source says about its file (2026-12-17);
   the research notes' planned spec changes are done.
 - `.lge`, `.rst`, `.pyr`, `.PYF`, `.dft`, `.tmn` and `.lgc` decoded in full;
@@ -477,6 +494,12 @@ the players; `fbpro98_stats`, the stats). Docs:
 
 Reads `.ply` play files. Docs: [spec](docs/formats/ply.md)
 
+- Spec rules (2026-12-18): a normal play's category is named from the bits
+  of its user category, as the game names it, so every code has a category
+  and only a special category outside the table is unrecognized. A
+  command's argument count is the low four bits of its byte. The defensive
+  fakes carry the game's names: `Fake FG Run`, `Fake FG Pass`, `Fake Punt
+  Run`, `Fake Punt Pass`.
 - Mutable model (2026-10-26): list fields, edited by assignment; no writer.
 - Reads every player's logic boxes and tells a play's attributes from them:
   timed pass and QB run (the QB's commands), rollout (the QB gets beyond a given
@@ -485,7 +508,7 @@ Reads `.ply` play files. Docs: [spec](docs/formats/ply.md)
   linemen (3-4 / 4-3 on Run Left, Middle and Right plays, 2-DL on pass
   plays). A player record too short for its logic boxes makes the file
   invalid. A damaged play file gets one message, `The play file is invalid or
-  corrupted.`; only a wrong header and an unknown category say more.
+  corrupted.`; only a wrong header and an unknown special category say more.
 - The special category enum includes the two clock categories, Run Clock
   (`0x0B`) and Stop Clock (`0x0C`).
 - The `.ply` spec gained a whole-file map and its categories were split into
@@ -499,6 +522,9 @@ Reads `.ply` play files. Docs: [spec](docs/formats/ply.md)
 Reads and writes `.prf` coaching profiles. Docs:
 [spec](docs/formats/prf.md)
 
+- Spec names (2026-12-18): the I95 fields are the specific-play count and
+  the plan flag; a count other than 0 is invalid only when the plan flag is
+  0, and a plan flag other than 0 is unsupported.
 - Mutable model (2026-10-26): edit by assignment; `Profile.validate()`
   covers the counts, the field goal range, every substitution pair and every
   record's weights, naming the group or situation number; `build_profile`
@@ -515,6 +541,12 @@ position and group, years, injury, height and weight, potential and actual
 ratings. Docs: [design](docs/design/fbpro98_pyr.md),
 [spec](docs/formats/pyr.md).
 
+- Spec names and rules (2026-12-18): a record's bytes at 0x36 are
+  `skin_color`, `nfl_team`, `nfl_jersey` and three unknown bytes, and the
+  header, a junk record, has the same four fields there. The
+  spec's limits on the injury level (9999), the key's step (1-255) and a
+  player's name (12 characters) are not checked: the file is the game's, and athc
+  only reads it.
 - Windows ANSI code page (2026-10-27): the header name and the player names
   are read in the code page; a byte it lacks is a reader error naming the
   field; `validate()` says `Must be in the Windows ANSI code page` for a
@@ -522,8 +554,8 @@ ratings. Docs: [design](docs/design/fbpro98_pyr.md),
 - On the mutable-model shape of every file library
   ([architecture.md](docs/design/architecture.md#file-libraries)): plain
   dataclasses with `slots=True`, dicts by id, one `validate()` on the file
-  object that checks every rule the spec states; the reader calls it last. No writer yet, but
-  the header fields, the coding table and each record's unknown bytes are
+  object; the reader calls it last. No writer yet, but
+  the header fields, the coding table and each record's bytes at 0x36 are
   kept for one.
 - The coding table is learned from the record ids, as the spec describes;
   a byte the ids do not reveal is an error, never a guess.
@@ -576,6 +608,8 @@ Reads a league's `.dat`: player, team and opponents stats for the last game,
 season and career, and the honors. Docs:
 [fbpro98_stats.md](docs/design/fbpro98_stats.md), [spec](docs/formats/stats.md).
 
+- Punting value 3 is named touchdowns (2026-12-18); it is always 0 and still
+  not read.
 - Two layers (2026-10-22): `ctree/` reads the `.dat` as a c-tree header and
   raw records, no football; `football/` gives the records their meaning and
   adds `TeamStats.touchdowns`, every touchdown a team block counts (receiving

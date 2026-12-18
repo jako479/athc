@@ -2,7 +2,7 @@
 
 Cases covered for the `.prf` coaching-profile library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-One row per behavior. `[P]` = parametrized over variants. Input: `golden` = the real game-produced profiles in `data/`: `TST-OFF1/OFF2/DEF1/DEF2.prf`, `TST-OFF1-AUD.prf` (OFF1 with audibles on), `TST-DEF1-AUD.prf` (DEF1 with audibles on and OFF1's situation 1), `TST-OFF1-PL.prf` / `TST-DEF1-PL.prf` (saved with an embedded game plan: `G95:` and `S98:` blocks between F95 and I95, then a 2- or 3-byte trailer) and the game-shipped `stock_profiles/OFF1.PRF` / `DEF1.PRF`; `mutated` = a golden's bytes changed at an offset from [prf.md](../../../docs/formats/prf.md) (the tests use the spec's literal offsets, not the schema's); `constructed` = a `Profile` built in the test. Golden expected values are the bytes at the spec's offsets. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_profile` → 167 passing.
+One row per behavior. `[P]` = parametrized over variants. Input: `golden` = the real game-produced profiles in `data/`: `TST-OFF1/OFF2/DEF1/DEF2.prf`, `TST-OFF1-AUD.prf` (OFF1 with audibles on), `TST-DEF1-AUD.prf` (DEF1 with audibles on and OFF1's situation 1), `TST-OFF1-PL.prf` / `TST-DEF1-PL.prf` (saved with an embedded game plan: `G95:` and `S98:` blocks between F95 and I95, then a 2- or 3-byte trailer) and the game-shipped `stock_profiles/OFF1.PRF` / `DEF1.PRF`; `mutated` = a golden's bytes changed at an offset from [prf.md](../../../docs/formats/prf.md) (the tests use the spec's literal offsets, not the schema's); `constructed` = a `Profile` built in the test. Golden expected values are the bytes at the spec's offsets. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_profile` → 171 passing.
 
 No `test_schema.py`: the reader and writer tests pin every constant.
 
@@ -34,7 +34,7 @@ No `test_schema.py`: the reader and writer tests pin every constant.
 | PAT record: weight 1 with bit 7 set (no stop clock on PAT); weight 11 | mutated PAT 1 | exactly `<buffer>: PAT situation 1: weight1: Must be 0-10, got 129 / 11.` | `test_invalid_pat_situation_record_rejected` `[P]` | ☑ |
 | Field goal range 5 and 50 in both blocks / 4 and 51 in both / 4 and 51 in I95 only | mutated | parsed / "F95 field_goal_range ... outside [5, 50]" / "I95 ..." | `test_field_goal_range_at_the_limits_accepted` `[P]` / `test_f95_field_goal_range_past_the_limits_rejected` `[P]` / `test_i95_field_goal_range_past_the_limits_rejected` `[P]` | ☑ |
 | Use audibles 2 in F95 / in I95 | mutated | "F95 use_audibles 2" / "I95 use_audibles 2" | `test_f95_use_audibles_out_of_range_rejected` / `test_i95_use_audibles_out_of_range_rejected` | ☑ |
-| Profile type 5; reserved 1 | mutated I95 | "profile_type 5" / "reserved" | `test_invalid_profile_type_rejected` / `test_nonzero_reserved_rejected` | ☑ |
+| Profile type 5; specific-play count 1, 3 with plan flag 0 | mutated I95 | "profile_type 5" / "I95 specific-play count N != 0" | `test_invalid_profile_type_rejected` / `test_specific_play_count_without_a_game_plan_rejected` `[P]` | ☑ |
 | F95 and I95 disagree on the field goal range / use audibles | mutated I95 / F95 | "F95 ... != I95 ..." | `test_f95_i95_field_goal_range_mismatch_rejected` / `test_f95_i95_use_audibles_mismatch_rejected` | ☑ |
 | Trailer byte 0xAB / stock 0x69 | mutated | "Trailer byte" | `test_invalid_trailer_byte_rejected` `[P]` | ☑ |
 | Trailer one byte too long / too short, offense and defense | golden ± 1 byte | "Trailer length" | `test_wrong_trailer_length_rejected` `[P]` | ☑ |
@@ -44,7 +44,7 @@ No `test_schema.py`: the reader and writer tests pin every constant.
 |---|---|---|---|---|
 | Stock layout | golden `OFF1.PRF`, `DEF1.PRF` | "Stock layout" | `test_real_stock_profile_rejected` `[P]` | ☑ |
 | Embedded game plan as the game saves it | golden `*-PL` | "'G95:' before I95" | `test_real_embedded_game_plan_profile_rejected` `[P]` | ☑ |
-| `G95:` / `J95:` / `S98:` in I95's place; game plan count 1; `G95:` / `J95:` / `S98:` after I95 | mutated | "before I95" / "blocks (1)" / "after I95" | `test_embedded_block_before_i95_rejected` `[P]`, `test_embedded_game_plan_count_rejected`, `test_embedded_block_after_i95_rejected` `[P]` | ☑ |
+| `G95:` / `J95:` / `S98:` in I95's place; plan flag 1, 2 with specific-play count 0, 3; `G95:` / `J95:` / `S98:` after I95 | mutated | "before I95" / "Embedded game plan (plan flag N) not supported" / "after I95" | `test_embedded_block_before_i95_rejected` `[P]`, `test_plan_flag_rejected_as_unsupported` `[P]`, `test_embedded_block_after_i95_rejected` `[P]` | ☑ |
 
 ## model.py — `test_model.py` (constructed)
 | Case | Expected | Test | Status |

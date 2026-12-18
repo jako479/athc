@@ -52,13 +52,13 @@ ROSTER_OPEN_INACTIVE_SLOTS = 7
 ROSTER_INJURED_RESERVE_SLOTS = 10
 ROSTER_PLAYERS_OFFSET = 0x00
 ROSTER_NUMBERS_OFFSET = 0x7E
-ROSTER_PERMUTATION_OFFSET = 0xBD
-ROSTER_PERMUTATION_SIZE = 10
+ROSTER_STRATEGY_RANKS_OFFSET = 0xBD
+ROSTER_STRATEGY_RANKS_SIZE = 10
 ROSTER_CAMP_OFFSET = 0xC7
 ROSTER_CAMP_ROWS = 8
 ROSTER_CAMP_ROW = Struct("8B")  # one percentage per rating
-ROSTER_UNKNOWN_OFFSET = 0x107
-ROSTER_UNKNOWN_SIZE = 60
+ROSTER_RATING_WEIGHTS_OFFSET = 0x107
+ROSTER_RATING_WEIGHTS_SIZE = 60
 
 # Section 8: byte i is XORed with (0x69 * team + i) mod 256.
 MASK_FACTOR = 0x69
@@ -130,9 +130,9 @@ def build_roster_data(
     number: int,
     ids: Sequence[int] = (),
     numbers: Sequence[int] = (),
-    permutation: bytes = bytes(ROSTER_PERMUTATION_SIZE),
+    draft_strategy_ranks: bytes = bytes(ROSTER_STRATEGY_RANKS_SIZE),
     camp: Sequence[Sequence[int]] = (),
-    unknown: bytes = bytes(ROSTER_UNKNOWN_SIZE),
+    rating_weights: bytes = bytes(ROSTER_RATING_WEIGHTS_SIZE),
 ) -> bytes:
     """R03 data: the clear team number (u16), then the masked fields. `ids`
     and `numbers` fill the first slots, `camp` rows the first groups (a short
@@ -143,13 +143,13 @@ def build_roster_data(
     fields[ROSTER_NUMBERS_OFFSET : ROSTER_NUMBERS_OFFSET + len(numbers)] = bytes(
         numbers
     )
-    fields[ROSTER_PERMUTATION_OFFSET : ROSTER_PERMUTATION_OFFSET + len(permutation)] = (
-        permutation
-    )
+    ranks_end = ROSTER_STRATEGY_RANKS_OFFSET + len(draft_strategy_ranks)
+    fields[ROSTER_STRATEGY_RANKS_OFFSET:ranks_end] = draft_strategy_ranks
     for row_index, row in enumerate(camp):
         offset = ROSTER_CAMP_OFFSET + row_index * ROSTER_CAMP_ROW.size
         fields[offset : offset + len(row)] = bytes(row)
-    fields[ROSTER_UNKNOWN_OFFSET : ROSTER_UNKNOWN_OFFSET + len(unknown)] = unknown
+    weights_end = ROSTER_RATING_WEIGHTS_OFFSET + len(rating_weights)
+    fields[ROSTER_RATING_WEIGHTS_OFFSET:weights_end] = rating_weights
     return number.to_bytes(2, "little") + mask(number, bytes(fields))
 
 
@@ -162,9 +162,9 @@ def build_empty_roster(number: int = 0) -> Roster:
         open_active=[None] * ROSTER_OPEN_ACTIVE_SLOTS,
         open_inactive=[None] * ROSTER_OPEN_INACTIVE_SLOTS,
         injured_reserve=[None] * ROSTER_INJURED_RESERVE_SLOTS,
-        permutation=bytes(ROSTER_PERMUTATION_SIZE),
+        draft_strategy_ranks=bytes(ROSTER_STRATEGY_RANKS_SIZE),
         training_camp=[[0] * ROSTER_CAMP_ROW.size for _ in range(ROSTER_CAMP_ROWS)],
-        unknown=bytes(ROSTER_UNKNOWN_SIZE),
+        rating_weights=bytes(ROSTER_RATING_WEIGHTS_SIZE),
     )
 
 

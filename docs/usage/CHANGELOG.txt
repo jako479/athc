@@ -7,6 +7,9 @@ Newest first.
 UNRELEASED
 ----------
 
+- athc: the game behaviors documented, and comments and code fixed, from the Sierra source findings and the updated specs
+- athc: a play with any category code is read and named as the game names it; before, some were refused as unrecognized
+- athc: the defense's fake plays are named as the game shows them: Fake FG Run, Fake FG Pass, Fake Punt Run, Fake Punt Pass
 - injuries: new athc injuries command shows a team's injured players, now and after the next weekly healing
 - standings: the --html page's Playoff Picture tab says what each team needs to make the playoffs
 - athc: the file specs and their ImHex patterns updated from the Sierra source findings

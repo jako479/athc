@@ -54,5 +54,5 @@ AWARD_ROOKIE = 99
 # Field goals: values 1-5 each pack two counts, made in the low byte.
 FIELD_GOAL_RANGES = 5
 
-# Punting value 3 is always 0 and is not read.
-PUNTING_UNUSED_VALUE = 3
+# Punting value 3, touchdowns, is always 0 and is not read.
+PUNTING_TOUCHDOWNS_VALUE = 3
