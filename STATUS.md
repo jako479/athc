@@ -472,8 +472,11 @@ the players; `fbpro98_stats`, the stats). Docs:
 [overview](docs/formats/README.md), [lge spec](docs/formats/lge.md),
 [pyr spec](docs/formats/pyr.md), [cities spec](docs/formats/cities.md),
 [stats spec](docs/formats/stats.md), [FILE.DAT spec](docs/formats/file.md),
-[notes](docs/research/pnfl-formats.md).
+[.boa spec](docs/formats/boa.md), [notes](docs/research/pnfl-formats.md).
 
+- `.boa` image archives decoded (2026-12-18), all but three fixed header
+  values and one flag bit; the team logo, helmet and banner files are listed
+  for the PCFL team art proposal.
 - The research notes' other planned changes are done (2026-12-18): the game
   behavior doc carries what Sierra's source says about injuries, new
   players, camp, aging, retirement, awards, draft order and the order

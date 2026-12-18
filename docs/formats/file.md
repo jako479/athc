@@ -200,7 +200,7 @@ A colour is 6 bits per part, the VGA range: `63 63 63` is white.
 The art drawn on the field: a shape file and a palette per team and field surface, named `<surface>FTEXT<id>.SHP` and `.PAL`.
 
 - Surface: `G` grass, `M` mud, `S` snow. There is no set for artificial turf.
-- Id: `0`-`30`. `1`-`30` are the NFL teams in the numbering a `.pyr` uses for a player's NFL team (pyr.md section 4); `0` is a field with no team.
+- Id: `0`-`30`. `1`-`30` are the NFL teams in the numbering a `.pyr` uses for a player's NFL team (pyr.md section 4) and a `.lge` team's NFL team id uses (lge.md section 5); `0` is a field with no team.
 - Every shape is 256 pixels wide and packed.
 - Pixels are `0` or `144`-`191`, apart from a few of `192` and `208`. `0` fills the area around the art; the rest are colours of the member's palette.
 

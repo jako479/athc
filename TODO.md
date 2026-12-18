@@ -24,6 +24,7 @@
 
 ## 2.0.0
 
+- athc: PCFL team art — give the college teams their own end zones, logos, helmets and banners; see [docs/design/TODO/pcfl-team-art.md](docs/design/TODO/pcfl-team-art.md)
 - athc: stat corrections — fix stats the game records wrong in `<league>.dat`; see [docs/design/TODO/game-stats-correction.md](docs/design/TODO/game-stats-correction.md)
 - gameplan: set-normals checks the resulting game plan and, if it fails, asks for confirmation before replacing
 - athc: tests: remove the help description length test (`test_description_fits_the_range`)

@@ -72,6 +72,8 @@ Starts at 0x0000; the data below begins 8 bytes in, after the tag and size.
 
 The size is 89 + the conference count: 90 bytes with one conference, 91 with two. The last four fields are new in the '98 format: only Sierra's `Fb98 File Formats.txt` names them, and the stock leagues set automatic retirement (`01 00 00 00 00 00 00`).
 
+NFL league (0x05): Sierra's source sets it once, when the league is created: `1` when every team has an NFL team id (section 5), otherwise `0`, and then it clears every team's NFL team id too. Nothing in the source changes it later. `PNFL.lge` holds `1`; `PCFL.lge`, a college league, holds `0`.
+
 Stage (0x03):
 
 | Stage | Name                      |
@@ -169,6 +171,8 @@ Byte 0 is the team number, in clear. Bytes 1-170 are masked (section 8); offsets
 |   0x90 |    1 | u8        | NFL team id     | `0` a custom team                                                               |
 |   0x91 |   16 | u8[16]    | Unused          | `FF`, then zeros, in `PNFL.lge`                                                 |
 |   0xA1 |    9 | char[9]   | Draft profile   | Draft Profile Name, e.g. `"DEFAULT4"`: the game folder's `DEFAULT4.DP`          |
+
+NFL team id (0x90): in Sierra's source it changes only two ways: a team picked from another league while a new league is set up brings its id along, and the id is cleared as in section 2. `Nflpi97.lge` uses `1`-`30`, the numbering of `FILE.DAT`'s field art ([file.md](file.md) section 8); every `PCFL.lge` team holds `0`.
 
 The city id names a city in `CITIES.DAT` ([cities.md](cities.md)). The stadium type appears to come from that city's stadium type, set when the game saves the team; third-party tools may set other values.
 

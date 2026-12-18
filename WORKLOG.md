@@ -4,6 +4,12 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-18 — **PCFL team art**: the college teams show no art of their
+  own, and the logos, helmets and banners live in the game's `boa` image
+  archives, which had no spec. `docs/formats/boa.md` and an ImHex pattern now
+  describe them, the `.lge` and `FILE.DAT` specs say how a team's NFL id and
+  the league's NFL flag are set, and a TODO proposal lists the steps to give
+  each college team an NFL team's slot.
 - 2026-12-18 — **0.1.1**: the changelog had only three of the changes since
   0.1.0, so it was rebuilt from every change made since and now ships.
   0.1.1 dropped a section from the game plan rules, and a 0.1.0

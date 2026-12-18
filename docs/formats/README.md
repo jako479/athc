@@ -129,6 +129,9 @@ one exists, sits beside it.
 - `FILE.DAT`: archive of on-field art: end zone names and field logos,
   screens, palettes, fonts, button layouts and scripts. Spec:
   [file.md](file.md).
+- `boa\*.boa`: image archives of the front end's art: screens, buttons, team
+  logos, helmets and banners, stadiums and player photos. Spec:
+  [boa.md](boa.md).
 - `ANIM8.DAT`, `ANIM16.DAT`: game resources, not league data.
 
 ## Not game files
