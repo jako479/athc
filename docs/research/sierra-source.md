@@ -247,6 +247,18 @@ Injury names, by type (`ROSPLYR.CPP:117-163`):
 
 - Each team's stored copy is ignored on load and rewritten on save (`ROSTER.CPP:4086-4089, 4232-4236`).
 - The weights only order players; they change no rating.
+- Only the front end's roster code uses them:
+  - draft picks and the draft list (`ROSTER.CPP:5516, 5774-5785`; `LEAGUE.CPP:2671`);
+  - depth charts (`ROSTER.CPP:4493, 4578`, see 5.2);
+  - trades (`ROSTER.CPP:1699, 3081-3105, 3163-3177, 4414`; `LEAGUE.CPP:3160`; `TRADE.CPP:405`);
+  - finding the weakest player to replace when a draftee or IR player joins (`ROSTER.CPP:4999, 5028, 5079`).
+- Never on the field: `AW.dll` has no copy, and `AFastW.dll` copies it but never reads it.
+- An older table sits under `#else` (`LCDTGLOB.CPP:82-98`): two ratings at 5 per position (K and P: ST 10).
+  - DE was AC + ST; DT was AG + ST.
+- Inference: the DT's AC 5 and AG 2 look like a mistake; AG should likely be his main rating:
+  - in play a DT uses AG more: half his pass rushes, most run defense, getting up and turning;
+  - the DE, with the same uses, gets 3 and 3;
+  - the old table gave the DT AG.
 - Potential is never used: the only read sits inside `#if OBSOLETE` (`ROSTER.CPP:7134-7624`).
 - Injured value is cut to 56/64 (1-151 points), 38/64 (152-301), 19/64 (302-451) or 0 (452+) (`ROSPLYR.CPP:944-972`).
 
