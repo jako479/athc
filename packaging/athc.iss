@@ -68,11 +68,20 @@ Source: "{#LicenseFile}"; DestDir: "{app}"; DestName: "LICENSE.txt"; \
     Flags: ignoreversion
 ; User-owned config, in the folder athc reads it from: each file seeded only if
 ; it is missing, so edits survive an upgrade and a file new in a release is
-; still added.
+; still added. Each file a release had to replace has its own entry below.
 Source: "{#ConfigDir}\athc.toml"; DestDir: "{localappdata}\athc"; \
     Flags: onlyifdoesntexist
 Source: "{#ConfigDir}\leagues\*"; DestDir: "{localappdata}\athc\leagues"; \
     Flags: recursesubdirs createallsubdirs onlyifdoesntexist
+; The one exception: 0.1.1 dropped a section from the game plan rules, and a
+; 0.1.0 file stops every game plan check, so an install over a version before
+; 0.1.1 replaces it.
+Source: "{#ConfigDir}\leagues\PNFL\gameplan.toml"; \
+    DestDir: "{localappdata}\athc\leagues\PNFL"; Flags: ignoreversion; \
+    Check: InstalledBefore('0.1.1')
+Source: "{#ConfigDir}\leagues\PCFL\gameplan.toml"; \
+    DestDir: "{localappdata}\athc\leagues\PCFL"; Flags: ignoreversion; \
+    Check: InstalledBefore('0.1.1')
 
 [Icons]
 ; Every README in one Start menu folder: users who never open the install
@@ -114,19 +123,27 @@ Filename: "{app}\README.txt"; Description: "Open the README"; \
     Flags: postinstall shellexec skipifsilent nowait
 
 [Code]
+var
+  { The version installed when setup started, read then because setup writes
+    its own version over it. HasInstalled is False with none installed, or one
+    that does not parse. }
+  HasInstalled: Boolean;
+  InstalledVersion: Int64;
+
 { Stops when a newer version is installed; the same version or an older one is
   replaced in place. A version that does not parse never blocks. }
 function InitializeSetup(): Boolean;
 var
   Installed: string;
-  InstalledVersion, ThisVersion: Int64;
+  ThisVersion: Int64;
 begin
   Result := True;
-  if RegQueryStringValue(HKA,
+  HasInstalled := RegQueryStringValue(HKA,
        'Software\Microsoft\Windows\CurrentVersion\Uninstall\' +
        ExpandConstant('{#SetupSetting("AppId")}') + '_is1',
        'DisplayVersion', Installed)
-     and StrToVersion(Installed, InstalledVersion)
+     and StrToVersion(Installed, InstalledVersion);
+  if HasInstalled
      and StrToVersion('{#AppVersion}', ThisVersion)
      and (ComparePackedVersion(InstalledVersion, ThisVersion) > 0) then
   begin
@@ -136,6 +153,15 @@ begin
       mbError, MB_OK, IDOK);
     Result := False;
   end;
+end;
+
+{ True when setup started over an installed version older than Version. }
+function InstalledBefore(Version: string): Boolean;
+var
+  Limit: Int64;
+begin
+  Result := HasInstalled and StrToVersion(Version, Limit)
+    and (ComparePackedVersion(InstalledVersion, Limit) < 0);
 end;
 
 { True when Dir is not already one of the entries in the user's PATH. }

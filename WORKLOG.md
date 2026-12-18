@@ -4,6 +4,15 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-18 — **0.1.1**: the changelog had only three of the changes since
+  0.1.0, so it was rebuilt from every change made since and now ships.
+  0.1.1 dropped a section from the game plan rules, and a 0.1.0
+  `gameplan.toml` stops every game plan check, so the setup.exe replaces
+  that one file in each league when installed over 0.1.0 and keeps the
+  rest. The installer test had not run since 0.1.0: three of its checks
+  still expected the old `(s)` wording and its `generate-schedule` runs
+  lacked the previous season's `.dat`. It now also runs `injuries`,
+  `standings` and `gameplan create` and the upgrade over 0.1.0.
 - 2026-12-18 — **Sierra source into the other docs**: what was read from
   Sierra's source sat only in the research notes, so the game behavior doc
   still said "not seen yet" where the source had the answer. That doc now

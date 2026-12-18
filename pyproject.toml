@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "athc"
-version = "0.1.0"
+version = "0.1.1"
 description = "Game plan (.pln) editor, profile (.prf) editor, and other tools for Front Page Sports Football Pro '98 coaches and league managers."
 authors = [{ name = "Brian Jacobs" }]
 readme = "README.md"

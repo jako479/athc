@@ -4,12 +4,25 @@ athc - Changes
 Newest first.
 
 
-UNRELEASED
-----------
+0.1.1 - 2026-12-18
+------------------
 
 - athc: the game behaviors documented, and comments and code fixed, from the Sierra source findings and the updated specs
 - athc: a play with any category code is read and named as the game names it; before, some were refused as unrecognized
 - athc: the defense's fake plays are named as the game shows them: Fake FG Run, Fake FG Pass, Fake Punt Run, Fake Punt Pass
 - injuries: new athc injuries command shows a team's injured players, now and after the next weekly healing
-- standings: the --html page's Playoff Picture tab says what each team needs to make the playoffs
-- athc: the file specs and their ImHex patterns updated from the Sierra source findings
+- standings: shows each team's chance to make the playoffs
+- standings: new --html option writes an ESPN-style standings page; in the last two weeks it says what each team needs to make the playoffs
+- standings: --view standings and --view division are gone; athc standings shows the division standings
+- gameplan: new athc gameplan create command makes a game plan from a list of normal plays and a list of special plays
+- gameplan: a required special category needs a custom play; the stock play no longer counts
+- check-ppp: no longer lists the game plan's categories the profile never calls
+- check-ppp, gameplan, profile: each line of a check names what it is about, says error or warning, then the problem
+- config: edit, path and reveal take a keyword (athc, league, gameplan, profile or scheduler) instead of a file name
+- setup: an upgrade from 0.1.0 replaces each league's gameplan.toml, which 0.1.1 cannot read; every other settings file is kept
+
+
+0.1.0 - 2026-12-11
+------------------
+
+- First release

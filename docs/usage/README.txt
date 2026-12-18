@@ -37,6 +37,7 @@ with these files beside it:
                             gameplan, injuries, playpool, profile,
                             standings, and generate-schedule for the league
                             commissioner)
+   CHANGELOG.txt            what changed in each version
    LICENSE.txt              the license
 
 The Start menu's "Assistant to the Head Coach" folder has a shortcut to
@@ -184,7 +185,8 @@ UPGRADING
 
 Run the new version's setup.exe. Your settings are kept: setup only adds
 settings files that are missing. To get a fresh copy of a shipped file,
-delete it and run setup again.
+delete it and run setup again. When a version has to replace a settings
+file, CHANGELOG.txt says so.
 
 A setup.exe older than the installed version will not install; uninstall
 first to go back.

@@ -84,12 +84,13 @@ The build makes `dist\athc-<ver>-setup.exe`, with the version from
   PyInstaller renames internals between builds.
 - Adds the install folder to the user's PATH.
 - Installs the release docs into the install folder, refreshed on every
-  install: every `.txt` in `docs/usage/` (`README.txt`, one file per command
-  and, from 0.2.0, `CHANGELOG.txt`) and `LICENSE.txt`. Adds an
+  install: every `.txt` in `docs/usage/` (`README.txt`, `CHANGELOG.txt` and
+  one file per command) and `LICENSE.txt`. Adds an
   "Assistant to the Head Coach" Start-menu folder with a shortcut to the
   README and to each command's file, and opens the README after install.
 - Seeds every file in `%LOCALAPPDATA%\athc` only if it is missing: `athc.toml`,
-  and each league's `league.toml` and rule TOMLs.
+  and each league's `league.toml` and rule TOMLs. The one exception is under
+  the table below.
 - Uninstall removes the program, its PATH entry, the Start-menu folder and
   the whole `%LOCALAPPDATA%\athc` folder, user edits included.
 
@@ -113,7 +114,9 @@ the uninstaller does not run.
 | Uninstall, then install | installed fresh | all seeded fresh | added |
 
 When a release must replace a specific seeded file, its setup.exe gives that
-one file its own overwrite entry.
+one file its own overwrite entry, which applies only over a version older
+than that release. So far: each league's `gameplan.toml` over a version
+before 0.1.1, since athc can no longer read the 0.1.0 file.
 
 ## Config evolution
 
@@ -145,9 +148,11 @@ network, which also proves it installs offline:
 3. Upgrade over the install: a stale `_internal` file is gone, the docs are
    refreshed, an edited `athc.toml` and rule TOML are kept, a deleted seeded
    file comes back.
-4. Over a newer version (the installed version faked one patch ahead): the
+4. Upgrade over 0.1.0 (the installed version faked): each league's edited
+   `gameplan.toml` is replaced, and every other edited file is kept.
+5. Over a newer version (the installed version faked one patch ahead): the
    setup.exe refuses and changes nothing.
-5. Silent uninstall: the program, `%LOCALAPPDATA%\athc`, the Start-menu folder
+6. Silent uninstall: the program, `%LOCALAPPDATA%\athc`, the Start-menu folder
    and the PATH entry are gone.
 
 It prints PASS/FAIL lines, exits non-zero on any failure, and closes the

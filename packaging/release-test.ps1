@@ -1,8 +1,9 @@
 # Tests the built installer end to end in Windows Sandbox: silent install,
 # every athc command and subcommand on the integration-test fixtures (outputs
 # compared against the goldens where the tests keep one), upgrade over the
-# install, refusal over a newer version, silent uninstall. Prints the sandbox's PASS/FAIL lines and exits
-# non-zero on any failure. The sandbox has no network, which also proves the
+# install and over a faked 0.1.0, refusal over a newer version, silent
+# uninstall. Prints the sandbox's PASS/FAIL lines and exits non-zero on any
+# failure. The sandbox has no network, which also proves the
 # installer works offline.
 #
 # Needs a built installer (run release-build.ps1 first) and the Windows Sandbox
@@ -71,6 +72,22 @@ $outDir = Join-Path $work 'out'
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 New-Item -ItemType Directory -Force $assets, $outDir | Out-Null
 Copy-Item (Join-Path $scriptRoot 'sandbox-steps.ps1') $assets
+# The standings goldens' league files live with the unit tests, outside the
+# data folder the sandbox maps in.
+$unitData = Join-Path $projectRoot 'tests\unit'
+Copy-Item (Join-Path $unitData 'fbpro98_lge\data\PNFL-2048-after-week16.lge') (Join-Path $assets 'standings.lge')
+Copy-Item (Join-Path $unitData 'fbpro98_stats\data\PNFL-2048-after-week16.dat') (Join-Path $assets 'standings.dat')
+# generate-schedule reads the previous season's .dat beside its .lge: the
+# divisions case has the league's own, the conferences case one with no
+# records, built as its test builds it.
+Copy-Item (Join-Path $unitData 'fbpro98_stats\data\PNFL-after-super-bowl.dat') (Join-Path $assets 'divisions-previous.dat')
+Push-Location $projectRoot
+try {
+    & uv run python -c "from pathlib import Path; import sys; from tests.unit.fbpro98_stats.conftest import build_dat; Path(sys.argv[1]).write_bytes(build_dat())" (Join-Path $assets 'conferences-previous.dat')
+    if ($LASTEXITCODE -ne 0) { throw 'Could not build the conferences case .dat' }
+} finally {
+    Pop-Location
+}
 Set-Content (Join-Path $assets 'version.txt') $version
 Set-Content (Join-Path $assets 'setup.txt') (Split-Path $SetupExe -Leaf)
 if ($ExtraSteps) { Copy-Item $ExtraSteps (Join-Path $assets 'extra-steps.ps1') }

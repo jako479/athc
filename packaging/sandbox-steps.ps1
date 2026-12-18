@@ -1,8 +1,9 @@
 # Runs INSIDE Windows Sandbox; release-test.ps1 maps it in and launches it via
 # the sandbox LogonCommand. Installs the setup.exe silently, runs every athc
 # command and subcommand on the integration-test fixtures (outputs compared
-# against the goldens where the tests keep one), upgrades over the install,
-# checks it refuses to install over a newer version, uninstalls, and writes
+# against the goldens where the tests keep one), upgrades over the install and
+# over a faked 0.1.0, checks it refuses to install over a newer version,
+# uninstalls, and writes
 # PASS/FAIL lines to Desktop\out (a writable mapping back to the host).
 
 $ErrorActionPreference = 'Continue'
@@ -36,14 +37,18 @@ $pass = 0; $fail = 0
 # Runs athc.exe with $argv in $cwd. Each run's stdout and stderr land in
 # out\cmd-NN.out.txt and .err.txt; out\commands.txt lists the runs.
 $runs = 0
-function Athc([string[]]$argv, [string]$cwd = $work) {
+function Athc([string[]]$argv, [string]$cwd = $work, [switch]$ProcessOnly) {
     $script:runs++
     $base = Join-Path $out ('cmd-{0:D2}' -f $script:runs)
     $line = ($argv | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
     Add-Content (Join-Path $out 'commands.txt') ('{0:D2}  athc {1}' -f $script:runs, $line)
+    # -Wait also waits for every program the command starts, and the browser
+    # that standings --html opens never ends: -ProcessOnly waits for athc.exe
+    # alone. Reading Handle first keeps its exit code readable.
     $p = Start-Process $exe -ArgumentList $line -WorkingDirectory $cwd `
         -RedirectStandardOutput "$base.out.txt" -RedirectStandardError "$base.err.txt" `
-        -NoNewWindow -Wait -PassThru
+        -NoNewWindow -Wait:(-not $ProcessOnly) -PassThru
+    if ($ProcessOnly) { $null = $p.Handle; $p.WaitForExit() }
     $stdout = [IO.File]::ReadAllText("$base.out.txt")
     $stderr = [IO.File]::ReadAllText("$base.err.txt")
     [pscustomobject]@{ Code = $p.ExitCode; Out = $stdout; All = $stdout + $stderr }
@@ -65,7 +70,7 @@ Check 'install: athc.exe present' (Test-Path $exe)
 foreach ($doc in 'README.txt', 'autocontinue.txt', 'check-ppp.txt', 'config.txt',
                  'convert-pdb.txt', 'gameplan.txt', 'generate-schedule.txt', 'injuries.txt',
                  'playpool.txt', 'profile.txt',
-                 'standings.txt', 'LICENSE.txt') {
+                 'standings.txt', 'CHANGELOG.txt', 'LICENSE.txt') {
     Check "install: $doc in the install folder" (Test-Path (Join-Path $app $doc))
 }
 foreach ($file in 'athc.toml', 'leagues\PNFL\league.toml', 'leagues\PNFL\gameplan.toml',
@@ -111,7 +116,9 @@ Copy-Item (Join-Path $data 'profile_rules.toml') (Join-Path $testLeague 'profile
 Copy-Item (Join-Path $data 'gameplan_rules.toml') (Join-Path $testLeague 'gameplan.toml')
 
 # Leagues divisions and conferences: the scheduler goldens' rules and the two
-# league files each (previous season for the standings, upcoming for the teams).
+# league files each (previous season for the standings, upcoming for the teams),
+# with the previous season's .dat beside its .lge (release-test.ps1 puts both
+# .dat files in assets).
 $schedules = @(
     @{ League = 'divisions'; Season = 2048; Previous = 'PNFL-2047-after-super-bowl.lge'; Upcoming = 'PNFL-2048-after-week1.lge' },
     @{ League = 'conferences'; Season = 2029; Previous = 'conferences-previous.lge'; Upcoming = 'conferences-upcoming.lge' }
@@ -124,8 +131,29 @@ foreach ($case in $schedules) {
     $upcoming = Join-Path $work "$($case.League)-upcoming"
     New-Item -ItemType Directory -Force $previous, $upcoming | Out-Null
     Copy-Item (Join-Path $data $case.Previous) (Join-Path $previous "$($case.League).lge")
+    Copy-Item (Join-Path $desk "assets\$($case.League)-previous.dat") (Join-Path $previous "$($case.League).dat")
     Copy-Item (Join-Path $data $case.Upcoming) (Join-Path $upcoming "$($case.League).lge")
 }
+
+# League injuries: the week 14 files the injuries goldens come from, named
+# after the league, with Denver as the team.
+$injuryFiles = 'C:\test\injuries'
+New-Item -ItemType Directory -Force $injuryFiles, (Join-Path $leagues 'injuries') | Out-Null
+foreach ($ext in 'lge', 'pyr') {
+    Copy-Item (Join-Path $data "48PNFL14\PNFL.$ext") (Join-Path $injuryFiles "injuries.$ext")
+}
+Copy-Item (Join-Path $data '48PNFL14\injury.dat') $injuryFiles
+Set-Content (Join-Path $leagues 'injuries\league.toml') "[league]`r`npath = '$injuryFiles'`r`nteam = 'Denver'"
+
+# League other_league: the season-end .lge and .dat the standings goldens come
+# from (release-test.ps1 puts them in assets), named after the league. The
+# page shows the league's name, so it is the name its golden was written with.
+$standingsFiles = 'C:\test\standings'
+New-Item -ItemType Directory -Force $standingsFiles, (Join-Path $leagues 'other_league') | Out-Null
+foreach ($ext in 'lge', 'dat') {
+    Copy-Item (Join-Path $desk "assets\standings.$ext") (Join-Path $standingsFiles "other_league.$ext")
+}
+Set-Content (Join-Path $leagues 'other_league\league.toml') "[league]`r`npath = '$standingsFiles'"
 
 # --- every command and group answers -h ----------------------------------
 # generate-schedule is hidden from the list on purpose; it is called below.
@@ -135,7 +163,7 @@ $missing = @('autocontinue', 'check-ppp', 'config', 'convert-pdb', 'gameplan', '
 Check "athc --help lists every command (missing: $($missing -join ', '))" (($r.Code -eq 0) -and ($missing.Count -eq 0))
 $commands = @(
     'config', 'config edit', 'config get', 'config path', 'config reveal', 'config set',
-    'gameplan', 'gameplan check', 'gameplan find-play', 'gameplan list-normals',
+    'gameplan', 'gameplan check', 'gameplan create', 'gameplan find-play', 'gameplan list-normals',
     'gameplan list-specials', 'gameplan replace-play', 'gameplan set-normals',
     'gameplan set-specials', 'playpool', 'playpool check',
     'profile', 'profile check', 'profile copy', 'profile diff',
@@ -204,19 +232,23 @@ Check 'gameplan replace-play: DN28RM01 already in the game plan, not replaced' (
 $r = Athc @('gameplan', 'find-play', 'OR45RL01', '--path', $target)
 Check 'gameplan find-play after replace-play: still in slot 1-1' (($r.Code -eq 0) -and ($r.Out -match "'OR45RL01' found in slot 1-1"))
 $r = Athc @('gameplan', 'set-normals', (Join-Path $work 'offense2.pln'), (Join-Path $work 'normals.txt'))
-Check 'gameplan set-normals: updated' (($r.Code -eq 0) -and ($r.All -match 'OK +.*: updated \(1 normal play\(s\)\)'))
+Check 'gameplan set-normals: updated' (($r.Code -eq 0) -and ($r.All -match 'OK +.*: updated \(1 normal play\)'))
 $r = Athc @('gameplan', 'set-specials', (Join-Path $work 'specials.txt'), '--path', (Join-Path $work 'offense3.pln'))
 Check 'gameplan set-specials: updated' (($r.Code -eq 0) -and ($r.All -match '1 updated, 0 skipped, 0 failed'))
+$created = Join-Path $work 'created.pln'
+$r = Athc @('gameplan', 'create', $created, (Join-Path $work 'normals.txt'), (Join-Path $work 'specials.txt'))
+Check 'gameplan create: created' (
+    ($r.Code -eq 0) -and (Test-Path $created) -and ($r.All -match 'OK +.*: created \(1 normal play, 1 special play\)'))
 
 # --- playpool, check-ppp, convert-pdb ----------------------------------------
 $r = Athc @('playpool', 'check')
 Check "playpool check (league play_path): 128 plays, 0 issues" (
-    ($r.Code -eq 0) -and ($r.Out -match ".+: 128 play\(s\) checked, 0 issue\(s\)"))
+    ($r.Code -eq 0) -and ($r.Out -match ".+: 128 plays checked, 0 issues"))
 $prf = Join-Path $data 'TST-OFF1.prf'
 $pln = Join-Path $data 'offense.pln'
 $r = Athc @('check-ppp', $prf, $pln)
 $want = Lines ((Raw 'compat_offense.report.txt') + (Raw 'offense.report.txt') +
-               "`n2 file(s) checked, 2 with violations, 0 failed`n")
+               "`n2 files checked, 2 with violations, 0 failed`n")
 Check 'check-ppp profile + gameplan: exit 1, reports match goldens' (
     ($r.Code -eq 1) -and ((Short $r.Out @($prf, $pln)) -ceq $want))
 $xlsx = Join-Path $work 'pdb.xlsx'
@@ -236,6 +268,20 @@ if (($r.Code -eq 0) -and (Test-Path $xlsm)) {
     finally { $zip.Dispose() }
 }
 Check 'convert-pdb .xlsm: exit 0, workbook carries the macros' $macros
+
+# --- injuries, standings -------------------------------------------------------
+$r = Athc @('injuries', '--league', 'injuries')
+Check 'injuries: exit 0, table matches golden' (
+    ($r.Code -eq 0) -and ((Lines $r.Out) -ceq (Golden 'injuries_denver.txt')))
+$r = Athc @('standings', '--league', 'other_league')
+Check 'standings: exit 0, standings match golden' (
+    ($r.Code -eq 0) -and ((Lines $r.Out) -ceq (Golden 'standings_default.txt')))
+$page = Join-Path $work 'standings.html'
+$r = Athc @('standings', '--league', 'other_league', '--html', $page) -ProcessOnly
+$text = ''
+if (Test-Path $page) { $text = Lines ([IO.File]::ReadAllText($page)) }
+Check 'standings --html: exit 0, page matches golden' (
+    ($r.Code -eq 0) -and ($text -ceq (Golden 'standings_season_end.html')))
 
 # --- generate-schedule: a fixed seed reproduces the goldens -------------------
 # The report's run-info fields vary by machine and run; blanked as the test does.
@@ -280,8 +326,8 @@ Check 'autocontinue: still watching after 10 s' $alive
 Check 'autocontinue: Continue button image bundled' (
     Test-Path (Join-Path $app '_internal\athc\autocontinue\images\continue_button.png'))
 
-# Close what config edit and config reveal opened.
-Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+# Close what config edit, config reveal and standings --html opened.
+Get-Process notepad, msedge -ErrorAction SilentlyContinue | Stop-Process -Force
 (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }
 
 # --- extra steps: the caller's own checks (release-test.ps1 -ExtraSteps) -----
@@ -311,17 +357,35 @@ Check 'upgrade: user-added league left alone'     (Test-Path (Join-Path $testLea
 $ver2 = (& $exe --version 2>&1 | Out-String).Trim()
 Check "upgrade: athc still runs (got '$ver2')"    ($ver2 -match [regex]::Escape($version))
 
-# --- newer version installed: setup refuses and changes nothing ---------------
-# The upgrade above is the same version over itself; one patch newer is refused.
-# Newer than the installed version, which is the tested setup.exe's own and can
-# differ from athc's when -SetupExe names another build.
+# --- upgrade from 0.1.0: its game plan rules are replaced ---------------------
+# athc cannot read 0.1.0's gameplan.toml any more, so setup replaces it when the
+# installed version (faked here) is older than 0.1.1, and nothing else.
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A60A37FC-32E8-41F5-BF9E-C78F8A2C53C2}_is1'
+$installed = (Get-ItemProperty $uninstallKey).DisplayVersion
+$rules2  = Join-Path $leagues 'PCFL\gameplan.toml'
+$profileRules = Join-Path $leagues 'PNFL\profile.toml'
+Add-Content $rules2 '# user-edit-marker'
+Add-Content $profileRules '# user-edit-marker'
+Set-ItemProperty $uninstallKey -Name DisplayVersion -Value '0.1.0'
+Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$out\install3.log" -Wait
+Check 'upgrade from 0.1.0: PNFL gameplan.toml replaced' (-not ((Get-Content $rules -Raw) -match 'user-edit-marker'))
+Check 'upgrade from 0.1.0: PCFL gameplan.toml replaced' (-not ((Get-Content $rules2 -Raw) -match 'user-edit-marker'))
+Check 'upgrade from 0.1.0: edited athc.toml left alone' ((Get-Content $settings -Raw) -match 'user-edit-marker')
+Check 'upgrade from 0.1.0: edited profile.toml left alone' ((Get-Content $profileRules -Raw) -match 'user-edit-marker')
+Check 'upgrade from 0.1.0: user-added league left alone' (Test-Path (Join-Path $testLeague 'gameplan.toml'))
+Check "upgrade from 0.1.0: installed version is $installed again" ((Get-ItemProperty $uninstallKey).DisplayVersion -eq $installed)
+
+# --- newer version installed: setup refuses and changes nothing ---------------
+# The upgrades above are the same version over itself and over an older one;
+# one patch newer is refused. Newer than the installed version, which is the
+# tested setup.exe's own and can differ from athc's when -SetupExe names
+# another build.
 $parts = (Get-ItemProperty $uninstallKey).DisplayVersion.Split('.')
 $parts[-1] = [string]([int]$parts[-1] + 1)
 $newer = $parts -join '.'
 Set-ItemProperty $uninstallKey -Name DisplayVersion -Value $newer
 Set-Content $marker 'left by the newer install'
-$p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$out\install3.log" -Wait -PassThru
+$p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$out\install4.log" -Wait -PassThru
 Check "newer installed ($newer): setup refuses (exit $($p.ExitCode))" ($p.ExitCode -ne 0)
 Check 'newer installed: install folder untouched'  (Test-Path $marker)
 Check 'newer installed: installed version unchanged' ((Get-ItemProperty $uninstallKey).DisplayVersion -eq $newer)
