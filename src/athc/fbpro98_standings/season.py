@@ -74,13 +74,6 @@ class Season:
     played or not, that names it, counted from 1; one more than the last
     round for the final's winner; 0 for a team no playoff game names."""
 
-    playoffs_over: tuple[bool, ...]
-    """Each team has no playoff game left: it lost a played playoff game, or
-    won the final."""
-
-    rounds_played: tuple[bool, ...]
-    """Each playoff round has every one of its games played."""
-
     field_named: bool
     """Every playoff team is named by a playoff game, played or not: as many
     teams as the bracket holds."""
@@ -111,22 +104,6 @@ class Season:
             results[winner].append(_open_result(loser, True, division, conference))
             results[loser].append(_open_result(winner, False, division, conference))
         return replace(self, results=tuple(map(tuple, results)))
-
-    def ranking_known(self, team: int) -> bool:
-        """Nothing left to play can move the team in the rankings: the
-        regular season is over, every playoff team is named
-        (one not named yet ranks below every playoff team), and either no
-        playoff game names it, or it has no playoff game left and every game
-        of its last round is played."""
-        if not (self.regular_season_over and self.field_named):
-            return False
-        reached = self.playoff_round[team]
-        if not reached:
-            return True
-        if not self.playoffs_over[team]:
-            return False
-        # The final's winner has reached one round more than there are.
-        return self.rounds_played[min(reached, len(self.rounds_played)) - 1]
 
 
 @cache
@@ -174,8 +151,6 @@ def season_of(lge: LgeFile, touchdowns: Iterable[TeamTouchdownRecord] = ()) -> S
                 )
     rounds = playoff_rounds(lge)
     playoff_round = [0] * len(teams)
-    playoffs_over = [False] * len(teams)
-    rounds_played: list[bool] = []
     named: set[int] = set()
     for round_number, (played, unplayed) in enumerate(rounds, 1):
         # Rounds come in order, so a later round overwrites an earlier one
@@ -189,10 +164,7 @@ def season_of(lge: LgeFile, touchdowns: Iterable[TeamTouchdownRecord] = ()) -> S
             winner, loser = _winner_and_loser(game, number)
             playoff_round[loser] = round_number
             playoff_round[winner] = round_number + 1
-            playoffs_over[loser] = True
-            playoffs_over[winner] = round_number == len(rounds)
             named |= {winner, loser}
-        rounds_played.append(not unplayed)
     return Season(
         teams=teams,
         division_of=tuple(division_of),
@@ -200,8 +172,6 @@ def season_of(lge: LgeFile, touchdowns: Iterable[TeamTouchdownRecord] = ()) -> S
         results=tuple(tuple(games) for games in results),
         regular_season_over=not lge.unplayed_regular_games,
         playoff_round=tuple(playoff_round),
-        playoffs_over=tuple(playoffs_over),
-        rounds_played=tuple(rounds_played),
         field_named=len(named) == playoff_field(lge),
         net_touchdowns=net_touchdowns_by_team(touchdowns, len(teams)),
     )

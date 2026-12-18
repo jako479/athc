@@ -9,9 +9,9 @@ import pytest
 
 from athc.fbpro98_lge import Conference, Division, Game, LgeFile, Team
 from athc.fbpro98_standings import Standings, StandingsError, TeamTouchdownRecord
+from athc.fbpro98_standings.ranker import Ranker
 from athc.fbpro98_standings.rules import DIVISION, Rules
 from athc.fbpro98_standings.season import season_of
-from athc.fbpro98_standings.standings import Ranker
 from athc.fbpro98_standings.steps import Context, Values
 from tests.unit.fbpro98_lge.conftest import build_empty_roster
 from tests.unit.fbpro98_standings.leagues import (

@@ -1,7 +1,8 @@
 """The standings page, in the frame of ESPN's NFL standings: Standings,
 Playoff, Expanded and Vs. Division tabs, the League, Conference and Division
 groups and each tab's glossary; with two weeks left, a Playoff Picture tab
-too, for the teams clinched and eliminated and the scenarios.
+too, for the teams clinched and eliminated and the scenarios; once the
+regular season is over, a Rankings tab, last, for the league's final order.
 One self-contained HTML document; the tabs and groups switch with CSS
 alone."""
 
@@ -90,6 +91,8 @@ _TABS = (
 )
 # Not ESPN's: after its four tabs, and only with two weeks left.
 _PICTURE_TAB = ("picture", "Playoff Picture")
+# Not ESPN's: the last tab, and only once the regular season is over.
+_RANKINGS_TAB = ("rankings", "Rankings")
 _GROUPS = (("league", "League"), ("conference", "Conference"), ("division", "Division"))
 
 # ESPN's look: its font stack, header rows, shaded rows, the lines between
@@ -122,11 +125,13 @@ section, .group-league, .group-conference, .group-division { display: none; }
 .pick-expanded:checked ~ .for-expanded,
 .pick-vs:checked ~ .for-vs,
 .pick-picture:checked ~ .for-picture,
+.pick-rankings:checked ~ .for-rankings,
 .pick-standings:checked ~ .tab-standings,
 .pick-playoff:checked ~ .tab-playoff,
 .pick-expanded:checked ~ .tab-expanded,
 .pick-vs:checked ~ .tab-vs,
 .pick-picture:checked ~ .tab-picture,
+.pick-rankings:checked ~ .tab-rankings,
 .pick-league:checked ~ .group-league,
 .pick-conference:checked ~ .group-conference,
 .pick-division:checked ~ .group-division { display: block; }
@@ -134,7 +139,8 @@ section, .group-league, .group-conference, .group-division { display: none; }
 .pick-playoff:checked ~ .tabs .for-playoff,
 .pick-expanded:checked ~ .tabs .for-expanded,
 .pick-vs:checked ~ .tabs .for-vs,
-.pick-picture:checked ~ .tabs .for-picture {
+.pick-picture:checked ~ .tabs .for-picture,
+.pick-rankings:checked ~ .tabs .for-rankings {
   color: #151617; border-bottom-color: #c00;
 }
 .buttons {
@@ -153,6 +159,7 @@ section, .group-league, .group-conference, .group-division { display: none; }
 .pick-expanded:focus-visible ~ .tabs .for-expanded,
 .pick-vs:focus-visible ~ .tabs .for-vs,
 .pick-picture:focus-visible ~ .tabs .for-picture,
+.pick-rankings:focus-visible ~ .tabs .for-rankings,
 .pick-league:focus-visible ~ .buttons .for-league,
 .pick-conference:focus-visible ~ .buttons .for-conference,
 .pick-division:focus-visible ~ .buttons .for-division { outline: 2px solid #06c; }
@@ -161,6 +168,8 @@ table { border-collapse: collapse; margin-bottom: 24px; font-size: 12px; }
 .tab-playoff table { width: 880px; }
 .tab-expanded table { width: 745px; }
 .tab-vs table { width: 548px; }
+.tab-rankings table { width: 300px; }
+.tab-rankings .team { border-right: 0; }
 th {
   padding: 8px 10px; font-size: 11px; font-weight: 600; line-height: 12px;
   color: #000; text-align: right; white-space: nowrap;
@@ -216,7 +225,8 @@ def page(
 ) -> str:
     """The page as one self-contained HTML5 document, `\\n` line ends.
     Without a bracket, no marks or chances, and its reason heads the Playoff
-    tab. The Playoff Picture tab, last, only with two weeks left."""
+    tab. The Playoff Picture tab only with two weeks left; the Rankings tab,
+    last, only once the regular season is over."""
     view = _View(league, lge, standings, picture)
     headings = {
         "standings": f"{league} Standings {lge.season}",
@@ -227,9 +237,14 @@ def page(
     tabs = _TABS
     picture_tab: list[str] = []
     if isinstance(picture, Picture) and two_weeks_left(lge):
-        tabs = (*_TABS, _PICTURE_TAB)
+        tabs = (*tabs, _PICTURE_TAB)
         headings["picture"] = f"{league} Playoff Picture {lge.season}"
         picture_tab = view.picture_tab(picture, scenarios)
+    rankings_tab: list[str] = []
+    if not lge.unplayed_regular_games:
+        tabs = (*tabs, _RANKINGS_TAB)
+        headings["rankings"] = f"{league} Rankings {lge.season}"
+        rankings_tab = view.rankings_tab(standings.known_rankings())
     lines = [
         "<!DOCTYPE html>",
         '<html lang="en">',
@@ -255,6 +270,7 @@ def page(
         *view.expanded_tab(),
         *view.vs_division_tab(),
         *picture_tab,
+        *rankings_tab,
         "</body>",
         "</html>",
         "",
@@ -355,6 +371,20 @@ class _View:
         return [
             '<section class="tab-picture">',
             *self._picture_lines(picture, scenarios),
+            "</section>",
+        ]
+
+    def rankings_tab(self, places: Sequence[Team | None]) -> list[str]:
+        """The Rankings tab: every place numbered from 1, a decided place
+        with its team's name, a place still open with its number only."""
+        rows = [
+            f'<td class="team"><span class="seed">{number}</span>'
+            f"{'' if team is None else _text(team.official_name)}</td>"
+            for number, team in enumerate(places, 1)
+        ]
+        return [
+            '<section class="tab-rankings">',
+            *_table([(self._league, rows)], ()),
             "</section>",
         ]
 

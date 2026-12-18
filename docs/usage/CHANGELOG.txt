@@ -7,6 +7,7 @@ Newest first.
 UNRELEASED
 ----------
 
+- standings: a Rankings tab, last on the page, lists the league's final order once the regular season is over, adding each playoff round's losers
 - standings: athc standings writes and opens the page by default (standings.html); give a file name to write another, or - to show the standings on the screen
 - standings: --html and --view are gone, and with --view the rankings view
 

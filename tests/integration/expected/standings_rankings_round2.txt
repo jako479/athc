@@ -1,0 +1,19 @@
+other_league
+ 1
+ 2
+ 3  Baltimore Ravens
+ 4  Chicago Cardinals
+ 5  Denver Broncos
+ 6  Washington Redskins
+ 7  Atlanta Falcons
+ 8  Las Vegas Raiders
+ 9  New England Patriots
+10  Green Bay Packers
+11  Cincinnati Bengals
+12  New York Giants
+13  San Francisco 49ers
+14  Jacksonville Jaguars
+15  Philadelphia Eagles
+16  Pittsburgh Steelers
+17  Seattle Seahawks
+18  Buffalo Bills

@@ -214,6 +214,7 @@ def test_each_tab_one_table_width_columns_left_to_the_browser():
     assert ".tab-playoff table { width: 880px; }" in html
     assert ".tab-expanded table { width: 745px; }" in html
     assert ".tab-vs table { width: 548px; }" in html
+    assert ".tab-rankings table { width: 300px; }" in html
     assert "<colgroup>" not in html
     assert "<col " not in html
 
@@ -477,6 +478,7 @@ def test_keyboard_focus_shows_on_tabs_and_buttons():
         ("standings", "tabs"),
         ("playoff", "tabs"),
         ("expanded", "tabs"),
+        ("rankings", "tabs"),
         ("league", "buttons"),
         ("conference", "buttons"),
         ("division", "buttons"),
@@ -542,6 +544,99 @@ def test_no_bracket_shows_the_reason():
     assert "<p>The league file has no playoff games.</p>" in playoff
     assert '<div class="picture">' not in playoff
     assert _heads(playoff) == ["C1", "C2"]
+
+
+# A 3-0, C 2-1; E, F, G and H 1-1; B and D 0-2, and they play each other
+# last.
+B_V_D_LAST: list[Played] = [
+    win("A", "B"),
+    win("A", "D"),
+    win("A", "C"),
+    win("C", "B"),
+    win("E", "D"),
+    win("F", "E"),
+    win("G", "F"),
+    win("H", "G"),
+    win("C", "H"),
+]
+
+
+# FOUR with round 1 named: A and C, E and H, the teams the picture has in.
+NAMED: list[list[Pairing]] = [[("A", "C"), ("E", "H")], [(None, None)]]
+
+
+def _rankings(html: str) -> list[tuple[str, str]]:
+    """Each Rankings row's number and team; the team empty while open."""
+    return re.findall(
+        r'<td class="team"><span class="seed">(\d+)</span>([^<]*)</td>',
+        _section(html, "rankings"),
+    )
+
+
+def test_rankings_tab_last_once_the_regular_season_is_over():
+    # Round 1 named: the four teams out of the playoffs have places 5 to 8;
+    # the playoff teams' places stay open.
+    html = _page(_league(left=[], unplayed=NAMED))
+    assert _tabs(html) == [
+        *ESPN_TABS,
+        ("picture", "Playoff Picture"),
+        ("rankings", "Rankings"),
+    ]
+    assert '<h1 class="for-rankings">PNFL Rankings 2049</h1>' in html
+    assert not re.search(r'id="tab-rankings"[^>]*checked>', html)
+    places = _rankings(html)
+    assert [number for number, _ in places] == [str(n) for n in range(1, 9)]
+    assert [team for _, team in places[:4]] == ["", "", "", ""]
+    assert sorted(team for _, team in places[4:]) == ["B", "D", "F", "G"]
+
+
+def test_rankings_tab_layout():
+    # One table under the league's name, every second row shaded; no
+    # glossary and no group buttons.
+    html = _page(_league(left=[], unplayed=NAMED))
+    rankings = _section(html, "rankings")
+    assert rankings.count("<table>") == 1
+    assert _heads(rankings) == ["PNFL"]
+    assert rankings.count('<tr class="alt">') == 4
+    assert '<div class="glossary">' not in rankings
+    assert '<div class="buttons">' not in rankings
+    assert ".pick-rankings:checked ~ .tab-rankings" in html
+    assert ".pick-rankings:checked ~ .tabs .for-rankings" in html
+
+
+def test_no_rankings_tab_while_a_regular_season_game_is_left():
+    # B v D, the last game, is left; no playoff games, so no Playoff Picture.
+    html = _page(_league(B_V_D_LAST, left=[[("B", "D")]], unplayed=[]))
+    assert _tabs(html) == ESPN_TABS
+    assert '<section class="tab-rankings">' not in html
+    assert '<h1 class="for-rankings">' not in html
+
+
+def test_rankings_tab_before_any_place_is_decided():
+    # The regular season over, but round 1 names nobody yet: every place
+    # open, its number only.
+    html = _page(_league(left=[]))
+    assert ("rankings", "Rankings") in _tabs(html)
+    assert _rankings(html) == [(str(number), "") for number in range(1, 9)]
+
+
+def test_rankings_tab_without_playoffs_every_place_decided():
+    # B beat D: D is last, B 7th. No playoff games, so no Playoff Picture
+    # tab, and with nobody in the playoffs every place is decided.
+    html = _page(_league([*B_V_D_LAST, win("B", "D")], left=[], unplayed=[]))
+    assert _tabs(html) == [*ESPN_TABS, ("rankings", "Rankings")]
+    places = _rankings(html)
+    assert places[:2] == [("1", "A"), ("2", "C")]
+    assert places[-2:] == [("7", "B"), ("8", "D")]
+    assert all(team for _, team in places)
+
+
+def test_rankings_names_escaped():
+    lge = _league(left=[], unplayed=NAMED)
+    _team(lge, "B").name = "A&B <C>"
+    rankings = _section(_page(lge, league="P&L"), "rankings")
+    assert '<th class="team">P&amp;L</th>' in rankings
+    assert "</span>A&amp;B &lt;C&gt;</td>" in rankings
 
 
 def test_names_escaped():

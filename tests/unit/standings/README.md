@@ -94,7 +94,7 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | Division, Conference and League tables in the spec's order; one conference, one table | built | as listed | `test_division_conference_league_tables`, `test_one_conference_one_table` | ☑ |
 | One table per group in an 880-pixel frame; a gap between sections; every second row shaded | built | 1 table, 3 gaps, 4 shaded rows | `test_one_table_per_group` | ☑ |
 | A mark leaves its row as tall as the rest | built | the superscript's line height 0 | `test_marks_do_not_stretch_rows` | ☑ |
-| Each tab's tables one fixed width; the browser sizes the columns | built | Standings 826 px, Playoff 880, Expanded 745, Vs. Division 548; no `<col>` | `test_each_tab_one_table_width_columns_left_to_the_browser` | ☑ |
+| Each tab's tables one fixed width; the browser sizes the columns | built | Standings 826 px, Playoff 880, Expanded 745, Vs. Division 548, Rankings 300; no `<col>` | `test_each_tab_one_table_width_columns_left_to_the_browser` | ☑ |
 | Standings columns and `PLAYOFF %`; none without a bracket | built | ESPN's 12 and `PLAYOFF %` | `test_standings_columns`, `test_standings_columns_without_a_bracket` | ☑ |
 | Playoff columns, seeds 1 to N in conference order; SOS and SOV | built | as listed | `test_playoff_columns_and_seed_numbers`, `test_playoff_sos_and_sov` | ☑ |
 | REASON: none, one team, two and three teams, the coin, before week 1, shared names | built | the sentences; `--` | `test_reason_text` `[P]`, `test_reason_over_two_and_three_teams`, `test_coin_toss_reason`, `test_no_reason_before_week_one`, `test_reason_names_two_teams_sharing_a_name` | ☑ |
@@ -103,4 +103,8 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | Glossary per tab; the marks the bracket can give (`*` with byes, `y` and `x` with wild cards, none without a bracket) | built | as listed | `test_glossary_per_tab`, `test_glossary_marks_the_bracket_can_give` | ☑ |
 | Playoff Picture tab: Clinched and Eliminated on one line each, then scenarios, no glossary; the Playoff tab's glossary under its table; after the regular season; none yet | built | as listed | `test_playoff_picture_tab_with_two_weeks_left`, `test_picture_after_the_regular_season`, `test_nothing_clinched_yet` | ☑ |
 | No bracket: the reason, the tables, no picture | built | the sentence | `test_no_bracket_shows_the_reason` | ☑ |
+| Rankings tab, last, once the regular season is over: every place numbered, a decided place with its team, an open one its number only; its heading | built, the season over, round 1 named | places 1-4 open, 5-8 the four teams out; `PNFL Rankings 2049` | `test_rankings_tab_last_once_the_regular_season_is_over` | ☑ |
+| Rankings tab: one table under the league's name, every second row shaded, no glossary, no buttons | built, the season over | 1 table, head `PNFL`, 4 shaded rows | `test_rankings_tab_layout` | ☑ |
+| No Rankings tab with a regular-season game left; the tab with nothing decided yet; without playoffs, every place decided and no Playoff Picture | built: B v D left; the season over, round 1 not named; no playoffs, B v D played | ESPN's four tabs; places 1-8 open; the four and Rankings, D last | `test_no_rankings_tab_while_a_regular_season_game_is_left`, `test_rankings_tab_before_any_place_is_decided`, `test_rankings_tab_without_playoffs_every_place_decided` | ☑ |
+| Rankings names escaped | built | `P&amp;L`, `A&amp;B &lt;C&gt;` | `test_rankings_names_escaped` | ☑ |
 | Names escaped | built | `A&amp;B &lt;C&gt;` | `test_names_escaped` | ☑ |

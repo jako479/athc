@@ -80,7 +80,9 @@ src/athc/fbpro98_standings/
 ├── __init__.py    # public API: Standings, StandingsError, TeamTouchdownRecord, touchdown_records,
 │                  #   TieBreak, StepName, Bracket, NoBracket, Chances, PlayoffRace, bracket_of,
 │                  #   wlt_percentage
-├── standings.py   # Standings, TieBreak; Ranker, the one ranking engine, in tiers
+├── standings.py   # Standings, TieBreak
+├── ranker.py      # Ranker, the one ranking engine, in tiers
+├── known.py       # known_places(): each place nothing left to play can change
 ├── playoffs.py    # the bracket's places and byes; one imagined season's field
 ├── rules.py       # the division list and the rankings list, as data; the tie-breakers' names
 ├── steps.py       # one function per step; wlt_percentage and the tie's value
@@ -120,13 +122,14 @@ Each list: the sort steps order every team; after the semicolon come the tie-bre
 
 ### Known places
 
-`known_rankings()` shows a place's team once nothing left to play can change it:
+`known_rankings()` shows a place's team once nothing left to play can change it (`known.py`):
 
 - With a regular-season game left, or a playoff team not named yet, no place is known: a team not named yet ranks below every playoff team.
 - A team no playoff game names: once the regular season is over and every playoff team is named. The playoff field holds as many teams as the file's rounds make room for: each game two, less the previous round's winners.
-- A playoff team: once its playoffs are over (it lost a played game, or won the final) and every game of its last round is played. The champion and the runner-up: once the final is played.
+- A team that lost a played game of a round: its round's games not played yet are tried every way, each won by one of its teams, and each way gives the round's losers, ordered by the rankings list. The team is known when its position among them is the same every way; the losers of rounds 1 to R take the last places of the field. A game of the round that does not name both its teams leaves the team not known.
+- The final's winner: first, once the final is played.
 
-An unplayed playoff game decides nothing: its teams have reached its round, but neither has won it.
+An unplayed playoff game decides nothing by itself: its teams have reached its round, but neither has won it.
 
 ### Readings
 

@@ -1,0 +1,19 @@
+other_league
+ 1
+ 2
+ 3
+ 4
+ 5
+ 6
+ 7
+ 8
+ 9  New England Patriots
+10  Las Vegas Raiders
+11  Jacksonville Jaguars
+12  San Francisco 49ers
+13  Atlanta Falcons
+14  Denver Broncos
+15  Los Angeles Chargers
+16  Seattle Seahawks
+17  New York Giants
+18  Philadelphia Eagles

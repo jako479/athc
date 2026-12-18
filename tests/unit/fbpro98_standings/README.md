@@ -22,8 +22,8 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 |---|---|---|---|---|
 | Teams numbered in file order, with division and conference | built | numbers, divisions, conferences | `test_teams_numbered_in_file_order_with_their_division_and_conference` | ☑ |
 | A game counts for both teams; division and conference games marked; won, lost, tied | built | results, flags | `test_a_game_counts_for_both_teams`, `test_games_marked_division_and_conference`, `test_won_and_lost` | ☑ |
-| Playoff round reached and playoffs over; a bye counts by the later round | built | rounds, flags | `test_playoff_round_reached_and_the_final`, `test_a_bye_counts_by_the_later_round` | ☑ |
-| A game not played yet counts as reaching its round, not as won; a half-played round is not played | built | rounds, flags | `test_a_scheduled_game_counts_as_reaching_its_round`, `test_a_half_played_round_is_not_played` | ☑ |
+| Playoff round reached; a bye counts by the later round | built | rounds | `test_playoff_round_reached_and_the_final`, `test_a_bye_counts_by_the_later_round` | ☑ |
+| A game not played yet counts as reaching its round, not as won, also in a half-played round | built | rounds | `test_a_scheduled_game_counts_as_reaching_its_round`, `test_a_half_played_round_counts_its_unplayed_game` | ☑ |
 | The field: not named before round 1 is set; four of five / five of five with byes; no playoffs | built | not named; not named / named; named | `test_no_playoff_team_before_the_game_sets_round_one`, `test_the_field_is_named_once_every_bye_team_is` `[P]`, `test_a_league_without_playoffs_names_its_whole_field` | ☑ |
 | Regular season over: 0 / 1 game left | built | over / not | `test_regular_season_over_when_no_game_is_left` `[P]` | ☑ |
 | Net touchdowns by team number; none given | built | (0, 4, 0, 0); all 0 | `test_net_touchdowns_by_team_number`, `test_net_touchdowns_default_to_zero` | ☑ |
@@ -118,7 +118,8 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | The PCFL's final | golden | every place | `test_pcfl_known_rankings` | ☑ |
 | With the previous season: the current file's teams | golden | Los Angeles for Baltimore | `test_known_rankings_answer_with_the_current_files_teams` | ☑ |
 | 0 / 1 regular-season game left | built | the places out of the playoffs / none | `test_every_place_blank_while_a_regular_season_game_is_left` `[P]` | ☑ |
-| Round 1 half played; final set; final played | built | 2, 4, 6 places | `test_a_playoff_team_once_every_game_of_its_last_round_is_played` `[P]` | ☑ |
+| Round 1 half played, the loser above both teams still to play; final set; final played | built | 3, 4, 6 places | `test_a_playoff_loser_once_its_place_among_the_losers_is_sure` `[P]` | ☑ |
+| A playoff loser between the two teams still to play; a game of its round without both teams | built | only the teams out of the playoffs | `test_a_playoff_loser_between_the_teams_still_to_play_is_not_known`, `test_a_playoff_loser_is_not_known_while_its_round_has_a_game_without_both_teams` | ☑ |
 | A bye team not set / every bye team set, before and after round 1 | built | none / the team out of the playoffs; none / it and round 1's loser | `test_no_place_known_until_every_bye_team_is_set` `[P]` | ☑ |
 
 ## Two seasons

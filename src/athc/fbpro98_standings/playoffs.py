@@ -3,7 +3,7 @@ team's share of the field in one way the games left could go.
 
 The field is the manual's reading: per conference, the first places of its
 standings, division winners first; seed N is place N. An imagined season
-leaves the teams of a tier in any order (see `standings.Tiers`); each order
+leaves the teams of a tier in any order (see `ranker.Tiers`); each order
 counts as equally likely, so a share is exact (`Fraction`).
 """
 
@@ -16,9 +16,9 @@ from itertools import product
 from math import prod
 
 from athc.fbpro98_lge import Conference, LgeFile, ScheduledGame, Team
+from athc.fbpro98_standings.ranker import Ranker, Tiers
 from athc.fbpro98_standings.rules import DIVISION
 from athc.fbpro98_standings.season import playoff_field, playoff_rounds, season_of
-from athc.fbpro98_standings.standings import Ranker, Tiers
 from athc.fbpro98_standings.touchdowns import TeamTouchdownRecord
 
 NO_PLAYOFFS = "The league file has no playoff games."

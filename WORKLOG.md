@@ -4,6 +4,15 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-18 — **Rankings tab**: the draft order needs the league's final
+  1-to-N order. A separate `athc rankings` command was built for it, but the
+  order belongs with the standings, so it became the page's last tab
+  instead and the command was dropped before it shipped. The tab shows
+  once the regular season is over: the teams out of the playoffs first,
+  then each playoff round's losers, a loser as soon as its place among its
+  round's losers is sure. The command's mid-season search for locked-in
+  teams was built too, but the tab does not show mid-season, so it was
+  removed.
 - 2026-12-18 — **The page is the default**: the page is what the standings
   are for, so the file name is now the command's argument and the page is
   written with nothing typed; `-` prints to the console, as end-user tools

@@ -92,21 +92,47 @@ ROUND_ONE = [win("A", "B"), win("C", "D")]
 @pytest.mark.parametrize(
     ("playoffs", "unplayed", "expected"),
     [
+        # B (1-0) ranks above C (0-0) and above D (0-1), so B is the better
+        # of round 1's two losers whoever loses the other game.
         (
             [ROUND_ONE[:1]],
             [[("C", "D")], [(None, None)]],
-            (None, None, None, None, "E", "F"),
+            (None, None, "B", None, "E", "F"),
         ),
         ([ROUND_ONE], [[], [("A", "C")]], (None, None, "B", "D", "E", "F")),
         ([ROUND_ONE, [win("A", "C")]], [], ("A", "C", "B", "D", "E", "F")),
     ],
     ids=["round 1 half played", "final set", "final played"],
 )
-def test_a_playoff_team_once_every_game_of_its_last_round_is_played(
+def test_a_playoff_loser_once_its_place_among_the_losers_is_sure(
     playoffs, unplayed, expected
 ):
     lge = build_league(SIX, SIX_GAMES, playoffs, unplayed=unplayed)
     assert _places(Standings(lge).known_rankings()) == expected
+
+
+def test_a_playoff_loser_between_the_teams_still_to_play_is_not_known():
+    # C is 1-0, B 1-1, D 0-1. Round 1: A beat B; C against D is not played.
+    # If C loses, C is above B (B fourth); if D loses, B is above D (B third).
+    games = [win("E", "F"), win("C", "F"), win("B", "D"), win("F", "B")]
+    lge = build_league(
+        SIX, games, [[win("A", "B")]], unplayed=[[("C", "D")], [(None, None)]]
+    )
+    assert _places(Standings(lge).known_rankings()) == (
+        None, None, None, None, "E", "F",
+    )  # fmt: skip
+
+
+def test_a_playoff_loser_is_not_known_while_its_round_has_a_game_without_both_teams():
+    # Round 1, A against B, is not played; round 2: C beat D, and E waits for
+    # round 1's winner; F is out. D lost in round 2, but the round's other
+    # loser is not named yet.
+    lge = build_league(
+        SIX,
+        playoffs=[[], [win("C", "D")]],
+        unplayed=[[("A", "B")], [("E", None)], [(None, None)]],
+    )
+    assert _places(Standings(lge).known_rankings()) == (*(None,) * 5, "F")
 
 
 @pytest.mark.parametrize(

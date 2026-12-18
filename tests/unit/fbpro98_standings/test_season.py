@@ -73,8 +73,6 @@ def test_playoff_round_reached_and_the_final():
     )
     season = season_of(lge)
     assert season.playoff_round == (2, 1, 1, 3)
-    assert season.playoffs_over == (True, True, True, True)
-    assert season.rounds_played == (True, True)
     assert season.field_named
 
 
@@ -83,13 +81,12 @@ def test_a_bye_counts_by_the_later_round():
     lge = build_league(SHAPE, playoffs=[[win("A", "C")], [win("B", "A")]])
     season = season_of(lge)
     assert season.playoff_round == (2, 3, 1, 0)
-    assert season.playoffs_over == (True, True, True, False)
     assert season.field_named
 
 
 def test_a_scheduled_game_counts_as_reaching_its_round():
     # Round 1 played: A over B, D over C. The final, A against D, is set but
-    # not played: both have reached it, and neither is out.
+    # not played: both have reached it.
     lge = build_league(
         SHAPE,
         playoffs=[[win("A", "B"), win("D", "C")]],
@@ -97,24 +94,20 @@ def test_a_scheduled_game_counts_as_reaching_its_round():
     )
     season = season_of(lge)
     assert season.playoff_round == (2, 1, 1, 2)
-    assert season.playoffs_over == (False, True, True, False)
-    assert season.rounds_played == (True, False)
 
 
-def test_a_half_played_round_is_not_played():
+def test_a_half_played_round_counts_its_unplayed_game():
     lge = build_league(
         SHAPE, playoffs=[[win("A", "B")]], unplayed=[[("C", "D")], [(None, None)]]
     )
     season = season_of(lge)
     assert season.playoff_round == (2, 1, 1, 1)
-    assert season.rounds_played == (False, False)
 
 
 def test_no_playoff_team_before_the_game_sets_round_one():
     lge = build_league(SHAPE, unplayed=[[(None, None), (None, None)], [(None, None)]])
     season = season_of(lge)
     assert season.playoff_round == (0, 0, 0, 0)
-    assert season.rounds_played == (False, False)
     assert not season.field_named
 
 
@@ -138,7 +131,6 @@ def test_the_field_is_named_once_every_bye_team_is(second_round, named):
 
 def test_a_league_without_playoffs_names_its_whole_field():
     season = season_of(build_league(SHAPE))
-    assert season.rounds_played == ()
     assert season.field_named
 
 
@@ -169,12 +161,6 @@ def test_real_season():
     }
     assert (reached["Miami"], reached["Minnesota"]) == (4, 3)
     assert sorted(reached.values()) == [0] * 10 + [1] * 4 + [2] * 2 + [3, 4]
-    assert all(
-        season.playoffs_over[team]
-        for team, round_ in enumerate(season.playoff_round)
-        if round_
-    )
-    assert season.rounds_played == (True, True, True)
     assert season.regular_season_over
     assert season.field_named
 
@@ -198,7 +184,5 @@ def test_real_season_between_the_regular_season_and_round_one():
         "Atlanta",
     }
     assert set(season.playoff_round) == {0, 1}
-    assert not any(season.playoffs_over)
-    assert season.rounds_played == (False, False, False)
     assert season.regular_season_over
     assert season.field_named

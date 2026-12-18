@@ -1261,7 +1261,7 @@ In [test_injuries.py](test_injuries.py). The selected league's `path` holds the 
 
 # `athc standings`
 
-In [test_standings.py](test_standings.py). The selected league's `path` holds `tests/unit/fbpro98_lge/data/PNFL-2048-after-week16.lge` as `test_league.lge` and `tests/unit/fbpro98_stats/data/PNFL-2048-after-week16.dat` as `test_league.dat` (an autouse fixture); a second league holds `PNFL-before-week1.lge` and `PNFL-before-week1.dat`, or 2049 after week 13, 14 or 15 (`PNFL-2049-after-week{13,14,15}`). Golden in `expected/standings_console.txt` and the pages in `expected/standings_{week13,week14,week15,season_end,before_week1}.html`, each written once and checked by hand. Every test runs from an empty folder; an autouse fixture records the URLs the command opens, so no test opens a browser; tests that never read a chance draw 100 seasons. Exit 0 done / 2 error.
+In [test_standings.py](test_standings.py). The selected league's `path` holds `tests/unit/fbpro98_lge/data/PNFL-2048-after-week16.lge` as `test_league.lge` and `tests/unit/fbpro98_stats/data/PNFL-2048-after-week16.dat` as `test_league.dat` (an autouse fixture); a second league holds `PNFL-before-week1.lge` and `PNFL-before-week1.dat`, or 2049 after week 13, 14 or 15 (`PNFL-2049-after-week{13,14,15}`), or 2047 after round 1, round 2 or the Super Bowl (`PNFL-after-round{1,2}.lge` with `PNFL-after-week16.dat`, `PNFL-after-super-bowl`). Golden in `expected/standings_console.txt` and the pages in `expected/standings_{week13,week14,week15,season_end,before_week1}.html`, each written once and checked by hand; the Rankings tab's places in `expected/standings_rankings_{season_end,round1,round2,season_over}.txt`, written by hand. Every test runs from an empty folder; an autouse fixture records the URLs the command opens, so no test opens a browser; tests that never read a chance draw 100 seasons. Exit 0 done / 2 error.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
@@ -1272,6 +1272,8 @@ In [test_standings.py](test_standings.py). The selected league's `path` holds `t
 | Same file, same order | before week 1 | five runs alike | `test_same_file_same_order` | ☑ |
 | `--league` picks the league | second league | its name and season in the page's title | `test_league_option_picks_the_league` | ☑ |
 | Pages: 2049 after weeks 13 (estimate), 14 and 15 (exact, picture, scenarios), 2048's season end (picture), before week 1 (estimate, no mark) | each pair | page equals the golden | `test_html_pages` `[P]` | ☑ |
+| Rankings tab, last: 2048 after week 16 (9 to 18 decided), 2047 after round 1 (5 to 18), round 2 (3 to 18) and the Super Bowl (all) | each pair | the tab last; its places equal the golden | `test_rankings_tab_matches_golden` `[P]` | ☑ |
+| No Rankings tab while a regular-season game is left | before week 1; 2049 after week 14 (18 games left) and week 15 (9 left) | no tab, no section | `test_no_rankings_tab_while_a_regular_season_game_is_left` `[P]` | ☑ |
 | The page opened; prints only its line | after week 16 | opened once, the file's URI; stdout `OK <page>: written` | `test_html_opens_the_page`, `test_html_prints_only_the_written_line` | ☑ |
 | No `OUTPUT` | after week 16 | `standings.html` in the current folder, written and opened; stdout `OK standings.html: written` | `test_no_output_writes_standings_html_here` | ☑ |
 | No extension | `week15` | `week15.html` written | `test_no_extension_gets_html` | ☑ |

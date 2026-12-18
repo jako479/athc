@@ -85,7 +85,7 @@ athc/
     fbpro98_play/              py.typed  schema.py  model.py  reader.py  labels.py
     fbpro98_profile/           py.typed  schema.py  model.py  reader.py  writer.py
     fbpro98_pyr/               py.typed  schema.py  model.py  reader.py
-    fbpro98_standings/         py.typed  standings.py  rules.py  steps.py  moves.py  season.py  touchdowns.py  playoffs.py  errors.py
+    fbpro98_standings/         py.typed  standings.py  ranker.py  known.py  rules.py  steps.py  moves.py  season.py  touchdowns.py  playoffs.py  errors.py
     fbpro98_stats/             py.typed  ctree/  football/
 ```
 

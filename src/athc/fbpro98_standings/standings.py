@@ -3,22 +3,15 @@ rules, and its 1-to-N rankings."""
 
 from __future__ import annotations
 
-import random
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from itertools import groupby
 
 from athc.fbpro98_lge import Conference, Division, LgeFile, Team
+from athc.fbpro98_standings.known import known_places
 from athc.fbpro98_standings.moves import match
-from athc.fbpro98_standings.rules import (
-    BREAKER_NAMES,
-    DIVISION,
-    RANKINGS,
-    Rules,
-    StepName,
-)
-from athc.fbpro98_standings.season import Season, season_of
-from athc.fbpro98_standings.steps import Open, Value
+from athc.fbpro98_standings.ranker import Decision, Ranker, flat
+from athc.fbpro98_standings.rules import DIVISION, StepName
+from athc.fbpro98_standings.season import season_of
 from athc.fbpro98_standings.touchdowns import TeamTouchdownRecord
 
 
@@ -67,14 +60,14 @@ class Standings:
         self._ranked_of: tuple[int, ...]
         if previous is None:
             self._ranked_of = tuple(range(len(current.teams)))
-            season = season_of(current, touchdowns)
+            self._ranked_file = current
         else:
             self._ranked_of = match(previous, current, team_moves or {})
-            season = season_of(previous, touchdowns)
+            self._ranked_file = previous
         self._current_of = {
             ranked: number for number, ranked in enumerate(self._ranked_of)
         }
-        self._ranker = Ranker(season, seed)
+        self._ranker = Ranker(season_of(self._ranked_file, touchdowns), seed)
 
     def division(self, division: Division) -> tuple[Team, ...]:
         """The division's teams, best first, by the game's list.
@@ -142,11 +135,11 @@ class Standings:
         rest = [team for team in ranked if team not in winners]
         tiers = ranker.order_tiers(first, DIVISION, decisions)
         tiers += ranker.order_tiers(rest, DIVISION, decisions)
-        _first_reasons(decisions, _flat(tiers), reasons)
+        _first_reasons(decisions, flat(tiers), reasons)
         for team in first:
             decisions = []
             members = sorted(season.division_members(season.division_of[team]))
-            order = _flat(ranker.order_tiers(members, DIVISION, decisions))
+            order = flat(ranker.order_tiers(members, DIVISION, decisions))
             _first_reasons(decisions, order, reasons, only=team)
         return {
             id(self._teams((number,))[0]): TieBreak(step, self._teams(over))
@@ -167,11 +160,12 @@ class Standings:
     def known_rankings(self) -> tuple[Team | None, ...]:
         """The rankings, 1 to N, each place's team once nothing left to play
         can change it, None until then."""
-        season = self._ranker.season
+        places = known_places(self._ranked_file, self._ranker)
+        team_at = {place: team for team, place in places.items()}
         teams = self._current.teams
         return tuple(
-            teams[self._current_of[team]] if season.ranking_known(team) else None
-            for team in self._ranker.rankings()
+            teams[self._current_of[team_at[place]]] if place in team_at else None
+            for place in range(1, len(teams) + 1)
         )
 
     def _ranked(self, teams: Iterable[Team]) -> tuple[int, ...]:
@@ -181,156 +175,6 @@ class Standings:
     def _teams(self, numbers: Iterable[int]) -> tuple[Team, ...]:
         teams = self._current.teams
         return tuple(teams[self._current_of[number]] for number in numbers)
-
-
-Tiers = tuple[tuple[int, ...], ...]
-"""An order of teams as tiers, best first: the teams of a tier in any order
-the games left allow, each listed in the coin's order. In a played season
-every tier holds one team."""
-
-Decision = tuple[StepName, tuple[int, ...], tuple[int, ...]]
-"""A tie-breaker that placed level teams: its name, the teams it placed
-above, the teams it placed them above."""
-
-
-class Ranker:
-    """Orders one season's teams, by their numbers in it. Every answer is
-    kept, so the same question gets the same answer."""
-
-    def __init__(self, season: Season, seed: int | None) -> None:
-        self.season = season
-        self._answers: dict[tuple[str, tuple[int, ...]], Tiers] = {}
-        self._imagined = season.has_open
-        # The coin is tossed once: one random order of every team, so every
-        # request breaks a last tie the same way and a seed repeats it.
-        teams = list(range(len(season.teams)))
-        random.Random(seed).shuffle(teams)
-        self._coin = {team: place for place, team in enumerate(teams)}
-
-    def division(self, teams: Iterable[int]) -> tuple[int, ...]:
-        return _flat(self._division_tiers(teams))
-
-    def conference(self, teams: Iterable[int]) -> tuple[int, ...]:
-        return _flat(self._kept("conference", teams, self._winners_first))
-
-    def rankings(self) -> tuple[int, ...]:
-        return _flat(
-            self._kept(
-                "rankings",
-                range(len(self.season.teams)),
-                lambda group: self.order_tiers(group, RANKINGS),
-            )
-        )
-
-    def division_order(self, division: int) -> tuple[int, ...]:
-        """One of the season's own divisions, by the game's list."""
-        return _flat(self.division_tiers(division))
-
-    def division_tiers(self, division: int) -> Tiers:
-        """One of the season's own divisions as tiers, by the game's list."""
-        return self._division_tiers(self.season.division_members(division))
-
-    def winners(self) -> set[int]:
-        """Each of the season's divisions' first team."""
-        return {
-            self.division_order(division)[0]
-            for division in set(self.season.division_of)
-        }
-
-    def order_tiers(
-        self,
-        teams: Iterable[int],
-        rules: Rules,
-        decisions: list[Decision] | None = None,
-    ) -> Tiers:
-        """Sort by the sort steps, then order each level group, as tiers.
-        `decisions`, with the manual's list, gets each tie-breaker that placed
-        level teams, in the order they were made."""
-        group = list(teams)
-        values = [
-            value
-            for step in rules.sort
-            # A sort step never gives OPEN: only the steps on scores do.
-            if (value := step(group, self)) is not None and not isinstance(value, Open)
-        ]
-
-        def key(team: int) -> tuple[Value, ...]:
-            return tuple(value[team] for value in values)
-
-        # Best first; a reverse sort keeps level teams in their given order.
-        tiers: list[tuple[int, ...]] = []
-        for _, level in groupby(sorted(group, key=key, reverse=True), key=key):
-            tiers += self._regroup(list(level), rules, decisions)
-        return tuple(tiers)
-
-    def _division_tiers(self, teams: Iterable[int]) -> Tiers:
-        return self._kept(
-            "division", teams, lambda group: self.order_tiers(group, DIVISION)
-        )
-
-    def _kept(
-        self,
-        kind: str,
-        teams: Iterable[int],
-        rank: Callable[[list[int]], Tiers],
-    ) -> Tiers:
-        group = sorted(teams)
-        key = (kind, tuple(group))
-        if key not in self._answers:
-            self._answers[key] = rank(group)
-        return self._answers[key]
-
-    def _winners_first(self, teams: list[int]) -> Tiers:
-        winners = self.winners()
-        first = [team for team in teams if team in winners]
-        rest = [team for team in teams if team not in winners]
-        return self.order_tiers(first, DIVISION) + self.order_tiers(rest, DIVISION)
-
-    def _order(self, teams: list[int], rules: Rules) -> tuple[int, ...]:
-        """The teams in one order, by the rules."""
-        return _flat(self.order_tiers(teams, rules))
-
-    def _regroup(
-        self, group: list[int], rules: Rules, decisions: list[Decision] | None
-    ) -> list[tuple[int, ...]]:
-        """The first tie-breaker that separates the group places its best
-        teams; they and the rest are each ranked again from the first one.
-        A tie-breaker that is open leaves the group one tier. Level after
-        every tie-breaker: the coin toss, itself open in an imagined
-        season."""
-        if len(group) == 1:
-            return [tuple(group)]
-        for step in rules.breakers:
-            values = step(group, self)
-            if values is None:
-                continue
-            if isinstance(values, Open):
-                return [tuple(self._toss(group))]
-            best = max(values.values())
-            top = [team for team in group if values[team] == best]
-            if len(top) < len(group):
-                rest = [team for team in group if values[team] != best]
-                if decisions is not None:
-                    decisions.append((BREAKER_NAMES[step], tuple(top), tuple(rest)))
-                return self._regroup(top, rules, decisions) + self._regroup(
-                    rest, rules, decisions
-                )
-        tossed = self._toss(group)
-        if self._imagined:
-            return [tuple(tossed)]
-        if decisions is not None:
-            # Each team the coin places is over every team it places later.
-            for place, team in enumerate(tossed[:-1]):
-                decisions.append(("coin_toss", (team,), tuple(tossed[place + 1 :])))
-        return [(team,) for team in tossed]
-
-    def _toss(self, group: list[int]) -> list[int]:
-        """The level teams in the coin's order."""
-        return sorted(group, key=self._coin.__getitem__)
-
-
-def _flat(tiers: Tiers) -> tuple[int, ...]:
-    return tuple(team for tier in tiers for team in tier)
 
 
 def _first_reasons(

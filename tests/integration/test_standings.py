@@ -306,6 +306,81 @@ def test_html_pages(
     assert html == _golden(golden)
 
 
+# 2047's playoffs and its end. The season blocks of the .dat do not change in
+# the playoffs, so the week-16 .dat serves both rounds.
+AFTER_ROUND_ONE = LGE_DATA / "PNFL-after-round1.lge"
+AFTER_ROUND_TWO = LGE_DATA / "PNFL-after-round2.lge"
+AFTER_WEEK_16_DAT = STATS_DATA / "PNFL-after-week16.dat"
+SEASON_OVER = LGE_DATA / "PNFL-after-super-bowl.lge"
+SEASON_OVER_DAT = STATS_DATA / "PNFL-after-super-bowl.dat"
+
+# Each Rankings golden, written by hand, and the PNFL league files it is
+# written from, with the places that show a team: 2048 after week 16 (9 to
+# 18), 2047 after round 1 (5 to 18), after round 2 (3 to 18) and after the
+# Super Bowl (1 to 18).
+RANKINGS = [
+    ("season_end", SEASON_END, SEASON_END_DAT),
+    ("round1", AFTER_ROUND_ONE, AFTER_WEEK_16_DAT),
+    ("round2", AFTER_ROUND_TWO, AFTER_WEEK_16_DAT),
+    ("season_over", SEASON_OVER, SEASON_OVER_DAT),
+]
+
+
+def _rankings_lines(html: str) -> list[str]:
+    """The Rankings tab as its golden writes it: the league's name, then
+    each place, its number right-aligned and its team's name once decided."""
+    begin = html.index('<section class="tab-rankings">')
+    tab = html[begin : html.index("</section>", begin)]
+    (head,) = re.findall(r'<tr class="head"><th class="team">([^<]*)</th>', tab)
+    places = re.findall(
+        r'<td class="team"><span class="seed">(\d+)</span>([^<]*)</td>', tab
+    )
+    return [
+        head,
+        *(
+            f"{number:>2}  {team}" if team else f"{number:>2}"
+            for number, team in places
+        ),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("golden", "lge", "dat"), RANKINGS, ids=[r[0] for r in RANKINGS]
+)
+def test_rankings_tab_matches_golden(
+    runner, make_league: MakeLeague, tmp_path: Path, golden: str, lge: Path, dat: Path
+) -> None:
+    _install(make_league, tmp_path, OTHER_LEAGUE, lge, dat)
+    html = _html(runner, tmp_path, "--league", OTHER_LEAGUE)
+    assert (
+        '<label for="tab-rankings" class="for-rankings">Rankings</label>\n</nav>'
+        in html
+    )
+    expected = (EXPECTED / f"standings_rankings_{golden}.txt").read_text(
+        encoding="utf-8"
+    )
+    assert _rankings_lines(html) == expected.splitlines()
+
+
+@pytest.mark.parametrize(
+    ("lge", "dat"),
+    [(BEFORE_WEEK_ONE, BEFORE_WEEK_ONE_DAT), _week(14), _week(15)],
+    ids=["before week 1", "18 games left", "9 games left"],
+)
+def test_no_rankings_tab_while_a_regular_season_game_is_left(
+    runner,
+    make_league: MakeLeague,
+    tmp_path: Path,
+    few_seasons: None,
+    lge: Path,
+    dat: Path,
+) -> None:
+    _install(make_league, tmp_path, OTHER_LEAGUE, lge, dat)
+    html = _html(runner, tmp_path, "--league", OTHER_LEAGUE)
+    assert 'for="tab-rankings"' not in html
+    assert '<section class="tab-rankings">' not in html
+
+
 def test_html_opens_the_page(runner, tmp_path: Path, opened: list[str]) -> None:
     path = tmp_path / "standings.html"
     _html(runner, tmp_path)

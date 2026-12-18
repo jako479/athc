@@ -104,6 +104,14 @@ clinched and eliminated, one line each, and says what each team still in
 the race needs to happen. A tie on points, or one only the coin toss would
 break, counts as either way.
 
+Once the regular season is over, a Rankings tab, last, lists every place,
+1 to the last, for the draft order. A place shows its team once nothing
+left to play can change it; until then, its number only. The teams out of
+the playoffs show first, once every playoff team is set; each playoff
+round's losers are added as it is played. Teams rank by playoff round
+reached, record, strength of schedule, then division finish and net
+points.
+
 
 EXIT CODES
 ----------

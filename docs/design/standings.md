@@ -10,8 +10,9 @@ Usage, the order, the page, output and exit codes: [usage/standings.txt](../usag
   reads `<league>.lge` with `fbpro98_lge`, then `<league>.dat` with
   `fbpro98_stats`.
 - `fbpro98_standings` counts one touchdown record per team from the `.dat`
-  and orders the teams: the game's division standings, any teams by record
-  and each seed's tie-break. The command passes one
+  and orders the teams: the game's division standings, any teams by record,
+  each seed's tie-break and the rankings' places decided so far. The
+  command passes one
   fixed coin-toss seed, so the same files always show the same order.
 - A `.dat` that does not fit the `.lge` (a record for a team the file does
   not have) is a `StandingsError` from the library; the command raises it
@@ -80,10 +81,15 @@ Usage, the order, the page, output and exit codes: [usage/standings.txt](../usag
   left (the third-from-last week has no game left). Per conference, the
   teams clinched and eliminated on one line each, then the scenarios, each
   team's conditions indented under it; no glossary.
-- Every tab but Playoff: League, Conference and Division buttons, Division
-  shown first. Division: each division's table in standings order, a team
-  that has clinched it on top. Conference and League: the teams by record,
-  no division winners first.
+- Rankings, the last tab, not ESPN's: only once the regular season is
+  over. Its places are `fbpro98_standings`'s `known_rankings()` (the rule
+  in [fbpro98_standings.md](fbpro98_standings.md#known-places)). One table
+  under the league's name, every place numbered from 1: a decided place
+  with its team's name, an open place its number only; no glossary.
+- Every tab but Playoff, Playoff Picture and Rankings: League, Conference
+  and Division buttons, Division shown first. Division: each division's
+  table in standings order, a team that has clinched it on top. Conference
+  and League: the teams by record, no division winners first.
 - Vs. Division: W-L-T-PCT, then the record against each division in file
   order (the AFC's first), a line before each conference's; `AFC E` for AFC
   East, the whole division name where two of a conference share an
@@ -98,7 +104,8 @@ Usage, the order, the page, output and exit codes: [usage/standings.txt](../usag
   under its tables.
 - Each group is one table, so every section's columns line up. As on ESPN,
   each tab's tables are one fixed width and the browser sizes the columns:
-  Standings 826 pixels, Playoff 880, Expanded 745, Vs. Division 548.
+  Standings 826 pixels, Playoff 880, Expanded 745, Vs. Division 548,
+  Rankings 300.
   Playoff has lines before W, DIV and REASON; Expanded before W, GRASS and
   OVERTIME. REASON is free text and wraps within its table. Text colors,
   sizes and the glossary's spacing follow ESPN's.
@@ -155,7 +162,8 @@ The shared scheme: [architecture.md](architecture.md#console-run-log-and-errors)
   worked by hand; the race (exact at 12 games, estimate at 13, Elo-weighted,
   bounds against the exact answer), the scenarios' forms, words and
   two-weeks gate, and the page's tabs, groups, columns, REASON, marks and
-  glossaries.
+  glossaries; the Rankings tab with a game left, and with the season over
+  before and after places are decided.
 - `tests/integration/test_standings.py` — the command end to end on a real
   PNFL `.lge` and `.dat` pair from a regular season's end, printed with
   `-`, against a golden in `expected/`; a pair from before week 1; a
@@ -165,4 +173,7 @@ The shared scheme: [architecture.md](architecture.md#console-run-log-and-errors)
   replaced, missing folders created); pages for
   2049 after weeks 13, 14 and 15, 2048's season end and before week 1
   against goldens, the page opened once (never a real browser), and the
-  week-15 marks checked against every way week 16 can go.
+  week-15 marks checked against every way week 16 can go; the Rankings tab
+  on 2048 after week 16 and 2047 after each playoff round and the final,
+  each against a golden written by hand, and no Rankings tab before week 1
+  or with 18 or 9 games left.

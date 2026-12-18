@@ -28,11 +28,13 @@ section, .group-league, .group-conference, .group-division { display: none; }
 .pick-expanded:checked ~ .for-expanded,
 .pick-vs:checked ~ .for-vs,
 .pick-picture:checked ~ .for-picture,
+.pick-rankings:checked ~ .for-rankings,
 .pick-standings:checked ~ .tab-standings,
 .pick-playoff:checked ~ .tab-playoff,
 .pick-expanded:checked ~ .tab-expanded,
 .pick-vs:checked ~ .tab-vs,
 .pick-picture:checked ~ .tab-picture,
+.pick-rankings:checked ~ .tab-rankings,
 .pick-league:checked ~ .group-league,
 .pick-conference:checked ~ .group-conference,
 .pick-division:checked ~ .group-division { display: block; }
@@ -40,7 +42,8 @@ section, .group-league, .group-conference, .group-division { display: none; }
 .pick-playoff:checked ~ .tabs .for-playoff,
 .pick-expanded:checked ~ .tabs .for-expanded,
 .pick-vs:checked ~ .tabs .for-vs,
-.pick-picture:checked ~ .tabs .for-picture {
+.pick-picture:checked ~ .tabs .for-picture,
+.pick-rankings:checked ~ .tabs .for-rankings {
   color: #151617; border-bottom-color: #c00;
 }
 .buttons {
@@ -59,6 +62,7 @@ section, .group-league, .group-conference, .group-division { display: none; }
 .pick-expanded:focus-visible ~ .tabs .for-expanded,
 .pick-vs:focus-visible ~ .tabs .for-vs,
 .pick-picture:focus-visible ~ .tabs .for-picture,
+.pick-rankings:focus-visible ~ .tabs .for-rankings,
 .pick-league:focus-visible ~ .buttons .for-league,
 .pick-conference:focus-visible ~ .buttons .for-conference,
 .pick-division:focus-visible ~ .buttons .for-division { outline: 2px solid #06c; }
@@ -67,6 +71,8 @@ table { border-collapse: collapse; margin-bottom: 24px; font-size: 12px; }
 .tab-playoff table { width: 880px; }
 .tab-expanded table { width: 745px; }
 .tab-vs table { width: 548px; }
+.tab-rankings table { width: 300px; }
+.tab-rankings .team { border-right: 0; }
 th {
   padding: 8px 10px; font-size: 11px; font-weight: 600; line-height: 12px;
   color: #000; text-align: right; white-space: nowrap;

@@ -28,11 +28,13 @@ section, .group-league, .group-conference, .group-division { display: none; }
 .pick-expanded:checked ~ .for-expanded,
 .pick-vs:checked ~ .for-vs,
 .pick-picture:checked ~ .for-picture,
+.pick-rankings:checked ~ .for-rankings,
 .pick-standings:checked ~ .tab-standings,
 .pick-playoff:checked ~ .tab-playoff,
 .pick-expanded:checked ~ .tab-expanded,
 .pick-vs:checked ~ .tab-vs,
 .pick-picture:checked ~ .tab-picture,
+.pick-rankings:checked ~ .tab-rankings,
 .pick-league:checked ~ .group-league,
 .pick-conference:checked ~ .group-conference,
 .pick-division:checked ~ .group-division { display: block; }
@@ -40,7 +42,8 @@ section, .group-league, .group-conference, .group-division { display: none; }
 .pick-playoff:checked ~ .tabs .for-playoff,
 .pick-expanded:checked ~ .tabs .for-expanded,
 .pick-vs:checked ~ .tabs .for-vs,
-.pick-picture:checked ~ .tabs .for-picture {
+.pick-picture:checked ~ .tabs .for-picture,
+.pick-rankings:checked ~ .tabs .for-rankings {
   color: #151617; border-bottom-color: #c00;
 }
 .buttons {
@@ -59,6 +62,7 @@ section, .group-league, .group-conference, .group-division { display: none; }
 .pick-expanded:focus-visible ~ .tabs .for-expanded,
 .pick-vs:focus-visible ~ .tabs .for-vs,
 .pick-picture:focus-visible ~ .tabs .for-picture,
+.pick-rankings:focus-visible ~ .tabs .for-rankings,
 .pick-league:focus-visible ~ .buttons .for-league,
 .pick-conference:focus-visible ~ .buttons .for-conference,
 .pick-division:focus-visible ~ .buttons .for-division { outline: 2px solid #06c; }
@@ -67,6 +71,8 @@ table { border-collapse: collapse; margin-bottom: 24px; font-size: 12px; }
 .tab-playoff table { width: 880px; }
 .tab-expanded table { width: 745px; }
 .tab-vs table { width: 548px; }
+.tab-rankings table { width: 300px; }
+.tab-rankings .team { border-right: 0; }
 th {
   padding: 8px 10px; font-size: 11px; font-weight: 600; line-height: 12px;
   color: #000; text-align: right; white-space: nowrap;
@@ -115,17 +121,20 @@ sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
 <input type="radio" name="tab" id="tab-expanded" class="pick pick-expanded">
 <input type="radio" name="tab" id="tab-vs" class="pick pick-vs">
 <input type="radio" name="tab" id="tab-picture" class="pick pick-picture">
+<input type="radio" name="tab" id="tab-rankings" class="pick pick-rankings">
 <h1 class="for-standings">other_league Standings 2048</h1>
 <h1 class="for-playoff">other_league Playoff Standings 2048</h1>
 <h1 class="for-expanded">other_league Expanded Standings 2048</h1>
 <h1 class="for-vs">other_league Vs. Division Standings 2048</h1>
 <h1 class="for-picture">other_league Playoff Picture 2048</h1>
+<h1 class="for-rankings">other_league Rankings 2048</h1>
 <nav class="tabs">
 <label for="tab-standings" class="for-standings">Standings</label>
 <label for="tab-playoff" class="for-playoff">Playoff</label>
 <label for="tab-expanded" class="for-expanded">Expanded</label>
 <label for="tab-vs" class="for-vs">Vs. Division</label>
 <label for="tab-picture" class="for-picture">Playoff Picture</label>
+<label for="tab-rankings" class="for-rankings">Rankings</label>
 </nav>
 <section class="tab-standings">
 <input type="radio" name="standings-group" id="standings-league" class="pick pick-league">
@@ -543,6 +552,31 @@ sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
 <p><b>Clinched:</b> Washington, Chicago, Minnesota, Green Bay</p>
 <p><b>Eliminated:</b> Atlanta, San Francisco, New York, Seattle, Philadelphia</p>
 </div>
+</section>
+<section class="tab-rankings">
+<table>
+<tbody>
+<tr class="head"><th class="team">other_league</th></tr>
+<tr><td class="team"><span class="seed">1</span></td></tr>
+<tr class="alt"><td class="team"><span class="seed">2</span></td></tr>
+<tr><td class="team"><span class="seed">3</span></td></tr>
+<tr class="alt"><td class="team"><span class="seed">4</span></td></tr>
+<tr><td class="team"><span class="seed">5</span></td></tr>
+<tr class="alt"><td class="team"><span class="seed">6</span></td></tr>
+<tr><td class="team"><span class="seed">7</span></td></tr>
+<tr class="alt"><td class="team"><span class="seed">8</span></td></tr>
+<tr><td class="team"><span class="seed">9</span>New England Patriots</td></tr>
+<tr class="alt"><td class="team"><span class="seed">10</span>Las Vegas Raiders</td></tr>
+<tr><td class="team"><span class="seed">11</span>Jacksonville Jaguars</td></tr>
+<tr class="alt"><td class="team"><span class="seed">12</span>San Francisco 49ers</td></tr>
+<tr><td class="team"><span class="seed">13</span>Atlanta Falcons</td></tr>
+<tr class="alt"><td class="team"><span class="seed">14</span>Denver Broncos</td></tr>
+<tr><td class="team"><span class="seed">15</span>Los Angeles Chargers</td></tr>
+<tr class="alt"><td class="team"><span class="seed">16</span>Seattle Seahawks</td></tr>
+<tr><td class="team"><span class="seed">17</span>New York Giants</td></tr>
+<tr class="alt"><td class="team"><span class="seed">18</span>Philadelphia Eagles</td></tr>
+</tbody>
+</table>
 </section>
 </body>
 </html>

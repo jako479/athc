@@ -53,6 +53,12 @@ athc standings                  DONE
 
 ## standings
 
+- Rankings tab (2026-12-18): the page's last tab lists every place, 1 to
+  the last, a team at each place nothing left to play can change, for the
+  draft order. It shows once the regular season is over: the teams out of
+  the playoffs first, then each playoff round's losers as it is played.
+  The rule is the standings library's `known_rankings()`.
+  It replaces a planned `athc rankings` command that never shipped.
 - Page by default (2026-12-18): `athc standings [OUTPUT]` writes and opens the
   page, `standings.html` in the current folder by default; a name with no
   extension gets `.html`, any extension but `.html` or `.htm` is a usage
@@ -603,6 +609,12 @@ athc applies the rules, each step's arithmetic and the readings), the
 manual's rules in full in [fbpro98-tie-breaking.md](docs/specs/fbpro98-tie-breaking.md),
 other leagues' [side by side](docs/research/standings-tie-breakers.md).
 
+- Known places (2026-12-18): a playoff loser shows as soon as its place
+  among its round's losers is the same however the round's other games go;
+  before, it waited for its whole round to be played. Nothing shows while
+  a regular-season game is left; every team out of the playoffs shows once
+  the playoff teams are set. The ranking engine is `ranker.py`, the rule
+  `known.py`.
 - Tie-breakers stay the manual's (2026-12-18): Sierra's source has its own
   list, but the manual's gives every real PNFL playoff field and host since
   2009, so athc keeps it.
