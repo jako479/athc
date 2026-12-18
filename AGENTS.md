@@ -71,7 +71,8 @@ ARCHITECTURE.md or similar) end to end and update whatever the change affects.
 
 Update project meta as appropriate: STATUS.md, WORKLOG.md, TODO.md, README.md,
 docs/usage/README.txt, docs/usage/CHANGELOG.txt. CHANGELOG and TODO entries are single-line when possible.
-A finished TODO entry is ticked (`[x]`), never removed.
+A finished TODO entry is removed and gets a line in docs/usage/CHANGELOG.txt,
+under UNRELEASED until a version ships.
 
 New entries in STATUS.md, WORKLOG.md, CHANGELOG.txt and TODO.md go at the top of
 their section, never mid-list or at the bottom.

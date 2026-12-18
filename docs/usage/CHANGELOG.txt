@@ -1,0 +1,11 @@
+athc - Changes
+==============
+
+Newest first.
+
+
+UNRELEASED
+----------
+
+- standings: the --html page's Playoff Picture tab says what each team needs to make the playoffs
+- athc: the file specs and their ImHex patterns updated from the Sierra source findings
