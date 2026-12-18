@@ -126,7 +126,10 @@ one exists, sits beside it.
 - `ServerInfo.dat`: text; online play addresses.
 - `tradelog.out`: optional text log of trades and the releases and signings
   that follow them. None in the samples.
-- `FILE.DAT`, `ANIM8.DAT`, `ANIM16.DAT`: game resources, not league data.
+- `FILE.DAT`: archive of on-field art: end zone names and field logos,
+  screens, palettes, fonts, button layouts and scripts. Spec:
+  [file.md](file.md).
+- `ANIM8.DAT`, `ANIM16.DAT`: game resources, not league data.
 
 ## Not game files
 

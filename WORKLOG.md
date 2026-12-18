@@ -4,6 +4,10 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-17 — **FILE.DAT spec**: the end zone names and field logos are in
+  the game's `FILE.DAT` archive, which had no spec, so `docs/formats/file.md`
+  and an ImHex pattern now describe the archive, its name hash and its
+  shapes, palettes, screens, fonts and scripts.
 - 2026-12-17 — **Specs from Sierra's source**: the specs still called fields
   unknown that Sierra's source already names, so a session re-derived the
   `.lge` season byte by hand. Every spec and ImHex pattern now carries what

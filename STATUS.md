@@ -436,7 +436,8 @@ a library so far (`fbpro98_lge`, names, rosters and games; `fbpro98_pyr`,
 the players; `fbpro98_stats`, the stats). Docs:
 [overview](docs/formats/README.md), [lge spec](docs/formats/lge.md),
 [pyr spec](docs/formats/pyr.md), [cities spec](docs/formats/cities.md),
-[stats spec](docs/formats/stats.md), [notes](docs/research/pnfl-formats.md).
+[stats spec](docs/formats/stats.md), [FILE.DAT spec](docs/formats/file.md),
+[notes](docs/research/pnfl-formats.md).
 
 - Every spec carries what Sierra's source says about its file (2026-12-17);
   the research notes' planned spec changes are done.
