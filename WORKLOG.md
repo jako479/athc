@@ -4,6 +4,13 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-18 — **The page is the default**: the page is what the standings
+  are for, so the file name is now the command's argument and the page is
+  written with nothing typed; `-` prints to the console, as end-user tools
+  like wget and pdftotext take it. A name without an extension gets
+  `.html`, another extension is refused, and an existing page is replaced
+  without asking, as most tools do. The rankings view went too: its places
+  stayed blank most of the season.
 - 2026-12-18 — **Repeated code in one place**: changing what a tie is worth
   took the same edit in five files, because the win percentage was written
   out five times. A scan found more of the kind, and five groups were

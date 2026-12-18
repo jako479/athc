@@ -44,8 +44,6 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | `PLAYOFF %` column; none without a bracket | built | `100%`, `0%`, a chance between; no column | `test_playoff_percent_column`, `test_no_column_without_a_bracket` | ☑ |
 | A team that clinched its division on top | built picture | Buffalo above Miami | `test_clinched_winner_on_top` | ☑ |
 | A mark leads the name with a dash: `*`, `z`, `y`, `x`, `e`; none without | built picture | `z-Miami Dolphins`; `Miami Dolphins` | `test_mark_leads_the_name` `[P]` | ☑ |
-| Rankings view: title, header, every team numbered | built | exact lines | `test_rankings_view` | ☑ |
-| Rankings view: two places not known show their number only; columns as wide as the teams shown | built | exact lines | `test_rankings_view_shows_an_unknown_place_by_its_number` | ☑ |
 | PCT: no games, no wins, half, a tie, above a half, below a half, a half rounds up (two), all wins | values | `.000` `.000` `.500` `.250` `.667` `.333` `.813` `.563` `1.000` | `test_percentage` `[P]` | ☑ |
 | Record: no ties, ties, no games | values | `2-1` `0-1-1` `0-0` | `test_record` `[P]` | ☑ |
 | DIFF: ahead, behind, even | values | `+23` `-8` `0` | `test_difference` `[P]` | ☑ |
@@ -94,9 +92,9 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | League, Conference, Division buttons on every tab but Playoff, Division first | built | as listed | `test_group_buttons_on_every_tab_but_playoff` | ☑ |
 | Vs. Division: W-L-T-PCT, then each division, AFC first, a line before each conference, `--` with no game; shared initials name the whole division | built | `AFC E`..`NFC W`, `2-0`, `0-0-1`, `--`; `C1 D1`.. | `test_vs_division_columns`, `test_vs_division_shared_initials_use_the_whole_name` | ☑ |
 | Division, Conference and League tables in the spec's order; one conference, one table | built | as listed | `test_division_conference_league_tables`, `test_one_conference_one_table` | ☑ |
-| One table per group, sized to its content in an 880-pixel frame; a gap between sections; every second row shaded | built | 1 table, 3 gaps, 4 shaded rows | `test_one_table_per_group_sized_to_its_content` | ☑ |
+| One table per group in an 880-pixel frame; a gap between sections; every second row shaded | built | 1 table, 3 gaps, 4 shaded rows | `test_one_table_per_group` | ☑ |
 | A mark leaves its row as tall as the rest | built | the superscript's line height 0 | `test_marks_do_not_stretch_rows` | ☑ |
-| Columns sized from their line group's widest text, never stretched, the same rule on every tab; REASON unsized | built | W-L-T-PCT 51 px each; GRASS = TURF, narrower than INDOORS = OUTDOORS; a bare `<col>` | `test_column_groups_sized_from_their_widest_text` | ☑ |
+| Each tab's tables one fixed width; the browser sizes the columns | built | Standings 826 px, Playoff 880, Expanded 745, Vs. Division 548; no `<col>` | `test_each_tab_one_table_width_columns_left_to_the_browser` | ☑ |
 | Standings columns and `PLAYOFF %`; none without a bracket | built | ESPN's 12 and `PLAYOFF %` | `test_standings_columns`, `test_standings_columns_without_a_bracket` | ☑ |
 | Playoff columns, seeds 1 to N in conference order; SOS and SOV | built | as listed | `test_playoff_columns_and_seed_numbers`, `test_playoff_sos_and_sov` | ☑ |
 | REASON: none, one team, two and three teams, the coin, before week 1, shared names | built | the sentences; `--` | `test_reason_text` `[P]`, `test_reason_over_two_and_three_teams`, `test_coin_toss_reason`, `test_no_reason_before_week_one`, `test_reason_names_two_teams_sharing_a_name` | ☑ |

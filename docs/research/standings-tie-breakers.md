@@ -37,7 +37,7 @@ Tie-breakers:
 
 ## Draft order
 
-Who picks first. The PNFL's is its rankings read from the bottom (`athc standings --view rankings`).
+Who picks first. The PNFL's is its rankings read from the bottom.
 
 Order:
 

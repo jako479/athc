@@ -7,7 +7,6 @@ alone."""
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Sequence
 from html import escape
 
@@ -30,11 +29,10 @@ from athc.standings.views import (
 
 # Each tab's columns in groups, a line before each group.
 _STANDINGS = (ESPN_COLUMNS[:4], ESPN_COLUMNS[4:8], ESPN_COLUMNS[8:])
-_PLAYOFF = (("W", "L", "T", "PCT"), ("DIV", "CONF"), ("SOS", "SOV"), ("REASON",))
+_PLAYOFF = (("W", "L", "T", "PCT"), ("DIV", "CONF", "SOS", "SOV"), ("REASON",))
 _EXPANDED = (
     ("W", "L", "T", "PCT"),
-    ("GRASS", "TURF"),
-    ("INDOORS", "OUTDOORS"),
+    ("GRASS", "TURF", "INDOORS", "OUTDOORS"),
     ("OVERTIME",),
 )
 
@@ -84,25 +82,6 @@ _STEPS: dict[StepName, str] = {
     "coin_toss": "a coin toss",
 }
 
-# Each character's width in thousandths of the font size (Arial's metrics,
-# close to the page's fonts), to size a column group from its text without
-# a script: every column of a group gets the group's widest text, so the
-# data of a group sits evenly spaced.
-_GLYPHS = {
-    **dict.fromkeys("0123456789", 556),
-    **dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (
-        667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833,
-        722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611,
-    ), strict=True)),
-    " ": 278, "-": 333, ".": 278, "%": 889, "+": 584,
-}  # fmt: skip
-_OTHER_GLYPH = 600
-_HEADER_SIZE = 11.5  # 11px, a little wider for the semibold weight
-_CELL_SIZE = 12
-_CELL_PADDING = 20  # 10px each side
-# Columns of free text: as wide as the page allows, never sized from text.
-_TEXT_COLUMNS = frozenset({"REASON"})
-
 _TABS = (
     ("standings", "Standings"),
     ("playoff", "Playoff"),
@@ -115,7 +94,8 @@ _GROUPS = (("league", "League"), ("conference", "Conference"), ("division", "Div
 
 # ESPN's look: its font stack, header rows, shaded rows, the lines between
 # column groups, the oval group buttons and the tab underline. Hidden radio
-# buttons (`.pick`) switch the tabs and groups.
+# buttons (`.pick`) switch the tabs and groups. Each tab's tables are one
+# fixed width, as ESPN's are, and the browser sizes their columns.
 _STYLE = """\
 <style>
 body {
@@ -177,6 +157,10 @@ section, .group-league, .group-conference, .group-division { display: none; }
 .pick-conference:focus-visible ~ .buttons .for-conference,
 .pick-division:focus-visible ~ .buttons .for-division { outline: 2px solid #06c; }
 table { border-collapse: collapse; margin-bottom: 24px; font-size: 12px; }
+.tab-standings table { width: 826px; }
+.tab-playoff table { width: 880px; }
+.tab-expanded table { width: 745px; }
+.tab-vs table { width: 548px; }
 th {
   padding: 8px 10px; font-size: 11px; font-weight: 600; line-height: 12px;
   color: #000; text-align: right; white-space: nowrap;
@@ -351,17 +335,15 @@ class _View:
         if isinstance(self._picture, NoBracket):
             lines.append(f"<p>{_text(self._picture.reason)}</p>")
         sections: list[tuple[str, list[str]]] = []
-        every: list[list[str]] = []
         for label, conference in zip(self._labels, self._lge.conferences, strict=True):
             reasons = self._standings.seed_reasons(conference)
             body: list[str] = []
             ranked = self._standings.conference(conference)
             for seed, team in enumerate(ranked, 1):
                 cells = self._playoff_cells(team, reasons.get(id(team)))
-                every.append(cells)
                 body.append(self._team_row(team, cells, _PLAYOFF, seed=seed))
             sections.append((label, body))
-        lines += _table(sections, _PLAYOFF, _widths(_PLAYOFF, every))
+        lines += _table(sections, _PLAYOFF)
         lines += [*self._glossary(_PLAYOFF), "</section>"]
         return lines
 
@@ -385,8 +367,6 @@ class _View:
         it on top."""
         lge = self._lge
         standings = self._standings
-        # One set of widths for the tab, so switching groups keeps them.
-        widths = _widths(groups, [cells(team) for team in lge.teams])
         lines = [
             f'<section class="tab-{tab}">',
             *_picks(f"{tab}-group", tab, _GROUPS, "division"),
@@ -398,7 +378,7 @@ class _View:
             "</div>",
             '<div class="group-league">',
             *self._teams_table(
-                [(self._league, standings.by_record(lge.teams))], groups, cells, widths
+                [(self._league, standings.by_record(lge.teams))], groups, cells
             ),
             "</div>",
             '<div class="group-conference">',
@@ -412,7 +392,7 @@ class _View:
             )
             for label, conference in zip(self._labels, lge.conferences, strict=True)
         ]
-        lines += self._teams_table(by_conference, groups, cells, widths)
+        lines += self._teams_table(by_conference, groups, cells)
         lines += ["</div>", '<div class="group-division">']
         by_division = [
             (
@@ -422,7 +402,7 @@ class _View:
             for label, conference in zip(self._labels, lge.conferences, strict=True)
             for division in conference.divisions
         ]
-        lines += self._teams_table(by_division, groups, cells, widths)
+        lines += self._teams_table(by_division, groups, cells)
         lines += ["</div>", *self._glossary(groups), "</section>"]
         return lines
 
@@ -431,7 +411,6 @@ class _View:
         sections: Sequence[tuple[str, Sequence[Team]]],
         groups: Sequence[Sequence[str]],
         cells: _Cells,
-        widths: Sequence[int | None],
     ) -> list[str]:
         """One table for the whole group, so every section's columns line
         up: a header row per section, then its teams."""
@@ -441,7 +420,6 @@ class _View:
                 for head, teams in sections
             ],
             groups,
-            widths,
         )
 
     def _team_row(
@@ -567,20 +545,15 @@ def _picks(
 def _table(
     sections: Sequence[tuple[str, Sequence[str]]],
     groups: Sequence[Sequence[str]],
-    widths: Sequence[int | None],
 ) -> list[str]:
-    """One table sized to its content, never stretched: each column as wide
-    as `widths` gives, each section a header row and its rows' cells, every
-    second row shaded, a gap between sections."""
+    """One table, its columns sized by the browser: each section a header
+    row and its rows' cells, every second row shaded, a gap between
+    sections."""
     columns = "".join(
         f"<th{_class(column, groups)}>{_text(column)}</th>" for column in _flat(groups)
     )
     span = 1 + len(_flat(groups))
-    cols = "".join(
-        "<col>" if width is None else f'<col style="width: {width}px">'
-        for width in widths
-    )
-    lines = ["<table>", f"<colgroup><col>{cols}</colgroup>"]
+    lines = ["<table>"]
     for index, (head, rows) in enumerate(sections):
         lines.append("<tbody>")
         if index:
@@ -594,34 +567,6 @@ def _table(
         ]
         lines.append("</tbody>")
     return [*lines, "</table>"]
-
-
-def _widths(
-    groups: Sequence[Sequence[str]], rows: Sequence[Sequence[str]]
-) -> list[int | None]:
-    """Each column's width in pixels, in `groups`' column order: the widest
-    header or cell of its group (the columns between two lines), plus the
-    cells' padding, so a group's columns are evenly spaced and its first
-    header sits as close to the line as any; None for free text."""
-    columns = _flat(groups)
-    widest = {
-        column: max(
-            _text_width(column, _HEADER_SIZE),
-            *(_text_width(row[index], _CELL_SIZE) for row in rows),
-        )
-        for index, column in enumerate(columns)
-    }
-    size_of = {
-        column: math.ceil(max(widest[member] for member in group)) + _CELL_PADDING
-        for group in groups
-        for column in group
-    }
-    return [None if column in _TEXT_COLUMNS else size_of[column] for column in columns]
-
-
-def _text_width(text: str, size: float) -> float:
-    """`text`'s width in pixels at font size `size`."""
-    return sum(_GLYPHS.get(char, _OTHER_GLYPH) for char in text) * size / 1000
 
 
 def _class(column: str, groups: Sequence[Sequence[str]]) -> str:

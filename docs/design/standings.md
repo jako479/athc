@@ -1,6 +1,6 @@
 # standings
 
-Show a league's standings as played so far, from its current `.lge` and `.dat` files: the division standings with each team's playoff chance, or the rankings; with `--html`, an ESPN-style page instead, opened in the browser.
+Show a league's standings as played so far, from its current `.lge` and `.dat` files: an ESPN-style page, opened in the browser; with `-`, the division standings with each team's playoff chance in the console instead.
 
 Usage, the order, the page, output and exit codes: [usage/standings.txt](../usage/standings.txt).
 
@@ -10,8 +10,8 @@ Usage, the order, the page, output and exit codes: [usage/standings.txt](../usag
   reads `<league>.lge` with `fbpro98_lge`, then `<league>.dat` with
   `fbpro98_stats`.
 - `fbpro98_standings` counts one touchdown record per team from the `.dat`
-  and orders the teams: the game's division standings, any teams by record,
-  each seed's tie-break and the league's rankings. The command passes one
+  and orders the teams: the game's division standings, any teams by record
+  and each seed's tie-break. The command passes one
   fixed coin-toss seed, so the same files always show the same order.
 - A `.dat` that does not fit the `.lge` (a record for a team the file does
   not have) is a `StandingsError` from the library; the command raises it
@@ -29,16 +29,18 @@ Usage, the order, the page, output and exit codes: [usage/standings.txt](../usag
   in the library.
 - `views.py` lays out the console's text: each column as wide as its
   widest entry across every division, names left-aligned, numbers
-  right-aligned. The default output is each division in file order, a blank
-  line between, with ESPN's Division-tab columns and `PLAYOFF %` (none
-  without a bracket); a team that has clinched its division on top, and a
-  team's mark leading its name with a dash, as NFL.com writes it
-  (`z-San Diego Chargers`). The
-  rankings (`--view rankings`) show a place not known yet by its number
-  only.
-- `--view` with `--html` is a usage error. With `--html FILE`, the command
-  writes `html.py`'s page, opens it in the default browser, and prints only
-  `OK <path>: written`.
+  right-aligned. It is each division in file order, a blank line between,
+  with ESPN's Division-tab columns and `PLAYOFF %` (none without a
+  bracket); a team that has clinched its division on top, and a team's mark
+  leading its name with a dash, as NFL.com writes it (`z-San Diego
+  Chargers`).
+- `OUTPUT` is the page: `standings.html` in the current folder when none is
+  given, that name inside a folder, `.html` added to a name with no
+  extension; any extension but `.html` or `.htm` (any case) is a usage
+  error, and `-` prints the console's text instead. The command writes
+  `html.py`'s page, replacing an existing one and creating missing
+  folders, as every `OUTPUT` does, opens it in the default
+  browser, and prints only `OK <path>: written`.
 
 ### The playoff chance
 
@@ -94,13 +96,12 @@ Usage, the order, the page, output and exit codes: [usage/standings.txt](../usag
 - Marks as a superscript before the name on every tab; each table tab ends
   with a glossary of its columns and the marks the bracket can give, right
   under its tables.
-- Each group is one table, so every section's columns line up. Tables are
-  never stretched: on every tab, each column is as wide as the widest text
-  of its line group (the columns between two lines), worked out from
-  Arial's character widths, so the data sits evenly spaced and each group's
-  first header sits close to its line. REASON is free text and wraps
-  within the page, at most 880 pixels wide. Text colors, sizes and the
-  glossary's spacing follow ESPN's.
+- Each group is one table, so every section's columns line up. As on ESPN,
+  each tab's tables are one fixed width and the browser sizes the columns:
+  Standings 826 pixels, Playoff 880, Expanded 745, Vs. Division 548.
+  Playoff has lines before W, DIV and REASON; Expanded before W, GRASS and
+  OVERTIME. REASON is free text and wraps within its table. Text colors,
+  sizes and the glossary's spacing follow ESPN's.
 - Scenarios (exact mode, two weeks left): per goal not settled (division,
   berth, bye), the results that make it sure, then those that leave it to a
   points tie-breaker or the coin. Each is reduced to a minimal product of
@@ -116,7 +117,7 @@ Usage, the order, the page, output and exit codes: [usage/standings.txt](../usag
 src/athc/standings/        # tool logic (no Click)
 ├── __init__.py            # public API
 ├── records.py             # Split, Row, rows_of(): each team's row values
-├── views.py               # standings_lines(), rankings_lines(): the console's text
+├── views.py               # standings_lines(): the console's text
 ├── elo.py                 # ratings(), home_chance(): FiveThirtyEight's Elo
 ├── race.py                # picture_of(): marks and chances, exact or estimated
 ├── scenarios.py           # scenarios_of(): what each team needs, as sentences
@@ -127,8 +128,8 @@ src/athc/cli/standings.py  # Click leaf command
 
 ### Boundaries
 
-- Reads the `.lge` and the `.dat` only; writes only the `--html` page, and
-  asks the system to open it.
+- Reads the `.lge` and the `.dat` only; writes only the page, and asks the
+  system to open it.
 - The playoff chance needs a bracket that splits evenly between the
   conferences; otherwise the console has no `PLAYOFF %` and the page's
   Playoff tab says why.
@@ -141,25 +142,27 @@ src/athc/cli/standings.py  # Click leaf command
 
 | Exit | Meaning |
 |---|---|
-| `0` | **Done** — the standings or rankings printed, or the page written and opened. |
-| `2` | **Error** — a `FAIL` line: no league, no `path` in `league.toml`, a missing or broken `.lge` or `.dat`, a `.dat` that does not fit the `.lge`; a page that cannot be written; or a bad option or `--view` with `--html` (Click). |
+| `0` | **Done** — the page written and opened, or the standings printed. |
+| `2` | **Error** — a `FAIL` line: no league, no `path` in `league.toml`, a missing or broken `.lge` or `.dat`, a `.dat` that does not fit the `.lge`; a page that cannot be written; or a bad option or an `OUTPUT` that is not an HTML page (Click). |
 
 The shared scheme: [architecture.md](architecture.md#console-run-log-and-errors).
 
 ### Tests
 
 - `tests/unit/standings/` — row values (surfaces, overtime, SOS, SOV) and
-  the console table and rankings on small leagues built in code, and the
+  the console table on small leagues built in code, and the
   rows checked against real `.lge` files; the Elo ratings and chances
   worked by hand; the race (exact at 12 games, estimate at 13, Elo-weighted,
   bounds against the exact answer), the scenarios' forms, words and
   two-weeks gate, and the page's tabs, groups, columns, REASON, marks and
   glossaries.
 - `tests/integration/test_standings.py` — the command end to end on a real
-  PNFL `.lge` and `.dat` pair from a regular season's end against a golden
-  in `expected/`; the rankings unchanged; a pair from before week 1 and one
-  from after the final; a missing, broken or ill-fitting `.dat` each gives
-  its `FAIL` line; `--view` with `--html`; `--html` pages for 2049 after
-  weeks 13, 14 and 15, 2048's season end and before week 1 against goldens,
-  the page opened once (never a real browser), and the week-15 marks
-  checked against every way week 16 can go.
+  PNFL `.lge` and `.dat` pair from a regular season's end, printed with
+  `-`, against a golden in `expected/`; a pair from before week 1; a
+  missing, broken or ill-fitting `.dat` each gives its `FAIL` line; the
+  page's name (default, folder, a folder with a dot, no extension, `.html`
+  and `.htm` in any case, other extensions refused, an existing page
+  replaced, missing folders created); pages for
+  2049 after weeks 13, 14 and 15, 2048's season end and before week 1
+  against goldens, the page opened once (never a real browser), and the
+  week-15 marks checked against every way week 16 can go.

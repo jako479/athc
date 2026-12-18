@@ -63,6 +63,10 @@ section, .group-league, .group-conference, .group-division { display: none; }
 .pick-conference:focus-visible ~ .buttons .for-conference,
 .pick-division:focus-visible ~ .buttons .for-division { outline: 2px solid #06c; }
 table { border-collapse: collapse; margin-bottom: 24px; font-size: 12px; }
+.tab-standings table { width: 826px; }
+.tab-playoff table { width: 880px; }
+.tab-expanded table { width: 745px; }
+.tab-vs table { width: 548px; }
 th {
   padding: 8px 10px; font-size: 11px; font-weight: 600; line-height: 12px;
   color: #000; text-align: right; white-space: nowrap;
@@ -134,7 +138,6 @@ sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
 </div>
 <div class="group-league">
 <table>
-<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 55px"><col style="width: 55px"><col style="width: 55px"><col style="width: 55px"><col style="width: 51px"><col style="width: 51px"><col style="width: 51px"><col style="width: 51px"><col style="width: 86px"></colgroup>
 <tbody>
 <tr class="head"><th class="team">other_league</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">HOME</th><th>AWAY</th><th>DIV</th><th>CONF</th><th class="sep">PF</th><th>PA</th><th>DIFF</th><th>STRK</th><th class="sep">PLAYOFF %</th></tr>
 <tr><td class="team"><sup>z</sup>Minnesota Vikings</td><td class="sep">12</td><td>3</td><td>0</td><td>.800</td><td class="sep">6-1</td><td>6-2</td><td>7-0</td><td>9-2</td><td class="sep">364</td><td>262</td><td>+102</td><td>L1</td><td class="sep">100%</td></tr>
@@ -160,7 +163,6 @@ sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
 </div>
 <div class="group-conference">
 <table>
-<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 55px"><col style="width: 55px"><col style="width: 55px"><col style="width: 55px"><col style="width: 51px"><col style="width: 51px"><col style="width: 51px"><col style="width: 51px"><col style="width: 86px"></colgroup>
 <tbody>
 <tr class="head"><th class="team">AFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">HOME</th><th>AWAY</th><th>DIV</th><th>CONF</th><th class="sep">PF</th><th>PA</th><th>DIFF</th><th>STRK</th><th class="sep">PLAYOFF %</th></tr>
 <tr><td class="team"><sup>z</sup>San Diego Chargers</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">4-3</td><td>6-2</td><td>4-1</td><td>8-2</td><td class="sep">429</td><td>375</td><td>+54</td><td>L1</td><td class="sep">100%</td></tr>
@@ -190,7 +192,6 @@ sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
 </div>
 <div class="group-division">
 <table>
-<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 55px"><col style="width: 55px"><col style="width: 55px"><col style="width: 55px"><col style="width: 51px"><col style="width: 51px"><col style="width: 51px"><col style="width: 51px"><col style="width: 86px"></colgroup>
 <tbody>
 <tr class="head"><th class="team">AFC East</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">HOME</th><th>AWAY</th><th>DIV</th><th>CONF</th><th class="sep">PF</th><th>PA</th><th>DIFF</th><th>STRK</th><th class="sep">PLAYOFF %</th></tr>
 <tr><td class="team"><sup>z</sup>San Diego Chargers</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">4-3</td><td>6-2</td><td>4-1</td><td>8-2</td><td class="sep">429</td><td>375</td><td>+54</td><td>L1</td><td class="sep">100%</td></tr>
@@ -251,31 +252,30 @@ sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
 </section>
 <section class="tab-playoff">
 <table>
-<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 53px"><col style="width: 53px"><col style="width: 45px"><col style="width: 45px"><col></colgroup>
 <tbody>
-<tr class="head"><th class="team">AFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">DIV</th><th>CONF</th><th class="sep">SOS</th><th>SOV</th><th class="sep reason">REASON</th></tr>
-<tr><td class="team"><span class="seed">1</span><sup>z</sup>San Diego Chargers</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">4-1</td><td>8-2</td><td class="sep">.502</td><td>.420</td><td class="sep reason">--</td></tr>
-<tr class="alt"><td class="team"><span class="seed">2</span>Las Vegas Raiders</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">4-3</td><td>6-5</td><td class="sep">.471</td><td>.430</td><td class="sep reason">Wins tie break over Denver based on head-to-head win percentage.</td></tr>
-<tr><td class="team"><span class="seed">3</span>Denver Broncos</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">4-4</td><td>8-4</td><td class="sep">.476</td><td>.444</td><td class="sep reason">Wins tie break over Jacksonville based on head-to-head win percentage.</td></tr>
-<tr class="alt"><td class="team"><span class="seed">4</span>Jacksonville Jaguars</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">3-2</td><td>5-5</td><td class="sep">.471</td><td>.444</td><td class="sep reason">--</td></tr>
-<tr><td class="team"><span class="seed">5</span>Pittsburgh Steelers</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">5-2</td><td>7-4</td><td class="sep">.529</td><td>.542</td><td class="sep reason">--</td></tr>
-<tr class="alt"><td class="team"><span class="seed">6</span><sup>e</sup>Miami Dolphins</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">3-2</td><td>5-5</td><td class="sep">.502</td><td>.419</td><td class="sep reason">--</td></tr>
-<tr><td class="team"><span class="seed">7</span><sup>e</sup>Cincinnati Bengals</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">3-4</td><td>4-7</td><td class="sep">.498</td><td>.411</td><td class="sep reason">Wins tie break over Baltimore based on head-to-head win percentage.</td></tr>
-<tr class="alt"><td class="team"><span class="seed">8</span><sup>e</sup>Baltimore Ravens</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-5</td><td>4-7</td><td class="sep">.498</td><td>.433</td><td class="sep reason">--</td></tr>
-<tr><td class="team"><span class="seed">9</span><sup>e</sup>New England Patriots</td><td class="sep">2</td><td>13</td><td>0</td><td>.133</td><td class="sep">0-5</td><td>1-9</td><td class="sep">.524</td><td>.500</td><td class="sep reason">--</td></tr>
+<tr class="head"><th class="team">AFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">DIV</th><th>CONF</th><th>SOS</th><th>SOV</th><th class="sep reason">REASON</th></tr>
+<tr><td class="team"><span class="seed">1</span><sup>z</sup>San Diego Chargers</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">4-1</td><td>8-2</td><td>.502</td><td>.420</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">2</span>Las Vegas Raiders</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">4-3</td><td>6-5</td><td>.471</td><td>.430</td><td class="sep reason">Wins tie break over Denver based on head-to-head win percentage.</td></tr>
+<tr><td class="team"><span class="seed">3</span>Denver Broncos</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">4-4</td><td>8-4</td><td>.476</td><td>.444</td><td class="sep reason">Wins tie break over Jacksonville based on head-to-head win percentage.</td></tr>
+<tr class="alt"><td class="team"><span class="seed">4</span>Jacksonville Jaguars</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">3-2</td><td>5-5</td><td>.471</td><td>.444</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">5</span>Pittsburgh Steelers</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">5-2</td><td>7-4</td><td>.529</td><td>.542</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">6</span><sup>e</sup>Miami Dolphins</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">3-2</td><td>5-5</td><td>.502</td><td>.419</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">7</span><sup>e</sup>Cincinnati Bengals</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">3-4</td><td>4-7</td><td>.498</td><td>.411</td><td class="sep reason">Wins tie break over Baltimore based on head-to-head win percentage.</td></tr>
+<tr class="alt"><td class="team"><span class="seed">8</span><sup>e</sup>Baltimore Ravens</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-5</td><td>4-7</td><td>.498</td><td>.433</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">9</span><sup>e</sup>New England Patriots</td><td class="sep">2</td><td>13</td><td>0</td><td>.133</td><td class="sep">0-5</td><td>1-9</td><td>.524</td><td>.500</td><td class="sep reason">--</td></tr>
 </tbody>
 <tbody>
 <tr class="gap"><td colspan="10"></td></tr>
-<tr class="head"><th class="team">NFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">DIV</th><th>CONF</th><th class="sep">SOS</th><th>SOV</th><th class="sep reason">REASON</th></tr>
-<tr><td class="team"><span class="seed">1</span><sup>z</sup>Minnesota Vikings</td><td class="sep">12</td><td>3</td><td>0</td><td>.800</td><td class="sep">7-0</td><td>9-2</td><td class="sep">.493</td><td>.494</td><td class="sep reason">--</td></tr>
-<tr class="alt"><td class="team"><span class="seed">2</span><sup>z</sup>Atlanta Falcons</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">3-2</td><td>7-3</td><td class="sep">.493</td><td>.487</td><td class="sep reason">--</td></tr>
-<tr><td class="team"><span class="seed">3</span><sup>y</sup>Chicago Cardinals</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">4-3</td><td>7-4</td><td class="sep">.476</td><td>.420</td><td class="sep reason">--</td></tr>
-<tr class="alt"><td class="team"><span class="seed">4</span><sup>y</sup>Washington Redskins</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">2-3</td><td>5-5</td><td class="sep">.516</td><td>.458</td><td class="sep reason">--</td></tr>
-<tr><td class="team"><span class="seed">5</span><sup>e</sup>Green Bay Packers</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">4-3</td><td>5-6</td><td class="sep">.493</td><td>.419</td><td class="sep reason">--</td></tr>
-<tr class="alt"><td class="team"><span class="seed">6</span><sup>e</sup>San Francisco 49ers</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">1-7</td><td>3-9</td><td class="sep">.529</td><td>.478</td><td class="sep reason">Wins tie break over Philadelphia based on head-to-head win percentage.</td></tr>
-<tr><td class="team"><span class="seed">7</span><sup>e</sup>Philadelphia Eagles</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">3-2</td><td>5-5</td><td class="sep">.538</td><td>.422</td><td class="sep reason">--</td></tr>
-<tr class="alt"><td class="team"><span class="seed">8</span><sup>e</sup>Detroit Lions</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">2-5</td><td>4-7</td><td class="sep">.489</td><td>.360</td><td class="sep reason">Wins tie break over New York based on head-to-head win percentage.</td></tr>
-<tr><td class="team"><span class="seed">9</span><sup>e</sup>New York Giants</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">2-3</td><td>3-7</td><td class="sep">.502</td><td>.547</td><td class="sep reason">--</td></tr>
+<tr class="head"><th class="team">NFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">DIV</th><th>CONF</th><th>SOS</th><th>SOV</th><th class="sep reason">REASON</th></tr>
+<tr><td class="team"><span class="seed">1</span><sup>z</sup>Minnesota Vikings</td><td class="sep">12</td><td>3</td><td>0</td><td>.800</td><td class="sep">7-0</td><td>9-2</td><td>.493</td><td>.494</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">2</span><sup>z</sup>Atlanta Falcons</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">3-2</td><td>7-3</td><td>.493</td><td>.487</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">3</span><sup>y</sup>Chicago Cardinals</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">4-3</td><td>7-4</td><td>.476</td><td>.420</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">4</span><sup>y</sup>Washington Redskins</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">2-3</td><td>5-5</td><td>.516</td><td>.458</td><td class="sep reason">--</td></tr>
+<tr><td class="team"><span class="seed">5</span><sup>e</sup>Green Bay Packers</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">4-3</td><td>5-6</td><td>.493</td><td>.419</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">6</span><sup>e</sup>San Francisco 49ers</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">1-7</td><td>3-9</td><td>.529</td><td>.478</td><td class="sep reason">Wins tie break over Philadelphia based on head-to-head win percentage.</td></tr>
+<tr><td class="team"><span class="seed">7</span><sup>e</sup>Philadelphia Eagles</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">3-2</td><td>5-5</td><td>.538</td><td>.422</td><td class="sep reason">--</td></tr>
+<tr class="alt"><td class="team"><span class="seed">8</span><sup>e</sup>Detroit Lions</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">2-5</td><td>4-7</td><td>.489</td><td>.360</td><td class="sep reason">Wins tie break over New York based on head-to-head win percentage.</td></tr>
+<tr><td class="team"><span class="seed">9</span><sup>e</sup>New York Giants</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">2-3</td><td>3-7</td><td>.502</td><td>.547</td><td class="sep reason">--</td></tr>
 </tbody>
 </table>
 <div class="glossary">
@@ -308,95 +308,92 @@ sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
 </div>
 <div class="group-league">
 <table>
-<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 61px"><col style="width: 61px"><col style="width: 87px"><col style="width: 87px"><col style="width: 81px"></colgroup>
 <tbody>
-<tr class="head"><th class="team">other_league</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
-<tr><td class="team"><sup>z</sup>Minnesota Vikings</td><td class="sep">12</td><td>3</td><td>0</td><td>.800</td><td class="sep">5-0</td><td>7-3</td><td class="sep">7-2</td><td>5-1</td><td class="sep">--</td></tr>
-<tr class="alt"><td class="team"><sup>y</sup>Chicago Cardinals</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">7-2</td><td>3-3</td><td class="sep">1-2</td><td>9-3</td><td class="sep">--</td></tr>
-<tr><td class="team"><sup>z</sup>Atlanta Falcons</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">0-2</td><td>10-3</td><td class="sep">7-3</td><td>3-2</td><td class="sep">--</td></tr>
-<tr class="alt"><td class="team"><sup>z</sup>San Diego Chargers</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">3-1</td><td>7-4</td><td class="sep">0-1</td><td>10-4</td><td class="sep">1-0</td></tr>
-<tr><td class="team">Las Vegas Raiders</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">7-5</td><td>2-1</td><td class="sep">1-0</td><td>8-6</td><td class="sep">1-1</td></tr>
-<tr class="alt"><td class="team">Denver Broncos</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">7-5</td><td>2-1</td><td class="sep">0-1</td><td>9-5</td><td class="sep">2-1</td></tr>
-<tr><td class="team">Jacksonville Jaguars</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">6-6</td><td>3-0</td><td class="sep">1-0</td><td>8-6</td><td class="sep">0-1</td></tr>
-<tr class="alt"><td class="team"><sup>y</sup>Washington Redskins</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">3-0</td><td>5-7</td><td class="sep">4-6</td><td>4-1</td><td class="sep">1-0</td></tr>
-<tr><td class="team">Pittsburgh Steelers</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">6-5</td><td>2-2</td><td class="sep">1-1</td><td>7-6</td><td class="sep">1-1</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>Miami Dolphins</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">5-8</td><td>2-0</td><td class="sep">1-0</td><td>6-8</td><td class="sep">--</td></tr>
-<tr><td class="team"><sup>e</sup>Green Bay Packers</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">5-6</td><td>2-2</td><td class="sep">1-2</td><td>6-6</td><td class="sep">0-1</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>San Francisco 49ers</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">5-6</td><td>1-3</td><td class="sep">0-3</td><td>6-6</td><td class="sep">--</td></tr>
-<tr><td class="team"><sup>e</sup>Philadelphia Eagles</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-2</td><td>4-7</td><td class="sep">1-2</td><td>5-7</td><td class="sep">2-0</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>Cincinnati Bengals</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-5</td><td>4-4</td><td class="sep">0-1</td><td>6-8</td><td class="sep">0-2</td></tr>
-<tr><td class="team"><sup>e</sup>Baltimore Ravens</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">3-7</td><td>3-2</td><td class="sep">1-0</td><td>5-9</td><td class="sep">0-1</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>Detroit Lions</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">1-2</td><td>4-8</td><td class="sep">3-6</td><td>2-4</td><td class="sep">--</td></tr>
-<tr><td class="team"><sup>e</sup>New York Giants</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">1-2</td><td>4-8</td><td class="sep">2-1</td><td>3-9</td><td class="sep">0-1</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>New England Patriots</td><td class="sep">2</td><td>13</td><td>0</td><td>.133</td><td class="sep">1-5</td><td>1-8</td><td class="sep">0-0</td><td>2-13</td><td class="sep">1-0</td></tr>
+<tr class="head"><th class="team">other_league</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th>INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team"><sup>z</sup>Minnesota Vikings</td><td class="sep">12</td><td>3</td><td>0</td><td>.800</td><td class="sep">5-0</td><td>7-3</td><td>7-2</td><td>5-1</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team"><sup>y</sup>Chicago Cardinals</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">7-2</td><td>3-3</td><td>1-2</td><td>9-3</td><td class="sep">--</td></tr>
+<tr><td class="team"><sup>z</sup>Atlanta Falcons</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">0-2</td><td>10-3</td><td>7-3</td><td>3-2</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team"><sup>z</sup>San Diego Chargers</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">3-1</td><td>7-4</td><td>0-1</td><td>10-4</td><td class="sep">1-0</td></tr>
+<tr><td class="team">Las Vegas Raiders</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">7-5</td><td>2-1</td><td>1-0</td><td>8-6</td><td class="sep">1-1</td></tr>
+<tr class="alt"><td class="team">Denver Broncos</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">7-5</td><td>2-1</td><td>0-1</td><td>9-5</td><td class="sep">2-1</td></tr>
+<tr><td class="team">Jacksonville Jaguars</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">6-6</td><td>3-0</td><td>1-0</td><td>8-6</td><td class="sep">0-1</td></tr>
+<tr class="alt"><td class="team"><sup>y</sup>Washington Redskins</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">3-0</td><td>5-7</td><td>4-6</td><td>4-1</td><td class="sep">1-0</td></tr>
+<tr><td class="team">Pittsburgh Steelers</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">6-5</td><td>2-2</td><td>1-1</td><td>7-6</td><td class="sep">1-1</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>Miami Dolphins</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">5-8</td><td>2-0</td><td>1-0</td><td>6-8</td><td class="sep">--</td></tr>
+<tr><td class="team"><sup>e</sup>Green Bay Packers</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">5-6</td><td>2-2</td><td>1-2</td><td>6-6</td><td class="sep">0-1</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>San Francisco 49ers</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">5-6</td><td>1-3</td><td>0-3</td><td>6-6</td><td class="sep">--</td></tr>
+<tr><td class="team"><sup>e</sup>Philadelphia Eagles</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-2</td><td>4-7</td><td>1-2</td><td>5-7</td><td class="sep">2-0</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>Cincinnati Bengals</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-5</td><td>4-4</td><td>0-1</td><td>6-8</td><td class="sep">0-2</td></tr>
+<tr><td class="team"><sup>e</sup>Baltimore Ravens</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">3-7</td><td>3-2</td><td>1-0</td><td>5-9</td><td class="sep">0-1</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>Detroit Lions</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">1-2</td><td>4-8</td><td>3-6</td><td>2-4</td><td class="sep">--</td></tr>
+<tr><td class="team"><sup>e</sup>New York Giants</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">1-2</td><td>4-8</td><td>2-1</td><td>3-9</td><td class="sep">0-1</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>New England Patriots</td><td class="sep">2</td><td>13</td><td>0</td><td>.133</td><td class="sep">1-5</td><td>1-8</td><td>0-0</td><td>2-13</td><td class="sep">1-0</td></tr>
 </tbody>
 </table>
 </div>
 <div class="group-conference">
 <table>
-<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 61px"><col style="width: 61px"><col style="width: 87px"><col style="width: 87px"><col style="width: 81px"></colgroup>
 <tbody>
-<tr class="head"><th class="team">AFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
-<tr><td class="team"><sup>z</sup>San Diego Chargers</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">3-1</td><td>7-4</td><td class="sep">0-1</td><td>10-4</td><td class="sep">1-0</td></tr>
-<tr class="alt"><td class="team">Las Vegas Raiders</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">7-5</td><td>2-1</td><td class="sep">1-0</td><td>8-6</td><td class="sep">1-1</td></tr>
-<tr><td class="team">Denver Broncos</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">7-5</td><td>2-1</td><td class="sep">0-1</td><td>9-5</td><td class="sep">2-1</td></tr>
-<tr class="alt"><td class="team">Jacksonville Jaguars</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">6-6</td><td>3-0</td><td class="sep">1-0</td><td>8-6</td><td class="sep">0-1</td></tr>
-<tr><td class="team">Pittsburgh Steelers</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">6-5</td><td>2-2</td><td class="sep">1-1</td><td>7-6</td><td class="sep">1-1</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>Miami Dolphins</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">5-8</td><td>2-0</td><td class="sep">1-0</td><td>6-8</td><td class="sep">--</td></tr>
-<tr><td class="team"><sup>e</sup>Cincinnati Bengals</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-5</td><td>4-4</td><td class="sep">0-1</td><td>6-8</td><td class="sep">0-2</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>Baltimore Ravens</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">3-7</td><td>3-2</td><td class="sep">1-0</td><td>5-9</td><td class="sep">0-1</td></tr>
-<tr><td class="team"><sup>e</sup>New England Patriots</td><td class="sep">2</td><td>13</td><td>0</td><td>.133</td><td class="sep">1-5</td><td>1-8</td><td class="sep">0-0</td><td>2-13</td><td class="sep">1-0</td></tr>
+<tr class="head"><th class="team">AFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th>INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team"><sup>z</sup>San Diego Chargers</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">3-1</td><td>7-4</td><td>0-1</td><td>10-4</td><td class="sep">1-0</td></tr>
+<tr class="alt"><td class="team">Las Vegas Raiders</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">7-5</td><td>2-1</td><td>1-0</td><td>8-6</td><td class="sep">1-1</td></tr>
+<tr><td class="team">Denver Broncos</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">7-5</td><td>2-1</td><td>0-1</td><td>9-5</td><td class="sep">2-1</td></tr>
+<tr class="alt"><td class="team">Jacksonville Jaguars</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">6-6</td><td>3-0</td><td>1-0</td><td>8-6</td><td class="sep">0-1</td></tr>
+<tr><td class="team">Pittsburgh Steelers</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">6-5</td><td>2-2</td><td>1-1</td><td>7-6</td><td class="sep">1-1</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>Miami Dolphins</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">5-8</td><td>2-0</td><td>1-0</td><td>6-8</td><td class="sep">--</td></tr>
+<tr><td class="team"><sup>e</sup>Cincinnati Bengals</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-5</td><td>4-4</td><td>0-1</td><td>6-8</td><td class="sep">0-2</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>Baltimore Ravens</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">3-7</td><td>3-2</td><td>1-0</td><td>5-9</td><td class="sep">0-1</td></tr>
+<tr><td class="team"><sup>e</sup>New England Patriots</td><td class="sep">2</td><td>13</td><td>0</td><td>.133</td><td class="sep">1-5</td><td>1-8</td><td>0-0</td><td>2-13</td><td class="sep">1-0</td></tr>
 </tbody>
 <tbody>
 <tr class="gap"><td colspan="10"></td></tr>
-<tr class="head"><th class="team">NFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
-<tr><td class="team"><sup>z</sup>Minnesota Vikings</td><td class="sep">12</td><td>3</td><td>0</td><td>.800</td><td class="sep">5-0</td><td>7-3</td><td class="sep">7-2</td><td>5-1</td><td class="sep">--</td></tr>
-<tr class="alt"><td class="team"><sup>y</sup>Chicago Cardinals</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">7-2</td><td>3-3</td><td class="sep">1-2</td><td>9-3</td><td class="sep">--</td></tr>
-<tr><td class="team"><sup>z</sup>Atlanta Falcons</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">0-2</td><td>10-3</td><td class="sep">7-3</td><td>3-2</td><td class="sep">--</td></tr>
-<tr class="alt"><td class="team"><sup>y</sup>Washington Redskins</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">3-0</td><td>5-7</td><td class="sep">4-6</td><td>4-1</td><td class="sep">1-0</td></tr>
-<tr><td class="team"><sup>e</sup>Green Bay Packers</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">5-6</td><td>2-2</td><td class="sep">1-2</td><td>6-6</td><td class="sep">0-1</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>San Francisco 49ers</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">5-6</td><td>1-3</td><td class="sep">0-3</td><td>6-6</td><td class="sep">--</td></tr>
-<tr><td class="team"><sup>e</sup>Philadelphia Eagles</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-2</td><td>4-7</td><td class="sep">1-2</td><td>5-7</td><td class="sep">2-0</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>Detroit Lions</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">1-2</td><td>4-8</td><td class="sep">3-6</td><td>2-4</td><td class="sep">--</td></tr>
-<tr><td class="team"><sup>e</sup>New York Giants</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">1-2</td><td>4-8</td><td class="sep">2-1</td><td>3-9</td><td class="sep">0-1</td></tr>
+<tr class="head"><th class="team">NFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th>INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team"><sup>z</sup>Minnesota Vikings</td><td class="sep">12</td><td>3</td><td>0</td><td>.800</td><td class="sep">5-0</td><td>7-3</td><td>7-2</td><td>5-1</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team"><sup>y</sup>Chicago Cardinals</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">7-2</td><td>3-3</td><td>1-2</td><td>9-3</td><td class="sep">--</td></tr>
+<tr><td class="team"><sup>z</sup>Atlanta Falcons</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">0-2</td><td>10-3</td><td>7-3</td><td>3-2</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team"><sup>y</sup>Washington Redskins</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">3-0</td><td>5-7</td><td>4-6</td><td>4-1</td><td class="sep">1-0</td></tr>
+<tr><td class="team"><sup>e</sup>Green Bay Packers</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">5-6</td><td>2-2</td><td>1-2</td><td>6-6</td><td class="sep">0-1</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>San Francisco 49ers</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">5-6</td><td>1-3</td><td>0-3</td><td>6-6</td><td class="sep">--</td></tr>
+<tr><td class="team"><sup>e</sup>Philadelphia Eagles</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-2</td><td>4-7</td><td>1-2</td><td>5-7</td><td class="sep">2-0</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>Detroit Lions</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">1-2</td><td>4-8</td><td>3-6</td><td>2-4</td><td class="sep">--</td></tr>
+<tr><td class="team"><sup>e</sup>New York Giants</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">1-2</td><td>4-8</td><td>2-1</td><td>3-9</td><td class="sep">0-1</td></tr>
 </tbody>
 </table>
 </div>
 <div class="group-division">
 <table>
-<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 61px"><col style="width: 61px"><col style="width: 87px"><col style="width: 87px"><col style="width: 81px"></colgroup>
 <tbody>
-<tr class="head"><th class="team">AFC East</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
-<tr><td class="team"><sup>z</sup>San Diego Chargers</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">3-1</td><td>7-4</td><td class="sep">0-1</td><td>10-4</td><td class="sep">1-0</td></tr>
-<tr class="alt"><td class="team">Jacksonville Jaguars</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">6-6</td><td>3-0</td><td class="sep">1-0</td><td>8-6</td><td class="sep">0-1</td></tr>
-<tr><td class="team"><sup>e</sup>Miami Dolphins</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">5-8</td><td>2-0</td><td class="sep">1-0</td><td>6-8</td><td class="sep">--</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>New England Patriots</td><td class="sep">2</td><td>13</td><td>0</td><td>.133</td><td class="sep">1-5</td><td>1-8</td><td class="sep">0-0</td><td>2-13</td><td class="sep">1-0</td></tr>
+<tr class="head"><th class="team">AFC East</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th>INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team"><sup>z</sup>San Diego Chargers</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">3-1</td><td>7-4</td><td>0-1</td><td>10-4</td><td class="sep">1-0</td></tr>
+<tr class="alt"><td class="team">Jacksonville Jaguars</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">6-6</td><td>3-0</td><td>1-0</td><td>8-6</td><td class="sep">0-1</td></tr>
+<tr><td class="team"><sup>e</sup>Miami Dolphins</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">5-8</td><td>2-0</td><td>1-0</td><td>6-8</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>New England Patriots</td><td class="sep">2</td><td>13</td><td>0</td><td>.133</td><td class="sep">1-5</td><td>1-8</td><td>0-0</td><td>2-13</td><td class="sep">1-0</td></tr>
 </tbody>
 <tbody>
 <tr class="gap"><td colspan="10"></td></tr>
-<tr class="head"><th class="team">AFC West</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
-<tr><td class="team">Las Vegas Raiders</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">7-5</td><td>2-1</td><td class="sep">1-0</td><td>8-6</td><td class="sep">1-1</td></tr>
-<tr class="alt"><td class="team">Denver Broncos</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">7-5</td><td>2-1</td><td class="sep">0-1</td><td>9-5</td><td class="sep">2-1</td></tr>
-<tr><td class="team">Pittsburgh Steelers</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">6-5</td><td>2-2</td><td class="sep">1-1</td><td>7-6</td><td class="sep">1-1</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>Cincinnati Bengals</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-5</td><td>4-4</td><td class="sep">0-1</td><td>6-8</td><td class="sep">0-2</td></tr>
-<tr><td class="team"><sup>e</sup>Baltimore Ravens</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">3-7</td><td>3-2</td><td class="sep">1-0</td><td>5-9</td><td class="sep">0-1</td></tr>
+<tr class="head"><th class="team">AFC West</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th>INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team">Las Vegas Raiders</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">7-5</td><td>2-1</td><td>1-0</td><td>8-6</td><td class="sep">1-1</td></tr>
+<tr class="alt"><td class="team">Denver Broncos</td><td class="sep">9</td><td>6</td><td>0</td><td>.600</td><td class="sep">7-5</td><td>2-1</td><td>0-1</td><td>9-5</td><td class="sep">2-1</td></tr>
+<tr><td class="team">Pittsburgh Steelers</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">6-5</td><td>2-2</td><td>1-1</td><td>7-6</td><td class="sep">1-1</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>Cincinnati Bengals</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-5</td><td>4-4</td><td>0-1</td><td>6-8</td><td class="sep">0-2</td></tr>
+<tr><td class="team"><sup>e</sup>Baltimore Ravens</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">3-7</td><td>3-2</td><td>1-0</td><td>5-9</td><td class="sep">0-1</td></tr>
 </tbody>
 <tbody>
 <tr class="gap"><td colspan="10"></td></tr>
-<tr class="head"><th class="team">NFC East</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
-<tr><td class="team"><sup>z</sup>Atlanta Falcons</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">0-2</td><td>10-3</td><td class="sep">7-3</td><td>3-2</td><td class="sep">--</td></tr>
-<tr class="alt"><td class="team"><sup>y</sup>Washington Redskins</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">3-0</td><td>5-7</td><td class="sep">4-6</td><td>4-1</td><td class="sep">1-0</td></tr>
-<tr><td class="team"><sup>e</sup>Philadelphia Eagles</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-2</td><td>4-7</td><td class="sep">1-2</td><td>5-7</td><td class="sep">2-0</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>New York Giants</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">1-2</td><td>4-8</td><td class="sep">2-1</td><td>3-9</td><td class="sep">0-1</td></tr>
+<tr class="head"><th class="team">NFC East</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th>INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team"><sup>z</sup>Atlanta Falcons</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">0-2</td><td>10-3</td><td>7-3</td><td>3-2</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team"><sup>y</sup>Washington Redskins</td><td class="sep">8</td><td>7</td><td>0</td><td>.533</td><td class="sep">3-0</td><td>5-7</td><td>4-6</td><td>4-1</td><td class="sep">1-0</td></tr>
+<tr><td class="team"><sup>e</sup>Philadelphia Eagles</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">2-2</td><td>4-7</td><td>1-2</td><td>5-7</td><td class="sep">2-0</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>New York Giants</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">1-2</td><td>4-8</td><td>2-1</td><td>3-9</td><td class="sep">0-1</td></tr>
 </tbody>
 <tbody>
 <tr class="gap"><td colspan="10"></td></tr>
-<tr class="head"><th class="team">NFC West</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th class="sep">INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
-<tr><td class="team"><sup>z</sup>Minnesota Vikings</td><td class="sep">12</td><td>3</td><td>0</td><td>.800</td><td class="sep">5-0</td><td>7-3</td><td class="sep">7-2</td><td>5-1</td><td class="sep">--</td></tr>
-<tr class="alt"><td class="team"><sup>y</sup>Chicago Cardinals</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">7-2</td><td>3-3</td><td class="sep">1-2</td><td>9-3</td><td class="sep">--</td></tr>
-<tr><td class="team"><sup>e</sup>Green Bay Packers</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">5-6</td><td>2-2</td><td class="sep">1-2</td><td>6-6</td><td class="sep">0-1</td></tr>
-<tr class="alt"><td class="team"><sup>e</sup>San Francisco 49ers</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">5-6</td><td>1-3</td><td class="sep">0-3</td><td>6-6</td><td class="sep">--</td></tr>
-<tr><td class="team"><sup>e</sup>Detroit Lions</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">1-2</td><td>4-8</td><td class="sep">3-6</td><td>2-4</td><td class="sep">--</td></tr>
+<tr class="head"><th class="team">NFC West</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">GRASS</th><th>TURF</th><th>INDOORS</th><th>OUTDOORS</th><th class="sep">OVERTIME</th></tr>
+<tr><td class="team"><sup>z</sup>Minnesota Vikings</td><td class="sep">12</td><td>3</td><td>0</td><td>.800</td><td class="sep">5-0</td><td>7-3</td><td>7-2</td><td>5-1</td><td class="sep">--</td></tr>
+<tr class="alt"><td class="team"><sup>y</sup>Chicago Cardinals</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">7-2</td><td>3-3</td><td>1-2</td><td>9-3</td><td class="sep">--</td></tr>
+<tr><td class="team"><sup>e</sup>Green Bay Packers</td><td class="sep">7</td><td>8</td><td>0</td><td>.467</td><td class="sep">5-6</td><td>2-2</td><td>1-2</td><td>6-6</td><td class="sep">0-1</td></tr>
+<tr class="alt"><td class="team"><sup>e</sup>San Francisco 49ers</td><td class="sep">6</td><td>9</td><td>0</td><td>.400</td><td class="sep">5-6</td><td>1-3</td><td>0-3</td><td>6-6</td><td class="sep">--</td></tr>
+<tr><td class="team"><sup>e</sup>Detroit Lions</td><td class="sep">5</td><td>10</td><td>0</td><td>.333</td><td class="sep">1-2</td><td>4-8</td><td>3-6</td><td>2-4</td><td class="sep">--</td></tr>
 </tbody>
 </table>
 </div>
@@ -430,7 +427,6 @@ sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
 </div>
 <div class="group-league">
 <table>
-<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 58px"><col style="width: 58px"><col style="width: 58px"><col style="width: 58px"></colgroup>
 <tbody>
 <tr class="head"><th class="team">other_league</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">AFC E</th><th>AFC W</th><th class="sep">NFC E</th><th>NFC W</th></tr>
 <tr><td class="team"><sup>z</sup>Minnesota Vikings</td><td class="sep">12</td><td>3</td><td>0</td><td>.800</td><td class="sep">1-1</td><td>2-0</td><td class="sep">2-2</td><td>7-0</td></tr>
@@ -456,7 +452,6 @@ sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
 </div>
 <div class="group-conference">
 <table>
-<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 58px"><col style="width: 58px"><col style="width: 58px"><col style="width: 58px"></colgroup>
 <tbody>
 <tr class="head"><th class="team">AFC</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">AFC E</th><th>AFC W</th><th class="sep">NFC E</th><th>NFC W</th></tr>
 <tr><td class="team"><sup>z</sup>San Diego Chargers</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">4-1</td><td>4-1</td><td class="sep">2-1</td><td>0-2</td></tr>
@@ -486,7 +481,6 @@ sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
 </div>
 <div class="group-division">
 <table>
-<colgroup><col><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 44px"><col style="width: 58px"><col style="width: 58px"><col style="width: 58px"><col style="width: 58px"></colgroup>
 <tbody>
 <tr class="head"><th class="team">AFC East</th><th class="sep">W</th><th>L</th><th>T</th><th>PCT</th><th class="sep">AFC E</th><th>AFC W</th><th class="sep">NFC E</th><th>NFC W</th></tr>
 <tr><td class="team"><sup>z</sup>San Diego Chargers</td><td class="sep">10</td><td>5</td><td>0</td><td>.667</td><td class="sep">4-1</td><td>4-1</td><td class="sep">2-1</td><td>0-2</td></tr>

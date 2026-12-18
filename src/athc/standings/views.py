@@ -1,19 +1,15 @@
 """The console's text: the division standings with each team's playoff
-chance, as ESPN's Division tab shows them, and the league's rankings."""
+chance, as ESPN's Division tab shows them."""
 
 from __future__ import annotations
 
-from collections.abc import Container, Sequence
+from collections.abc import Sequence
 from fractions import Fraction
-from typing import Literal, get_args
 
 from athc.fbpro98_lge import Division, LgeFile, Team
 from athc.fbpro98_standings import NoBracket, Standings, wlt_percentage
 from athc.standings.race import Picture, TeamOutlook, chance_text
 from athc.standings.records import Row, Split, rows_of
-
-View = Literal["rankings"]
-VIEWS: tuple[View, ...] = get_args(View)
 
 # What the game's standings screen shows for a conference the file leaves
 # unnamed, as PNFL's does.
@@ -36,7 +32,7 @@ ESPN_COLUMNS = (
 PLAYOFF_COLUMN = "PLAYOFF %"
 _SEP = "  "  # between columns
 
-# One line of a view: its cells, or a plain string (a title or a blank line).
+# One line of the text: its cells, or a plain string (a blank line).
 _Line = str | list[str]
 
 
@@ -63,14 +59,7 @@ def standings_lines(
                 mark = "" if outlook is None or outlook.mark is None else outlook.mark
                 label = f"{mark}-{team.official_name}" if mark else team.official_name
                 lines.append([label, *espn_cells(rows[id(team)]), *chance])
-    return _aligned(lines, left={0})
-
-
-def rankings_lines(lge: LgeFile, standings: Standings, league: str) -> list[str]:
-    """`league` as the title, then the rankings, each place numbered from 1
-    with its team's ESPN columns; a place not known yet shows its number
-    only."""
-    return _numbered(league, standings.known_rankings(), rows_of(lge))
+    return _aligned(lines)
 
 
 def outlooks_of(picture: Picture | NoBracket) -> dict[int, TeamOutlook]:
@@ -139,22 +128,6 @@ def difference(points_for: int, points_against: int) -> str:
     return f"{value:+d}" if value else "0"
 
 
-def _numbered(
-    league: str, teams: Sequence[Team | None], rows: dict[int, Row]
-) -> list[str]:
-    """`league` as the title, then each place numbered from 1 with its team's
-    ESPN columns; a place without a team shows its number only."""
-    lines: list[_Line] = [league, ["", "", *ESPN_COLUMNS]]
-    for number, team in enumerate(teams, 1):
-        cells = (
-            [team.official_name, *espn_cells(rows[id(team)])]
-            if team is not None
-            else [""] * (len(ESPN_COLUMNS) + 1)
-        )
-        lines.append([str(number), *cells])
-    return _aligned(lines, left={1})
-
-
 def espn_cells(row: Row) -> list[str]:
     """A team's ESPN columns, in `ESPN_COLUMNS` order."""
     overall = row.overall
@@ -179,9 +152,9 @@ def header(conference: str, division: Division) -> str:
     return " ".join(part for part in (conference, division.name) if part).upper()
 
 
-def _aligned(lines: Sequence[_Line], left: Container[int]) -> list[str]:
+def _aligned(lines: Sequence[_Line]) -> list[str]:
     """Plain strings as they are; cell lines in columns as wide as their
-    widest entry across every cell line, the columns in `left` left-aligned,
+    widest entry across every cell line, the first (the team) left-aligned,
     the rest right-aligned."""
     tables = [line for line in lines if isinstance(line, list)]
     widths = [
@@ -193,7 +166,7 @@ def _aligned(lines: Sequence[_Line], left: Container[int]) -> list[str]:
             out.append(line)
             continue
         cells = [
-            cell.ljust(width) if column in left else cell.rjust(width)
+            cell.ljust(width) if column == 0 else cell.rjust(width)
             for column, (cell, width) in enumerate(zip(line, widths, strict=True))
         ]
         out.append(_SEP.join(cells).rstrip())

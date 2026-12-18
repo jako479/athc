@@ -260,6 +260,12 @@ ARGUMENT_HELP = [
         "PROFILE2",
         "The profile to compare it with, named the same way.",
     ),
+    (
+        ("standings",),
+        "OUTPUT",
+        ".html or .htm file, or a folder (default: standings.html; use '-' for "
+        "stdout).",
+    ),
 ]
 
 
@@ -648,7 +654,7 @@ Options:
     athc injuries --team Broncos
 """,
     ("standings",): """\
-Usage: athc standings [OPTIONS]
+Usage: athc standings [OPTIONS] [OUTPUT]
 
   Show the league's standings as played so far.
 
@@ -656,18 +662,22 @@ Usage: athc standings [OPTIONS]
   league.toml. Net touchdowns from the .dat are the last tie-breaker before
   the coin toss.
 
+  The page opens in your browser; an existing one is replaced.
+
+Positional arguments:
+  OUTPUT  .html or .htm file, or a folder (default: standings.html; use '-'
+          for stdout).
+
 Options:
-  --view [rankings]  Show the league's rankings instead.
-  --html FILE        Write the standings as an HTML page and open it.
-  --league NAME      League to use (default: the one set with 'athc config set
-                     league').
-  -h, --help         Show this message and exit.
+  --league NAME  League to use (default: the one set with 'athc config set
+                 league').
+  -h, --help     Show this message and exit.
 
   Examples:
 
     athc standings
-    athc standings --view rankings
-    athc standings --html standings.html
+    athc standings week15.html
+    athc standings -
 """,
 }
 

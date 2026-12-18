@@ -51,7 +51,7 @@ EXAMPLES
 HOW TEAMS ARE RANKED
 --------------------
 
-Last season's rankings, as athc standings --view rankings shows them:
+Last season's rankings:
 
    1. playoff finish
    2. record
@@ -126,6 +126,5 @@ IF SOMETHING GOES WRONG
 SEE ALSO
 --------
 
-standings.txt: the rankings and division standings this command starts
-from.
+standings.txt: the division standings this command starts from.
 README.txt: setup, settings, and the exit codes every command shares.

@@ -1092,7 +1092,7 @@ In [test_cli_root.py](test_cli_root.py). `--league` is an option on each league-
 | `-h` on every command and group | `-h` per command | exit 0; stdout: "Usage:" | `test_short_help_option_on_every_command` `[P]` | ☑ |
 | Usage line is Click's own | `-h` on the root, a group and several commands | exact usage line: `[OPTIONS]`, then the arguments; a group ends in `COMMAND [ARGS]...` | `test_usage_is_clicks_own` `[P]` | ☑ |
 | Help uses uppercase names | `--help` on `convert-pdb`, `gameplan check`, `gameplan create`, `find-play`, `replace-play`, `list-normals`, `set-normals`, `set-specials`, `generate-schedule`, `playpool check`, `profile check`, `profile copy`, `profile diff`, `check-ppp` | stdout: UPPERCASE placeholders (generate-schedule: `--season YEAR`, `--previous FILE`, `--upcoming FILE`, `--seed NUMBER`, `--phase2-time-limit LIMIT`); not the old names (generate-schedule: `INTEGER`, `--season year`) | `test_help_uses_uppercase_names` `[P]` | ☑ |
-| One positional past the last | `convert-pdb`, `gameplan create`, `list-normals`, `list-specials`, `set-normals`, `set-specials`, `profile diff`, `config set`, `config get`, `config path`, `playpool check`, `generate-schedule` (with `--season 2048`), each with all its positionals + `x` | exit 2; stderr ends `Error: Got unexpected extra argument (x).` (the last positional accepted: each command's own tests) | `test_one_positional_past_the_last_is_rejected` `[P]` | ☑ |
+| One positional past the last | `convert-pdb`, `gameplan create`, `list-normals`, `list-specials`, `set-normals`, `set-specials`, `profile diff`, `config set`, `config get`, `config path`, `playpool check`, `generate-schedule` (with `--season 2048`), `standings`, each with all its positionals + `x` | exit 2; stderr ends `Error: Got unexpected extra argument (x).` (the last positional accepted: each command's own tests) | `test_one_positional_past_the_last_is_rejected` `[P]` | ☑ |
 | `-r` reads the same | `--help` on every command with `-r` | stdout: `-r, --recursive  Include subfolders.` | `test_recursive_option_reads_the_same` `[P]` | ☑ |
 | Each command passes `--league` on | `--league NOPE` per command | exit 2; stderr: `FAIL League 'NOPE' not found ...` | `test_league_flag_reaches_the_command` `[P]` | ☑ |
 | `--league` after the command reaches `profile check` | two leagues | exit 1 (the other league's rules used) | `test_league_flag_picks_profile_rules` | ☑ |
@@ -1261,23 +1261,27 @@ In [test_injuries.py](test_injuries.py). The selected league's `path` holds the 
 
 # `athc standings`
 
-In [test_standings.py](test_standings.py). The selected league's `path` holds `tests/unit/fbpro98_lge/data/PNFL-2048-after-week16.lge` as `test_league.lge` and `tests/unit/fbpro98_stats/data/PNFL-2048-after-week16.dat` as `test_league.dat` (an autouse fixture); a second league holds `PNFL-before-week1.lge` and `PNFL-before-week1.dat`, or `PNFL-after-super-bowl.lge` and `PNFL-after-super-bowl.dat`, or 2049 after week 13, 14 or 15 (`PNFL-2049-after-week{13,14,15}`). Goldens in `expected/standings_{default,rankings,rankings_season_over}.txt` and the pages in `expected/standings_{week13,week14,week15,season_end,before_week1}.html`, each written once and checked by hand. An autouse fixture records the URLs `--html` opens, so no test opens a browser; tests that never read a chance draw 100 seasons. Exit 0 done / 2 error.
+In [test_standings.py](test_standings.py). The selected league's `path` holds `tests/unit/fbpro98_lge/data/PNFL-2048-after-week16.lge` as `test_league.lge` and `tests/unit/fbpro98_stats/data/PNFL-2048-after-week16.dat` as `test_league.dat` (an autouse fixture); a second league holds `PNFL-before-week1.lge` and `PNFL-before-week1.dat`, or 2049 after week 13, 14 or 15 (`PNFL-2049-after-week{13,14,15}`). Golden in `expected/standings_console.txt` and the pages in `expected/standings_{week13,week14,week15,season_end,before_week1}.html`, each written once and checked by hand. Every test runs from an empty folder; an autouse fixture records the URLs the command opens, so no test opens a browser; tests that never read a chance draw 100 seasons. Exit 0 done / 2 error.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Default output: the division standings with `PLAYOFF %` | after week 16 | stdout equals the golden; stderr empty | `test_default_output` | ☑ |
-| `--view rankings` unchanged | after week 16 | stdout equals the golden | `test_rankings_unchanged` | ☑ |
+| `-`: the division standings with `PLAYOFF %` | after week 16 | stdout equals the golden; stderr empty | `test_dash_prints_the_standings` | ☑ |
+| `-` writes and opens nothing | after week 16 | the folder stays empty; nothing opened | `test_dash_writes_and_opens_nothing` | ☑ |
 | Records match the file | after week 16 | W, L, T, PF, PA tallied by hand from the file's scores | `test_records_match_the_file` | ☑ |
-| Rankings numbered 1 to the team count | after week 16 | 1-18 | `test_rankings_view_numbers_every_place` | ☑ |
-| Rankings show only the known places | after week 16 | 1-8, round 1's eight teams, their number only; 9-18 the teams out of the playoffs in the order worked out by hand, Jacksonville over San Francisco on net points | `test_rankings_show_only_the_known_places` | ☑ |
-| After the final | 2047 after the Super Bowl | every place known, the league's published order; stdout equals the golden | `test_after_the_final_every_place_is_known` | ☑ |
-| Before week 1 | before week 1 | every division row 0, `.000`, `0-0`, `0`, `-`; every rankings place its number only | `test_before_week_one_shows_every_team_at_zero`, `test_before_week_one_every_place_is_blank` | ☑ |
+| Before week 1 | before week 1 | every division row 0, `.000`, `0-0`, `0`, `-` | `test_before_week_one_shows_every_team_at_zero` | ☑ |
 | Same file, same order | before week 1 | five runs alike | `test_same_file_same_order` | ☑ |
-| `--league` picks the league | second league | its name as the rankings' title | `test_league_option_picks_the_league` | ☑ |
-| `--html` pages: 2049 after weeks 13 (estimate), 14 and 15 (exact, picture, scenarios), 2048's season end (picture), before week 1 (estimate, no mark) | each pair | page equals the golden | `test_html_pages` `[P]` | ☑ |
-| `--html` opens the page; prints only its line | after week 16 | opened once, the file's URI; stdout `OK <page>: written` | `test_html_opens_the_page`, `test_html_prints_only_the_written_line` | ☑ |
-| `--view` with `--html` | after week 16 | exit 2; `Error: --view and --html cannot be used together.`; no page | `test_view_and_html_together_is_a_usage_error` | ☑ |
-| `--html` into a missing folder; into a folder | after week 16 | exit 2; stderr: `FAIL <page>: The system cannot find the path specified.`, stdout empty, nothing opened; usage error | `test_html_into_a_missing_folder`, `test_html_into_a_folder_is_a_usage_error` | ☑ |
+| `--league` picks the league | second league | its name and season in the page's title | `test_league_option_picks_the_league` | ☑ |
+| Pages: 2049 after weeks 13 (estimate), 14 and 15 (exact, picture, scenarios), 2048's season end (picture), before week 1 (estimate, no mark) | each pair | page equals the golden | `test_html_pages` `[P]` | ☑ |
+| The page opened; prints only its line | after week 16 | opened once, the file's URI; stdout `OK <page>: written` | `test_html_opens_the_page`, `test_html_prints_only_the_written_line` | ☑ |
+| No `OUTPUT` | after week 16 | `standings.html` in the current folder, written and opened; stdout `OK standings.html: written` | `test_no_output_writes_standings_html_here` | ☑ |
+| No extension | `week15` | `week15.html` written | `test_no_extension_gets_html` | ☑ |
+| An HTML extension kept | `week15.html`, `week15.htm`, `WEEK15.HTML`, `week15.Htm` | that file written | `test_html_extension_kept` `[P]` | ☑ |
+| Any other extension | `week15.txt`, `week15.ht`, `week15.htmlx`, `week15.html.txt` | exit 2; stderr ends `Error: Invalid value for 'OUTPUT': must have a .html or .htm extension.`; nothing written or opened | `test_other_extension_is_a_usage_error` `[P]` | ☑ |
+| A folder | an existing folder | `standings.html` written in it | `test_folder_gets_standings_html` | ☑ |
+| An existing page | `standings.html` holding `old` | replaced, no prompt | `test_existing_page_replaced` | ☑ |
+| A missing folder, one level or two | `pages\week15.html`, `pages\2049\week15.html` | the folders created, the page written | `test_creates_missing_folder`, `test_creates_missing_folders_in_full` | ☑ |
+| A file where the folder should be | `pages` is a file | exit 2; stderr: `FAIL <pages>: Cannot create a file when that file already exists.`, stdout empty, nothing opened | `test_output_folder_is_a_file` | ☑ |
+| An existing folder with a dot in its name | `pages.old` | `standings.html` written in it | `test_folder_with_a_dot_gets_standings_html` | ☑ |
 | The week-15 marks hold however week 16 goes | 2049 after week 15; its 9 games played each of 512 ways, winners by 1 and by 40 | every team called in is in its conference's first 4, every team called out is not, every division called won is | `test_week_15_certainties_hold_in_plain_standings` | ☑ |
 | No league selected | athc.toml without league | exit 2; stderr: `FAIL League is not set ...`; stdout empty | `test_no_league_selected` | ☑ |
 | `--league bogus` | no such folder | exit 2; stderr: `FAIL League 'bogus' not found ...`; stdout empty | `test_league_not_found` | ☑ |
@@ -1287,6 +1291,4 @@ In [test_standings.py](test_standings.py). The selected league's `path` holds `t
 | Missing `.dat` | file removed | exit 2; stderr: `FAIL <dat>: The system cannot find the file specified.` | `test_missing_dat` | ☑ |
 | Broken `.dat` | empty file | exit 2; stderr: `FAIL <dat>: File is 0 bytes, shorter than the 140-byte header.` | `test_broken_dat` | ☑ |
 | `.dat` of another league | one record for team 19; the `.lge` has 18 teams | exit 2; stderr: `FAIL <dat>: Touchdown record for team 19: Not a team in the file (18 teams).` | `test_dat_of_another_league` | ☑ |
-| Bad `--view` | `bogus`, `game`, `league`, `conference` | usage error on stderr, exit 2 | `test_bad_view_is_a_usage_error` `[P]` | ☑ |
-| The removed views | `standings`, `division` | usage error naming `'rankings'`, exit 2 | `test_old_views_rejected` `[P]` | ☑ |
-| No `--method` | `--method game` | `No such option '--method'.`, exit 2 | `test_no_method_option` | ☑ |
+| The removed options | `--method game`, `--view rankings`, `--html standings.html` | `No such option '<option>'.`, exit 2 | `test_removed_options_are_gone` `[P]` | ☑ |

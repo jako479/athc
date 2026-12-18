@@ -193,9 +193,9 @@ def test_division_conference_league_tables():
     assert teams[6:] == ["D", "B"]
 
 
-def test_one_table_per_group_sized_to_its_content():
-    # One table per group, so every section's columns line up; no fixed
-    # widths, only a frame as wide as ESPN's.
+def test_one_table_per_group():
+    # One table per group, so every section's columns line up, in a frame
+    # as wide as ESPN's.
     html = _page(_league())
     standings = _section(html, "standings")
     for group in ("league", "conference", "division"):
@@ -208,24 +208,14 @@ def test_one_table_per_group_sized_to_its_content():
     assert division.count('<tr class="alt">') == 4
 
 
-def test_column_groups_sized_from_their_widest_text():
-    # Every column of a group is as wide as the group's widest header or
-    # cell, plus 20 pixels of padding, so its data sits evenly spaced; the
-    # tables never stretch. W-L-T-PCT: A's "1.000" at 12px, Arial metrics
-    # 556 + 278 + 3 x 556 = 2502 thousandths, 30.02 px, rounds up to 31 + 20.
+def test_each_tab_one_table_width_columns_left_to_the_browser():
     html = _page(_league())
-    assert "width: 100%" not in html
-    standings = _section(html, "standings")
-    assert "<colgroup><col>" + '<col style="width: 51px">' * 4 in standings
-    # Expanded follows the same rule: GRASS and TURF share their own,
-    # narrower width, so GRASS sits as close to its line as HOME does.
-    expanded = _between(_section(html, "expanded"), "<colgroup>", "</colgroup>")
-    widths = [int(width) for width in re.findall(r"width: (\d+)px", expanded)]
-    assert len(widths) == 9
-    assert widths[4] == widths[5] < widths[6] == widths[7]
-    # REASON is free text, never sized from text.
-    playoff = _section(html, "playoff")
-    assert re.search(r'<col style="width: \d+px"><col></colgroup>', playoff)
+    assert ".tab-standings table { width: 826px; }" in html
+    assert ".tab-playoff table { width: 880px; }" in html
+    assert ".tab-expanded table { width: 745px; }" in html
+    assert ".tab-vs table { width: 548px; }" in html
+    assert "<colgroup>" not in html
+    assert "<col " not in html
 
 
 def test_marks_do_not_stretch_rows():
@@ -285,8 +275,9 @@ def test_playoff_sos_and_sov():
     # A beat B twice: A's opponents are 0-2 (SOS .000), so are its victims.
     # B's are 2-0: SOS 1.000, no win.
     playoff = _section(_page(_league()), "playoff")
-    assert '<td class="sep">.000</td><td>.000</td>' in _row(playoff, "A")
-    assert '<td class="sep">1.000</td><td>.000</td>' in _row(playoff, "B")
+    # No line between CONF and SOS.
+    assert '<td>.000</td><td>.000</td><td class="sep reason">' in _row(playoff, "A")
+    assert '<td>1.000</td><td>.000</td><td class="sep reason">' in _row(playoff, "B")
 
 
 def _reason(html: str, name: str) -> str:
@@ -389,8 +380,7 @@ def test_expanded_columns():
     ]  # fmt: skip
     assert _row(expanded, "A").endswith(
         '<td class="sep">1</td><td>0</td><td>1</td><td>.625</td>'
-        '<td class="sep">0-0</td><td>1-0-1</td>'
-        '<td class="sep">1-0-1</td><td>0-0</td>'
+        '<td class="sep">0-0</td><td>1-0-1</td><td>1-0-1</td><td>0-0</td>'
         '<td class="sep">1-0</td>'
     )
     # No overtime game: `--`, as ESPN shows it.

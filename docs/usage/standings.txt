@@ -7,37 +7,40 @@ Shows the league's standings, as played so far.
 USAGE
 -----
 
-   athc standings [OPTIONS]
+   athc standings [OPTIONS] [OUTPUT]
 
 
 DESCRIPTION
 -----------
 
 Shows the league's standings from its .lge and .dat files, in the folder
-set as path in league.toml. Records count regular-season games only; the
-rankings also go by how far each team got in the playoffs.
+set as path in league.toml. Records count regular-season games only.
 
-With --html, it writes the standings as an HTML page and opens it in your
-browser instead (see THE PAGE).
+It writes the standings as an HTML page and opens it in your browser (see
+THE PAGE). An existing page is replaced. With - instead of a file, it
+shows the standings on the screen (see THE STANDINGS).
+
+
+ARGUMENTS
+---------
+
+   OUTPUT   an .html or .htm file or a folder, or - for the screen
+            (default: standings.html in the current folder)
 
 
 OPTIONS
 -------
 
-   --view rankings   show the league's rankings instead
-   --html FILE       write the standings as an HTML page and open it
-   --league NAME     use another league
-   -h, --help        show the help
-
---view and --html cannot be used together.
+   --league NAME   use another league
+   -h, --help      show the help
 
 
 EXAMPLES
 --------
 
    athc standings
-   athc standings --view rankings
-   athc standings --html standings.html
+   athc standings week15.html
+   athc standings -
 
 
 THE STANDINGS
@@ -53,17 +56,6 @@ Division ties follow the game's manual: head-to-head, division record,
 conference record, net points in division games, net points, strength of
 schedule, net touchdowns. Teams still tied after all that are ordered by a
 fixed coin toss.
-
-
-THE RANKINGS
-------------
-
-Every team, ranked 1 to the last, by playoff round reached, record,
-strength of schedule, then division finish and net points.
-
-A place shows its team only once nothing left to play can change it: a
-team out of the playoffs once the regular season is over, a playoff team
-once its round is over. Until then the place shows its number only.
 
 
 PLAYOFF %
@@ -127,9 +119,9 @@ IF SOMETHING GOES WRONG
    The .lge or .dat is missing. See what path is set to:
       athc config get path
 
-"The system cannot find the path specified."
-   The folder for the --html page does not exist. Create it, or name
-   another file.
+"Invalid value for 'OUTPUT': must have a .html or .htm extension."
+   The page must be an .html or .htm file. Leave the extension off to
+   get .html.
 
 "Touchdown record for team ...: Not a team in the file ..."
    The .dat isn't from the same league as the .lge. Use the two files

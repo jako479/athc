@@ -53,6 +53,12 @@ athc standings                  DONE
 
 ## standings
 
+- Page by default (2026-12-18): `athc standings [OUTPUT]` writes and opens the
+  page, `standings.html` in the current folder by default; a name with no
+  extension gets `.html`, any extension but `.html` or `.htm` is a usage
+  error, an existing page is replaced. `-` prints the division standings in
+  the console. `--html` and `--view` are gone, and with them the rankings
+  view, whose places stayed blank until nothing could change them.
 - Standings page (2026-12-17): the console shows the division standings
   with `PLAYOFF %`; `--view rankings` stays, the `standings` and `division`
   views are gone. `--html FILE` writes and opens an ESPN-style page:

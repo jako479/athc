@@ -298,7 +298,7 @@ USAGE_CASES = [
     (("check-ppp",), "athc check-ppp [OPTIONS] [FOLDER | FILE FILE]"),
     (("convert-pdb",), "athc convert-pdb [OPTIONS] PDB_FILE [OUTPUT]"),
     (("injuries",), "athc injuries [OPTIONS]"),
-    (("standings",), "athc standings [OPTIONS]"),
+    (("standings",), "athc standings [OPTIONS] [OUTPUT]"),
 ]
 
 
@@ -330,6 +330,7 @@ ALL_POSITIONALS = [
     (("config", "path"), ["athc"]),
     (("playpool", "check"), ["plays"]),
     (("generate-schedule",), ["--season", "2048", "out"]),
+    (("standings",), ["a.html"]),
 ]
 
 

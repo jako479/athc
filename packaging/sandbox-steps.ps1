@@ -43,7 +43,7 @@ function Athc([string[]]$argv, [string]$cwd = $work, [switch]$ProcessOnly) {
     $line = ($argv | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
     Add-Content (Join-Path $out 'commands.txt') ('{0:D2}  athc {1}' -f $script:runs, $line)
     # -Wait also waits for every program the command starts, and the browser
-    # that standings --html opens never ends: -ProcessOnly waits for athc.exe
+    # that standings' page opens never ends: -ProcessOnly waits for athc.exe
     # alone. Reading Handle first keeps its exit code readable.
     $p = Start-Process $exe -ArgumentList $line -WorkingDirectory $cwd `
         -RedirectStandardOutput "$base.out.txt" -RedirectStandardError "$base.err.txt" `
@@ -273,14 +273,14 @@ Check 'convert-pdb .xlsm: exit 0, workbook carries the macros' $macros
 $r = Athc @('injuries', '--league', 'injuries')
 Check 'injuries: exit 0, table matches golden' (
     ($r.Code -eq 0) -and ((Lines $r.Out) -ceq (Golden 'injuries_denver.txt')))
-$r = Athc @('standings', '--league', 'other_league')
-Check 'standings: exit 0, standings match golden' (
-    ($r.Code -eq 0) -and ((Lines $r.Out) -ceq (Golden 'standings_default.txt')))
+$r = Athc @('standings', '-', '--league', 'other_league')
+Check 'standings -: exit 0, standings match golden' (
+    ($r.Code -eq 0) -and ((Lines $r.Out) -ceq (Golden 'standings_console.txt')))
 $page = Join-Path $work 'standings.html'
-$r = Athc @('standings', '--league', 'other_league', '--html', $page) -ProcessOnly
+$r = Athc @('standings', $page, '--league', 'other_league') -ProcessOnly
 $text = ''
 if (Test-Path $page) { $text = Lines ([IO.File]::ReadAllText($page)) }
-Check 'standings --html: exit 0, page matches golden' (
+Check 'standings page: exit 0, page matches golden' (
     ($r.Code -eq 0) -and ($text -ceq (Golden 'standings_season_end.html')))
 
 # --- generate-schedule: a fixed seed reproduces the goldens -------------------
@@ -326,7 +326,7 @@ Check 'autocontinue: still watching after 10 s' $alive
 Check 'autocontinue: Continue button image bundled' (
     Test-Path (Join-Path $app '_internal\athc\autocontinue\images\continue_button.png'))
 
-# Close what config edit, config reveal and standings --html opened.
+# Close what config edit, config reveal and standings' page opened.
 Get-Process notepad, msedge -ErrorAction SilentlyContinue | Stop-Process -Force
 (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }
 

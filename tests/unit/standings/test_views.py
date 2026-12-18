@@ -1,5 +1,4 @@
-"""The console's standings table and the rankings view, on a small league
-built in code."""
+"""The console's standings table, on a small league built in code."""
 
 from __future__ import annotations
 
@@ -26,7 +25,6 @@ from athc.standings import (
     difference,
     percentage,
     picture_of,
-    rankings_lines,
     record,
     standings_lines,
 )
@@ -95,11 +93,6 @@ GAMES: list[Played] = [
     ("Dallas", 10, "Denver", 10),
 ]
 HEADER = "W  L  T    PCT   HOME   AWAY  DIV  CONF  PF  PA  DIFF  STRK"
-
-
-def _rankings(lge: LgeFile | None = None) -> list[str]:
-    lge = lge or _league(SHAPE, GAMES)
-    return rankings_lines(lge, Standings(lge), "PNFL")
 
 
 def _with_bracket(lge: LgeFile) -> LgeFile:
@@ -213,38 +206,6 @@ def test_clinched_winner_on_top() -> None:
     changed = replace(picture, conferences=(replace(first, outlooks=outlooks), *rest))
     lines = _standings(lge, changed)
     assert [_name(line) for line in lines[1:3]] == ["Buffalo", "Miami"]
-
-
-def test_rankings_view() -> None:
-    assert _rankings() == [
-        "PNFL",
-        " " * 21 + HEADER,
-        "1  Miami Dolphins    3  0  0  1.000    2-0    1-0  1-0   1-0  75  44   +31    W3",
-        "2  Seattle Seahawks  2  1  0   .667    2-0    0-1  1-0   1-0  64  56    +8    W1",
-        "3  Denver Broncos    1  0  1   .625    1-0  0-0-1  0-0   0-0  24  13   +11     -",
-        "4  Buffalo Bills     2  2  0   .500    1-0    1-2  0-1   0-1  81  60   +21    W1",
-        "5  Dallas Cowboys    0  1  1   .125  0-0-1    0-1  0-0   0-0  23  30    -7     -",
-        "6  Chicago Bears     0  4  0   .000    0-2    0-2  0-1   0-1  26  90   -64    L4",
-    ]
-
-
-def test_rankings_view_shows_an_unknown_place_by_its_number() -> None:
-    """The final, Miami against Denver, is set but not played: the four teams
-    out of it are known, its two are not."""
-    lge = _league(SHAPE, GAMES)
-    teams = {team.name: team for team in lge.teams}
-    lge.unplayed_playoffs = [[UnplayedGame(home=teams["Miami"], away=teams["Denver"])]]
-    # Columns as wide as the teams shown: no 1.000 or 0-0-1 away record.
-    assert _rankings(lge) == [
-        "PNFL",
-        " " * 21 + "W  L  T   PCT   HOME  AWAY  DIV  CONF  PF  PA  DIFF  STRK",
-        "1",
-        "2",
-        "3  Seattle Seahawks  2  1  0  .667    2-0   0-1  1-0   1-0  64  56    +8    W1",
-        "4  Buffalo Bills     2  2  0  .500    1-0   1-2  0-1   0-1  81  60   +21    W1",
-        "5  Dallas Cowboys    0  1  1  .125  0-0-1   0-1  0-0   0-0  23  30    -7     -",
-        "6  Chicago Bears     0  4  0  .000    0-2   0-2  0-1   0-1  26  90   -64    L4",
-    ]
 
 
 def test_named_conference_keeps_its_name() -> None:
