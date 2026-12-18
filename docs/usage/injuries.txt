@@ -87,6 +87,14 @@ IF SOMETHING GOES WRONG
       athc config set team Denver
       athc injuries --team Broncos
 
+"Invalid 'team=...'" or "No team named ..."
+   The name matches no team, or two. Use the team's name or nickname as
+   the league shows it.
+
+"League files folder is not set."
+   Set the folder that holds your league's files:
+      athc config set path FOLDER
+
 "The system cannot find the file specified."
    The .lge, .pyr or injury.dat is missing. injury.dat is the game's own
    file; if your league files are not in the game's folder, copy it from

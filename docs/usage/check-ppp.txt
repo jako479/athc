@@ -86,7 +86,7 @@ IF SOMETHING GOES WRONG
    Set the folder that holds your league's files:
       athc config set path FOLDER
 
-"Invalid 'team=...'" or "no team named ..."
+"Invalid 'team=...'" or "No team named ..."
    The name matches no team, or two. Use the team's name or nickname as
    the league shows it.
 
