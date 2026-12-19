@@ -529,9 +529,9 @@ def test_note_and_glossaries():
         "<li><b>DEF:</b> Defensive component of FPI. Defensive contribution to "
         "expected point margin vs average opponent on neutral field.</li>",
         "<li><b>SOS:</b> Rank among all PNFL teams of games already played schedule "
-        "strength, from perspective of an average PNFL team.</li>",
+        "strength, from perspective of an average PNFL team. 1 is the hardest.</li>",
         "<li><b>REM SOS:</b> Rank among all PNFL teams of remaining schedule "
-        "strength, from perspective of an average team.</li>",
+        "strength, from perspective of an average team. 1 is the hardest.</li>",
     ):
         assert line in fpi
 

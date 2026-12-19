@@ -4,6 +4,12 @@ athc - Changes
 Newest first.
 
 
+UNRELEASED
+----------
+
+- fpi: the SOS and REM SOS glossary lines and tooltips say 1 is the hardest schedule
+
+
 1.0.0 - 2026-12-19
 ------------------
 

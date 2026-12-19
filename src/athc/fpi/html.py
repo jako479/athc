@@ -85,11 +85,11 @@ _MEANINGS = {
     ),
     "SOS": (
         "Rank among all {league} teams of games already played schedule "
-        "strength, from perspective of an average {league} team."
+        "strength, from perspective of an average {league} team. 1 is the hardest."
     ),
     "REM SOS": (
         "Rank among all {league} teams of remaining schedule strength, from "
-        "perspective of an average team."
+        "perspective of an average team. 1 is the hardest."
     ),
     "PROJ W-L": (
         "Projected overall W-L, accounting for results to date and FPI-based "

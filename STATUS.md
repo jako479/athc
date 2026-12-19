@@ -45,6 +45,8 @@ athc standings                  DONE
 
 ## fpi
 
+- SOS wording (2026-12-19): the SOS and REM SOS glossary lines and
+  tooltips end with "1 is the hardest."
 - `athc fpi` (2026-12-18): an ESPN-style Football Power Index page from the
   league's current `.lge` and `.dat`, written and opened as the standings
   page is (`fpi.html` by default; no console output, so `-` is refused).
