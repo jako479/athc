@@ -73,15 +73,15 @@ Source: "{#ConfigDir}\athc.toml"; DestDir: "{localappdata}\athc"; \
     Flags: onlyifdoesntexist
 Source: "{#ConfigDir}\leagues\*"; DestDir: "{localappdata}\athc\leagues"; \
     Flags: recursesubdirs createallsubdirs onlyifdoesntexist
-; The one exception: 0.1.1 dropped a section from the game plan rules, and a
+; The one exception: 1.0.0 dropped a section from the game plan rules, and a
 ; 0.1.0 file stops every game plan check, so an install over a version before
-; 0.1.1 replaces it.
+; 1.0.0 replaces it.
 Source: "{#ConfigDir}\leagues\PNFL\gameplan.toml"; \
     DestDir: "{localappdata}\athc\leagues\PNFL"; Flags: ignoreversion; \
-    Check: InstalledBefore('0.1.1')
+    Check: InstalledBefore('1.0.0')
 Source: "{#ConfigDir}\leagues\PCFL\gameplan.toml"; \
     DestDir: "{localappdata}\athc\leagues\PCFL"; Flags: ignoreversion; \
-    Check: InstalledBefore('0.1.1')
+    Check: InstalledBefore('1.0.0')
 
 [Icons]
 ; Every README in one Start menu folder: users who never open the install

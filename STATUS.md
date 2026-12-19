@@ -8,8 +8,8 @@ Updated 2026-12-18. Task list: [TODO.md](TODO.md). History:
 [WORKLOG.md](WORKLOG.md). Detail: [docs/](docs).
 
 Game plan, profile and league tools for Front Page Sports Football Pro '98.
-Eleven commands are in. 0.1.0 (2026-12-11) is the first release; 0.1.1
-(2026-12-18) is the latest.
+Eleven commands are in. 0.1.0 (2026-12-11) is the first release; 1.0.0
+(2026-12-19) is the latest.
 
 All non-scheduler work was committed in one batch on 2026-07-19, so git dates
 for it are not when the work happened.
@@ -178,8 +178,9 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
 - No per-message reference in the README: every message names its file and
   says the problem itself (clig.dev), so it explains only OK, SKIP, WARN and
   FAIL.
-- Changelog (2026-12-18): `docs/usage/CHANGELOG.txt` ships from 0.1.1:
-  plain text, written for coaches, one entry per version; the steps are in
+- Changelog (2026-12-19): `docs/usage/CHANGELOG.txt` ships from 1.0.0:
+  plain text, written for coaches, one entry per version with only the major
+  changes, grouped Keep a Changelog style; the steps are in
   [release.md](docs/release.md). 0.1.0 shipped none, since a first release
   has nothing to compare against. CHANGELOG.md is gone.
 - USAGE_ORIGINAL.txt is gone (help from a version never released).
@@ -319,8 +320,8 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
 - Rule files live only in league folders, never next to `athc.toml`.
 - The installer seeds the tree below once; an upgrade never overwrites a file
   in it, only adds missing ones. The one exception (2026-12-18): over a
-  version before 0.1.1 it replaces each league's `gameplan.toml`, which
-  0.1.1 cannot read.
+  version before 1.0.0 it replaces each league's `gameplan.toml`, which
+  1.0.0 cannot read.
 - Unreadable config files, blank or unknown league names and a missing league
   each stop with a one-line message. No old-layout compatibility code: the
   layout predates the first release.

@@ -4,6 +4,12 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-19 — **1.0.0**: 0.1.1 was never distributed, so its changes and
+  the newer ones ship together as 1.0.0. The changelog keeps only the major
+  changes since 0.1.0, grouped Added, Changed, Removed, Fixed as Keep a
+  Changelog and most Python CLI tools do. The game plan rules overwrite now
+  applies over any version before 1.0.0. The injuries help and the fpi and
+  standings guides were brought in line with the other commands.
 - 2026-12-18 — **A power index page**: the standings page already rated
   every team to get its playoff chances, so the same ratings can show who is
   strongest and how the season is likely to end, as ESPN's FPI pages do.

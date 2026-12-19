@@ -4,38 +4,32 @@ athc - Changes
 Newest first.
 
 
-UNRELEASED
-----------
-
-- standings: the W, L, T, PCT, PF, PA, DIFF, STRK and PLAYOFF % columns sort on a click
-- standings: hovering over a column's heading shows what the column means
-- standings: the page's tables shrink to fit a narrow browser window
-- standings: a glossary entry no longer splits across two columns
-- fpi: new athc fpi command writes an ESPN-style power index page: each team's rating and rank, its projected record and its playoff chances
-- standings: a Rankings tab, last on the page, lists the league's final order once the regular season is over, adding each playoff round's losers
-- standings: athc standings writes and opens the page by default (standings.html); give a file name to write another, or - to show the standings on the screen
-- standings: --html and --view are gone, and with --view the rankings view
-
-
-0.1.1 - 2026-12-18
+1.0.0 - 2026-12-19
 ------------------
 
-- standings: a tie counts as a quarter of a win, as the game counts it; it counted as half
-- athc: a play with any category code is read and named as the game names it; before, some were refused as unrecognized
-- athc: the defense's fake plays are named as the game shows them: Fake FG Run, Fake FG Pass, Fake Punt Run, Fake Punt Pass
-- injuries: new athc injuries command shows a team's injured players, now and after the next weekly healing
-- standings: shows each team's chance to make the playoffs
-- standings: new --html option writes an ESPN-style standings page; in the last two weeks it says what each team needs to make the playoffs
-- standings: --view standings and --view division are gone; athc standings shows the division standings
-- gameplan: new athc gameplan create command makes a game plan from a list of normal plays and a list of special plays
-- gameplan: a required special category needs a custom play; the stock play no longer counts
-- check-ppp: no longer lists the game plan's categories the profile never calls
-- check-ppp, gameplan, profile: each line of a check names what it is about, says error or warning, then the problem
-- config: edit, path and reveal take a keyword (athc, league, gameplan, profile or scheduler) instead of a file name
-- setup: an upgrade from 0.1.0 replaces each league's gameplan.toml, which 0.1.1 cannot read; every other settings file is kept
+Added
+- athc fpi: a power index page with each team's rating, projected record and playoff chances.
+- athc injuries: a team's injured players, now and after the next weekly healing.
+- athc gameplan create: a new game plan from a list of normal plays and a list of special plays.
+- athc standings: a standings page with each team's playoff chances, what each team needs in the last two weeks, and the final rankings once the regular season is over.
+
+Changed
+- athc standings opens the page by default; give - to show the standings on the screen.
+- athc gameplan check: a required special category needs a custom play; the stock play no longer counts.
+- athc check-ppp, gameplan check and profile check: each line names its subject, says error or warning, then gives the problem.
+- athc config edit, path and reveal take a keyword (athc, league, gameplan, profile or scheduler) instead of a file name.
+- Upgrading from 0.1.0 replaces each league's gameplan.toml, which 1.0.0 cannot read; every other settings file is kept.
+
+Removed
+- athc standings --view and --html.
+
+Fixed
+- athc standings counts a tie as a quarter of a win, as the game does.
+- Plays of every category are read and named as the game names them.
+- athc check-ppp no longer lists game plan categories the profile never calls.
 
 
 0.1.0 - 2026-12-11
 ------------------
 
-- First release
+- First release.

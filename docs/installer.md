@@ -116,7 +116,7 @@ the uninstaller does not run.
 When a release must replace a specific seeded file, its setup.exe gives that
 one file its own overwrite entry, which applies only over a version older
 than that release. So far: each league's `gameplan.toml` over a version
-before 0.1.1, since athc can no longer read the 0.1.0 file.
+before 1.0.0, since athc can no longer read the 0.1.0 file.
 
 ## Config evolution
 

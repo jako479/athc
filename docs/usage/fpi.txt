@@ -108,6 +108,10 @@ EXIT CODES
 IF SOMETHING GOES WRONG
 -----------------------
 
+"League files folder is not set."
+   Set the folder that holds your league's files:
+      athc config set path FOLDER
+
 "The system cannot find the file specified."
    The .lge or .dat is missing. See what path is set to:
       athc config get path

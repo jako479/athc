@@ -43,7 +43,8 @@ EXAMPLES = """Examples:
 def injuries(team: str | None, league: str | None) -> None:
     """Show a team's injured players, now and after healing.
 
-    Reads the .lge, .pyr and injury.dat in the folder 'path' names.
+    Reads the league's .lge and .pyr, and the game's injury.dat, from the folder
+    'path' names in league.toml.
     """
     config = load_league_config(league)
     league_file = config.dir / LEAGUE_FILE

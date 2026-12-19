@@ -645,7 +645,8 @@ Usage: athc injuries [OPTIONS]
 
   Show a team's injured players, now and after healing.
 
-  Reads the .lge, .pyr and injury.dat in the folder 'path' names.
+  Reads the league's .lge and .pyr, and the game's injury.dat, from the folder
+  'path' names in league.toml.
 
 Options:
   --team NAME    Team to show (default: 'team' in league.toml).

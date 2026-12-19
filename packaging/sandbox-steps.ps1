@@ -365,7 +365,7 @@ Check "upgrade: athc still runs (got '$ver2')"    ($ver2 -match [regex]::Escape(
 
 # --- upgrade from 0.1.0: its game plan rules are replaced ---------------------
 # athc cannot read 0.1.0's gameplan.toml any more, so setup replaces it when the
-# installed version (faked here) is older than 0.1.1, and nothing else.
+# installed version (faked here) is older than 1.0.0, and nothing else.
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A60A37FC-32E8-41F5-BF9E-C78F8A2C53C2}_is1'
 $installed = (Get-ItemProperty $uninstallKey).DisplayVersion
 $rules2  = Join-Path $leagues 'PCFL\gameplan.toml'
