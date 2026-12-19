@@ -3,22 +3,44 @@ Playoff, Expanded and Vs. Division tabs, the League, Conference and Division
 groups and each tab's glossary; with two weeks left, a Playoff Picture tab
 too, for the teams clinched and eliminated and the scenarios; once the
 regular season is over, a Rankings tab, last, for the league's final order.
-One self-contained HTML document; the tabs and groups switch with CSS
-alone."""
+One self-contained HTML document, built on the frame the power index page
+shares (`frame.py`). The columns ESPN's standings sort by sort on a click."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from html import escape
 
 from athc.fbpro98_lge import Conference, LgeFile, Team
-from athc.fbpro98_standings import NoBracket, Standings, StepName, TieBreak
-from athc.standings.race import Mark, Picture, chance_text
-from athc.standings.records import Split, rows_of
+from athc.fbpro98_standings import (
+    NoBracket,
+    Standings,
+    StepName,
+    TieBreak,
+    wlt_percentage,
+)
+from athc.standings.frame import (
+    GROUPS,
+    SORT_RULES,
+    SORT_SCRIPT,
+    document,
+    flat,
+    glossary,
+    glossary_item,
+    picks,
+    sort_attributes,
+    style,
+    tab_bar,
+    table,
+    team_row,
+    text,
+)
+from athc.standings.race import Mark, Picture, TeamOutlook, chance_text
+from athc.standings.records import Row, Split, rows_of
 from athc.standings.scenarios import Names, Scenario, two_weeks_left
 from athc.standings.views import (
     ESPN_COLUMNS,
     PLAYOFF_COLUMN,
+    PLAYOFF_MEANING,
     conference_names,
     division_order,
     espn_cells,
@@ -51,10 +73,10 @@ _MEANINGS = {
     "PA": "Total Points Against",
     "DIFF": "Point Differential",
     "STRK": "Current Streak",
-    PLAYOFF_COLUMN: "Chance of Making the Playoffs",
+    PLAYOFF_COLUMN: PLAYOFF_MEANING,
     "SOS": "Strength of Schedule",
     "SOV": "Strength of Victory",
-    "REASON": "Tie Break Used",
+    "REASON": "Conference Tie Break Used",
     "GRASS": "Record on Grass",
     "TURF": "Record on Turf",
     "INDOORS": "Record Indoors",
@@ -93,124 +115,57 @@ _TABS = (
 _PICTURE_TAB = ("picture", "Playoff Picture")
 # Not ESPN's: the last tab, and only once the regular season is over.
 _RANKINGS_TAB = ("rankings", "Rankings")
-_GROUPS = (("league", "League"), ("conference", "Conference"), ("division", "Division"))
+# Each tab's key and its tables' width in pixels: none, as each table is as
+# wide as its columns; the Playoff Picture tab has no table.
+_WIDTHS = (
+    ("standings", None),
+    ("playoff", None),
+    ("expanded", None),
+    ("vs", None),
+    ("picture", None),
+    ("rankings", None),
+)
+# The Playoff Picture tab's own rules.
+_PICTURE_RULES = (
+    ".picture { font-size: 12px; line-height: 16px; }",
+    ".picture h2 { font-size: 14px; font-weight: 600; margin: 20px 0 4px; }",
+    ".picture h2:first-child { margin-top: 0; }",
+    ".picture h3 { font-size: 12px; font-weight: 600; margin: 12px 0 2px; }",
+    ".picture h4 { font-size: 12px; font-weight: 600; margin: 8px 0 0; }",
+    ".picture p { margin: 0; }",
+    ".picture b { font-weight: 600; }",
+    ".picture ul, .picture ol { margin: 0 0 2px; padding-left: 36px; }",
+    ".scenario p { padding-left: 16px; }",
+)
+# The Rankings table is the team column alone: no line after it.
+_RANKINGS_RULES = (".tab-rankings .team { border-right: 0; }",)
+# Each tab's number columns are one width, 50 pixels with the frame's padding:
+# sized by their own text, like columns come out uneven (T narrower than W and
+# L). A column whose heading needs more keeps what it needs. W, L and T, two
+# digits at most, are 34. REASON, free text, takes what is left of Playoff's
+# table and wraps where it must.
+_NUMBER_RULES = (
+    ":is(.tab-standings, .tab-playoff, .tab-expanded, .tab-vs) "
+    ":is(tr.head th, td):not(.team, .reason) { width: 30px; }",
+    ":is(.tab-standings, .tab-playoff, .tab-expanded, .tab-vs) "
+    ":is(tr.head th, td):nth-child(-n+4):not(.team) { width: 14px; }",
+)
+_STYLE = style(
+    _WIDTHS,
+    groups=True,
+    table_rules=(*_RANKINGS_RULES, *_NUMBER_RULES),
+    extra=(*SORT_RULES, *_PICTURE_RULES),
+)
 
-# ESPN's look: its font stack, header rows, shaded rows, the lines between
-# column groups, the oval group buttons and the tab underline. Hidden radio
-# buttons (`.pick`) switch the tabs and groups. Each tab's tables are one
-# fixed width, as ESPN's are, and the browser sizes their columns.
-_STYLE = """\
-<style>
-body {
-  font-family: "Benton Sans", "Segoe UI", "Helvetica Neue", Helvetica, Arial,
-    sans-serif;
-  color: #2b2c2d;
-  max-width: 880px;
-  margin: 16px;
-}
-.pick { position: absolute; opacity: 0; pointer-events: none; }
-h1 {
-  display: none;
-  font-size: 20px; font-weight: 700; line-height: 26px; color: #444;
-  margin: 0 0 8px;
-}
-.tabs { display: flex; border-bottom: 1px solid #dcdddf; margin-bottom: 16px; }
-.tabs label {
-  padding: 12px 12px 10px; font-size: 12px; font-weight: 600; color: #a5a6a7;
-  border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer;
-}
-section, .group-league, .group-conference, .group-division { display: none; }
-.pick-standings:checked ~ .for-standings,
-.pick-playoff:checked ~ .for-playoff,
-.pick-expanded:checked ~ .for-expanded,
-.pick-vs:checked ~ .for-vs,
-.pick-picture:checked ~ .for-picture,
-.pick-rankings:checked ~ .for-rankings,
-.pick-standings:checked ~ .tab-standings,
-.pick-playoff:checked ~ .tab-playoff,
-.pick-expanded:checked ~ .tab-expanded,
-.pick-vs:checked ~ .tab-vs,
-.pick-picture:checked ~ .tab-picture,
-.pick-rankings:checked ~ .tab-rankings,
-.pick-league:checked ~ .group-league,
-.pick-conference:checked ~ .group-conference,
-.pick-division:checked ~ .group-division { display: block; }
-.pick-standings:checked ~ .tabs .for-standings,
-.pick-playoff:checked ~ .tabs .for-playoff,
-.pick-expanded:checked ~ .tabs .for-expanded,
-.pick-vs:checked ~ .tabs .for-vs,
-.pick-picture:checked ~ .tabs .for-picture,
-.pick-rankings:checked ~ .tabs .for-rankings {
-  color: #151617; border-bottom-color: #c00;
-}
-.buttons {
-  display: inline-flex; margin-bottom: 16px;
-  border: 1px solid rgba(0, 0, 0, 0.48); border-radius: 50px;
-}
-.buttons label {
-  padding: 0 18px; font-size: 12px; font-weight: 600; line-height: 32px;
-  color: rgba(0, 0, 0, 0.72); border-radius: 50px; cursor: pointer;
-}
-.pick-league:checked ~ .buttons .for-league,
-.pick-conference:checked ~ .buttons .for-conference,
-.pick-division:checked ~ .buttons .for-division { background: #121212; color: #fff; }
-.pick-standings:focus-visible ~ .tabs .for-standings,
-.pick-playoff:focus-visible ~ .tabs .for-playoff,
-.pick-expanded:focus-visible ~ .tabs .for-expanded,
-.pick-vs:focus-visible ~ .tabs .for-vs,
-.pick-picture:focus-visible ~ .tabs .for-picture,
-.pick-rankings:focus-visible ~ .tabs .for-rankings,
-.pick-league:focus-visible ~ .buttons .for-league,
-.pick-conference:focus-visible ~ .buttons .for-conference,
-.pick-division:focus-visible ~ .buttons .for-division { outline: 2px solid #06c; }
-table { border-collapse: collapse; margin-bottom: 24px; font-size: 12px; }
-.tab-standings table { width: 826px; }
-.tab-playoff table { width: 880px; }
-.tab-expanded table { width: 745px; }
-.tab-vs table { width: 548px; }
-.tab-rankings table { width: 300px; }
-.tab-rankings .team { border-right: 0; }
-th {
-  padding: 8px 10px; font-size: 11px; font-weight: 600; line-height: 12px;
-  color: #000; text-align: right; white-space: nowrap;
-  border-top: 1px solid #ccc; border-bottom: 1px solid #ccc;
-}
-td {
-  padding: 8px 10px; line-height: 14px; color: #444; text-align: right;
-  white-space: nowrap;
-}
-th.team { font-size: 12px; }
-.team {
-  padding-left: 8px; text-align: left; color: #000; border-right: 1px solid #ccc;
-}
-.sep { border-left: 1px solid #e1e2e3; }
-.reason { padding-left: 8px; text-align: left; white-space: normal; }
-tr.alt { background: rgba(0, 0, 0, 0.04); }
-tr.gap td { height: 24px; padding: 0; }
-sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
-.seed { display: inline-block; min-width: 20px; color: #6c6d6f; }
-.picture { font-size: 12px; line-height: 16px; }
-.picture h2 { font-size: 14px; font-weight: 600; margin: 20px 0 4px; }
-.picture h2:first-child { margin-top: 0; }
-.picture h3 { font-size: 12px; font-weight: 600; margin: 12px 0 2px; }
-.picture h4 { font-size: 12px; font-weight: 600; margin: 8px 0 0; }
-.picture p { margin: 0; }
-.picture b { font-weight: 600; }
-.picture ul, .picture ol { margin: 0 0 2px; padding-left: 36px; }
-.scenario p { padding-left: 16px; }
-.glossary { margin-top: 24px; padding-top: 8px; border-top: 1px solid #dcdddf; }
-.glossary h3 {
-  margin: 0; padding: 6px 0 5px; font-size: 11px; font-weight: 600;
-  line-height: 12px; color: #000; text-transform: uppercase;
-}
-.glossary ul {
-  margin: 0; padding: 0; list-style: none; columns: 3; font-size: 11px;
-  line-height: 12px; color: #666;
-}
-.glossary li { padding: 6px 0 5px; }
-.glossary b { margin-right: 4px; font-weight: 600; color: #000; }
-.glossary sup { margin-right: 0; }
-</style>"""
+# The columns ESPN's standings sort by, on every tab that has them but
+# Playoff, and PLAYOFF %, which ESPN's do not have. A first click puts the
+# best first: the fewest of these.
+_SORTABLE = frozenset(
+    {"W", "L", "T", "PCT", "PF", "PA", "DIFF", "STRK", PLAYOFF_COLUMN}
+)
+_FEWEST_FIRST = frozenset({"L", "PA"})
+# ESPN's tables open sorted by PCT, highest first.
+_OPENED = "PCT"
 
 type _Cells = Callable[[Team], list[str]]
 """A team's cells for one tab, in its columns' order."""
@@ -245,37 +200,17 @@ def page(
         tabs = (*tabs, _RANKINGS_TAB)
         headings["rankings"] = f"{league} Rankings {lge.season}"
         rankings_tab = view.rankings_tab(standings.known_rankings())
-    lines = [
-        "<!DOCTYPE html>",
-        '<html lang="en">',
-        "<head>",
-        '<meta charset="utf-8">',
-        f"<title>{_text(headings['standings'])}</title>",
-        _STYLE,
-        "</head>",
-        "<body>",
-        *_picks("tab", "tab", tabs, "standings"),
-        *(
-            f'<h1 class="for-{key}">{_text(heading)}</h1>'
-            for key, heading in headings.items()
-        ),
-        '<nav class="tabs">',
-        *(
-            f'<label for="tab-{key}" class="for-{key}">{name}</label>'
-            for key, name in tabs
-        ),
-        "</nav>",
+    body = [
+        *tab_bar(tabs, headings, "standings"),
         *view.standings_tab(),
         *view.playoff_tab(),
         *view.expanded_tab(),
         *view.vs_division_tab(),
         *picture_tab,
         *rankings_tab,
-        "</body>",
-        "</html>",
-        "",
+        SORT_SCRIPT,
     ]
-    return "\n".join(lines)
+    return document(headings["standings"], _STYLE, body)
 
 
 class _View:
@@ -299,11 +234,16 @@ class _View:
         self._names = Names(lge)
         # The Vs. Division columns, one group a conference, and what each is.
         self._vs_groups: list[tuple[str, ...]] = []
-        self._meanings = dict(_MEANINGS)
+        # PLAYOFF %'s line names the league, where ESPN's names the NFL.
+        self._meanings = {
+            column: meaning.replace("{league}", league)
+            for column, meaning in _MEANINGS.items()
+        }
         for label, conference in zip(self._labels, lge.conferences, strict=True):
             columns = _division_columns(label, conference)
             self._vs_groups.append(tuple(column for column, _ in columns))
-            self._meanings |= {column: f"Record vs {full}" for column, full in columns}
+            # ESPN's words: `vs. AFC East`.
+            self._meanings |= {column: f"vs. {full}" for column, full in columns}
 
     def standings_tab(self) -> list[str]:
         playoff = ((PLAYOFF_COLUMN,),) if self._outlooks else ()
@@ -349,7 +289,7 @@ class _View:
         """Per conference its teams in conference standings order, numbered."""
         lines = ['<section class="tab-playoff">']
         if isinstance(self._picture, NoBracket):
-            lines.append(f"<p>{_text(self._picture.reason)}</p>")
+            lines.append(f"<p>{text(self._picture.reason)}</p>")
         sections: list[tuple[str, list[str]]] = []
         for label, conference in zip(self._labels, self._lge.conferences, strict=True):
             reasons = self._standings.seed_reasons(conference)
@@ -359,7 +299,7 @@ class _View:
                 cells = self._playoff_cells(team, reasons.get(id(team)))
                 body.append(self._team_row(team, cells, _PLAYOFF, seed=seed))
             sections.append((label, body))
-        lines += _table(sections, _PLAYOFF)
+        lines += table(sections, _PLAYOFF, titles=self._meanings)
         lines += [*self._glossary(_PLAYOFF), "</section>"]
         return lines
 
@@ -376,15 +316,23 @@ class _View:
 
     def rankings_tab(self, places: Sequence[Team | None]) -> list[str]:
         """The Rankings tab: every place numbered from 1, a decided place
-        with its team's name, a place still open with its number only."""
+        with its team's name, whole on hover as on every tab, a place still
+        open with its number only."""
         rows = [
-            f'<td class="team"><span class="seed">{number}</span>'
-            f"{'' if team is None else _text(team.official_name)}</td>"
+            f'<td class="team"><div class="cut"><span class="seed">{number}</span>'
+            "</div></td>"
+            if team is None
+            else team_row(
+                f'<span class="seed">{number}</span>{text(team.official_name)}',
+                [],
+                (),
+                title=team.official_name,
+            )
             for number, team in enumerate(places, 1)
         ]
         return [
             '<section class="tab-rankings">',
-            *_table([(self._league, rows)], ()),
+            *table([(self._league, rows)], ()),
             "</section>",
         ]
 
@@ -399,11 +347,11 @@ class _View:
         standings = self._standings
         lines = [
             f'<section class="tab-{tab}">',
-            *_picks(f"{tab}-group", tab, _GROUPS, "division"),
+            *picks(f"{tab}-group", tab, GROUPS, "division"),
             '<div class="buttons">',
             *(
                 f'<label for="{tab}-{key}" class="for-{key}">{name}</label>'
-                for key, name in _GROUPS
+                for key, name in GROUPS
             ),
             "</div>",
             '<div class="group-league">',
@@ -443,13 +391,26 @@ class _View:
         cells: _Cells,
     ) -> list[str]:
         """One table for the whole group, so every section's columns line
-        up: a header row per section, then its teams."""
-        return _table(
+        up: a header row per section, then its teams. Each column's header
+        shows what its glossary line says, as a tooltip, and the columns
+        ESPN's sort by sort."""
+        sortable = [column for column in flat(groups) if column in _SORTABLE]
+        return table(
             [
-                (head, [self._team_row(team, cells(team), groups) for team in teams])
+                (
+                    head,
+                    [
+                        self._team_row(team, cells(team), groups, sorts=True)
+                        for team in teams
+                    ],
+                )
                 for head, teams in sections
             ],
             groups,
+            titles=self._meanings,
+            attributes=sort_attributes(
+                sortable, lowest_first=_FEWEST_FIRST, opened=_OPENED
+            ),
         )
 
     def _team_row(
@@ -459,9 +420,11 @@ class _View:
         groups: Sequence[Sequence[str]],
         *,
         seed: int | None = None,
+        sorts: bool = False,
     ) -> str:
         """The team, its seed and mark before its name, then its cells: a
-        row's cells, which `_table` puts in a row."""
+        row's cells, which `table` puts in a row. With `sorts`, each cell of
+        a column ESPN's sort by carries the value it sorts by."""
         number = "" if seed is None else f'<span class="seed">{seed}</span>'
         outlook = self._outlooks.get(id(team))
         mark = (
@@ -469,12 +432,20 @@ class _View:
             if outlook is None or outlook.mark is None
             else f"<sup>{outlook.mark}</sup>"
         )
-        name = f'<td class="team">{number}{mark}{_text(team.official_name)}</td>'
-        values = "".join(
-            f"<td{_class(column, groups)}>{_text(cell)}</td>"
-            for column, cell in zip(_flat(groups), cells, strict=True)
+        name = f"{number}{mark}{text(team.official_name)}"
+        values = _sort_values(self._rows[id(team)]) if sorts else {}
+        if sorts and outlook is not None:
+            values[PLAYOFF_COLUMN] = _chance_value(outlook)
+        return team_row(
+            name,
+            [text(cell) for cell in cells],
+            groups,
+            [
+                f' data-sort="{values[column]}"' if column in values else ""
+                for column in flat(groups)
+            ],
+            title=team.official_name,
         )
-        return f"{name}{values}"
 
     def _playoff_cells(self, team: Team, reason: TieBreak | None) -> list[str]:
         row = self._rows[id(team)]
@@ -515,7 +486,7 @@ class _View:
             ]
             eliminated = [team for team in ranked if outlooks[id(team)].eliminated]
             lines += [
-                f"<h2>{_text(label)}</h2>",
+                f"<h2>{text(label)}</h2>",
                 f"<p><b>Clinched:</b> {self._list(clinched)}</p>",
                 f"<p><b>Eliminated:</b> {self._list(eliminated)}</p>",
             ]
@@ -529,14 +500,13 @@ class _View:
         """The teams on one line, commas between; `None yet.` with none."""
         if not teams:
             return "None yet."
-        return _text(", ".join(self._names.of(team) for team in teams))
+        return text(", ".join(self._names.of(team) for team in teams))
 
     def _glossary(self, groups: Sequence[Sequence[str]]) -> list[str]:
         """The tab's columns, then the marks the bracket can give: a bye mark
         only with byes, the wild card marks only with wild cards."""
         items = [
-            f"<li><b>{_text(column)}:</b> {_text(self._meanings[column])}</li>"
-            for column in _flat(groups)
+            glossary_item(column, self._meanings[column]) for column in flat(groups)
         ]
         if isinstance(self._picture, Picture):
             bracket = self._picture.bracket
@@ -551,69 +521,36 @@ class _View:
                 if (mark != "*" or bracket.byes)
                 and (mark not in ("y", "x") or wild_cards)
             ]
-        return [
-            '<div class="glossary">',
-            "<h3>Glossary</h3>",
-            "<ul>",
-            *items,
-            "</ul>",
-            "</div>",
-        ]
+        return glossary(items)
 
 
-def _picks(
-    name: str, prefix: str, choices: Sequence[tuple[str, str]], first: str
-) -> list[str]:
-    """The hidden radio buttons a tab or group switch reads, `first` on."""
-    return [
-        f'<input type="radio" name="{name}" id="{prefix}-{key}" '
-        f'class="pick pick-{key}"{" checked" if key == first else ""}>'
-        for key, _ in choices
-    ]
+def _sort_values(row: Row) -> dict[str, str]:
+    """What each sortable column of a team sorts by: its number; PCT the
+    W-L-T % to six decimals, far past the three it shows; STRK the run's
+    length, a losing run below zero and no run zero."""
+    overall = row.overall
+    games = overall.wins + overall.losses + overall.ties
+    run = int(row.streak[1:]) if row.streak[:1] in ("W", "L") else 0
+    return {
+        "W": str(overall.wins),
+        "L": str(overall.losses),
+        "T": str(overall.ties),
+        "PCT": f"{float(wlt_percentage(overall.wins, overall.ties, games)):.6f}",
+        "PF": str(row.points_for),
+        "PA": str(row.points_against),
+        "DIFF": str(row.points_for - row.points_against),
+        "STRK": str(-run if row.streak.startswith("L") else run),
+    }
 
 
-def _table(
-    sections: Sequence[tuple[str, Sequence[str]]],
-    groups: Sequence[Sequence[str]],
-) -> list[str]:
-    """One table, its columns sized by the browser: each section a header
-    row and its rows' cells, every second row shaded, a gap between
-    sections."""
-    columns = "".join(
-        f"<th{_class(column, groups)}>{_text(column)}</th>" for column in _flat(groups)
-    )
-    span = 1 + len(_flat(groups))
-    lines = ["<table>"]
-    for index, (head, rows) in enumerate(sections):
-        lines.append("<tbody>")
-        if index:
-            lines.append(f'<tr class="gap"><td colspan="{span}"></td></tr>')
-        lines.append(
-            f'<tr class="head"><th class="team">{_text(head)}</th>{columns}</tr>'
-        )
-        lines += [
-            f'<tr class="alt">{row}</tr>' if number % 2 else f"<tr>{row}</tr>"
-            for number, row in enumerate(rows)
-        ]
-        lines.append("</tbody>")
-    return [*lines, "</table>"]
-
-
-def _class(column: str, groups: Sequence[Sequence[str]]) -> str:
-    """A group's first column draws the line before it; REASON is text."""
-    names = [
-        *(["sep"] if any(group[0] == column for group in groups) else []),
-        *(["reason"] if column == "REASON" else []),
-    ]
-    return f' class="{" ".join(names)}"' if names else ""
-
-
-def _flat(groups: Sequence[Sequence[str]]) -> list[str]:
-    return [column for group in groups for column in group]
-
-
-def _text(value: str) -> str:
-    return escape(value, quote=False)
+def _chance_value(outlook: TeamOutlook) -> str:
+    """What PLAYOFF % sorts by: 1 for a team that is in and 0 for one that is
+    out, as `100%` and `0%` say; else its chance, to six decimals."""
+    if outlook.clinched_berth:
+        return "1.000000"
+    if outlook.eliminated:
+        return "0.000000"
+    return f"{float(outlook.chance):.6f}"
 
 
 def _record_or_dash(split: Split) -> str:
@@ -637,12 +574,12 @@ def _division_columns(label: str, conference: Conference) -> list[tuple[str, str
 def _scenario(scenario: Scenario) -> list[str]:
     """The team's heading, then each condition indented under it, its lines
     indented once more."""
-    lines = ['<div class="scenario">', f"<h4>{_text(scenario.heading)}</h4>"]
+    lines = ['<div class="scenario">', f"<h4>{text(scenario.heading)}</h4>"]
     for condition in scenario.conditions:
-        lines.append(f"<p>{_text(condition.intro)}</p>")
+        lines.append(f"<p>{text(condition.intro)}</p>")
         if condition.items:
             tag = "ol" if condition.numbered else "ul"
             lines.append(f"<{tag}>")
-            lines += [f"<li>{_text(item)}</li>" for item in condition.items]
+            lines += [f"<li>{text(item)}</li>" for item in condition.items]
             lines.append(f"</{tag}>")
     return [*lines, "</div>"]

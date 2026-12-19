@@ -4,6 +4,7 @@ files."""
 
 from __future__ import annotations
 
+import random
 from fractions import Fraction
 
 import pytest
@@ -14,7 +15,9 @@ from athc.fbpro98_standings import (
     Chances,
     NoBracket,
     PlayoffRace,
+    Standings,
     bracket_of,
+    playoff_rounds,
 )
 from tests.unit.fbpro98_standings.leagues import (
     Pairing,
@@ -239,3 +242,104 @@ def test_named_field_once_every_playoff_team_is_named():
     assert race.named_field == {id(_team(named, name)) for name in "ACEG"}
     not_yet = build_league(TWO, unplayed=[[("A", "C"), (None, None)], [(None, None)]])
     assert PlayoffRace(not_yet, Bracket(2, 0)).named_field is None
+
+
+# --- one drawn seeding ---
+
+DRAWS = 200
+
+
+def _names(teams: tuple[Team, ...]) -> str:
+    return "".join(team.name for team in teams)
+
+
+def test_seeding_of_a_settled_season_is_the_standings_order():
+    lge = real_lge("PNFL-2048-after-week16.lge")
+    standings = Standings(lge, seed=0)
+    seedings = PlayoffRace(lge, Bracket(4, 0), seed=0).seeding((), random.Random(0))
+    assert len(seedings) == len(lge.conferences)
+    for seeding, conference in zip(seedings, lge.conferences, strict=True):
+        assert seeding.conference is conference
+        assert seeding.order == standings.conference(conference)
+        assert seeding.division_winners == tuple(
+            standings.division(division)[0] for division in conference.divisions
+        )
+
+
+def test_seeding_draws_every_order_of_a_tier():
+    # A (1-0) and C (1-1, over D head to head) win their divisions; B and D
+    # both win their game left, against the other conference: 1-1 each and
+    # level to net points, which is open.
+    games = [win("A", "B"), win("C", "D"), win("G", "C")]
+    lge = _league(games, [("B", "E"), ("D", "F")])
+    race = PlayoffRace(lge, Bracket(2, 0), seed=0)
+    winners = [_team(lge, "B"), _team(lge, "D")]
+    rng = random.Random(0)
+    orders = {_names(race.seeding(winners, rng)[0].order) for _ in range(DRAWS)}
+    assert orders == {"ACBD", "ACDB"}
+
+
+def test_seeding_draws_each_division_winner_from_its_first_tier():
+    # A and B both win their game left, against the other conference: level
+    # to net points, which is open.
+    lge = _league([], [("A", "E"), ("B", "F")])
+    race = PlayoffRace(lge, Bracket(2, 0), seed=0)
+    winners = [_team(lge, "A"), _team(lge, "B")]
+    rng = random.Random(0)
+    first: set[str] = set()
+    for _ in range(DRAWS):
+        seeding = race.seeding(winners, rng)[0]
+        assert len(seeding.division_winners) == 2
+        assert set(_names(seeding.division_winners)) == set(_names(seeding.order[:2]))
+        first.add(seeding.division_winners[0].name)
+    assert first == {"A", "B"}
+
+
+def test_seeding_agrees_with_chances():
+    lge = _league(LEADERS, [("B", "E"), ("D", "F")])
+    bracket = Bracket(2, 0)
+    race = PlayoffRace(lge, bracket, seed=0)
+    winners = [_team(lge, "B"), _team(lge, "D")]
+    chances = race.chances(winners)
+    sure = {key for key, found in chances.items() if found.berth == 1}
+    out = {key for key, found in chances.items() if found.berth == 0}
+    assert sure == {id(_team(lge, name)) for name in "AC"}
+    assert out == {id(_team(lge, name)) for name in "BD"}
+    rng = random.Random(0)
+    for _ in range(DRAWS):
+        field = {
+            id(team)
+            for seeding in race.seeding(winners, rng)
+            for team in seeding.order[: bracket.places]
+        }
+        assert sure <= field
+        assert not out & field
+
+
+@pytest.mark.parametrize(
+    ("winners", "message"),
+    [
+        ("", "Expected 1 winner, one per game left, got 0."),
+        ("AA", "Expected 1 winner, one per game left, got 2."),
+        ("C", "Game 1, A v E: C does not play in it."),
+    ],
+)
+def test_seeding_rejects_what_chances_rejects(winners: str, message: str):
+    lge = _league([], [("A", "E")])
+    race = PlayoffRace(lge, Bracket(2, 0))
+    picked = [_team(lge, name) for name in winners]
+    with pytest.raises(ValueError) as info:
+        race.seeding(picked, random.Random(0))
+    assert str(info.value) == message
+    with pytest.raises(ValueError) as info:
+        race.chances(picked)
+    assert str(info.value) == message
+
+
+def test_playoff_rounds_is_exported():
+    lge = build_league(TWO, [win("A", "C")], [[win("A", "C")]], unplayed=FOUR)
+    rounds = playoff_rounds(lge)
+    assert [(len(played), len(unplayed)) for played, unplayed in rounds] == [
+        (1, 2),
+        (0, 1),
+    ]

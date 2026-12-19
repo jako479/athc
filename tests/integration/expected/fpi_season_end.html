@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>other_league Football Power Index 2048</title>
+<style>
+body {
+  font-family: "Benton Sans", "Segoe UI", "Helvetica Neue", Helvetica, Arial,
+    sans-serif;
+  color: #2b2c2d;
+  max-width: 880px;
+  margin: 16px;
+}
+.pick { position: absolute; opacity: 0; pointer-events: none; }
+h1 {
+  display: none;
+  font-size: 20px; font-weight: 700; line-height: 26px; color: #444;
+  margin: 0 0 8px;
+}
+.tabs { display: flex; border-bottom: 1px solid #dcdddf; margin-bottom: 16px; }
+.tabs label {
+  padding: 12px 12px 10px; font-size: 12px; font-weight: 600; color: #a5a6a7;
+  border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer;
+}
+section { display: none; }
+.pick-fpi:checked ~ .for-fpi,
+.pick-projections:checked ~ .for-projections,
+.pick-fpi:checked ~ .tab-fpi,
+.pick-projections:checked ~ .tab-projections { display: block; }
+.pick-fpi:checked ~ .tabs .for-fpi,
+.pick-projections:checked ~ .tabs .for-projections {
+  color: #151617; border-bottom-color: #c00;
+}
+.pick-fpi:focus-visible ~ .tabs .for-fpi,
+.pick-projections:focus-visible ~ .tabs .for-projections { outline: 2px solid #06c; }
+table { border-collapse: collapse; margin-bottom: 24px; font-size: 12px; }
+.tab-fpi tr.head th:not(.team), .tab-fpi td:not(.team) {
+  width: 46px; padding-left: 9px; padding-right: 9px;
+}
+.tab-projections :is(tr.head th, td):not(.team) { width: 74px; }
+.tab-fpi :is(tr.head th, td):nth-child(2),
+.tab-projections :is(tr.head th, td):nth-child(2) {
+  width: 63px; padding-left: 9px; padding-right: 9px;
+}
+th {
+  padding: 8px 10px; font-size: 11px; font-weight: 600; line-height: 12px;
+  color: #000; text-align: right; white-space: nowrap;
+  border-top: 1px solid #ccc; border-bottom: 1px solid #ccc;
+}
+td {
+  padding: 8px 10px; line-height: 14px; color: #444; text-align: right;
+  white-space: nowrap;
+}
+th.team { font-size: 12px; }
+.cut { width: 147px; overflow: hidden; text-overflow: ellipsis; }
+.team {
+  padding-left: 8px; text-align: left; color: #000; border-right: 1px solid #ccc;
+}
+.sep { border-left: 1px solid #e1e2e3; }
+.reason { padding-left: 8px; text-align: left; white-space: normal; }
+tr.alt { background: rgba(0, 0, 0, 0.04); }
+tr.gap td { height: 24px; padding: 0; }
+sup { margin-right: 4px; font-size: 9px; line-height: 0; color: #6c6d6f; }
+.seed { display: inline-block; min-width: 20px; color: #6c6d6f; }
+tr.groups th { text-align: center; }
+table.sorts tr.head th[data-first] { cursor: pointer; text-decoration: underline; user-select: none; }
+tr.head th:focus-visible { outline: 2px solid #06c; outline-offset: -2px; }
+tr.head th[aria-sort]::after {
+  display: inline-block; margin-left: 3px; font-size: 8px;
+}
+tr.head th[aria-sort="ascending"]::after { content: "\25B2"; }
+tr.head th[aria-sort="descending"]::after { content: "\25BC"; }
+.up { color: #094; }
+.down { color: #d00; }
+.same { color: #6c6d6f; }
+.note { margin: 0; font-size: 11px; line-height: 16px; color: #6c6d6f; }
+.glossary { margin-top: 24px; padding-top: 8px; border-top: 1px solid #dcdddf; }
+.glossary h3 {
+  margin: 0; padding: 6px 0 5px; font-size: 11px; font-weight: 600;
+  line-height: 12px; color: #000; text-transform: uppercase;
+}
+.glossary ul {
+  margin: 0; padding: 0; list-style: none; columns: 3; font-size: 11px;
+  line-height: 12px; color: #666;
+}
+.glossary li { padding: 6px 0 5px; break-inside: avoid; }
+.glossary b { margin-right: 4px; font-weight: 600; color: #000; }
+.glossary sup { margin-right: 0; }
+</style>
+</head>
+<body>
+<input type="radio" name="tab" id="tab-fpi" class="pick pick-fpi" checked>
+<input type="radio" name="tab" id="tab-projections" class="pick pick-projections">
+<h1 class="for-fpi">other_league Football Power Index 2048</h1>
+<h1 class="for-projections">other_league Football Power Index 2048</h1>
+<nav class="tabs">
+<label for="tab-fpi" class="for-fpi">FPI</label>
+<label for="tab-projections" class="for-projections">Projections</label>
+</nav>
+<section class="tab-fpi">
+<table>
+<tbody>
+<tr class="groups"><th class="team"></th><th class="sep" colspan="1"></th><th class="sep" colspan="5">POWER INDEX</th><th class="sep" colspan="2">RANKS</th></tr>
+<tr class="head"><th class="team" data-first="asc" tabindex="0">TEAM</th><th class="sep" title="Wins, losses and ties." data-first="desc" tabindex="0">W-L-T</th><th class="sep" title="Football Power Index that measures team&#x27;s true strength on net points scale; expected point margin vs average opponent on neutral field." data-first="desc" tabindex="0" aria-sort="descending">FPI</th><th title="Football Power Index rank vs all other_league teams." data-first="asc" tabindex="0">RK</th><th title="FPI Rank change from previous week." data-first="desc" tabindex="0">TREND</th><th title="Offensive component of FPI. Offensive contribution to expected point margin vs average opponent on neutral field." data-first="desc" tabindex="0">OFF</th><th title="Defensive component of FPI. Defensive contribution to expected point margin vs average opponent on neutral field." data-first="desc" tabindex="0">DEF</th><th class="sep" title="Rank among all other_league teams of games already played schedule strength, from perspective of an average other_league team." data-first="asc" tabindex="0">SOS</th><th title="Rank among all other_league teams of remaining schedule strength, from perspective of an average team." data-first="asc" tabindex="0">REM SOS</th></tr>
+<tr><td class="team" title="Washington Redskins"><div class="cut">Washington Redskins</div></td><td class="sep" data-sort="0.875000">14-2-0</td><td class="sep" data-sort="8.074446">8.1</td><td data-sort="1">1</td><td data-sort="0"><span class="same">--</span></td><td data-sort="3.683056">3.7</td><td data-sort="4.391390">4.4</td><td class="sep" data-sort="18">18</td><td>--</td></tr>
+<tr class="alt"><td class="team" title="Chicago Cardinals"><div class="cut">Chicago Cardinals</div></td><td class="sep" data-sort="0.812500">13-3-0</td><td class="sep" data-sort="6.339046">6.3</td><td data-sort="2">2</td><td data-sort="0"><span class="same">--</span></td><td data-sort="3.534106">3.5</td><td data-sort="2.804940">2.8</td><td class="sep" data-sort="17">17</td><td>--</td></tr>
+<tr><td class="team" title="Cincinnati Bengals"><div class="cut">Cincinnati Bengals</div></td><td class="sep" data-sort="0.750000">12-4-0</td><td class="sep" data-sort="4.857705">4.9</td><td data-sort="3">3</td><td data-sort="0"><span class="same">--</span></td><td data-sort="4.762186">4.8</td><td data-sort="0.095519">0.1</td><td class="sep" data-sort="15">15</td><td>--</td></tr>
+<tr class="alt"><td class="team" title="Miami Dolphins"><div class="cut">Miami Dolphins</div></td><td class="sep" data-sort="0.625000">10-6-0</td><td class="sep" data-sort="2.656219">2.7</td><td data-sort="4">4</td><td data-sort="2"><span class="up">&uarr;2</span></td><td data-sort="-2.994807">-3.0</td><td data-sort="5.651026">5.7</td><td class="sep" data-sort="5">5</td><td>--</td></tr>
+<tr><td class="team" title="Buffalo Bills"><div class="cut">Buffalo Bills</div></td><td class="sep" data-sort="0.625000">10-6-0</td><td class="sep" data-sort="2.359968">2.4</td><td data-sort="5">5</td><td data-sort="0"><span class="same">--</span></td><td data-sort="2.669568">2.7</td><td data-sort="-0.309599">-0.3</td><td class="sep" data-sort="16">16</td><td>--</td></tr>
+<tr class="alt"><td class="team" title="Pittsburgh Steelers"><div class="cut">Pittsburgh Steelers</div></td><td class="sep" data-sort="0.625000">10-6-0</td><td class="sep" data-sort="2.342881">2.3</td><td data-sort="6">6</td><td data-sort="-2"><span class="down">&darr;2</span></td><td data-sort="-2.245226">-2.2</td><td data-sort="4.588107">4.6</td><td class="sep" data-sort="12">12</td><td>--</td></tr>
+<tr><td class="team" title="Minnesota Vikings"><div class="cut">Minnesota Vikings</div></td><td class="sep" data-sort="0.562500">9-7-0</td><td class="sep" data-sort="1.974007">2.0</td><td data-sort="7">7</td><td data-sort="0"><span class="same">--</span></td><td data-sort="-1.085913">-1.1</td><td data-sort="3.059920">3.1</td><td class="sep" data-sort="13">13</td><td>--</td></tr>
+<tr class="alt"><td class="team" title="Las Vegas Raiders"><div class="cut">Las Vegas Raiders</div></td><td class="sep" data-sort="0.500000">8-8-0</td><td class="sep" data-sort="0.747314">0.7</td><td data-sort="8">8</td><td data-sort="4"><span class="up">&uarr;4</span></td><td data-sort="0.519491">0.5</td><td data-sort="0.227824">0.2</td><td class="sep" data-sort="14">14</td><td>--</td></tr>
+<tr><td class="team" title="Green Bay Packers"><div class="cut">Green Bay Packers</div></td><td class="sep" data-sort="0.500000">8-8-0</td><td class="sep" data-sort="-0.382120">-0.4</td><td data-sort="9">9</td><td data-sort="-1"><span class="down">&darr;1</span></td><td data-sort="1.236024">1.2</td><td data-sort="-1.618143">-1.6</td><td class="sep" data-sort="10">10</td><td>--</td></tr>
+<tr class="alt"><td class="team" title="New England Patriots"><div class="cut">New England Patriots</div></td><td class="sep" data-sort="0.500000">8-8-0</td><td class="sep" data-sort="-0.507427">-0.5</td><td data-sort="10">10</td><td data-sort="-1"><span class="down">&darr;1</span></td><td data-sort="-1.139130">-1.1</td><td data-sort="0.631703">0.6</td><td class="sep" data-sort="3">3</td><td>--</td></tr>
+<tr><td class="team" title="Denver Broncos"><div class="cut">Denver Broncos</div></td><td class="sep" data-sort="0.375000">6-10-0</td><td class="sep" data-sort="-1.241898">-1.2</td><td data-sort="11">11</td><td data-sort="-1"><span class="down">&darr;1</span></td><td data-sort="-2.350115">-2.4</td><td data-sort="1.108218">1.1</td><td class="sep" data-sort="2">2</td><td>--</td></tr>
+<tr class="alt"><td class="team" title="Atlanta Falcons"><div class="cut">Atlanta Falcons</div></td><td class="sep" data-sort="0.437500">7-9-0</td><td class="sep" data-sort="-1.724968">-1.7</td><td data-sort="12">12</td><td data-sort="-1"><span class="down">&darr;1</span></td><td data-sort="4.127099">4.1</td><td data-sort="-5.852068">-5.9</td><td class="sep" data-sort="11">11</td><td>--</td></tr>
+<tr><td class="team" title="Jacksonville Jaguars"><div class="cut">Jacksonville Jaguars</div></td><td class="sep" data-sort="0.437500">7-9-0</td><td class="sep" data-sort="-2.335308">-2.3</td><td data-sort="13">13</td><td data-sort="1"><span class="up">&uarr;1</span></td><td data-sort="-2.334321">-2.3</td><td data-sort="-0.000987">0.0</td><td class="sep" data-sort="8">8</td><td>--</td></tr>
+<tr class="alt"><td class="team" title="Los Angeles Chargers"><div class="cut">Los Angeles Chargers</div></td><td class="sep" data-sort="0.312500">5-11-0</td><td class="sep" data-sort="-3.006918">-3.0</td><td data-sort="14">14</td><td data-sort="2"><span class="up">&uarr;2</span></td><td data-sort="-3.045126">-3.0</td><td data-sort="0.038208">0.0</td><td class="sep" data-sort="1">1</td><td>--</td></tr>
+<tr><td class="team" title="San Francisco 49ers"><div class="cut">San Francisco 49ers</div></td><td class="sep" data-sort="0.437500">7-9-0</td><td class="sep" data-sort="-3.480435">-3.5</td><td data-sort="15">15</td><td data-sort="-2"><span class="down">&darr;2</span></td><td data-sort="-0.250634">-0.3</td><td data-sort="-3.229801">-3.2</td><td class="sep" data-sort="7">7</td><td>--</td></tr>
+<tr class="alt"><td class="team" title="Seattle Seahawks"><div class="cut">Seattle Seahawks</div></td><td class="sep" data-sort="0.250000">4-12-0</td><td class="sep" data-sort="-4.514054">-4.5</td><td data-sort="16">16</td><td data-sort="-1"><span class="down">&darr;1</span></td><td data-sort="-0.923694">-0.9</td><td data-sort="-3.590360">-3.6</td><td class="sep" data-sort="4">4</td><td>--</td></tr>
+<tr><td class="team" title="New York Giants"><div class="cut">New York Giants</div></td><td class="sep" data-sort="0.250000">4-12-0</td><td class="sep" data-sort="-5.412810">-5.4</td><td data-sort="17">17</td><td data-sort="0"><span class="same">--</span></td><td data-sort="-2.935572">-2.9</td><td data-sort="-2.477238">-2.5</td><td class="sep" data-sort="6">6</td><td>--</td></tr>
+<tr class="alt"><td class="team" title="Philadelphia Eagles"><div class="cut">Philadelphia Eagles</div></td><td class="sep" data-sort="0.125000">2-14-0</td><td class="sep" data-sort="-6.745649">-6.7</td><td data-sort="18">18</td><td data-sort="0"><span class="same">--</span></td><td data-sort="-1.226991">-1.2</td><td data-sort="-5.518658">-5.5</td><td class="sep" data-sort="9">9</td><td>--</td></tr>
+</tbody>
+</table>
+<p class="note">FPI is each team's strength in points against an average team, from FiveThirtyEight's Elo ratings of the games played. Projections come from 10,000 seasons played out with those ratings, the results so far and the games left.</p>
+<div class="glossary">
+<h3>Glossary</h3>
+<ul>
+<li><b>W-L-T:</b> Wins, losses and ties.</li>
+<li><b>FPI:</b> Football Power Index that measures team's true strength on net points scale; expected point margin vs average opponent on neutral field.</li>
+<li><b>RK:</b> Football Power Index rank vs all other_league teams.</li>
+<li><b>TREND:</b> FPI Rank change from previous week.</li>
+<li><b>OFF:</b> Offensive component of FPI. Offensive contribution to expected point margin vs average opponent on neutral field.</li>
+<li><b>DEF:</b> Defensive component of FPI. Defensive contribution to expected point margin vs average opponent on neutral field.</li>
+<li><b>SOS:</b> Rank among all other_league teams of games already played schedule strength, from perspective of an average other_league team.</li>
+<li><b>REM SOS:</b> Rank among all other_league teams of remaining schedule strength, from perspective of an average team.</li>
+</ul>
+</div>
+</section>
+<section class="tab-projections">
+<table>
+<tbody>
+<tr class="head"><th class="team" data-first="asc" tabindex="0">TEAM</th><th class="sep" title="Wins, losses and ties." data-first="desc" tabindex="0">W-L-T</th><th title="Projected overall W-L, accounting for results to date and FPI-based projections for remaining scheduled games." data-first="desc" tabindex="0" aria-sort="descending">PROJ W-L</th><th class="sep" title="Chance to make the other_league playoffs, according to FPI." data-first="desc" tabindex="0">PLAYOFF%</th><th title="Chance to win the division, according to FPI." data-first="desc" tabindex="0">WIN DIV%</th><th title="Chance to make the conference championship game, according to FPI." data-first="desc" tabindex="0">MAKE CONF%</th><th title="Chance to make the Super Bowl, according to FPI." data-first="desc" tabindex="0">MAKE SB%</th><th title="Chance to win the Super Bowl, according to FPI." data-first="desc" tabindex="0">WIN SB%</th></tr>
+<tr><td class="team" title="Washington Redskins"><div class="cut">Washington Redskins</div></td><td class="sep" data-sort="0.875000">14-2-0</td><td data-sort="14.000000">14.0-2.0</td><td class="sep" data-sort="1.000000">100.0</td><td data-sort="1.000000">100.0</td><td data-sort="0.760400">76.0</td><td data-sort="0.463900">46.4</td><td data-sort="0.306900">30.7</td></tr>
+<tr class="alt"><td class="team" title="Chicago Cardinals"><div class="cut">Chicago Cardinals</div></td><td class="sep" data-sort="0.812500">13-3-0</td><td data-sort="13.000000">13.0-3.0</td><td class="sep" data-sort="1.000000">100.0</td><td data-sort="1.000000">100.0</td><td data-sort="0.650300">65.0</td><td data-sort="0.328700">32.9</td><td data-sort="0.200100">20.0</td></tr>
+<tr><td class="team" title="Cincinnati Bengals"><div class="cut">Cincinnati Bengals</div></td><td class="sep" data-sort="0.750000">12-4-0</td><td data-sort="12.000000">12.0-4.0</td><td class="sep" data-sort="1.000000">100.0</td><td data-sort="1.000000">100.0</td><td data-sort="0.580600">58.1</td><td data-sort="0.338500">33.9</td><td data-sort="0.157200">15.7</td></tr>
+<tr class="alt"><td class="team" title="Miami Dolphins"><div class="cut">Miami Dolphins</div></td><td class="sep" data-sort="0.625000">10-6-0</td><td data-sort="10.000000">10.0-6.0</td><td class="sep" data-sort="1.000000">100.0</td><td data-sort="1.000000">100.0</td><td data-sort="0.515900">51.6</td><td data-sort="0.242900">24.3</td><td data-sort="0.092700">9.3</td></tr>
+<tr><td class="team" title="Buffalo Bills"><div class="cut">Buffalo Bills</div></td><td class="sep" data-sort="0.625000">10-6-0</td><td data-sort="10.000000">10.0-6.0</td><td class="sep" data-sort="1.000000">100.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.484100">48.4</td><td data-sort="0.219500">22.0</td><td data-sort="0.080100">8.0</td></tr>
+<tr class="alt"><td class="team" title="Pittsburgh Steelers"><div class="cut">Pittsburgh Steelers</div></td><td class="sep" data-sort="0.625000">10-6-0</td><td data-sort="10.000000">10.0-6.0</td><td class="sep" data-sort="1.000000">100.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.419400">41.9</td><td data-sort="0.199100">19.9</td><td data-sort="0.075600">7.6</td></tr>
+<tr><td class="team" title="Minnesota Vikings"><div class="cut">Minnesota Vikings</div></td><td class="sep" data-sort="0.562500">9-7-0</td><td data-sort="9.000000">9.0-7.0</td><td class="sep" data-sort="1.000000">100.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.349700">35.0</td><td data-sort="0.128400">12.8</td><td data-sort="0.057200">5.7</td></tr>
+<tr class="alt"><td class="team" title="Las Vegas Raiders"><div class="cut">Las Vegas Raiders</div></td><td class="sep" data-sort="0.500000">8-8-0</td><td data-sort="8.000000">8.0-8.0</td><td class="sep" data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td></tr>
+<tr><td class="team" title="Green Bay Packers"><div class="cut">Green Bay Packers</div></td><td class="sep" data-sort="0.500000">8-8-0</td><td data-sort="8.000000">8.0-8.0</td><td class="sep" data-sort="1.000000">100.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.239600">24.0</td><td data-sort="0.079000">7.9</td><td data-sort="0.030200">3.0</td></tr>
+<tr class="alt"><td class="team" title="New England Patriots"><div class="cut">New England Patriots</div></td><td class="sep" data-sort="0.500000">8-8-0</td><td data-sort="8.000000">8.0-8.0</td><td class="sep" data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td></tr>
+<tr><td class="team" title="Atlanta Falcons"><div class="cut">Atlanta Falcons</div></td><td class="sep" data-sort="0.437500">7-9-0</td><td data-sort="7.000000">7.0-9.0</td><td class="sep" data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td></tr>
+<tr class="alt"><td class="team" title="Jacksonville Jaguars"><div class="cut">Jacksonville Jaguars</div></td><td class="sep" data-sort="0.437500">7-9-0</td><td data-sort="7.000000">7.0-9.0</td><td class="sep" data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td></tr>
+<tr><td class="team" title="San Francisco 49ers"><div class="cut">San Francisco 49ers</div></td><td class="sep" data-sort="0.437500">7-9-0</td><td data-sort="7.000000">7.0-9.0</td><td class="sep" data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td></tr>
+<tr class="alt"><td class="team" title="Denver Broncos"><div class="cut">Denver Broncos</div></td><td class="sep" data-sort="0.375000">6-10-0</td><td data-sort="6.000000">6.0-10.0</td><td class="sep" data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td></tr>
+<tr><td class="team" title="Los Angeles Chargers"><div class="cut">Los Angeles Chargers</div></td><td class="sep" data-sort="0.312500">5-11-0</td><td data-sort="5.000000">5.0-11.0</td><td class="sep" data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td></tr>
+<tr class="alt"><td class="team" title="Seattle Seahawks"><div class="cut">Seattle Seahawks</div></td><td class="sep" data-sort="0.250000">4-12-0</td><td data-sort="4.000000">4.0-12.0</td><td class="sep" data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td></tr>
+<tr><td class="team" title="New York Giants"><div class="cut">New York Giants</div></td><td class="sep" data-sort="0.250000">4-12-0</td><td data-sort="4.000000">4.0-12.0</td><td class="sep" data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td></tr>
+<tr class="alt"><td class="team" title="Philadelphia Eagles"><div class="cut">Philadelphia Eagles</div></td><td class="sep" data-sort="0.125000">2-14-0</td><td data-sort="2.000000">2.0-14.0</td><td class="sep" data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td><td data-sort="0.000000">0.0</td></tr>
+</tbody>
+</table>
+<p class="note">FPI is each team's strength in points against an average team, from FiveThirtyEight's Elo ratings of the games played. Projections come from 10,000 seasons played out with those ratings, the results so far and the games left.</p>
+<div class="glossary">
+<h3>Glossary</h3>
+<ul>
+<li><b>W-L-T:</b> Wins, losses and ties.</li>
+<li><b>PROJ W-L:</b> Projected overall W-L, accounting for results to date and FPI-based projections for remaining scheduled games.</li>
+<li><b>PLAYOFF%:</b> Chance to make the other_league playoffs, according to FPI.</li>
+<li><b>WIN DIV%:</b> Chance to win the division, according to FPI.</li>
+<li><b>MAKE CONF%:</b> Chance to make the conference championship game, according to FPI.</li>
+<li><b>MAKE SB%:</b> Chance to make the Super Bowl, according to FPI.</li>
+<li><b>WIN SB%:</b> Chance to win the Super Bowl, according to FPI.</li>
+</ul>
+</div>
+</section>
+<script>
+document.querySelectorAll("table").forEach(function (table) {
+  var sections = Array.prototype.map.call(
+    table.querySelectorAll("tr.head"),
+    function (head) {
+      var body = head.parentNode;
+      return {
+        head: head,
+        body: body,
+        rows: Array.prototype.filter.call(body.children, function (row) {
+          return row.querySelector("td.team") !== null;
+        })
+      };
+    }
+  );
+  if (table.querySelector("tr.head th[data-first]") === null) {
+    return;
+  }
+  table.classList.add("sorts");
+  function value(row, column) {
+    var cell = row.children[column];
+    if (column === 0) {
+      return cell.textContent;
+    }
+    return cell.dataset.sort === undefined ? null : parseFloat(cell.dataset.sort);
+  }
+  function sort(header, column) {
+    var now = header.getAttribute("aria-sort");
+    var descending = now ? now === "ascending" : header.dataset.first === "desc";
+    var sign = descending ? -1 : 1;
+    sections.forEach(function (section) {
+      var rows = section.rows;
+      var order = rows.slice().sort(function (one, other) {
+        var a = value(one, column);
+        var b = value(other, column);
+        var result;
+        if (a === null || b === null) {
+          result = (a === null) - (b === null);
+        } else if (column === 0) {
+          result = sign * a.localeCompare(b);
+        } else {
+          result = sign * (a - b);
+        }
+        return result || rows.indexOf(one) - rows.indexOf(other);
+      });
+      Array.prototype.forEach.call(section.head.children, function (each, index) {
+        each.removeAttribute("aria-sort");
+        if (index === column) {
+          each.setAttribute("aria-sort", descending ? "descending" : "ascending");
+        }
+      });
+      order.forEach(function (row, index) {
+        row.classList.toggle("alt", index % 2 === 1);
+        section.body.appendChild(row);
+      });
+    });
+  }
+  sections.forEach(function (section) {
+    Array.prototype.forEach.call(section.head.children, function (header, column) {
+      if (header.dataset.first === undefined) {
+        return;
+      }
+      header.addEventListener("click", function () {
+        sort(header, column);
+      });
+      header.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          sort(header, column);
+        }
+      });
+    });
+  });
+});
+</script>
+</body>
+</html>

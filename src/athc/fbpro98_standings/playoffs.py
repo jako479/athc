@@ -9,6 +9,7 @@ counts as equally likely, so a share is exact (`Fraction`).
 
 from __future__ import annotations
 
+import random
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
@@ -59,6 +60,20 @@ class Chances:
 
     bye: Fraction
     """Gets a first-round bye."""
+
+
+@dataclass(frozen=True, slots=True)
+class Seeding:
+    """One conference in one imagined season, in one of the orders its tiers
+    allow."""
+
+    conference: Conference
+
+    order: tuple[Team, ...]
+    """Every team of the conference, best first: division winners first."""
+
+    division_winners: tuple[Team, ...]
+    """One per division with teams, in file order."""
 
 
 def bracket_of(lge: LgeFile) -> Bracket | NoBracket:
@@ -156,6 +171,56 @@ class PlayoffRace:
             conferences = [each for each in conferences if each[0] is conference]
             if not conferences:
                 raise ValueError(f"Not a conference of the file: {conference.name!r}.")
+        ranker = self._ranker(winners)
+        teams = self._season.teams
+        found: dict[int, Chances] = {}
+        for _, members, divisions in conferences:
+            for team, chances in self._conference(ranker, members, divisions).items():
+                found[id(teams[team])] = chances
+        return found
+
+    def seeding(
+        self, winners: Sequence[Team], rng: random.Random
+    ) -> tuple[Seeding, ...]:
+        """One of the orders the imagined season allows, drawn with `rng`,
+        per conference in file order, when `winners[i]` wins `games[i]`: each
+        division's winner from its first tier, then each tier in a drawn
+        order, every order as likely as `chances` counts it.
+
+        Raises:
+            ValueError: not one winner per game, or a winner not in its game.
+        """
+        ranker = self._ranker(winners)
+        teams = self._season.teams
+        found: list[Seeding] = []
+        for conference, members, divisions in self._conferences:
+            firsts = [
+                rng.choice(ranker.division_tiers(division)[0]) for division in divisions
+            ]
+            rest = [team for team in members if team not in firsts]
+            tiers = ranker.order_tiers(firsts, DIVISION) + ranker.order_tiers(
+                rest, DIVISION
+            )
+            order: list[int] = []
+            for tier in tiers:
+                drawn = list(tier)
+                rng.shuffle(drawn)
+                order += drawn
+            found.append(
+                Seeding(
+                    conference=conference,
+                    order=tuple(teams[team] for team in order),
+                    division_winners=tuple(teams[team] for team in firsts),
+                )
+            )
+        return tuple(found)
+
+    def _ranker(self, winners: Sequence[Team]) -> Ranker:
+        """The imagined season `winners` give, ready to rank.
+
+        Raises:
+            ValueError: not one winner per game, or a winner not in its game.
+        """
         if len(winners) != len(self.games):
             plural = "" if len(self.games) == 1 else "s"
             raise ValueError(
@@ -175,13 +240,7 @@ class PlayoffRace:
                     f"Game {index}, {game.home.name} v {game.away.name}: "
                     f"{winner.name} does not play in it."
                 )
-        ranker = Ranker(self._season.imagined(imagined), self._seed)
-        teams = self._season.teams
-        found: dict[int, Chances] = {}
-        for _, members, divisions in conferences:
-            for team, chances in self._conference(ranker, members, divisions).items():
-                found[id(teams[team])] = chances
-        return found
+        return Ranker(self._season.imagined(imagined), self._seed)
 
     def _conference(
         self, ranker: Ranker, members: tuple[int, ...], divisions: tuple[int, ...]

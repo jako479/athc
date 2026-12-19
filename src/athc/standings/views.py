@@ -30,6 +30,9 @@ ESPN_COLUMNS = (
 )
 """ESPN's Division tab columns, after the team."""
 PLAYOFF_COLUMN = "PLAYOFF %"
+PLAYOFF_MEANING = "Chance to make the {league} playoffs, according to FPI."
+"""What a playoff chance column means, in ESPN's words; `{league}` where
+ESPN writes NFL. The standings page and the power index page both say it."""
 _SEP = "  "  # between columns
 
 # One line of the text: its cells, or a plain string (a blank line).

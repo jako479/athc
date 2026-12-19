@@ -72,7 +72,7 @@ $outDir = Join-Path $work 'out'
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 New-Item -ItemType Directory -Force $assets, $outDir | Out-Null
 Copy-Item (Join-Path $scriptRoot 'sandbox-steps.ps1') $assets
-# The standings goldens' league files live with the unit tests, outside the
+# The standings and fpi goldens' league files live with the unit tests, outside the
 # data folder the sandbox maps in.
 $unitData = Join-Path $projectRoot 'tests\unit'
 Copy-Item (Join-Path $unitData 'fbpro98_lge\data\PNFL-2048-after-week16.lge') (Join-Path $assets 'standings.lge')

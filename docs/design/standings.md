@@ -8,7 +8,9 @@ Usage, the order, the page, output and exit codes: [usage/standings.txt](../usag
 
 - The command finds the league's folder from `path` in its `league.toml` and
   reads `<league>.lge` with `fbpro98_lge`, then `<league>.dat` with
-  `fbpro98_stats`.
+  `fbpro98_stats`. These steps, the `OUTPUT` check, the `FAIL` line for a
+  `.dat` that does not fit and the writing and opening of the page are in
+  `cli/_page.py`, which `athc fpi` ([fpi.md](fpi.md)) calls too.
 - `fbpro98_standings` counts one touchdown record per team from the `.dat`
   and orders the teams: the game's division standings, any teams by record,
   each seed's tie-break and the rankings' places decided so far. The
@@ -75,7 +77,27 @@ Usage, the order, the page, output and exit codes: [usage/standings.txt](../usag
 - ESPN's standings frame only, from the heading to the glossary: Standings,
   Playoff, Expanded and Vs. Division tabs, each with its heading (`PNFL
   Standings 2049`: the league's name and the file's season year). One file,
-  inline CSS, no script: hidden radio buttons switch the tabs and groups.
+  inline CSS: hidden radio buttons switch the tabs and groups. One small
+  inline script, the frame's, sorts the tables; the page makes no outside
+  request.
+- Sorting, ESPN's: W, L, T and PCT sort on Standings, Expanded and
+  Vs. Division, and PF, PA, DIFF and STRK on Standings too; nothing sorts on
+  Playoff. PLAYOFF %, which ESPN's standings do not have, sorts as well: a
+  team that is in as 1, one that is out as 0, any other by its chance. A click on a heading sorts by it, the best first (the fewest L
+  and PA, the most of the rest), and a second click reverses it; Enter and
+  Space do the same. Every section of the table sorts together, each within
+  itself, as ESPN's divisions do. Each cell of a sortable column carries the
+  value it sorts by (`data-sort`): its number, PCT to six decimals, STRK the
+  run's length, a losing run below zero. The tables open marked as sorted by
+  PCT, as ESPN's are. Level teams keep the order the page opened in.
+- The frame is `frame.py`, shared with the power index page
+  ([fpi.md](fpi.md)): the style rules (each tab's selectors and table width
+  from the tabs a page names, the group buttons' rules only for a page with
+  groups, a page's own table rules after the widths and its other rules
+  before the glossary's), the tab bar, the table, the glossary, and the
+  sorting: its rules, its script and the attributes that make a heading
+  sort. The Playoff Picture's rules and the Rankings table's are this
+  page's own.
 - Playoff Picture, a tab of its own after ESPN's four, as ESPN and NFL.com
   keep clinching scenarios apart from the standings: only with two weeks
   left (the third-from-last week has no game left). Per conference, the
@@ -101,11 +123,26 @@ Usage, the order, the page, output and exit codes: [usage/standings.txt](../usag
   Teams are named as the scenarios name them; `--` when none did.
 - Marks as a superscript before the name on every tab; each table tab ends
   with a glossary of its columns and the marks the bracket can give, right
-  under its tables.
-- Each group is one table, so every section's columns line up. As on ESPN,
-  each tab's tables are one fixed width and the browser sizes the columns:
-  Standings 826 pixels, Playoff 880, Expanded 745, Vs. Division 548,
-  Rankings 300.
+  under its tables. A glossary entry never splits across the glossary's
+  columns; a long one wraps inside its own. Hovering over a column's
+  heading shows its glossary line, as on ESPN. The glossary lines are
+  ESPN's own words (`Conference Tie Break Used`, `vs. AFC East`).
+  PLAYOFF %'s is the line ESPN's power index gives its PLAYOFF% column,
+  with the league's name where ESPN writes NFL; the power index page says
+  the same line. The columns ESPN's page does not explain (GRASS to
+  OVERTIME) keep ours.
+- Each group is one table, so every section's columns line up. A table is
+  as wide as its columns, Rankings' too, its team column alone.
+  In a narrower window a table shrinks with the window, down to what its
+  columns need. The team column is 165 pixels on every tab, seed and mark
+  included: a name too long for it ends in an ellipsis, and hovering over
+  any team shows its whole name. Each tab's
+  number columns are one width, 50 pixels, as ESPN's share one: sized by
+  their own text, like columns came out uneven (T narrower than W and L).
+  W, L and T, two digits at most, are 34 pixels. A column whose heading
+  needs more keeps what it needs (PLAYOFF %, INDOORS to OVERTIME). On
+  Playoff, REASON takes what is left of the page's 880 pixels and wraps
+  where it must.
   Playoff has lines before W, DIV and REASON; Expanded before W, GRASS and
   OVERTIME. REASON is free text and wraps within its table. Text colors,
   sizes and the glossary's spacing follow ESPN's.
@@ -125,12 +162,14 @@ src/athc/standings/        # tool logic (no Click)
 ├── __init__.py            # public API
 ├── records.py             # Split, Row, rows_of(): each team's row values
 ├── views.py               # standings_lines(): the console's text
-├── elo.py                 # ratings(), home_chance(): FiveThirtyEight's Elo
+├── elo.py                 # ratings(), home_chance(): FiveThirtyEight's Elo, up to a week on request
 ├── race.py                # picture_of(): marks and chances, exact or estimated
 ├── scenarios.py           # scenarios_of(): what each team needs, as sentences
+├── frame.py               # the page frame: style rules, tab bar, table, glossary
 └── html.py                # page(): the ESPN-style standings page
 
 src/athc/cli/standings.py  # Click leaf command
+src/athc/cli/_page.py      # the steps the standings and fpi commands share
 ```
 
 ### Boundaries
@@ -161,9 +200,10 @@ The shared scheme: [architecture.md](architecture.md#console-run-log-and-errors)
   rows checked against real `.lge` files; the Elo ratings and chances
   worked by hand; the race (exact at 12 games, estimate at 13, Elo-weighted,
   bounds against the exact answer), the scenarios' forms, words and
-  two-weeks gate, and the page's tabs, groups, columns, REASON, marks and
-  glossaries; the Rankings tab with a game left, and with the season over
-  before and after places are decided.
+  two-weeks gate, the page frame's style rules, tab bar and table, and the
+  page's tabs, groups, columns, REASON, marks and glossaries; the Rankings
+  tab with a game left, and with the season over before and after places
+  are decided.
 - `tests/integration/test_standings.py` — the command end to end on a real
   PNFL `.lge` and `.dat` pair from a regular season's end, printed with
   `-`, against a golden in `expected/`; a pair from before week 1; a

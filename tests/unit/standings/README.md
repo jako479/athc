@@ -34,6 +34,7 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | Equal teams; 100 points up / down | values | 0.5; 0.6401 / 0.3599 | `test_equal_teams_even`, `test_hundred_points_is_about_64_percent` | ☑ |
 | A win, an upset, a tie, a tie between equals | built | worked by hand from the formula | `test_update_after_a_win`, `test_update_after_an_upset`, `test_update_after_a_tie`, `test_tie_between_equal_teams_changes_nothing` | ☑ |
 | Week order, then file order; playoff games never count | built | the tests' own copy of the formula, in order | `test_ratings_follow_week_then_file_order`, `test_playoff_games_do_not_count` | ☑ |
+| Up to a week: none, one of two, every week, one more than the file has | built | every team 1505; as with week 2 unplayed; as with every week | `test_ratings_after_no_week_are_the_start`, `test_ratings_after_one_week`, `test_ratings_after_every_week_is_the_default` | ☑ |
 
 ## views.py
 
@@ -82,11 +83,35 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | Two teams share a name | built | official names | `test_shared_team_name_uses_the_official_name` | ☑ |
 | Scenarios: the open line, standings order, heading; the bye goal; settled teams left out; none in an estimate or after the regular season | built | as listed | `test_open_line_for_points_or_coin`, `test_bye_goal_with_byes`, `test_settled_teams_have_no_scenario`, `test_no_scenarios_in_an_estimate`, `test_no_scenarios_after_the_regular_season` | ☑ |
 
+## frame.py
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| The style rules name each tab; a table width per tab, the most it takes, none for a tab without a table | values | each tab's selectors; `width: 100%; max-width: 300px`; no rule | `test_style_names_each_tab` | ☑ |
+| The League, Conference and Division rules only with groups | values | none without; all with | `test_style_without_groups_has_no_button_rules` | ☑ |
+| A page's own rules, just before the glossary's; none by default | values | in order | `test_extra_rules_come_before_the_glossary` | ☑ |
+| A page's own table rules, right after the widths; none by default | values | in order | `test_table_rules_come_right_after_the_widths` | ☑ |
+| A glossary entry never splits across the glossary's columns | values | `break-inside: avoid` on each entry | `test_a_glossary_entry_never_splits_across_columns` | ☑ |
+| A column's header carries a tooltip, escaped; none for the team's header or without titles | values | `title="..."` on the named headers only | `test_table_titles_give_headers_tooltips` | ☑ |
+| The attributes that make a column sort: which end first, the keyboard, the column the table opens sorted by | values | `desc`, `asc` for a lowest-first column, `aria-sort` on the opened one | `test_sort_attributes_say_which_end_comes_first` | ☑ |
+| The sorting rules and script: only a sortable header looks it, once the script has marked its table; every section of a table sorts together; no library, no outside request | values | as listed | `test_sort_rules_and_script` | ☑ |
+| A table's group names: a row above each section's header row, a cell spanning each group, escaped; none without names | values | the row; one per section; the same table without it | `test_table_group_names_row`, `test_table_group_names_row_heads_every_section` | ☑ |
+| The tab bar: the switches, the first on, each heading escaped, the tab names | values | exact lines | `test_tab_bar_first_tab_on` | ☑ |
+| A row: the team cell, then one cell per column, a line before each group | values | exact cells | `test_team_row_is_the_team_cell_then_each_columns` | ☑ |
+| The team cell: the name in a 147-pixel box that ends a long one in an ellipsis; the whole name, escaped, on hover | values | `title`, `<div class="cut">`, the `.cut` rule | `test_team_row_cuts_a_long_name_and_shows_it_whole_on_hover` | ☑ |
+| More attributes on a page's request: a header cell's by column name, the team column's by its head; a row's cells'; none by default | values | exact cells; the same table and row without them | `test_table_header_attributes`, `test_team_row_cell_attributes` | ☑ |
+| A glossary line, escaped; the glossary around its items; the document from doctype to `</html>`, the title escaped | values | exact lines | `test_glossary_item_escapes_its_text`, `test_glossary_wraps_its_items`, `test_document_from_doctype_to_html` | ☑ |
+
 ## html.py
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| One document, ESPN's four tabs then Playoff Picture, switched by CSS only, Standings first | built | no script, no link; five sections | `test_tabs_css_only` | ☑ |
+| One document, ESPN's four tabs then Playoff Picture, switched by CSS only, Standings first; one inline script, closing the body | built | no link, no `src`; five sections; one `<script>` | `test_tabs_css_only` | ☑ |
+| ESPN's sortable columns, on every section's header: W to PCT and PF to STRK on Standings, and PLAYOFF %, W to PCT on Expanded and Vs. Division, none on Playoff, never the team; which end a first click puts first | built `[P]` | `desc`, but `asc` on L and PA; `tabindex="0"` | `test_espns_sortable_columns` | ☑ |
+| The tables open marked as sorted by PCT; Playoff has no mark and no sort value | built | `aria-sort="descending"` on PCT alone | `test_page_opens_sorted_by_pct` | ☑ |
+| Each cell of a sortable column carries the value it sorts by | built | the number; PCT to six decimals; DIFF signed; STRK the run, a losing run below zero, no run 0; four values a row on Expanded and Vs. Division | `test_cells_carry_their_sort_values` | ☑ |
+| PLAYOFF % sorts by the chance; its glossary line is ESPN's, the league named; no column without a bracket | built | 1 for a team that is in, 0 for one that is out, the chance to six decimals; `Chance to make the PNFL playoffs, according to FPI.` | `test_playoff_chance_sorts_by_the_chance` | ☑ |
+| The sorting is the frame's: its rule and its script | built | the underline rule; no library, no outside request | `test_sorting_is_the_shared_script` | ☑ |
 | No Playoff Picture tab with three weeks left or without a bracket | built | ESPN's four tabs only | `test_playoff_picture_tab_only_with_two_weeks_left` | ☑ |
 | Headings with the season; the title is the first | built | `PNFL Standings 2049`, `PNFL Playoff Standings 2049`, `PNFL Expanded Standings 2049` | `test_headings_with_season` `[P]` | ☑ |
 | League, Conference, Division buttons on every tab but Playoff, Division first | built | as listed | `test_group_buttons_on_every_tab_but_playoff` | ☑ |
@@ -94,7 +119,10 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | Division, Conference and League tables in the spec's order; one conference, one table | built | as listed | `test_division_conference_league_tables`, `test_one_conference_one_table` | ☑ |
 | One table per group in an 880-pixel frame; a gap between sections; every second row shaded | built | 1 table, 3 gaps, 4 shaded rows | `test_one_table_per_group` | ☑ |
 | A mark leaves its row as tall as the rest | built | the superscript's line height 0 | `test_marks_do_not_stretch_rows` | ☑ |
-| Each tab's tables one fixed width; the browser sizes the columns | built | Standings 826 px, Playoff 880, Expanded 745, Vs. Division 548, Rankings 300; no `<col>` | `test_each_tab_one_table_width_columns_left_to_the_browser` | ☑ |
+| Each column's header shows its glossary line as a tooltip | built | `Wins` on W, PLAYOFF %'s line, `Conference Tie Break Used`, `Record in Overtime Games` | `test_headers_carry_their_glossary_text` | ☑ |
+| Each tab's number columns one width, Playoff's too; W, L and T narrower; REASON left out | built | `width: 30px` on the four tabs, W, L and T `width: 14px` after it; no 7 px padding | `test_number_columns_one_width` | ☑ |
+| Each tab's tables as wide as their columns, the team column the frame's 165 pixels, Rankings' too; every team cell's whole name on hover | built | no table rule for any tab; `title="A"` | `test_tables_as_wide_as_their_columns_team_column_one_width` | ☑ |
+| Rankings' team cells as every tab's: a decided place's name in the frame's box, whole on hover; an open place its number only, no hover | built | the `cut` box on all 8; no `title` before any place is decided | `test_rankings_team_cells_like_every_tab`, `test_rankings_names_escaped` | ☑ |
 | Standings columns and `PLAYOFF %`; none without a bracket | built | ESPN's 12 and `PLAYOFF %` | `test_standings_columns`, `test_standings_columns_without_a_bracket` | ☑ |
 | Playoff columns, seeds 1 to N in conference order; SOS and SOV | built | as listed | `test_playoff_columns_and_seed_numbers`, `test_playoff_sos_and_sov` | ☑ |
 | REASON: none, one team, two and three teams, the coin, before week 1, shared names | built | the sentences; `--` | `test_reason_text` `[P]`, `test_reason_over_two_and_three_teams`, `test_coin_toss_reason`, `test_no_reason_before_week_one`, `test_reason_names_two_teams_sharing_a_name` | ☑ |

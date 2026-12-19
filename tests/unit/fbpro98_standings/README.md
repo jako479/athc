@@ -2,7 +2,7 @@
 
 Cases covered for the standings library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-One row per behavior. `[P]` = parametrized. Input: `built` = a league built in code (`leagues.py`), its games played or not, with touchdown records built in code where the row says so; `golden` = a real `.lge` from `tests/unit/fbpro98_lge/data/`, with the season's records from its `.dat` in `tests/unit/fbpro98_stats/data/` (`real_touchdowns`) where the row says so; `lists` = the tables in `rules.py`; `engine, made-up steps` = `Ranker` run with steps written in the test. A "decides" row holds one built league per step: the teams are level on every earlier step, the step decides them, and the next step would have reversed them; each order was worked by hand from `steps.py`, and the comment above each league gives the deciding values. Status: ☑ done. **Implemented** — `pytest tests/unit/fbpro98_standings` → 187 passing.
+One row per behavior. `[P]` = parametrized. Input: `built` = a league built in code (`leagues.py`), its games played or not, with touchdown records built in code where the row says so; `golden` = a real `.lge` from `tests/unit/fbpro98_lge/data/`, with the season's records from its `.dat` in `tests/unit/fbpro98_stats/data/` (`real_touchdowns`) where the row says so; `lists` = the tables in `rules.py`; `engine, made-up steps` = `Ranker` run with steps written in the test. A "decides" row holds one built league per step: the teams are level on every earlier step, the step decides them, and the next step would have reversed them; each order was worked by hand from `steps.py`, and the comment above each league gives the deciding values. Status: ☑ done. **Implemented** — `pytest tests/unit/fbpro98_standings` → 196 passing.
 
 ## touchdowns.py
 
@@ -82,6 +82,10 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | Regular season over: no game left, no open tier | golden | every share 0 or 1; 8 berths, one winner per division | `test_regular_season_over_has_no_open_tiers` | ☑ |
 | One conference on request; a conference of another file | built | its teams' shares, as with both; `ValueError`, the whole message | `test_one_conference_ranked_on_request`, `test_a_conference_of_another_file_rejected` | ☑ |
 | The named field: every playoff team named / one not yet | built | their ids; None | `test_named_field_once_every_playoff_team_is_named` | ☑ |
+| A drawn seeding: a settled season | golden | each conference's standings order and division firsts | `test_seeding_of_a_settled_season_is_the_standings_order` | ☑ |
+| A drawn seeding, 200 draws: a tier of two; a division's open first tier; against `chances` | built | both orders and no other team moved; each team wins it, the winners first; a sure team always in the field, a team out never | `test_seeding_draws_every_order_of_a_tier`, `test_seeding_draws_each_division_winner_from_its_first_tier`, `test_seeding_agrees_with_chances` | ☑ |
+| A drawn seeding: 0 / 2 winners for 1 game; a winner not in its game | built | `ValueError`, the whole message, as `chances` gives it | `test_seeding_rejects_what_chances_rejects` `[P]` | ☑ |
+| The playoff rounds of a file | built | each round's played and unplayed games | `test_playoff_rounds_is_exported` | ☑ |
 
 ## Division and conference standings
 

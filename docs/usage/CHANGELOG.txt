@@ -7,6 +7,11 @@ Newest first.
 UNRELEASED
 ----------
 
+- standings: the W, L, T, PCT, PF, PA, DIFF, STRK and PLAYOFF % columns sort on a click
+- standings: hovering over a column's heading shows what the column means
+- standings: the page's tables shrink to fit a narrow browser window
+- standings: a glossary entry no longer splits across two columns
+- fpi: new athc fpi command writes an ESPN-style power index page: each team's rating and rank, its projected record and its playoff chances
 - standings: a Rankings tab, last on the page, lists the league's final order once the regular season is over, adding each playoff round's losers
 - standings: athc standings writes and opens the page by default (standings.html); give a file name to write another, or - to show the standings on the screen
 - standings: --html and --view are gone, and with --view the rankings view

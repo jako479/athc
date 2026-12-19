@@ -96,6 +96,8 @@ Name: "{autoprograms}\Assistant to the Head Coach\config"; \
     Filename: "{app}\config.txt"
 Name: "{autoprograms}\Assistant to the Head Coach\convert-pdb"; \
     Filename: "{app}\convert-pdb.txt"
+Name: "{autoprograms}\Assistant to the Head Coach\fpi"; \
+    Filename: "{app}\fpi.txt"
 Name: "{autoprograms}\Assistant to the Head Coach\gameplan"; \
     Filename: "{app}\gameplan.txt"
 Name: "{autoprograms}\Assistant to the Head Coach\generate-schedule"; \

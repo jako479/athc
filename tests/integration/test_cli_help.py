@@ -266,6 +266,11 @@ ARGUMENT_HELP = [
         ".html or .htm file, or a folder (default: standings.html; use '-' for "
         "stdout).",
     ),
+    (
+        ("fpi",),
+        "OUTPUT",
+        ".html or .htm file, or a folder (default: fpi.html).",
+    ),
 ]
 
 
@@ -678,6 +683,29 @@ Options:
     athc standings
     athc standings week15.html
     athc standings -
+""",
+    ("fpi",): """\
+Usage: athc fpi [OPTIONS] [OUTPUT]
+
+  Show the league's power index and playoff projections.
+
+  Reads the league's .lge and .dat from the folder 'path' names in
+  league.toml.
+
+  The page opens in your browser; an existing one is replaced.
+
+Positional arguments:
+  OUTPUT  .html or .htm file, or a folder (default: fpi.html).
+
+Options:
+  --league NAME  League to use (default: the one set with 'athc config set
+                 league').
+  -h, --help     Show this message and exit.
+
+  Examples:
+
+    athc fpi
+    athc fpi week15.html
 """,
 }
 

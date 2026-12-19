@@ -27,11 +27,11 @@ def home_chance(home: float, away: float) -> float:
     return 1 / (10 ** (-(home - away) / 400) + 1)
 
 
-def ratings(lge: LgeFile) -> dict[int, float]:
+def ratings(lge: LgeFile, weeks: int | None = None) -> dict[int, float]:
     """Each team's rating after the played regular-season games, keyed by
-    `id(team)`."""
+    `id(team)`; with `weeks`, after the first `weeks` weeks only."""
     rating = {id(team): START for team in lge.teams}
-    for week in lge.weeks:
+    for week in lge.weeks[:weeks]:
         for game in week:
             home, away = id(game.home), id(game.away)
             chance = home_chance(rating[home], rating[away])

@@ -43,7 +43,7 @@ function Athc([string[]]$argv, [string]$cwd = $work, [switch]$ProcessOnly) {
     $line = ($argv | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
     Add-Content (Join-Path $out 'commands.txt') ('{0:D2}  athc {1}' -f $script:runs, $line)
     # -Wait also waits for every program the command starts, and the browser
-    # that standings' page opens never ends: -ProcessOnly waits for athc.exe
+    # that a standings or fpi page opens never ends: -ProcessOnly waits for athc.exe
     # alone. Reading Handle first keeps its exit code readable.
     $p = Start-Process $exe -ArgumentList $line -WorkingDirectory $cwd `
         -RedirectStandardOutput "$base.out.txt" -RedirectStandardError "$base.err.txt" `
@@ -68,8 +68,8 @@ function Short([string]$text, [string[]]$paths) {
 Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$out\install1.log" -Wait
 Check 'install: athc.exe present' (Test-Path $exe)
 foreach ($doc in 'README.txt', 'autocontinue.txt', 'check-ppp.txt', 'config.txt',
-                 'convert-pdb.txt', 'gameplan.txt', 'generate-schedule.txt', 'injuries.txt',
-                 'playpool.txt', 'profile.txt',
+                 'convert-pdb.txt', 'fpi.txt', 'gameplan.txt', 'generate-schedule.txt',
+                 'injuries.txt', 'playpool.txt', 'profile.txt',
                  'standings.txt', 'CHANGELOG.txt', 'LICENSE.txt') {
     Check "install: $doc in the install folder" (Test-Path (Join-Path $app $doc))
 }
@@ -78,7 +78,7 @@ foreach ($file in 'athc.toml', 'leagues\PNFL\league.toml', 'leagues\PNFL\gamepla
                   'leagues\PCFL\scheduler.toml') {
     Check "install: $file seeded" (Test-Path (Join-Path $cfgDir $file))
 }
-foreach ($doc in 'README', 'autocontinue', 'check-ppp', 'config', 'convert-pdb', 'gameplan',
+foreach ($doc in 'README', 'autocontinue', 'check-ppp', 'config', 'convert-pdb', 'fpi', 'gameplan',
                  'generate-schedule', 'injuries', 'playpool', 'profile', 'standings') {
     Check "install: start-menu shortcut $doc present" (Test-Path (Join-Path $menu "$doc.lnk"))
 }
@@ -145,7 +145,7 @@ foreach ($ext in 'lge', 'pyr') {
 Copy-Item (Join-Path $data '48PNFL14\injury.dat') $injuryFiles
 Set-Content (Join-Path $leagues 'injuries\league.toml') "[league]`r`npath = '$injuryFiles'`r`nteam = 'Denver'"
 
-# League other_league: the season-end .lge and .dat the standings goldens come
+# League other_league: the season-end .lge and .dat the standings and fpi goldens come
 # from (release-test.ps1 puts them in assets), named after the league. The
 # page shows the league's name, so it is the name its golden was written with.
 $standingsFiles = 'C:\test\standings'
@@ -158,7 +158,7 @@ Set-Content (Join-Path $leagues 'other_league\league.toml') "[league]`r`npath = 
 # --- every command and group answers -h ----------------------------------
 # generate-schedule is hidden from the list on purpose; it is called below.
 $r = Athc @('--help')
-$missing = @('autocontinue', 'check-ppp', 'config', 'convert-pdb', 'gameplan', 'injuries', 'playpool', 'profile', 'standings' |
+$missing = @('autocontinue', 'check-ppp', 'config', 'convert-pdb', 'fpi', 'gameplan', 'injuries', 'playpool', 'profile', 'standings' |
     Where-Object { $r.Out -notmatch "(?m)^\s+$([regex]::Escape($_))\s" })
 Check "athc --help lists every command (missing: $($missing -join ', '))" (($r.Code -eq 0) -and ($missing.Count -eq 0))
 $commands = @(
@@ -167,7 +167,7 @@ $commands = @(
     'gameplan list-specials', 'gameplan replace-play', 'gameplan set-normals',
     'gameplan set-specials', 'playpool', 'playpool check',
     'profile', 'profile check', 'profile copy', 'profile diff',
-    'autocontinue', 'check-ppp', 'convert-pdb', 'generate-schedule', 'injuries', 'standings'
+    'autocontinue', 'check-ppp', 'convert-pdb', 'fpi', 'generate-schedule', 'injuries', 'standings'
 )
 foreach ($command in $commands) {
     $r = Athc (($command -split ' ') + '-h')
@@ -269,7 +269,7 @@ if (($r.Code -eq 0) -and (Test-Path $xlsm)) {
 }
 Check 'convert-pdb .xlsm: exit 0, workbook carries the macros' $macros
 
-# --- injuries, standings -------------------------------------------------------
+# --- injuries, standings, fpi --------------------------------------------------
 $r = Athc @('injuries', '--league', 'injuries')
 Check 'injuries: exit 0, table matches golden' (
     ($r.Code -eq 0) -and ((Lines $r.Out) -ceq (Golden 'injuries_denver.txt')))
@@ -282,6 +282,12 @@ $text = ''
 if (Test-Path $page) { $text = Lines ([IO.File]::ReadAllText($page)) }
 Check 'standings page: exit 0, page matches golden' (
     ($r.Code -eq 0) -and ($text -ceq (Golden 'standings_season_end.html')))
+$page = Join-Path $work 'fpi.html'
+$r = Athc @('fpi', $page, '--league', 'other_league') -ProcessOnly
+$text = ''
+if (Test-Path $page) { $text = Lines ([IO.File]::ReadAllText($page)) }
+Check 'fpi page: exit 0, page matches golden' (
+    ($r.Code -eq 0) -and ($text -ceq (Golden 'fpi_season_end.html')))
 
 # --- generate-schedule: a fixed seed reproduces the goldens -------------------
 # The report's run-info fields vary by machine and run; blanked as the test does.
@@ -326,7 +332,7 @@ Check 'autocontinue: still watching after 10 s' $alive
 Check 'autocontinue: Continue button image bundled' (
     Test-Path (Join-Path $app '_internal\athc\autocontinue\images\continue_button.png'))
 
-# Close what config edit, config reveal and standings' page opened.
+# Close what config edit, config reveal and the standings and fpi pages opened.
 Get-Process notepad, msedge -ErrorAction SilentlyContinue | Stop-Process -Force
 (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }
 

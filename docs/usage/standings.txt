@@ -87,7 +87,12 @@ The page has ESPN's four tabs:
                   the AFC's first (AFC E is AFC East; -- with no game)
 
 All but Playoff have League, Conference and Division buttons. Each ends
-with a glossary right under its tables.
+with a glossary right under its tables; hover over a column's heading to
+see what it means.
+
+Click a column's heading to sort by it, and again to reverse the order:
+W, L, T and PCT on Standings, Expanded and Vs. Division, and PF, PA, DIFF,
+STRK and PLAYOFF % on Standings too. Every table on the tab sorts together.
 
 A mark before a team's name:
 
@@ -140,3 +145,4 @@ SEE ALSO
 --------
 
 README.txt: setup, settings, and the exit codes every command shares.
+fpi.txt: the power index and playoff projections.

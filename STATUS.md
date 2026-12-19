@@ -8,7 +8,7 @@ Updated 2026-12-18. Task list: [TODO.md](TODO.md). History:
 [WORKLOG.md](WORKLOG.md). Detail: [docs/](docs).
 
 Game plan, profile and league tools for Front Page Sports Football Pro '98.
-Ten commands are in. 0.1.0 (2026-12-11) is the first release; 0.1.1
+Eleven commands are in. 0.1.0 (2026-12-11) is the first release; 0.1.1
 (2026-12-18) is the latest.
 
 All non-scheduler work was committed in one batch on 2026-07-19, so git dates
@@ -25,6 +25,7 @@ athc config path                DONE
 athc config reveal              DONE
 athc config set                 DONE
 athc convert-pdb                DONE
+athc fpi                        DONE
 athc gameplan check             DONE
 athc gameplan create            DONE
 athc gameplan find-play         DONE
@@ -42,6 +43,24 @@ athc profile diff               DONE
 athc standings                  DONE
 ```
 
+## fpi
+
+- `athc fpi` (2026-12-18): an ESPN-style Football Power Index page from the
+  league's current `.lge` and `.dat`, written and opened as the standings
+  page is (`fpi.html` by default; no console output, so `-` is refused).
+  Two tabs, every column sortable on a click. FPI: each team's
+  FiveThirtyEight Elo rating as points against an average team, its rank
+  and trend, the offense's and defense's parts, and the ranks of the
+  schedule played and left. Projections: the projected record, and from
+  10,000 seasons drawn the chance to make the playoffs, win the division,
+  reach each later round and win the last. ESPN's Efficiencies tab and its
+  ST and AVGWP columns are left out: they need play-by-play data. A round
+  the league file does not name yet is paired best seed against worst, which
+  is only checked against the PNFL's bracket. Once the file names the field
+  and plays its games, the page follows the file, however the field splits
+  between the conferences (the PCFL's does not split evenly). Docs:
+  [fpi.md](docs/design/fpi.md).
+
 ## injuries
 
 - `athc injuries` (2026-12-18): one team's injured players as a table, each
@@ -53,6 +72,39 @@ athc standings                  DONE
 
 ## standings
 
+- Team column one width (2026-12-18): 165 pixels on every tab of both
+  pages, Rankings included, a name too long for it cut off with an
+  ellipsis and shown whole on hover; each table is now as wide as its
+  columns.
+- Number columns one width (2026-12-18): 50 pixels on Standings,
+  Expanded, Vs. Division and Playoff, with W, L and T 34. Sized by
+  their own text, T came out narrower than W and L.
+- Sortable columns (2026-12-18): the columns ESPN's standings sort by
+  sort on a click: W, L, T and PCT on Standings, Expanded and
+  Vs. Division, and PF, PA, DIFF and STRK on Standings; none on Playoff.
+  PLAYOFF %, which ESPN's standings do not have, sorts too, and its
+  glossary line is the one ESPN's power index gives PLAYOFF%.
+  The best comes first, and every section of a table sorts together. The
+  sorting script and rules are the shared frame's, the ones the fpi page
+  uses. The glossary uses ESPN's own words for REASON and the
+  Vs. Division columns.
+- Heading tooltips (2026-12-18): hovering over a column's heading shows
+  its glossary line, as on ESPN. The shared frame adds them, so the fpi
+  page has them too; its glossary now uses ESPN's own wording and capitals
+  wherever they hold.
+- Tables shrink (2026-12-18): each tab's table width is now the most it
+  takes; in a narrower window the table shrinks with it, down to what its
+  columns need. The rule is in the shared frame, so the fpi page has it
+  too.
+- Glossary (2026-12-18): an entry never splits across the glossary's
+  columns; a long one wraps inside its own. The rule is in the shared
+  frame, so the fpi page has it too.
+- Shared with `athc fpi` (2026-12-18): the page's frame (style rules, tab
+  bar, table, glossary) is `standings/frame.py`, and the command's steps
+  around the page (the `OUTPUT` check, reading the `.lge` and `.dat`, the
+  `FAIL` line for a `.dat` that does not fit, writing and opening) are
+  `cli/_page.py`. The page and the command are unchanged. `elo.ratings`
+  can stop after a number of weeks.
 - Rankings tab (2026-12-18): the page's last tab lists every place, 1 to
   the last, a team at each place nothing left to play can change, for the
   draft order. It shows once the regular season is over: the teams out of
@@ -609,6 +661,10 @@ athc applies the rules, each step's arithmetic and the readings), the
 manual's rules in full in [fbpro98-tie-breaking.md](docs/specs/fbpro98-tie-breaking.md),
 other leagues' [side by side](docs/research/standings-tie-breakers.md).
 
+- A drawn seeding (2026-12-18): `PlayoffRace.seeding` draws one of the
+  orders an imagined season allows, each conference's teams best first with
+  its division winners, as likely as `chances` counts it; `playoff_rounds`
+  is exported. `athc fpi` plays its brackets from them.
 - Known places (2026-12-18): a playoff loser shows as soon as its place
   among its round's losers is the same however the round's other games go;
   before, it waited for its whole round to be played. Nothing shows while
@@ -640,7 +696,7 @@ other leagues' [side by side](docs/research/standings-tie-breakers.md).
   season-end standings of 2044, 2045, 2046 and 2048.
 - One season, or last season's results for this season's divisions and
   teams, with team moves for teams whose name changed; a seeded coin toss.
-- Library in, with unit tests. Used by `athc standings` and
+- Library in, with unit tests. Used by `athc standings`, `athc fpi` and
   `generate-schedule`.
 
 ## fbpro98_stats (library)

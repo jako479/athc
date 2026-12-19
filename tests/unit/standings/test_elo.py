@@ -126,3 +126,32 @@ def test_ratings_follow_week_then_file_order():
 def test_playoff_games_do_not_count():
     lge = build_league(ABC, playoffs=[[("A", 30, "B", 3)]])
     assert set(ratings(lge).values()) == {1505}
+
+
+# One game a week: A beats B, then C beats A.
+TWO_WEEKS = [("A", 20, "B", 10), ("C", 24, "A", 10)]
+
+
+def _after(lge: LgeFile, weeks: int) -> dict[str, float]:
+    found = ratings(lge, weeks)
+    return {team.name: found[id(team)] for team in lge.teams}
+
+
+def test_ratings_after_no_week_are_the_start():
+    lge = build_league(ABC, TWO_WEEKS)
+    assert _after(lge, 0) == {"A": 1505, "B": 1505, "C": 1505}
+
+
+def test_ratings_after_one_week():
+    lge = build_league(ABC, TWO_WEEKS)
+    first = build_league(ABC, TWO_WEEKS[:1], left=[[("C", "A")]])
+    assert _after(lge, 1) == _by_name(first)
+    assert _after(lge, 1) != _by_name(lge)
+
+
+def test_ratings_after_every_week_is_the_default():
+    lge = build_league(ABC, TWO_WEEKS)
+    assert len(lge.weeks) == 2
+    assert _after(lge, 2) == _by_name(lge)
+    # A week more than the file has changes nothing.
+    assert _after(lge, 3) == _by_name(lge)

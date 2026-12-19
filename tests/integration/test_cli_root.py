@@ -19,6 +19,7 @@ import pytest
 from athc.cli import cli
 from athc.cli.check_ppp import check_ppp
 from athc.cli.convert_pdb import convert_pdb
+from athc.cli.fpi import fpi
 from athc.cli.gameplan.check import check as gameplan_check
 from athc.cli.gameplan.create import create as gameplan_create
 from athc.cli.gameplan.find_play import find_play
@@ -55,6 +56,7 @@ LEAGUE_COMMANDS = [
     generate_schedule,
     injuries,
     standings,
+    fpi,
 ]
 
 
@@ -75,6 +77,7 @@ def test_root_help_lists_every_command_but_generate_schedule(runner) -> None:
         "check-ppp",
         "config",
         "convert-pdb",
+        "fpi",
         "gameplan",
         "injuries",
         "playpool",
@@ -127,7 +130,7 @@ def _unknown_league_args(command: click.Command, tmp_path: Path) -> list[str]:
         return [str(OFF1), str(GP_OFFENSE)]
     if command is convert_pdb:
         return [str(DATA / "48W17.pdb"), str(tmp_path / "out.xlsx")]
-    if command in (injuries, standings):
+    if command in (injuries, standings, fpi):
         return []
     return ["--season", "2048", "--previous", str(tmp_path)]  # generate_schedule
 
@@ -299,6 +302,7 @@ USAGE_CASES = [
     (("convert-pdb",), "athc convert-pdb [OPTIONS] PDB_FILE [OUTPUT]"),
     (("injuries",), "athc injuries [OPTIONS]"),
     (("standings",), "athc standings [OPTIONS] [OUTPUT]"),
+    (("fpi",), "athc fpi [OPTIONS] [OUTPUT]"),
 ]
 
 
@@ -331,6 +335,7 @@ ALL_POSITIONALS = [
     (("playpool", "check"), ["plays"]),
     (("generate-schedule",), ["--season", "2048", "out"]),
     (("standings",), ["a.html"]),
+    (("fpi",), ["a.html"]),
 ]
 
 

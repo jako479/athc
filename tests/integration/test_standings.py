@@ -333,7 +333,9 @@ def _rankings_lines(html: str) -> list[str]:
     tab = html[begin : html.index("</section>", begin)]
     (head,) = re.findall(r'<tr class="head"><th class="team">([^<]*)</th>', tab)
     places = re.findall(
-        r'<td class="team"><span class="seed">(\d+)</span>([^<]*)</td>', tab
+        r'<td class="team"(?: title="[^"]*")?><div class="cut">'
+        r'<span class="seed">(\d+)</span>([^<]*)</div></td>',
+        tab,
     )
     return [
         head,

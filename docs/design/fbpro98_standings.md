@@ -56,7 +56,8 @@ race.chances([game.home for game in race.games])  # every team's Chances, by id(
 - `touchdown_records(stats)`: one `TeamTouchdownRecord` per team, counted from a `StatsFile`'s two season blocks: scored from the team's own, allowed from its opponents'.
 - `TeamTouchdownRecord(team_id, touchdowns_scored, touchdowns_allowed)`: a team's regular-season touchdowns, `team_id` its number in the ranked file (1 to N in file order); `net_touchdowns` is scored less allowed.
 - `bracket_of(lge)`: `Bracket(places, byes)` per conference, from the file's playoff games; `NoBracket(reason)` when there are none, the field or the byes do not split evenly between the conferences, or a conference has more divisions than places.
-- `PlayoffRace(lge, bracket, *, touchdowns=(), seed=None)`: the regular-season games not played yet (`games`, by week, then file order; `weeks`, each game's week). `chances(winners, conference=None)`: one winner per game; every team's `Chances(berth, division, bye)`, keyed by `id(team)`, or only `conference`'s. `named_field`: the playoff teams the file's playoff games name, by `id(team)`, once they name every one; else `None`.
+- `PlayoffRace(lge, bracket, *, touchdowns=(), seed=None)`: the regular-season games not played yet (`games`, by week, then file order; `weeks`, each game's week). `chances(winners, conference=None)`: one winner per game; every team's `Chances(berth, division, bye)`, keyed by `id(team)`, or only `conference`'s. `named_field`: the playoff teams the file's playoff games name, by `id(team)`, once they name every one; else `None`. `seeding(winners, rng)`: one drawn order of the same imagined season, a `Seeding(conference, order, division_winners)` per conference in file order: `order` every team of the conference, best first; `division_winners` one per division with teams.
+- `playoff_rounds(lge)`: each playoff round's played and unplayed games, in file order.
 - `wlt_percentage(wins, ties, games)`: the W-L-T % of a record, exact (`Fraction`); 0 with no game. The one place that says what a tie is worth (`TIE_VALUE` in `steps.py`); the steps and the standings tool both use it.
 - `StandingsError`: the two files, the team moves and the touchdown records do not fit together: a record for a team the ranked file does not have, or a team repeated.
 
@@ -70,7 +71,7 @@ Tie-breaking is a game rule, not part of the file format, so it lives here. The 
 - Tie-break reasons: the engine can note each decision it makes (the tie-breaker, the teams it placed, the teams below them); the coin places each team over the ones it tosses later. `seed_reasons` replays the conference's two parts, then each winner's division, and keeps each team's first decision.
 - Net touchdowns come from the `.dat`, since the `.lge` has no touchdowns; with no records every team is level and the step changes nothing.
 - An imagined season (`PlayoffRace`): the games left are added as open results, the winner known, the margin not. A points step (net points in division games while a level team has a division game left; net points and net touchdowns while it has any game left) is open, and so is the coin toss: the level teams form one tier, in any order. The flat answers list a tier in the coin's order; a played season has one team per tier.
-- The playoff field: per conference, the first `places` of its standings, division winners first; seed N is place N; the first `byes` seeds sit out round 1. Each team of a division's first tier wins it equally often; given the winners, each order the tiers allow counts once, so a share is exact.
+- The playoff field: per conference, the first `places` of its standings, division winners first; seed N is place N; the first `byes` seeds sit out round 1. Each team of a division's first tier wins it equally often; given the winners, each order the tiers allow counts once, so a share is exact. `seeding` draws one of those orders instead: each division's winner from its first tier, then each tier shuffled, so a drawn order is as likely as `chances` counts it.
 - With the previous season's file: ranks last season as played, under its own divisions, and answers with the current file's teams. Teams match by name plus the team moves; a repeated name, a move naming an unknown team or a name another team keeps, or a team with no match is a `StandingsError` when `Standings` is built.
 
 ### Module layout
@@ -78,12 +79,12 @@ Tie-breaking is a game rule, not part of the file format, so it lives here. The 
 ```
 src/athc/fbpro98_standings/
 ├── __init__.py    # public API: Standings, StandingsError, TeamTouchdownRecord, touchdown_records,
-│                  #   TieBreak, StepName, Bracket, NoBracket, Chances, PlayoffRace, bracket_of,
-│                  #   wlt_percentage
+│                  #   TieBreak, StepName, Bracket, NoBracket, Chances, Seeding, PlayoffRace,
+│                  #   bracket_of, playoff_rounds, wlt_percentage
 ├── standings.py   # Standings, TieBreak
 ├── ranker.py      # Ranker, the one ranking engine, in tiers
 ├── known.py       # known_places(): each place nothing left to play can change
-├── playoffs.py    # the bracket's places and byes; one imagined season's field
+├── playoffs.py    # the bracket's places and byes; one imagined season's field and one drawn seeding
 ├── rules.py       # the division list and the rankings list, as data; the tie-breakers' names
 ├── steps.py       # one function per step; wlt_percentage and the tie's value
 ├── moves.py       # match the previous season's teams to the current season's

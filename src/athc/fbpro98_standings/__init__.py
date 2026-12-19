@@ -8,9 +8,11 @@ from athc.fbpro98_standings.playoffs import (
     Chances,
     NoBracket,
     PlayoffRace,
+    Seeding,
     bracket_of,
 )
 from athc.fbpro98_standings.rules import StepName
+from athc.fbpro98_standings.season import playoff_rounds
 from athc.fbpro98_standings.standings import Standings, TieBreak
 from athc.fbpro98_standings.steps import wlt_percentage
 from athc.fbpro98_standings.touchdowns import TeamTouchdownRecord, touchdown_records
@@ -20,12 +22,14 @@ __all__ = [
     "Chances",
     "NoBracket",
     "PlayoffRace",
+    "Seeding",
     "Standings",
     "StandingsError",
     "StepName",
     "TeamTouchdownRecord",
     "TieBreak",
     "bracket_of",
+    "playoff_rounds",
     "touchdown_records",
     "wlt_percentage",
 ]

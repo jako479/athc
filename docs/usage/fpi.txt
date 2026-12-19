@@ -1,0 +1,128 @@
+athc fpi
+========
+
+Shows the league's power index and playoff projections.
+
+
+USAGE
+-----
+
+   athc fpi [OPTIONS] [OUTPUT]
+
+
+DESCRIPTION
+-----------
+
+Rates every team and plays out the rest of the season, from the league's
+.lge and .dat files, in the folder set as path in league.toml. The page
+follows ESPN's Football Power Index pages.
+
+It writes an HTML page and opens it in your browser (see THE PAGE). An
+existing page is replaced. Nothing is shown on the screen but the OK line.
+
+
+ARGUMENTS
+---------
+
+   OUTPUT   an .html or .htm file or a folder
+            (default: fpi.html in the current folder)
+
+
+OPTIONS
+-------
+
+   --league NAME   use another league
+   -h, --help      show the help
+
+
+EXAMPLES
+--------
+
+   athc fpi
+   athc fpi week15.html
+
+
+THE PAGE
+--------
+
+The page has two tabs, each one table of every team. Click a column's
+heading to sort by it; click it again to reverse the order. Each tab ends
+with a glossary of its columns; hover over a column's heading to see what
+it means.
+
+FPI, the teams from the strongest down:
+
+   W-L-T     the regular-season record
+   FPI       the team's strength: points better or worse than an average
+             team
+   RK        the team's rank by FPI
+   TREND     places moved since the week before (-- for none)
+   OFF       the offense's part of FPI, from points scored
+   DEF       the defense's part of FPI, from points allowed; OFF and DEF
+             add up to FPI
+   SOS       how hard the games played were: 1 is the hardest schedule
+   REM SOS   the same for the games left (-- when none is left)
+
+Projections, the teams by projected wins:
+
+   W-L-T        the regular-season record
+   PROJ W-L     the record expected when the regular season ends
+   PLAYOFF%     the chance to make the playoffs
+   WIN DIV%     the chance to win the division
+   MAKE CONF%   the chance to play in the conference championship
+   MAKE SB%     the chance to play in the Super Bowl
+   WIN SB%      the chance to win it
+
+The MAKE columns follow the league's playoff rounds: a league with more
+rounds has more of them, one with fewer has fewer. A league whose playoff
+games athc cannot lay out as a bracket shows only W-L-T and PROJ W-L, and
+says why.
+
+
+THE NUMBERS
+-----------
+
+FPI comes from FiveThirtyEight's Elo ratings, the ones the standings page
+uses: every team starts the season equal, and each regular-season game
+played moves its two teams' ratings.
+
+The projections come from 10,000 seasons played out: each game left is
+won by chance, the stronger team more often, then the playoffs are played
+the same way. The same league files always give the same page.
+
+A chance is rounded, so 100.0 and 0.0 are not proof: a team at 100.0 may
+not have clinched. The standings page's marks say who has clinched and who
+is eliminated (see standings.txt).
+
+PLAYOFF% can differ a little from the standings page's PLAYOFF %, which
+tries every way the games left can go when few are left.
+
+
+EXIT CODES
+----------
+
+   0   done
+   2   could not do it (see IF SOMETHING GOES WRONG)
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+
+"The system cannot find the file specified."
+   The .lge or .dat is missing. See what path is set to:
+      athc config get path
+
+"Invalid value for 'OUTPUT': must have a .html or .htm extension."
+   The page must be an .html or .htm file. Leave the extension off to
+   get .html.
+
+"Touchdown record for team ...: Not a team in the file ..."
+   The .dat isn't from the same league as the .lge. Use the two files
+   from the same league folder.
+
+
+SEE ALSO
+--------
+
+README.txt: setup, settings, and the exit codes every command shares.
+standings.txt: the standings, and who has clinched.

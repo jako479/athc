@@ -1092,7 +1092,7 @@ In [test_cli_root.py](test_cli_root.py). `--league` is an option on each league-
 | `-h` on every command and group | `-h` per command | exit 0; stdout: "Usage:" | `test_short_help_option_on_every_command` `[P]` | ☑ |
 | Usage line is Click's own | `-h` on the root, a group and several commands | exact usage line: `[OPTIONS]`, then the arguments; a group ends in `COMMAND [ARGS]...` | `test_usage_is_clicks_own` `[P]` | ☑ |
 | Help uses uppercase names | `--help` on `convert-pdb`, `gameplan check`, `gameplan create`, `find-play`, `replace-play`, `list-normals`, `set-normals`, `set-specials`, `generate-schedule`, `playpool check`, `profile check`, `profile copy`, `profile diff`, `check-ppp` | stdout: UPPERCASE placeholders (generate-schedule: `--season YEAR`, `--previous FILE`, `--upcoming FILE`, `--seed NUMBER`, `--phase2-time-limit LIMIT`); not the old names (generate-schedule: `INTEGER`, `--season year`) | `test_help_uses_uppercase_names` `[P]` | ☑ |
-| One positional past the last | `convert-pdb`, `gameplan create`, `list-normals`, `list-specials`, `set-normals`, `set-specials`, `profile diff`, `config set`, `config get`, `config path`, `playpool check`, `generate-schedule` (with `--season 2048`), `standings`, each with all its positionals + `x` | exit 2; stderr ends `Error: Got unexpected extra argument (x).` (the last positional accepted: each command's own tests) | `test_one_positional_past_the_last_is_rejected` `[P]` | ☑ |
+| One positional past the last | `convert-pdb`, `gameplan create`, `list-normals`, `list-specials`, `set-normals`, `set-specials`, `profile diff`, `config set`, `config get`, `config path`, `playpool check`, `generate-schedule` (with `--season 2048`), `standings`, `fpi`, each with all its positionals + `x` | exit 2; stderr ends `Error: Got unexpected extra argument (x).` (the last positional accepted: each command's own tests) | `test_one_positional_past_the_last_is_rejected` `[P]` | ☑ |
 | `-r` reads the same | `--help` on every command with `-r` | stdout: `-r, --recursive  Include subfolders.` | `test_recursive_option_reads_the_same` `[P]` | ☑ |
 | Each command passes `--league` on | `--league NOPE` per command | exit 2; stderr: `FAIL League 'NOPE' not found ...` | `test_league_flag_reaches_the_command` `[P]` | ☑ |
 | `--league` after the command reaches `profile check` | two leagues | exit 1 (the other league's rules used) | `test_league_flag_picks_profile_rules` | ☑ |
@@ -1113,7 +1113,7 @@ In [test_cli_help.py](test_cli_help.py). The ranges are checked on constructed t
 | Every summary fits the command list | each command and group | 55 characters or fewer | `test_summary_fits_the_command_list` `[P]` | ☑ |
 | Every description and example count in range | each leaf command | 1 to 4 description lines; 1 to 6 examples | `test_description_fits_the_range` / `test_examples_fit_the_range` `[P]` | ☑ |
 | Argument help lines | `--help` | each argument's help in "Positional arguments", under its bare name (`GAME_PLAN`, `FOLDER`); check-ppp's two rows `FOLDER` and `FILE` | `test_argument_help_line` `[P]` | ☑ |
-| Whole help screens | `--help` on `autocontinue`, `check-ppp`, `injuries`, `standings`, `gameplan` and each of its subcommands, 80-column console | stdout equals the screen exactly | `test_help_screen` `[P]` | ☑ |
+| Whole help screens | `--help` on `autocontinue`, `check-ppp`, `injuries`, `standings`, `fpi`, `gameplan` and each of its subcommands, 80-column console | stdout equals the screen exactly | `test_help_screen` `[P]` | ☑ |
 | Windows words | `--help` on each command and group | no "directory", "glob", "config dir", "CTRL-C", "file manager" | `test_help_uses_windows_words` `[P]` | ☑ |
 | Defaults one way | `--help` on each command and group | no `[default:` or "by default" | `test_help_writes_defaults_one_way` `[P]` | ☑ |
 | Commands quoted | `--help` on each command and group, usage line and examples left out | no `athc <command>` outside single quotes | `test_help_quotes_commands` `[P]` | ☑ |
@@ -1294,3 +1294,37 @@ In [test_standings.py](test_standings.py). The selected league's `path` holds `t
 | Broken `.dat` | empty file | exit 2; stderr: `FAIL <dat>: File is 0 bytes, shorter than the 140-byte header.` | `test_broken_dat` | ☑ |
 | `.dat` of another league | one record for team 19; the `.lge` has 18 teams | exit 2; stderr: `FAIL <dat>: Touchdown record for team 19: Not a team in the file (18 teams).` | `test_dat_of_another_league` | ☑ |
 | The removed options | `--method game`, `--view rankings`, `--html standings.html` | `No such option '<option>'.`, exit 2 | `test_removed_options_are_gone` `[P]` | ☑ |
+
+---
+
+# `athc fpi`
+
+In [test_fpi.py](test_fpi.py). The leagues are the standings tests' (their `_install` and file pairs): the selected league's `path` holds the PNFL pair after week 16 of 2048 (an autouse fixture); a second league holds `PNFL-before-week1` or `PNFL-2049-after-week15`. The pages in `expected/fpi_{season_end,before_week1,week15}.html`, each written once with the full 10,000 seasons and checked by hand: the records against the standings goldens, OFF and DEF adding up to FPI, every FPI adding up to zero, each share column adding up to its places, and the week-15 `PLAYOFF%` within a point of the standings page's; every header of both tabs was clicked twice in a browser, each order, the `--` cells and the shading checked. Every test runs from an empty folder; an autouse fixture records the URLs the command opens, so no test opens a browser; tests that never read a share draw 100 seasons. Exit 0 done / 2 error.
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| Pages: 2048's season end (the field named), before week 1 (no game played), 2049 after week 15 (one week left) | each pair | page equals the golden | `test_html_pages` `[P]` | ☑ |
+| Records match the file, on both tabs | after week 16 | W-L-T tallied by hand from the file's scores | `test_records_match_the_file` | ☑ |
+| Season end: ranks, the field, the projected record | after week 16 | ranks 1 to 18 by falling FPI; no `REM SOS`; `PLAYOFF%` 100.0 for the eight teams round 1 names, 0.0 for the rest; `PROJ W-L` the record | `test_season_end_ranks_and_field` | ☑ |
+| Before week 1 | before week 1 | every FPI, OFF and DEF `0.0`, TREND and SOS `--`, ranks in file order, `PROJ W-L` `8.0-8.0` | `test_before_week_one_every_team_is_level` | ☑ |
+| Same file, same page | before week 1 | two runs alike | `test_same_file_same_page` | ☑ |
+| `--league` picks the league | second league | its name and season in the page's title | `test_league_option_picks_the_league` | ☑ |
+| The page opened; prints only its line | after week 16 | opened once, the file's URI; stdout `OK <page>: written`, stderr empty | `test_opens_the_page`, `test_prints_only_the_written_line` | ☑ |
+| No `OUTPUT` | after week 16 | `fpi.html` in the current folder, written and opened; stdout `OK fpi.html: written` | `test_no_output_writes_fpi_html_here` | ☑ |
+| No extension | `week15` | `week15.html` written | `test_no_extension_gets_html` | ☑ |
+| An HTML extension kept | `week15.html`, `week15.htm`, `WEEK15.HTML`, `week15.Htm` | that file written | `test_html_extension_kept` `[P]` | ☑ |
+| Any other extension | `week15.txt`, `week15.ht`, `week15.htmlx`, `week15.html.txt` | exit 2; stderr ends `Error: Invalid value for 'OUTPUT': must have a .html or .htm extension.`; nothing written or opened | `test_other_extension_is_a_usage_error` `[P]` | ☑ |
+| `-` | `-` | the same usage error; nothing written or opened | `test_dash_is_a_usage_error` | ☑ |
+| A folder | an existing folder | `fpi.html` written in it | `test_folder_gets_fpi_html` | ☑ |
+| An existing folder with a dot in its name | `pages.old` | `fpi.html` written in it | `test_folder_with_a_dot_gets_fpi_html` | ☑ |
+| An existing page | `fpi.html` holding `old` | replaced, no prompt | `test_existing_page_replaced` | ☑ |
+| A missing folder, one level or two | `pages\week15.html`, `pages\2049\week15.html` | the folders created, the page written | `test_creates_missing_folder`, `test_creates_missing_folders_in_full` | ☑ |
+| A file where the folder should be | `pages` is a file | exit 2; stderr: `FAIL <pages>: Cannot create a file when that file already exists.`, stdout empty, nothing opened | `test_output_folder_is_a_file` | ☑ |
+| No league selected | athc.toml without league | exit 2; stderr: `FAIL League is not set ...`; stdout empty | `test_no_league_selected` | ☑ |
+| `--league bogus` | no such folder | exit 2; stderr: `FAIL League 'bogus' not found ...`; stdout empty | `test_league_not_found` | ☑ |
+| No `path` | league.toml without `path` | exit 2; stderr: `FAIL <league.toml>: League files folder is not set. Run 'athc config set path FOLDER'.` | `test_no_path` | ☑ |
+| Missing `.lge` | both files removed | exit 2; stderr: `FAIL <lge>: The system cannot find the file specified.` (the `.lge` is read first) | `test_missing_lge` | ☑ |
+| Broken `.lge` | empty file | exit 2; stderr: `FAIL <file>: Empty file.` | `test_broken_lge` | ☑ |
+| Missing `.dat` | file removed | exit 2; stderr: `FAIL <dat>: The system cannot find the file specified.` | `test_missing_dat` | ☑ |
+| Broken `.dat` | empty file | exit 2; stderr: `FAIL <dat>: File is 0 bytes, shorter than the 140-byte header.` | `test_broken_dat` | ☑ |
+| `.dat` of another league | one record for team 19; the `.lge` has 18 teams | exit 2; stderr: `FAIL <dat>: Touchdown record for team 19: Not a team in the file (18 teams).`; nothing written or opened | `test_dat_of_another_league` | ☑ |

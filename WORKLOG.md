@@ -4,6 +4,32 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-18 — **A power index page**: the standings page already rated
+  every team to get its playoff chances, so the same ratings can show who is
+  strongest and how the season is likely to end, as ESPN's FPI pages do.
+  `athc fpi` is built as `athc standings` is, on the same page frame and
+  command steps, each now written once. One set of 10,000 drawn seasons
+  feeds every projection column, so the columns always agree with each
+  other; the price is a playoff chance that can differ by under a point from
+  the standings page's, which tries every result when few games are left.
+  Every column sorts on a click, with one small inline script; the tabs
+  still switch without any. A long glossary entry split across two columns
+  on the new page, so the shared frame now keeps each entry whole on both
+  pages. ESPN's tables shrink with a narrow window while these stayed
+  fixed and ran off the side, so each table's width became the most it
+  takes, on both pages. The FPI tab's table was narrowed to 650 pixels:
+  at 826 its short columns left the team column far wider than on any
+  other tab. The fpi glossary was first written in our own short words;
+  it now uses ESPN's wording and capitals wherever they hold, because it
+  reads as the real thing, and each column's heading shows its glossary
+  line on hover, on both pages, as ESPN's do. The standings page then
+  got ESPN's sortable columns too, so the sorting moved from the fpi
+  page into the shared frame, where a table's sections now sort
+  together as ESPN's divisions do. Columns sized by their own text
+  looked uneven (REM SOS far wider than its neighbors; T narrower than
+  W and L), which is why ESPN fixes its number columns' widths: the FPI
+  tab's number columns and each standings tab's number columns now have
+  one width.
 - 2026-12-18 — **Rankings tab**: the draft order needs the league's final
   1-to-N order. A separate `athc rankings` command was built for it, but the
   order belongs with the standings, so it became the page's last tab
