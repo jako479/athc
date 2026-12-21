@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- [ ] convert-pdb: revert row highlighting; new way breaks Undo/Redo
 - [ ] standings, fpi: league setting for the PCFL's league-wide wild cards
 - [ ] autocontinue: add a static image test with the game full screen
 - [ ] For each subpackage: run a code review specifically on the tests to find: gaps, non-ideal source data and goldens, and non-ideal test patterns.
