@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- [ ] athc: File Explorer context menu integration
 - [ ] convert-pdb: revert row highlighting; new way breaks Undo/Redo
 - [ ] standings, fpi: league setting for the PCFL's league-wide wild cards
 - [ ] autocontinue: add a static image test with the game full screen
