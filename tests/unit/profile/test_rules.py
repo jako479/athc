@@ -28,16 +28,16 @@ from tests.conftest import (
 )
 from tests.unit.profile.conftest import (
     DATA,
-    DEFENSE_CODES_BY_NAME,
-    OFFENSE_CODES_BY_NAME,
+    DEFENSE_CATEGORIES_BY_NAME,
+    OFFENSE_CATEGORIES_BY_NAME,
     exact_substitution,
 )
 
 # Every test loads with the PNFL labels unless it says otherwise.
 load_rules = partial(_load_rules, labels=PNFL_LABELS)
 
-# Expected category codes are written out from docs/formats/prf.md section
-# 2.3.2, the profile's play category codes table.
+# Expected categories are written out from docs/formats/prf.md section
+# 2.3.2, the profile's play categories table.
 
 MINIMAL = "audibles_allowed = false\nmin_categories = 2\n"
 
@@ -192,7 +192,7 @@ def test_filter_value_selects_its_bucket(
     assert getattr(rule, key) == expected
 
 
-# Every category name a situation rule takes -> its codes; a defense pass name
+# Every category name a situation rule takes -> its categories; a defense pass name
 # covers all three directions.
 @pytest.mark.parametrize(
     ("side", "name", "expected"),
@@ -222,7 +222,7 @@ def test_filter_value_selects_its_bucket(
         ("defense", "PassShort", {0x0D, 0x0E, 0x0F}),
     ],
 )
-def test_situation_category_name_selects_its_codes(
+def test_situation_category_name_selects_its_categories(
     tmp_path: Path, side: str, name: str, expected: set[int]
 ) -> None:
     text = MINIMAL + f'[{side}.x]\nallowed = ["{name}"]\n'
@@ -263,7 +263,7 @@ def load_error(tmp_path: Path, text: str, labels: CategoryLabels = PNFL_LABELS) 
 
 
 def test_allowed_categories_parse(tmp_path: Path) -> None:
-    """Labels resolve to codes; a defense label covers each of its codes."""
+    """Labels resolve to categories; a defense label covers each of its categories."""
     text = (
         MINIMAL + 'allowed_offensive_categories = ["RL", "PSR"]\n'
         'allowed_defensive_categories = ["PassShort"]\n'
@@ -275,14 +275,14 @@ def test_allowed_categories_parse(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("side", "name"),
-    [("offense", name) for name in OFFENSE_CODES_BY_NAME]
-    + [("defense", name) for name in DEFENSE_CODES_BY_NAME],
+    [("offense", name) for name in OFFENSE_CATEGORIES_BY_NAME]
+    + [("defense", name) for name in DEFENSE_CATEGORIES_BY_NAME],
 )
-def test_allowed_list_label_stands_for_its_category_codes(
+def test_allowed_list_label_stands_for_its_categories(
     tmp_path: Path, side: str, name: str
 ) -> None:
     """Whatever a league calls a category, its label in the list stands for
-    exactly that category's codes."""
+    exactly that category's profile categories."""
     if side == "offense":
         labels = CategoryLabels.from_tables({name: "X"}, {})
         text = 'allowed_offensive_categories = ["X"]\n'
@@ -291,9 +291,9 @@ def test_allowed_list_label_stands_for_its_category_codes(
         text = 'allowed_defensive_categories = ["X"]\n'
     rules = _load_rules([write(tmp_path, text)], labels=labels)
     assert (rules.offense_allowed_categories, rules.defense_allowed_categories) == (
-        (OFFENSE_CODES_BY_NAME[name], frozenset())
+        (OFFENSE_CATEGORIES_BY_NAME[name], frozenset())
         if side == "offense"
-        else (frozenset(), DEFENSE_CODES_BY_NAME[name])
+        else (frozenset(), DEFENSE_CATEGORIES_BY_NAME[name])
     )
 
 

@@ -122,15 +122,15 @@ def _situation_line(c: SituationChange, profile_type: ProfileType) -> str:
 
 
 def _slot_text(s: SlotChange, profile_type: ProfileType) -> str:
-    (old_code, old_wt), (new_code, new_wt) = s.old, s.new
-    if old_code == new_code:  # weight-only change
-        return f"{category_label(old_code, profile_type)} {old_wt}->{new_wt}"
-    old_label = category_label(old_code, profile_type)
-    new_label = category_label(new_code, profile_type)
+    (old_category, old_wt), (new_category, new_wt) = s.old, s.new
+    if old_category == new_category:  # weight-only change
+        return f"{category_label(old_category, profile_type)} {old_wt}->{new_wt}"
+    old_label = category_label(old_category, profile_type)
+    new_label = category_label(new_category, profile_type)
     if (
         old_label == new_label
-    ):  # same display, different code (defense pass direction) — show codes
-        old_label, new_label = f"0x{old_code:02X}", f"0x{new_code:02X}"
+    ):  # same display, different category (defense pass direction) — show numbers
+        old_label, new_label = f"0x{old_category:02X}", f"0x{new_category:02X}"
     return f"{old_label} {old_wt} -> {new_label} {new_wt}"
 
 
@@ -186,14 +186,15 @@ def _csv_row(c: SituationChange, profile_type: ProfileType, *, pat: bool) -> lis
 
 
 def _slot_cells(s: SlotChange, profile_type: ProfileType) -> tuple[str, str]:
-    """`(old, new)` cells like `RM:8`; raw codes when both collapse to one label."""
-    (old_code, old_wt), (new_code, new_wt) = s.old, s.new
-    old_label = category_label(old_code, profile_type)
-    new_label = category_label(new_code, profile_type)
+    """`(old, new)` cells like `RM:8`; raw numbers when both collapse to one
+    label."""
+    (old_category, old_wt), (new_category, new_wt) = s.old, s.new
+    old_label = category_label(old_category, profile_type)
+    new_label = category_label(new_category, profile_type)
     if (
-        old_code != new_code and old_label == new_label
+        old_category != new_category and old_label == new_label
     ):  # defense pass direction — disambiguate
-        old_label, new_label = f"0x{old_code:02X}", f"0x{new_code:02X}"
+        old_label, new_label = f"0x{old_category:02X}", f"0x{new_category:02X}"
     return f"{old_label}:{old_wt}", f"{new_label}:{new_wt}"
 
 

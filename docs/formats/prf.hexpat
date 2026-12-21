@@ -64,7 +64,7 @@ enum PlayCategoryOffense : u8 {
     SPECIFIC_PLAY        = 0x80 ... 0xC9   // game-plan slot = value - 0x80
 };
 
-// Defense collapses the offense's directional pass codes (0x07-0x0F) into
+// Defense collapses the offense's directional pass categories (0x07-0x0F) into
 // three labels — left/middle/right are treated as a single defensive call.
 enum PlayCategoryDefense : u8 {
     GOAL_LINE_RUN        = 0x00,

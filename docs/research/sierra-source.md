@@ -370,11 +370,11 @@ Injury names, by type (`ROSPLYR.CPP:117-163`):
   - Inference: the bucket edge is the FG range yard line, not a fixed DEF 35.
 - FG range prints as "N yard line" (`CPROFILE.CPP:1175-1177`).
 - Situation index = time × 560 + down × 140 + to-go × 35 + field × 7 + score, minus the excluded combinations (`CPROFILE.CPP:53-68, 118-144`).
-- Codes 23-26 are the "random direction" member of the run and pass long, medium and short groups (`Cycle`, `CPROFILE.CPP:691-702`).
-- A plan play maps to a profile code by its user category, or its play category for 0xFF/0xFE (`GetGeneralType`, `CPROFILE.CPP:240-293, 489-492`).
+- Categories 23-26 are the "random direction" member of the run and pass long, medium and short groups (`Cycle`, `CPROFILE.CPP:691-702`).
+- A plan play maps to a profile category by its user category, or its play category for 0xFF/0xFE (`GetGeneralType`, `CPROFILE.CPP:240-293, 489-492`).
 - Fallbacks:
-  - When a plan's custom play will not load, profile entries pointing at it become the play's general code (`PLAN.CPP:203-218`).
-  - An entry pointing at an empty slot becomes code 0, goal line run (`CPROFILE.CPP:496-497`).
+  - When a plan's custom play will not load, profile entries pointing at it become the play's general category (`PLAN.CPP:203-218`).
+  - An entry pointing at an empty slot becomes category 0, goal line run (`CPROFILE.CPP:496-497`).
 - Profiles cannot call kickoff, onside, squib or free kick; inference: the engine picks those.
 - Defaults (`CPROFILE.CPP:435-463`):
   - every situation calls goal line run, weight 1;
@@ -731,7 +731,7 @@ Applied to [prf.md](../formats/prf.md), `prf.hexpat` and `prf.hsl` on 2026-12-17
 
 - [x] Info block +1 is the count of specific-play picks, 0 in profiles without plays.
 - [x] Pick codes 128 and up mean the play in game-plan slot (code − 128); codes 27-127 are unused.
-- [x] Codes 23-26 are the random-direction member of the run and pass long, medium and short groups.
+- [x] Categories 23-26 are the random-direction member of the run and pass long, medium and short groups.
 - [x] Field goal range is a yard line on the defense's side, 5-50.
 - [ ] It moves the edge between the "DEF 5" and "DEF 35" field-position bands (manual page 114): not applied; the bands keep their DEF 35 names.
 - [x] Drop the "non-editable groups" and "game's default 80/90" sentence; the other side's groups are unused.

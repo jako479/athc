@@ -42,9 +42,9 @@ from athc.profile.rules import (
 
 DATA = Path(__file__).resolve().parent / "data"
 
-# Each game category -> the .prf codes it stands for. Offense keeps the pass
+# Each game category -> the .prf categories it stands for. Offense keeps the pass
 # directions; defense has one category per pass length, covering all three.
-OFFENSE_CODES_BY_NAME: dict[str, frozenset[int]] = {
+OFFENSE_CATEGORIES_BY_NAME: dict[str, frozenset[int]] = {
     "Goal Line Run": frozenset({GOAL_LINE_RUN}),
     "Razzle Dazzle Run": frozenset({RAZZLE_DAZZLE_RUN}),
     "Run Left": frozenset({RUN_LEFT}),
@@ -62,7 +62,7 @@ OFFENSE_CODES_BY_NAME: dict[str, frozenset[int]] = {
     "Pass Short Middle": frozenset({PASS_SHORT_MIDDLE}),
     "Pass Short Right": frozenset({PASS_SHORT_RIGHT}),
 }
-DEFENSE_CODES_BY_NAME: dict[str, frozenset[int]] = {
+DEFENSE_CATEGORIES_BY_NAME: dict[str, frozenset[int]] = {
     "Goal Line Run": frozenset({GOAL_LINE_RUN}),
     "Razzle Dazzle Run": frozenset({RAZZLE_DAZZLE_RUN}),
     "Run Left": frozenset({RUN_LEFT}),

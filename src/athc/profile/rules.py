@@ -31,7 +31,7 @@ from athc.fbpro98_profile import Down, FieldPosition, MinutesRemaining, YardsToG
 from athc.rulesfile import merge_rules_files
 
 # ---------------------------------------------------------------------------
-# Play-category codes (.prf category byte values)
+# Play categories (.prf category byte values)
 # ---------------------------------------------------------------------------
 
 GOAL_LINE_RUN: Final = 0x00
@@ -67,16 +67,16 @@ DEFENSE_CATEGORIES: Final[frozenset[int]] = frozenset(range(0x00, 0x16))
 
 # The categories the top-level allowed lists limit: all but the special ones
 # (FG/PAT, the fakes, punt, run clock), which leagues give no labels.
-OFFENSE_LIST_SCOPE: Final[frozenset[int]] = frozenset(range(0x00, 0x10)) | {
+OFFENSE_NON_SPECIAL_CATEGORIES: Final[frozenset[int]] = frozenset(range(0x00, 0x10)) | {
     RUN_RANDOM,
     PASS_LONG_RANDOM,
     PASS_MEDIUM_RANDOM,
     PASS_SHORT_RANDOM,
 }
-DEFENSE_LIST_SCOPE: Final[frozenset[int]] = frozenset(range(0x00, 0x10))
+DEFENSE_NON_SPECIAL_CATEGORIES: Final[frozenset[int]] = frozenset(range(0x00, 0x10))
 
-# Defense doesn't distinguish pass direction; the three direction codes share a
-# single label.
+# Defense doesn't distinguish pass direction; the three direction categories
+# share a single label.
 PASS_LONG_ANY: Final[frozenset[int]] = frozenset(
     {PASS_LONG_LEFT, PASS_LONG_MIDDLE, PASS_LONG_RIGHT}
 )
@@ -119,7 +119,8 @@ class SituationRule:
     Constraints (each optional): `allowed_categories` limits which categories may
     have weight > 0; `disallowed_categories` are the categories that may not have
     weight, empty when the section has no `disallowed`; `mandatory_alternatives`
-    holds one set per required category (at least one code in each must appear);
+    holds one set per required category (at least one category in each must
+    appear);
     `min_categories` raises the minimum distinct categories for matched
     situations.
     """
@@ -177,9 +178,10 @@ class ProfileRules:
 
     `audibles_allowed` omitted in the file defaults to True — no audibles check.
 
-    `offense_allowed_categories` / `defense_allowed_categories` hold the codes
-    a profile may use within the side's list scope (`OFFENSE_LIST_SCOPE`,
-    `DEFENSE_LIST_SCOPE`); empty enforces nothing.
+    `offense_allowed_categories` / `defense_allowed_categories` hold the
+    categories a profile may use among the side's non-special categories
+    (`OFFENSE_NON_SPECIAL_CATEGORIES`, `DEFENSE_NON_SPECIAL_CATEGORIES`); empty
+    enforces nothing.
 
     The `[gameplan_compatibility]` flag gates the profile-vs-gameplan check
     `check-ppp` runs; it defaults False — not enforced.
@@ -227,7 +229,7 @@ _TIME_BY_NAME: Final[Mapping[str, MinutesRemaining]] = {
     ">0:15-1:00": MinutesRemaining.FIFTEEN_SEC_TO_ONE,
     "0:00-0:15": MinutesRemaining.ZERO_TO_FIFTEEN_SEC,
 }
-# Short labels for offense play categories — single code each.
+# Short labels for offense play categories — one category each.
 _OFFENSE_CATEGORY_BY_NAME: Final[Mapping[str, frozenset[int]]] = {
     "GLR": frozenset({GOAL_LINE_RUN}),
     "RL":  frozenset({RUN_LEFT}),
@@ -256,9 +258,9 @@ _DEFENSE_CATEGORY_BY_NAME: Final[Mapping[str, frozenset[int]]] = {
     "PassMedium": PASS_MEDIUM_ANY,
     "PassShort":  PASS_SHORT_ANY,
 }  # fmt: skip
-# League category -> its .prf codes, for the top-level allowed lists. User
-# Specific has no profile code, so its league label is not a list label.
-_OFFENSE_CODES: Final[Mapping[OffensiveCategory, frozenset[int]]] = {
+# League category -> its .prf categories, for the top-level allowed lists. User
+# Specific has no profile category, so its league label is not a list label.
+_OFFENSE_PROFILE_CATEGORIES: Final[Mapping[OffensiveCategory, frozenset[int]]] = {
     OffensiveCategory.GOAL_LINE_RUN:      frozenset({GOAL_LINE_RUN}),
     OffensiveCategory.RAZZLE_DAZZLE_RUN:  frozenset({RAZZLE_DAZZLE_RUN}),
     OffensiveCategory.RUN_LEFT:           frozenset({RUN_LEFT}),
@@ -276,7 +278,7 @@ _OFFENSE_CODES: Final[Mapping[OffensiveCategory, frozenset[int]]] = {
     OffensiveCategory.PASS_SHORT_MIDDLE:  frozenset({PASS_SHORT_MIDDLE}),
     OffensiveCategory.PASS_SHORT_RIGHT:   frozenset({PASS_SHORT_RIGHT}),
 }  # fmt: skip
-_DEFENSE_CODES: Final[Mapping[DefensiveCategory, frozenset[int]]] = {
+_DEFENSE_PROFILE_CATEGORIES: Final[Mapping[DefensiveCategory, frozenset[int]]] = {
     DefensiveCategory.GOAL_LINE_RUN:      frozenset({GOAL_LINE_RUN}),
     DefensiveCategory.RAZZLE_DAZZLE_RUN:  frozenset({RAZZLE_DAZZLE_RUN}),
     DefensiveCategory.RUN_LEFT:           frozenset({RUN_LEFT}),
@@ -391,19 +393,23 @@ def _merge_file(
             case "substitutions":
                 _merge_substitutions(merged, value, bad)
             case "allowed_offensive_categories":
-                by_label = _codes_by_label(labels.offense, _OFFENSE_CODES)
-                codes = _expand_categories(value, by_label)
-                if codes is None:
+                by_label = _categories_by_label(
+                    labels.offense, _OFFENSE_PROFILE_CATEGORIES
+                )
+                categories = _expand_categories(value, by_label)
+                if categories is None:
                     bad.append(invalid(key, value))
                 else:
-                    merged.offense_allowed = codes
+                    merged.offense_allowed = categories
             case "allowed_defensive_categories":
-                by_label = _codes_by_label(labels.defense, _DEFENSE_CODES)
-                codes = _expand_categories(value, by_label)
-                if codes is None:
+                by_label = _categories_by_label(
+                    labels.defense, _DEFENSE_PROFILE_CATEGORIES
+                )
+                categories = _expand_categories(value, by_label)
+                if categories is None:
                     bad.append(invalid(key, value))
                 else:
-                    merged.defense_allowed = codes
+                    merged.defense_allowed = categories
             case "offense":
                 merged.offense_rules.update(
                     _situation_rules(value, key, _OFFENSE_CATEGORY_BY_NAME, bad)
@@ -516,40 +522,44 @@ def _situation_rule(
 def _expand_categories(
     names: object, category_map: Mapping[str, frozenset[int]]
 ) -> frozenset[int] | None:
-    """The codes of a list of category names; None when it is not one."""
+    """The categories of a list of category names; None when it is not one."""
     if not isinstance(names, list):
         return None
-    codes: set[int] = set()
+    categories: set[int] = set()
     for name in names:
         if not isinstance(name, str) or name not in category_map:
             return None
-        codes.update(category_map[name])
-    return frozenset(codes)
+        categories.update(category_map[name])
+    return frozenset(categories)
 
 
 def _mandatory(
     names: object, category_map: Mapping[str, frozenset[int]]
 ) -> tuple[frozenset[int], ...] | None:
     # Flat list: every category listed must be used. One name per entry; a name
-    # that covers several codes (e.g. defensive PassShort) is met by any.
+    # that covers several categories (e.g. defensive PassShort) is met by any.
     if not isinstance(names, list):
         return None
     out: list[frozenset[int]] = []
     for name in names:
-        codes = _expand_categories([name], category_map)
-        if codes is None:
+        categories = _expand_categories([name], category_map)
+        if categories is None:
             return None
-        out.append(codes)
+        out.append(categories)
     return tuple(out)
 
 
-def _codes_by_label[C: PlayCategory](
-    labels: Mapping[C, str], codes: Mapping[C, frozenset[int]]
+def _categories_by_label[C: PlayCategory](
+    labels: Mapping[C, str], profile_categories: Mapping[C, frozenset[int]]
 ) -> dict[str, frozenset[int]]:
-    """The league's label -> codes, for each labeled category that has codes.
-    Only league labels count in the top-level allowed lists — never a game
-    name."""
-    return {label: codes[c] for c, label in labels.items() if c in codes}
+    """The league's label -> profile categories, for each labeled category that
+    has some. Only league labels count in the top-level allowed lists — never a
+    game name."""
+    return {
+        label: profile_categories[c]
+        for c, label in labels.items()
+        if c in profile_categories
+    }
 
 
 def _merge_gameplan_compatibility(
@@ -680,9 +690,9 @@ def _build_rules(m: _MergedData) -> ProfileRules:
 
 __all__ = [
     "DEFENSE_CATEGORIES",
-    "DEFENSE_LIST_SCOPE",
+    "DEFENSE_NON_SPECIAL_CATEGORIES",
     "OFFENSE_CATEGORIES",
-    "OFFENSE_LIST_SCOPE",
+    "OFFENSE_NON_SPECIAL_CATEGORIES",
     "PASS_LONG_ANY",
     "PASS_MEDIUM_ANY",
     "PASS_SHORT_ANY",

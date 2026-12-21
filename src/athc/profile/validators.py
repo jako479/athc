@@ -20,9 +20,9 @@ from athc.plural import count_noun
 from athc.profile.display import category_name
 from athc.profile.model import RuleName, RuleViolation
 from athc.profile.rules import (
-    DEFENSE_LIST_SCOPE,
+    DEFENSE_NON_SPECIAL_CATEGORIES,
     FIELD_GOAL_PAT,
-    OFFENSE_LIST_SCOPE,
+    OFFENSE_NON_SPECIAL_CATEGORIES,
     PUNT,
     RUN_CLOCK,
     SUBSTITUTION_POSITIONS,
@@ -146,12 +146,14 @@ def _validate_situations(profile: Profile, rules: ProfileRules) -> list[RuleViol
     if profile.is_offense:
         side_rules = rules.offense_situations
         exempt = OFFENSE_EXEMPT_CATEGORIES
-        scope, allowed = OFFENSE_LIST_SCOPE, rules.offense_allowed_categories
+        scope = OFFENSE_NON_SPECIAL_CATEGORIES
+        allowed = rules.offense_allowed_categories
         names = _OFFENSE_NAMES
     else:
         side_rules = rules.defense_situations
         exempt = DEFENSE_EXEMPT_CATEGORIES
-        scope, allowed = DEFENSE_LIST_SCOPE, rules.defense_allowed_categories
+        scope = DEFENSE_NON_SPECIAL_CATEGORIES
+        allowed = rules.defense_allowed_categories
         names = _DEFENSE_NAMES
     # An empty allowed list enforces nothing; otherwise every in-scope category
     # it leaves out is banned in every situation.
@@ -264,10 +266,10 @@ def _check_situation(
     return violations
 
 
-def _category_list(codes: frozenset[int], profile_type: ProfileType) -> str:
-    """The categories' names in code order, each name once: defense names one
+def _category_list(categories: frozenset[int], profile_type: ProfileType) -> str:
+    """The categories' names in category order, each name once: defense names one
     pass group for its three directions."""
-    names = [category_name(code, profile_type) for code in sorted(codes)]
+    names = [category_name(category, profile_type) for category in sorted(categories)]
     return ", ".join(dict.fromkeys(names))
 
 

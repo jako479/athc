@@ -51,12 +51,12 @@ from athc.profile.rules import (
     RUN_RIGHT,
 )
 
-# The 16 normal (non-special, non-clock) play-category codes a profile can use.
-_NORMAL_CODES: frozenset[int] = frozenset(range(0x00, 0x10))
+# The 16 normal (non-special, non-clock) play categories a profile can use.
+_NORMAL_CATEGORIES: frozenset[int] = frozenset(range(0x00, 0x10))
 
-# Gameplan offense category name -> the profile code it covers. Names match the
-# OffensiveCategory enum's long names; offense keeps pass directions.
-_OFFENSE_NORMAL_CODES: dict[str, frozenset[int]] = {
+# Gameplan offense category name -> the profile category it covers. Names match
+# the OffensiveCategory enum's long names; offense keeps pass directions.
+_OFFENSE_NORMAL_CATEGORIES: dict[str, frozenset[int]] = {
     "Goal Line Run": frozenset({GOAL_LINE_RUN}),
     "Razzle Dazzle Run": frozenset({RAZZLE_DAZZLE_RUN}),
     "Run Left": frozenset({RUN_LEFT}),
@@ -75,10 +75,10 @@ _OFFENSE_NORMAL_CODES: dict[str, frozenset[int]] = {
     "Pass Short Right": frozenset({PASS_SHORT_RIGHT}),
 }
 
-# Gameplan defense category name -> profile codes covered. Names match the
+# Gameplan defense category name -> profile categories covered. Names match the
 # DefensiveCategory enum's long names; defense collapses pass directions, so
 # one play covers all three (e.g. "Pass Long" -> long left/middle/right).
-_DEFENSE_NORMAL_CODES: dict[str, frozenset[int]] = {
+_DEFENSE_NORMAL_CATEGORIES: dict[str, frozenset[int]] = {
     "Goal Line Run": frozenset({GOAL_LINE_RUN}),
     "Razzle Dazzle Run": frozenset({RAZZLE_DAZZLE_RUN}),
     "Run Left": frozenset({RUN_LEFT}),
@@ -91,9 +91,9 @@ _DEFENSE_NORMAL_CODES: dict[str, frozenset[int]] = {
     "Pass Short": PASS_SHORT_ANY,
 }
 
-# Profile special category code -> gameplan custom special slot (1-10). Slot numbers
+# Profile special category -> gameplan custom special slot (1-10). Slot numbers
 # are side-independent (FG/PAT = 1 on offense and defense, etc.).
-_SPECIAL_SLOT_BY_CODE: dict[int, int] = {
+_SPECIAL_SLOT_BY_CATEGORY: dict[int, int] = {
     FIELD_GOAL_PAT: 1,
     PUNT: 3,
     FAKE_FIELD_GOAL_RUN: 5,
@@ -115,10 +115,10 @@ class CompatKind(StrEnum):
 @dataclass(frozen=True, slots=True)
 class CompatIssue:
     """One profile/gameplan incompatibility: the category's name (`subject`) and
-    the message, apart. `category_code` is the .prf category byte at fault."""
+    the message, apart. `category` is the .prf category byte at fault."""
 
     kind: CompatKind
-    category_code: int
+    category: int
     subject: str
     message: str
 
@@ -131,32 +131,34 @@ def check_gameplan_compatibility(
     Profile and gameplan must already be the same side. Normal categories are
     checked against the 64 normal slots, special categories against the 10
     custom special slots; clock/random categories are ignored. A missing normal
-    category is reported once per name, by its first code: defense names one
+    category is reported once per name, by its first category: defense names one
     pass group for its three directions.
     """
     used = _used_categories(profile)
     issues: list[CompatIssue] = []
 
-    name_codes = _OFFENSE_NORMAL_CODES if profile.is_offense else _DEFENSE_NORMAL_CODES
-    present = _present_normal_codes(gameplan, name_codes)
+    name_categories = (
+        _OFFENSE_NORMAL_CATEGORIES if profile.is_offense else _DEFENSE_NORMAL_CATEGORIES
+    )
+    present = _present_normal_categories(gameplan, name_categories)
     reported: set[str] = set()
-    for code in sorted((used & _NORMAL_CODES) - present):
-        name = category_name(code, profile.profile_type)
+    for category in sorted((used & _NORMAL_CATEGORIES) - present):
+        name = category_name(category, profile.profile_type)
         if name in reported:
             continue
         reported.add(name)
         issues.append(
-            CompatIssue(CompatKind.MISSING_NORMAL_CATEGORY, code, name, _MISSING)
+            CompatIssue(CompatKind.MISSING_NORMAL_CATEGORY, category, name, _MISSING)
         )
 
-    for code in sorted(used & _SPECIAL_SLOT_BY_CODE.keys()):
-        slot = _SPECIAL_SLOT_BY_CODE[code]
+    for category in sorted(used & _SPECIAL_SLOT_BY_CATEGORY.keys()):
+        slot = _SPECIAL_SLOT_BY_CATEGORY[category]
         if gameplan.custom_special_plays[slot - 1] is None:
             issues.append(
                 CompatIssue(
                     CompatKind.MISSING_SPECIAL_CATEGORY,
-                    code,
-                    category_name(code, profile.profile_type),
+                    category,
+                    category_name(category, profile.profile_type),
                     _MISSING,
                 )
             )
@@ -165,25 +167,25 @@ def check_gameplan_compatibility(
 
 
 def _used_categories(profile: Profile) -> frozenset[int]:
-    """Distinct play-category codes weighted > 0 across situations and PATs."""
-    codes: set[int] = set()
+    """Distinct play categories weighted > 0 across situations and PATs."""
+    categories: set[int] = set()
     for situation in profile.situations:
-        codes |= situation.category_weights.categories_with_weight()
+        categories |= situation.category_weights.categories_with_weight()
     for pat in profile.pat_situations:
-        codes |= pat.category_weights.categories_with_weight()
-    return frozenset(codes)
+        categories |= pat.category_weights.categories_with_weight()
+    return frozenset(categories)
 
 
-def _present_normal_codes(
-    gameplan: GamePlan, name_codes: dict[str, frozenset[int]]
+def _present_normal_categories(
+    gameplan: GamePlan, name_categories: dict[str, frozenset[int]]
 ) -> frozenset[int]:
-    """Profile codes covered by the gameplan's custom normal plays."""
-    codes: set[int] = set()
+    """Profile categories covered by the gameplan's custom normal plays."""
+    categories: set[int] = set()
     for play in gameplan.normal_plays:
         if play is None:
             continue
-        codes |= name_codes.get(_category_name(play), frozenset())
-    return frozenset(codes)
+        categories |= name_categories.get(_category_name(play), frozenset())
+    return frozenset(categories)
 
 
 def _category_name(play: PlayRef) -> str:

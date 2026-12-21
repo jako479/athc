@@ -28,7 +28,7 @@ class ScalarChange:
 
 @dataclass(frozen=True, slots=True)
 class SlotChange:
-    """One changed play slot (1-3). `old`/`new` are `(category code, weight)`."""
+    """One changed play slot (1-3). `old`/`new` are `(category, weight)`."""
 
     slot: int
     old: tuple[int, int]

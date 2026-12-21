@@ -4,7 +4,7 @@ Bucket strings follow the in-game UI. Category names are the profile's own
 (docs/formats/prf.md section 2.3.2); defense names one pass group for its three
 directions. Category labels, for diffs, use short names — offense caps (`RM`,
 `PSL`), defense words (`PassShort`, `GLpass`) — and fall back to the name. A
-code with no name renders as raw `0xNN`. These are display labels only
+category with no name renders as raw `0xNN`. These are display labels only
 (presentation), not rules.
 """
 
@@ -78,7 +78,7 @@ _PAT_SPREAD = {
     PatPointSpread.BEHIND_13_OR_MORE: "Beh13+",
 }
 
-# .prf category code -> the profile's name, per side (see module docstring).
+# .prf category -> the profile's name, per side (see module docstring).
 _OFFENSE_NAMES = (
     "Goal Line Run", "Razzle Dazzle Run", "Run Left", "Run Middle", "Run Right",
     "Goal Line Pass", "Razzle Dazzle Pass",
@@ -100,7 +100,7 @@ _DEFENSE_NAMES = (
     "Punt", "Fake Punt Run", "Fake Punt Pass",
 )  # fmt: skip
 
-# .prf category code -> short string, per side (see module docstring).
+# .prf category -> short string, per side (see module docstring).
 _OFFENSE_SHORT = {
     0x00: "GLR", 0x02: "RL", 0x03: "RM", 0x04: "RR", 0x05: "GLP", 0x06: "PRD",
     0x09: "PLR", 0x0A: "PML", 0x0B: "PMM", 0x0C: "PMR",
@@ -138,16 +138,16 @@ _SUB_LABELS = {
 }
 
 
-def category_name(code: int, profile_type: ProfileType) -> str:
-    """The profile's name for a category code, or `0xNN` if it has none."""
+def category_name(category: int, profile_type: ProfileType) -> str:
+    """The profile's name for a category, or `0xNN` if it has none."""
     names = _OFFENSE_NAMES if profile_type == ProfileType.OFFENSE else _DEFENSE_NAMES
-    return names[code] if 0 <= code < len(names) else f"0x{code:02X}"
+    return names[category] if 0 <= category < len(names) else f"0x{category:02X}"
 
 
-def category_label(code: int, profile_type: ProfileType) -> str:
-    """Short label for a category code, or its name if it has none."""
+def category_label(category: int, profile_type: ProfileType) -> str:
+    """Short label for a category, or its name if it has none."""
     table = _OFFENSE_SHORT if profile_type == ProfileType.OFFENSE else _DEFENSE_SHORT
-    return table.get(code) or category_name(code, profile_type)
+    return table.get(category) or category_name(category, profile_type)
 
 
 def situation_label(state: GameState) -> str:

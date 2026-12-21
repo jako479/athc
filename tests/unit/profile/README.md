@@ -17,10 +17,10 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | Rule-level `min_categories` | tmp | `rule.min_categories == 3` | `test_min_categories_on_rule` | ☑ |
 | Omitted buckets → None | tmp | all filters None | `test_omitted_buckets_are_none` | ☑ |
 | Every time / down / yards / fields value → its bucket | tmp | 5 + 4 + 4 + 5 values | `test_filter_value_selects_its_bucket` `[P]` | ☑ |
-| Every situation category name → its codes | tmp | 13 offense, 10 defense; a defense pass name → all three directions | `test_situation_category_name_selects_its_codes` `[P]` | ☑ |
+| Every situation category name → its categories | tmp | 13 offense, 10 defense; a defense pass name → all three directions | `test_situation_category_name_selects_its_categories` `[P]` | ☑ |
 | Section `allowed = []` | tmp | empty set, not None | `test_situation_allowed_empty_list_is_an_empty_set` | ☑ |
-| Allowed category lists: labels → codes, defense label → each code | tmp | `{RL, PSR}`; `PassShort` → all three pass-short codes | `test_allowed_categories_parse` | ☑ |
-| Every category's league label → exactly its codes | tmp, one label per test | 16 offense, 10 defense categories | `test_allowed_list_label_stands_for_its_category_codes` `[P]` | ☑ |
+| Allowed category lists: labels → categories, defense label → each category | tmp | `{RL, PSR}`; `PassShort` → all three pass-short categories | `test_allowed_categories_parse` | ☑ |
+| Every category's league label → exactly its profile categories | tmp, one label per test | 16 offense, 10 defense categories | `test_allowed_list_label_stands_for_its_categories` `[P]` | ☑ |
 | Allowed lists omitted / `[]` → not enforced | tmp | both empty | `test_allowed_categories_omitted_is_empty` / `_empty_list_is_empty` | ☑ |
 | Layering: later allowed list replaces / `[]` clears / omitted keeps | tmp ×2 | whole result | `test_layering_replaces_allowed_list` / `test_layering_empty_list_clears_allowed` / `test_layering_omitted_keeps_allowed` | ☑ |
 | `audibles_allowed` omitted → default | tmp | True (no audibles check) | `test_audibles_allowed_defaults_when_omitted` | ☑ |
@@ -128,7 +128,7 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | Rule `min_categories` raises the baseline where it matches, with or without one | built + make | exactly the 504 `>5:00` situations, "requires 3" | `test_rule_min_categories_raises_the_baseline_where_it_matches` `[P]` | ☑ |
 | Baseline wins over lower rule | built + make | every situation "requires 3" | `test_min_categories_baseline_wins_over_lower_rule` | ☑ |
 | Strictest of several matching rules wins | built + make | rules 2, 4, 3 → "requires 4" | `test_min_categories_strictest_matching_rule_wins` | ☑ |
-| Waived only for exempt categories, each special and random code alone | built + make | waived: FG, punt (+ run clock on offense); fakes, randoms, a run not waived | `test_min_categories_waived_only_for_exempt_categories` `[P]` | ☑ |
+| Waived only for exempt categories, each special and random category alone | built + make | waived: FG, punt (+ run clock on offense); fakes, randoms, a run not waived | `test_min_categories_waived_only_for_exempt_categories` `[P]` | ☑ |
 | Exempt combination waived | built + make | punt+punt+kick waived at min 3 | `test_exempt_combination_waived` | ☑ |
 | Exempt + non-exempt obeys minimum | built + make | punt+punt+PSL: fires @3, ok @2 | `test_exempt_plus_non_exempt_obeys_minimum` | ☑ |
 | Not waived with a non-exempt category | built + make | min fires | `test_min_categories_not_waived_with_non_exempt_category` | ☑ |
@@ -145,13 +145,13 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | Category outside the allowed list banned | built + make | `Situation N`: "Uses banned categories: Run Middle.", every situation | `test_category_outside_allowed_list_is_banned` | ☑ |
 | Allowed list clean when every used category listed | built + make | no violation | `test_allowed_list_clean_when_every_used_category_is_listed` | ☑ |
 | Empty allowed list enforces nothing, both sides | built + make | no violation | `test_empty_allowed_list_enforces_nothing` `[P]` | ☑ |
-| Allowed list scope, every code of each side | built + make | offense 0x00-0x0F and 0x17-0x1A banned, 0x10-0x16 not; defense 0x00-0x0F banned, 0x10-0x15 not; under the side's rule name | `test_allowed_list_scope` `[P]` | ☑ |
+| Allowed categories cover only non-special categories, every category of each side | built + make | offense 0x00-0x0F and 0x17-0x1A banned, 0x10-0x16 not; defense 0x00-0x0F banned, 0x10-0x15 not; under the side's rule name | `test_allowed_categories_cover_only_non_special_categories` `[P]` | ☑ |
 | Rule `disallowed` fires only where the rule matches | built + make | sit 11 flagged, sit 515 not | `test_rule_disallowed_fires_only_where_the_rule_matches` | ☑ |
 | Rule `disallowed` leaves unlabeled categories alone | built + make | Pass Long Left not flagged | `test_rule_disallowed_leaves_unlabeled_categories_alone` | ☑ |
 | Rule `disallowed` + allowed list → one violation | built + make | `Situation 11`: "Uses banned categories: Run Middle, Pass Short Left." | `test_rule_disallowed_combines_with_allowed_list` | ☑ |
 | Two matching rules' `disallowed` union | built + make | one violation listing both names | `test_two_matching_rules_disallowed_union` | ☑ |
 | Defense pass group named once | built + make | Pass Long Left and Middle banned → "Uses banned categories: Pass Long." | `test_banned_category_names_each_once` | ☑ |
-| A code with no name stays hex | built + make | defense 0x16 outside a rule's `allowed` → "Uses disallowed categories: 0x16." | `test_unnamed_code_stays_hex` | ☑ |
+| A category with no name stays hex | built + make | defense 0x16 outside a rule's `allowed` → "Uses disallowed categories: 0x16." | `test_unnamed_category_stays_hex` | ☑ |
 | All issues reported, under the profile's side | built + make | the side's disallowed, allowed, mandatory and min rule names | `test_all_issues_reported_under_the_profiles_side` `[P]` | ☑ |
 | Full offense rules | OFF1 + data | 18, each situation and rule pinned | `test_offense_full_rules` | ☑ |
 | Full defense rules | DEF1 + data | DL, LB, DB "Out percent must be <= 95, got 96." + 7 min-categories | `test_defense_full_rules` | ☑ |
@@ -160,16 +160,16 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 One row per behavior. Input: `built` = `Profile`/`GamePlan` constructed in-test.
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| A custom play of each category backs exactly its codes | built, profile using every normal code | the rest missing; defense pass plays cover all three directions | `test_custom_play_backs_exactly_its_categorys_codes` `[P]` | ☑ |
+| A custom play of each category backs exactly its profile categories | built, profile using every normal category | the rest missing; defense pass plays cover all three directions | `test_custom_play_backs_exactly_its_profile_categories` `[P]` | ☑ |
 | Offense normal missing | built | subject `Goal Line Run`, "No custom play in the game plan." | `test_offense_normal_missing` | ☑ |
-| Each special code needs a custom play in its own slot | built | covered by its slot only; else subject the special's name, "No custom play in the game plan." | `test_special_category_needs_a_custom_play_in_its_slot` `[P]` | ☑ |
+| Each special category needs a custom play in its own slot | built | covered by its slot only; else subject the special's name, "No custom play in the game plan." | `test_special_category_needs_a_custom_play_in_its_slot` `[P]` | ☑ |
 | Stock-only special not enough | built | missing (custom required) | `test_special_stock_only_is_not_enough` | ☑ |
-| Defense: a pass group missing in several directions is one issue | built, 0x07 + 0x08 | one issue `Pass Long`, code 0x07 | `test_missing_defense_pass_group_reported_once` | ☑ |
+| Defense: a pass group missing in several directions is one issue | built, 0x07 + 0x08 | one issue `Pass Long`, category 0x07 | `test_missing_defense_pass_group_reported_once` | ☑ |
 | Defense normal / special missing | built | `MISSING_NORMAL` (GLpass) / `MISSING_SPECIAL` (FG/PAT) | `test_defense_normal_missing` / `test_defense_special_missing` | ☑ |
 | User Specific play covers nothing | built | RM still flagged | `test_user_specific_normal_play_covers_nothing` | ☑ |
 | Clock / random skipped | built | no issues | `test_clock_and_random_categories_are_skipped` | ☑ |
 | Category used from weight 1, not at weight 0 | built | GLR flagged at 1 only | `test_category_is_used_from_weight_one` `[P]` | ☑ |
-| Multiple issues sorted (normal then special) | built | ascending codes | `test_multiple_issues_sorted_normal_then_special` | ☑ |
+| Multiple issues sorted (normal then special) | built | ascending categories | `test_multiple_issues_sorted_normal_then_special` | ☑ |
 | PAT-only category checked | built | FG/PAT flagged | `test_pat_only_category_is_checked` | ☑ |
 | Fully compatible | built | empty | `test_fully_compatible_returns_empty` | ☑ |
 
@@ -190,8 +190,8 @@ One row per behavior. Input: `built` = `Profile`/`GamePlan` constructed in-test.
 ## display.py — labels
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Category label, every code of each side | code | offense caps, defense words with the pass directions collapsed; a code without a label → its name | `test_category_label_of_every_code` `[P]` | ☑ |
-| Category name, every code of each side | code | the profile's names; defense names one pass group for its three directions; defense 0x16 and up → `0xNN` | `test_category_name_of_every_code` `[P]` | ☑ |
+| Category label, every category of each side | code | offense caps, defense words with the pass directions collapsed; a category without a label → its name | `test_category_label_of_every_category` `[P]` | ☑ |
+| Category name, every category of each side | code | the profile's names; defense names one pass group for its three directions; defense 0x16 and up → `0xNN` | `test_category_name_of_every_category` `[P]` | ☑ |
 | Situation label, every situation | every walked game state | its five bucket labels in order | `test_situation_label_of_every_situation` | ☑ |
 | PAT label, every PAT situation | every walked PAT game state | its two bucket labels | `test_pat_label_of_every_pat_situation` | ☑ |
 | Sub label, every group | str | `OL` … `K` | `test_sub_label_of_every_group` | ☑ |

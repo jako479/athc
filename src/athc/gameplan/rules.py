@@ -196,11 +196,11 @@ def _merge_file(
     for key, value in data.items():  # file order
         match key:
             case "required_special_categories":
-                codes = _map_each(value, _SPECIAL_CATEGORY_BY_NAME)
-                if codes is None:
+                categories = _map_each(value, _SPECIAL_CATEGORY_BY_NAME)
+                if categories is None:
                     bad.append(invalid(key, value))
                 else:
-                    merged.required_special_categories = frozenset(codes)
+                    merged.required_special_categories = frozenset(categories)
             case "custom_special_play_required":
                 if isinstance(value, bool):
                     merged.custom_special_play_required = value

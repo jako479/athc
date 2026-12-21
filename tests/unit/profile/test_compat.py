@@ -48,8 +48,8 @@ from athc.profile.rules import (
     RUN_MIDDLE,
 )
 from tests.unit.profile.conftest import (
-    DEFENSE_CODES_BY_NAME,
-    OFFENSE_CODES_BY_NAME,
+    DEFENSE_CATEGORIES_BY_NAME,
+    OFFENSE_CATEGORIES_BY_NAME,
     weights,
 )
 
@@ -60,14 +60,14 @@ DEF_RUN_MIDDLE = 0x08
 DEF_PASS_LONG = 0x22  # collapses long left/middle/right
 DEF_GOAL_LINE_PASS = 0x32
 
-NORMAL_CODES = frozenset(range(0x00, 0x10))
+NORMAL_CATEGORIES = frozenset(range(0x00, 0x10))
 
 
 def make_profile(
     *, offense: bool, sit: CategoryWeights, pat: CategoryWeights
 ) -> Profile:
     """Profile whose every situation uses `sit` and every PAT uses `pat`, so the
-    used-category set is exactly the non-zero codes in those two triples."""
+    used-category set is exactly the non-zero categories in those two triples."""
     ptype = ProfileType.OFFENSE if offense else ProfileType.DEFENSE
     return Profile(
         profile_type=ptype,
@@ -85,10 +85,10 @@ def make_profile(
     )
 
 
-def profile_using(codes: Iterable[int], *, offense: bool) -> Profile:
-    """Profile whose situations take `codes` in turn, one each at weight 1, so
-    the used-category set is exactly `codes`."""
-    cycle = sorted(codes)
+def profile_using(categories: Iterable[int], *, offense: bool) -> Profile:
+    """Profile whose situations take `categories` in turn, one each at weight 1, so
+    the used-category set is exactly `categories`."""
+    cycle = sorted(categories)
     first = weights(cycle[0], 1, 0, 0, 0, 0)
     return Profile(
         profile_type=ProfileType.OFFENSE if offense else ProfileType.DEFENSE,
@@ -156,23 +156,25 @@ def make_gameplan(
         if c is not DefensiveCategory.USER_SPECIFIC
     ],
 )
-def test_custom_play_backs_exactly_its_categorys_codes(
+def test_custom_play_backs_exactly_its_profile_categories(
     offense: bool, category: OffensiveCategory | DefensiveCategory
 ) -> None:
-    """A custom play of each game category backs that category's codes and no
-    other: a profile using every normal code is missing all the rest, one issue
-    per name (defense names each pass group once, by its first code)."""
-    backed = (OFFENSE_CODES_BY_NAME if offense else DEFENSE_CODES_BY_NAME)[
+    """A custom play of each game category backs that category's profile categories and no
+    other: a profile using every normal category is missing all the rest, one issue
+    per name (defense names each pass group once, by its first category)."""
+    backed = (OFFENSE_CATEGORIES_BY_NAME if offense else DEFENSE_CATEGORIES_BY_NAME)[
         category.long
     ]
     ptype = ProfileType.OFFENSE if offense else ProfileType.DEFENSE
-    first_code_per_name: dict[str, int] = {}
-    for code in sorted(NORMAL_CODES - backed):
-        first_code_per_name.setdefault(category_name(code, ptype), code)
-    prof = profile_using(NORMAL_CODES, offense=offense)
+    first_category_per_name: dict[str, int] = {}
+    for profile_category in sorted(NORMAL_CATEGORIES - backed):
+        first_category_per_name.setdefault(
+            category_name(profile_category, ptype), profile_category
+        )
+    prof = profile_using(NORMAL_CATEGORIES, offense=offense)
     gp = make_gameplan(offense=offense, normal=(category.code,))
     issues = check_gameplan_compatibility(prof, gp)
-    assert [i.category_code for i in issues] == list(first_code_per_name.values())
+    assert [i.category for i in issues] == list(first_category_per_name.values())
 
 
 def test_offense_normal_missing() -> None:
@@ -196,7 +198,7 @@ def test_offense_normal_missing() -> None:
 
 
 @pytest.mark.parametrize(
-    ("code", "slot", "name"),
+    ("category", "slot", "name"),
     [
         (FIELD_GOAL_PAT, 1, "Field Goal/PAT"),
         (PUNT, 3, "Punt"),
@@ -207,14 +209,14 @@ def test_offense_normal_missing() -> None:
     ],
 )
 def test_special_category_needs_a_custom_play_in_its_slot(
-    code: int, slot: int, name: str
+    category: int, slot: int, name: str
 ) -> None:
-    """Each special code is backed by its own slot alone: that slot's custom
+    """Each special category is backed by its own slot alone: that slot's custom
     play covers it, and custom plays in every other slot do not."""
     prof = make_profile(
         offense=True,
-        sit=weights(code, 4, code, 0, code, 0),
-        pat=weights(code, 4, code, 0, code, 0),
+        sit=weights(category, 4, category, 0, category, 0),
+        pat=weights(category, 4, category, 0, category, 0),
     )
     others = tuple(s for s in range(1, 11) if s != slot)
     covered = make_gameplan(offense=True, special=(slot,))
@@ -223,7 +225,7 @@ def test_special_category_needs_a_custom_play_in_its_slot(
     assert check_gameplan_compatibility(prof, uncovered) == (
         CompatIssue(
             CompatKind.MISSING_SPECIAL_CATEGORY,
-            code,
+            category,
             name,
             "No custom play in the game plan.",
         ),
@@ -239,7 +241,7 @@ def test_special_stock_only_is_not_enough() -> None:
     )
     gp = make_gameplan(offense=True, normal=(OFF_RUN_MIDDLE,), stock_special=(1,))
     issues = check_gameplan_compatibility(prof, gp)
-    assert [i.category_code for i in issues] == [FIELD_GOAL_PAT]
+    assert [i.category for i in issues] == [FIELD_GOAL_PAT]
 
 
 # ── defense ────────────────────────────────────────────────────────────────────
@@ -247,7 +249,7 @@ def test_special_stock_only_is_not_enough() -> None:
 
 def test_missing_defense_pass_group_reported_once() -> None:
     """With no Pass Long play, a profile using two long-pass directions gets one
-    issue for the group, by its first code."""
+    issue for the group, by its first category."""
     prof = make_profile(
         offense=False,
         sit=weights(PASS_LONG_LEFT, 4, PASS_LONG_MIDDLE, 3, RUN_MIDDLE, 3),
@@ -272,7 +274,7 @@ def test_defense_normal_missing() -> None:
     )
     gp = make_gameplan(offense=False, normal=(DEF_PASS_LONG,))
     issues = check_gameplan_compatibility(prof, gp)
-    assert [i.category_code for i in issues] == [GOAL_LINE_PASS]
+    assert [i.category for i in issues] == [GOAL_LINE_PASS]
     assert issues[0].subject == "Goal Line Pass"
 
 
@@ -285,7 +287,7 @@ def test_defense_special_missing() -> None:
     )
     gp = make_gameplan(offense=False, normal=(DEF_RUN_MIDDLE,))  # no special slot 1
     issues = check_gameplan_compatibility(prof, gp)
-    assert [i.category_code for i in issues] == [FIELD_GOAL_PAT]
+    assert [i.category for i in issues] == [FIELD_GOAL_PAT]
     assert issues[0].kind == CompatKind.MISSING_SPECIAL_CATEGORY
 
 
@@ -312,7 +314,7 @@ def test_user_specific_normal_play_covers_nothing() -> None:
     )
     gp = make_gameplan(offense=True, normal=(0xFF,))  # User Specific only
     issues = check_gameplan_compatibility(prof, gp)
-    assert [i.category_code for i in issues] == [RUN_MIDDLE]
+    assert [i.category for i in issues] == [RUN_MIDDLE]
 
 
 @pytest.mark.parametrize(("weight", "flagged"), [(0, False), (1, True)])
@@ -325,8 +327,8 @@ def test_category_is_used_from_weight_one(weight: int, flagged: bool) -> None:
         pat=weights(RUN_MIDDLE, 4, RUN_MIDDLE, 0, RUN_MIDDLE, 0),
     )
     gp = make_gameplan(offense=True, normal=(OFF_RUN_MIDDLE,))  # no GLR
-    codes = [i.category_code for i in check_gameplan_compatibility(prof, gp)]
-    assert codes == ([GOAL_LINE_RUN] if flagged else [])
+    categories = [i.category for i in check_gameplan_compatibility(prof, gp)]
+    assert categories == ([GOAL_LINE_RUN] if flagged else [])
 
 
 # ── combined / ordering ────────────────────────────────────────────────────────
@@ -341,10 +343,10 @@ def test_multiple_issues_sorted_normal_then_special() -> None:
         ),
     )
     gp = make_gameplan(offense=True)  # nothing covered
-    codes = [i.category_code for i in check_gameplan_compatibility(prof, gp)]
-    # normal codes (ascending) first, then special codes (ascending);
+    categories = [i.category for i in check_gameplan_compatibility(prof, gp)]
+    # normal categories (ascending) first, then special categories (ascending);
     # FAKE_FIELD_GOAL_RUN (0x11) sorts before PUNT (0x13).
-    assert codes == [GOAL_LINE_RUN, PASS_LONG_LEFT, FAKE_FIELD_GOAL_RUN, PUNT]
+    assert categories == [GOAL_LINE_RUN, PASS_LONG_LEFT, FAKE_FIELD_GOAL_RUN, PUNT]
 
 
 def test_pat_only_category_is_checked() -> None:
@@ -355,7 +357,7 @@ def test_pat_only_category_is_checked() -> None:
         pat=weights(FIELD_GOAL_PAT, 10, FIELD_GOAL_PAT, 0, FIELD_GOAL_PAT, 0),
     )
     gp = make_gameplan(offense=True, normal=(OFF_RUN_MIDDLE,))  # no special slot 1
-    assert [i.category_code for i in check_gameplan_compatibility(prof, gp)] == [
+    assert [i.category for i in check_gameplan_compatibility(prof, gp)] == [
         FIELD_GOAL_PAT
     ]
 

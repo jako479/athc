@@ -227,9 +227,9 @@ class PatSituation:
 # play_category values the in-game UI labels under each side; they are NOT a
 # wire-format constraint, so neither the model nor the reader rejects bytes
 # from outside the side's set. Defense covers 0x00-0x15 (the directional pass
-# codes 0x07-0x0F all collapse to PASS_LONG/MEDIUM/SHORT in the defense UI);
-# 0x16-0x1A are unused on defense. Exposed for downstream consumers that
-# want to surface "this code isn't user-facing for this profile type" hints.
+# categories 0x07-0x0F all collapse to PASS_LONG/MEDIUM/SHORT in the defense
+# UI); 0x16-0x1A are unused on defense. Exposed for downstream consumers that
+# want to surface "this category isn't user-facing for this profile type" hints.
 OFFENSE_DISPLAY_CATEGORIES: frozenset[int] = frozenset(range(0x00, 0x1B))
 DEFENSE_DISPLAY_CATEGORIES: frozenset[int] = frozenset(range(0x00, 0x16))
 
@@ -242,29 +242,29 @@ class CategoryWeights:
     the game's internal situation number). `weightN` values are in [0, 10].
     `play_categoryN` values are in [0x00, 0x1A] regardless of the parent
     Profile's side; see `OFFENSE_DISPLAY_CATEGORIES` /
-    `DEFENSE_DISPLAY_CATEGORIES` for which codes the game UI labels per side.
+    `DEFENSE_DISPLAY_CATEGORIES` for which categories the game UI labels per side.
     """
 
     play_category1: int
-    """First play-category code, 0x00-0x1A."""
+    """First play category, 0x00-0x1A."""
 
     weight1: int
     """Weight of play_category1, 0-10."""
 
     play_category2: int
-    """Second play-category code, 0x00-0x1A."""
+    """Second play category, 0x00-0x1A."""
 
     weight2: int
     """Weight of play_category2, 0-10."""
 
     play_category3: int
-    """Third play-category code, 0x00-0x1A."""
+    """Third play category, 0x00-0x1A."""
 
     weight3: int
     """Weight of play_category3, 0-10."""
 
     def categories_with_weight(self) -> frozenset[int]:
-        """The distinct play-category codes whose weight is above 0."""
+        """The distinct play categories whose weight is above 0."""
         return frozenset(
             category
             for category, weight in (
@@ -276,7 +276,7 @@ class CategoryWeights:
         )
 
 
-# The file's field widths: a play category code and a weight.
+# The file's field widths: a play category and a weight.
 _PLAY_CATEGORY_MAX = 0x1A
 _WEIGHT_MAX = 10
 _PERCENT_MAX = 100

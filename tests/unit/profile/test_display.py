@@ -21,7 +21,7 @@ from tests.unit.profile.conftest import make_profile
 OFFENSE = ProfileType.OFFENSE
 DEFENSE = ProfileType.DEFENSE
 
-# Short labels by code. Offense has none for Razzle Dazzle Run (0x01) or Pass
+# Short labels by category. Offense has none for Razzle Dazzle Run (0x01) or Pass
 # Long Left/Middle (0x07, 0x08); neither side has one for 0x10 and up.
 _OFFENSE_LABELS = {
     0x00: "GLR", 0x02: "RL", 0x03: "RM", 0x04: "RR", 0x05: "GLP", 0x06: "PRD",
@@ -94,18 +94,21 @@ _PAT_SPREADS = {
 @pytest.mark.parametrize(
     ("ptype", "labels"), [(OFFENSE, _OFFENSE_LABELS), (DEFENSE, _DEFENSE_LABELS)]
 )
-def test_category_label_of_every_code(
+def test_category_label_of_every_category(
     ptype: ProfileType, labels: dict[int, str]
 ) -> None:
-    """Every code gets its short label; one without a label falls back to its
+    """Every category gets its short label; one without a label falls back to its
     name. Defense collapses the three pass directions to one label."""
     expected = {
-        code: labels.get(code, category_name(code, ptype)) for code in range(0x1B)
+        category: labels.get(category, category_name(category, ptype))
+        for category in range(0x1B)
     }
-    assert {code: category_label(code, ptype) for code in range(0x1B)} == expected
+    assert {
+        category: category_label(category, ptype) for category in range(0x1B)
+    } == expected
 
 
-# The profile's names by code (docs/formats/prf.md section 2.3.2).
+# The profile's names by category (docs/formats/prf.md section 2.3.2).
 _OFFENSE_NAMES = (
     "Goal Line Run", "Razzle Dazzle Run", "Run Left", "Run Middle", "Run Right",
     "Goal Line Pass", "Razzle Dazzle Pass",
@@ -134,12 +137,12 @@ _DEFENSE_NAMES = (
 @pytest.mark.parametrize(
     ("ptype", "names"), [(OFFENSE, _OFFENSE_NAMES), (DEFENSE, _DEFENSE_NAMES)]
 )
-def test_category_name_of_every_code(
+def test_category_name_of_every_category(
     ptype: ProfileType, names: tuple[str, ...]
 ) -> None:
-    """Every code gets the profile's name for it, and one past the last; a
-    code with none stays hex."""
-    assert tuple(category_name(code, ptype) for code in range(0x1C)) == names
+    """Every category gets the profile's name for it, and one past the last; a
+    category with none stays hex."""
+    assert tuple(category_name(category, ptype) for category in range(0x1C)) == names
 
 
 def test_situation_label_of_every_situation() -> None:

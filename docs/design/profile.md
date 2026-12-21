@@ -42,7 +42,7 @@ league's labels only, the categories a profile may use; an omitted or empty
 list enforces nothing. They cover every category but the special ones (FG/PAT,
 the fakes, punt, run clock), which they never limit; the randoms have no
 label, so a non-empty list always bans them. A defense label stands for all of
-its codes (`PassShort` for the three pass-short codes). An entry that is not
+its categories (`PassShort` for the three pass-short categories). An entry that is not
 one of the side's labels (a game name, a User Specific label) is an error.
 
 Situation rules are a list: each has optional game-state filters
@@ -111,12 +111,13 @@ means the current folder). Reads each via `fbpro98_profile.read_profile`, runs
 
 `check` does not look at gameplans. `compat.py` is the profile-vs-gameplan
 logic that `athc check-ppp` runs ([check_ppp.md](check_ppp.md)):
-`check_gameplan_compatibility` maps each used profile category code to the
-gameplan's custom plays — normal codes (0x00–0x0F) to the 64 normal slots
-(resolved by `category_name`, defense collapsing pass directions), special codes
-(FG/PAT, punt, fakes) to the 10 custom special slots; clock/random codes are
-skipped, and rules are not consulted here. A category with no custom play is a
-`CompatIssue`, one per name (a defense pass group under its first code).
+`check_gameplan_compatibility` maps each used profile category to the
+gameplan's custom plays — normal categories (0x00–0x0F) to the 64 normal slots
+(resolved by `category_name`, defense collapsing pass directions), special
+categories (FG/PAT, punt, fakes) to the 10 custom special slots; clock/random
+categories are skipped, and rules are not consulted here. A category with no
+custom play is a `CompatIssue`, one per name (a defense pass group under its
+first category).
 
 ### Diff
 
@@ -128,7 +129,7 @@ keeping only changes. The model (`diff.py`) is separate from rendering (`cli`):
 the console gets `Profile: N changed` / `Situations: N changed` / `PAT: N
 changed` sections, one dense line per change, under `<file> -> <file>` (a key
 shown as its file). Settings read as a coach knows them (`FG range`,
-`Offensive linemen out/in`, `Stop clock`) and categories by name, hex codes
+`Offensive linemen out/in`, `Stop clock`) and categories by name, hex numbers
 only where two defense pass directions share one name. `--output FILE`
 writes `.txt` (same text) or `.csv` (one row per change, columns in words:
 `Situation`, `Minutes`, ..., `Category 3 new`), format from the

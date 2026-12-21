@@ -4,6 +4,11 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-21 — **Categories, not codes**: profile code, tests and docs called
+  the same thing a "category" in some names and a "code" in others, so every
+  name that just holds profile categories now says category, and the
+  list-scope sets became the non-special categories. The play library keeps
+  `code` for the number a category object carries.
 - 2026-12-19 — **1.0.0**: 0.1.1 was never distributed, so its changes and
   the newer ones ship together as 1.0.0. The changelog keeps only the major
   changes since 0.1.0, grouped Added, Changed, Removed, Fixed as Keep a

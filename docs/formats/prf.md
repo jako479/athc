@@ -84,11 +84,11 @@ An offense profile uses only the offense groups (OL, QB, RB, WR, K) and a defens
 |   0x04 |    1 | u8   | Play category 3 | Third play category                                  |
 |   0x05 |    1 | u8   | Weight 3        | Weight `0`–`10`                                      |
 
-Three weighted play-category picks for the situation at this position. The AI selects one category (weighted by its weight) then chooses a play of that category from the game plan. The codes here are the profile's own table (section 2.3.2), not the category bytes of a play file or game plan ([ply.md section 3](ply.md#3-play-categories)): one side uses both odd and even values.
+Three weighted play-category picks for the situation at this position. The AI selects one category (weighted by its weight) then chooses a play of that category from the game plan. The categories here are the profile's own table (section 2.3.2), not the category bytes of a play file or game plan ([ply.md section 3](ply.md#3-play-categories)): one side uses both odd and even values.
 
-#### 2.3.2 Play Category Codes
+#### 2.3.2 Play Categories
 
-Offense uses all 27 codes (`0x00`–`0x1A`). Defense uses 22 (`0x00`–`0x15`); `0x16`–`0x1A` are unused on defense. Defense doesn't distinguish pass direction, so `0x07`–`0x0F` collapse to three labels.
+Offense uses all 27 categories (`0x00`–`0x1A`). Defense uses 22 (`0x00`–`0x15`); `0x16`–`0x1A` are unused on defense. Defense doesn't distinguish pass direction, so `0x07`–`0x0F` collapse to three labels.
 
 | Value  | Offense Name         | Defense Name         |
 | :----- | :------------------- | :------------------- |
@@ -120,7 +120,7 @@ Offense uses all 27 codes (`0x00`–`0x1A`). Defense uses 22 (`0x00`–`0x15`); 
 | `0x19` | Pass Medium Random   | _(unused)_           |
 | `0x1A` | Pass Short Random    | _(unused)_           |
 
-Codes `0x17`–`0x1A` are the random-direction member of the run, pass long, pass medium and pass short groups.
+Categories `0x17`–`0x1A` are the random-direction member of the run, pass long, pass medium and pass short groups.
 
 Codes `0x80`–`0xC9` pick a specific play instead of a category: the play in game-plan slot code − `0x80`. Slots 0–63 are the plan's normal slots and 64–73 its non-stock special slots for special categories `0x01`–`0x0A` ([pln.md section 3](pln.md#3-play-slots)). A profile with such codes carries its game plan (section 4). Codes `0x1B`–`0x7F` and `0xCA`–`0xFF` are unused.
 

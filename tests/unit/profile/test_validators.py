@@ -420,10 +420,10 @@ def test_min_categories_strictest_matching_rule_wins() -> None:
     assert _min_violations(make_profile(), rules) == _too_few(ALL_SITUATIONS, 3, 4)
 
 
-# Each code alone at a minimum of 3: only kick and punt (plus run clock on
+# Each category alone at a minimum of 3: only kick and punt (plus run clock on
 # offense) are waived; the fakes and the randoms are not.
 @pytest.mark.parametrize(
-    ("ptype", "code", "waived"),
+    ("ptype", "category", "waived"),
     [
         (ProfileType.OFFENSE, RUN_MIDDLE, False),
         (ProfileType.OFFENSE, FIELD_GOAL_PAT, True),
@@ -447,9 +447,9 @@ def test_min_categories_strictest_matching_rule_wins() -> None:
     ],
 )
 def test_min_categories_waived_only_for_exempt_categories(
-    ptype: ProfileType, code: int, waived: bool
+    ptype: ProfileType, category: int, waived: bool
 ) -> None:
-    profile = make_profile(ptype, category_weights=weights(code, 4, 0, 0, 0, 0))
+    profile = make_profile(ptype, category_weights=weights(category, 4, 0, 0, 0, 0))
     rule_name = (
         RuleName.OFFENSE_MIN_CATEGORIES
         if ptype == ProfileType.OFFENSE
@@ -717,7 +717,7 @@ def test_empty_allowed_list_enforces_nothing(ptype: ProfileType) -> None:
     assert _banned_messages(profile, make_rules()) == []
 
 
-# Every code of each side against a list naming only RUN_MIDDLE. The lists
+# Every category of each side against a list naming only RUN_MIDDLE. The lists
 # limit offense 0x00-0x0F and the randoms 0x17-0x1A (no league label), and
 # defense 0x00-0x0F; the special categories (offense 0x10-0x16, defense
 # 0x10-0x15) are never limited.
@@ -726,12 +726,14 @@ _DEFENSE_LIMITED = frozenset(range(0x00, 0x10))
 
 
 @pytest.mark.parametrize(
-    ("ptype", "code"),
-    [(ProfileType.OFFENSE, code) for code in range(0x00, 0x1B)]
-    + [(ProfileType.DEFENSE, code) for code in range(0x00, 0x16)],
+    ("ptype", "category"),
+    [(ProfileType.OFFENSE, category) for category in range(0x00, 0x1B)]
+    + [(ProfileType.DEFENSE, category) for category in range(0x00, 0x16)],
 )
-def test_allowed_list_scope(ptype: ProfileType, code: int) -> None:
-    profile = make_profile(ptype, category_weights=weights(code, 4, 0, 0, 0, 0))
+def test_allowed_categories_cover_only_non_special_categories(
+    ptype: ProfileType, category: int
+) -> None:
+    profile = make_profile(ptype, category_weights=weights(category, 4, 0, 0, 0, 0))
     listed = frozenset({RUN_MIDDLE})
     rules = make_rules(
         offense_allowed_categories=listed, defense_allowed_categories=listed
@@ -740,12 +742,12 @@ def test_allowed_list_scope(ptype: ProfileType, code: int) -> None:
         limited, rule_name = _OFFENSE_LIMITED, RuleName.OFFENSE_DISALLOWED_CATEGORY
     else:
         limited, rule_name = _DEFENSE_LIMITED, RuleName.DEFENSE_DISALLOWED_CATEGORY
-    banned = code in limited - listed
+    banned = category in limited - listed
     expected = tuple(
         RuleViolation(
             rule_name,
             f"Situation {n}",
-            f"Uses banned categories: {category_name(code, ptype)}.",
+            f"Uses banned categories: {category_name(category, ptype)}.",
             situation_number=n,
         )
         for n in ALL_SITUATIONS
@@ -788,7 +790,7 @@ def test_rule_disallowed_leaves_unlabeled_categories_alone() -> None:
 
 def test_rule_disallowed_combines_with_allowed_list() -> None:
     """A category the allowed list leaves out and a matching rule's `disallowed`
-    give one violation per situation, listing every code."""
+    give one violation per situation, listing every category."""
     r = rule(disallowed=frozenset({PASS_SHORT_LEFT}))
     rules = make_rules(
         offense_allowed_categories=frozenset({PASS_SHORT_LEFT, PASS_MEDIUM_LEFT}),
@@ -842,8 +844,8 @@ def test_banned_category_names_each_once() -> None:
     ]
 
 
-def test_unnamed_code_stays_hex() -> None:
-    """A defense code with no name (0x16) is written in hex."""
+def test_unnamed_category_stays_hex() -> None:
+    """A defense category with no name (0x16) is written in hex."""
     profile = make_profile(
         ProfileType.DEFENSE, category_weights=weights(0x16, 4, 0, 0, 0, 0)
     )
