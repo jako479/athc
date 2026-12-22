@@ -3,7 +3,6 @@
 ## 1.0.0
 
 - [ ] athc: File Explorer context menu integration
-- [ ] convert-pdb: revert row highlighting; new way breaks Undo/Redo
 - [ ] standings, fpi: league setting for the PCFL's league-wide wild cards
 - [ ] autocontinue: add a static image test with the game full screen
 - [ ] For each subpackage: run a code review specifically on the tests to find: gaps, non-ideal source data and goldens, and non-ideal test patterns.
@@ -18,7 +17,6 @@
 - [ ] athc: go through and clean up the project README, STATUS and WORKLOG
 - [ ] gameplan: `replace-play` takes a list of play/replacement pairs to swap in one run, through an option that reads a file (`-` for the console), which makes both positionals optional
 - [ ] check-ppp: league plan and profile names
-- [ ] convert-pdb: add clear sort instructions on Options page
 - [ ] athc: rename path parameters to the `<something>_dir` convention (`play_path`, `league_path`, ...)
 - [ ] RELEASE!!!
   - [ ] upload installer to Google Drive

@@ -299,14 +299,16 @@ def test_second_plan_alone_shows_slot_2(tmp_path: Path) -> None:
 
 def test_options_sheet_lists_the_order_by_label(tmp_path: Path) -> None:
     ws = _build(tmp_path, [], [])["Options"]
+    # The heading names the two files the order can come from.
+    assert ws["H1"].value == "CATEGORY ORDER (from athc.toml or league.toml)"
     column = lambda col: [  # noqa: E731
         ws.cell(row=r, column=col).value for r in range(3, 3 + 10)
     ]
-    assert column(2)[:4] == ["RL", "RM", "RR", "GLR"] and column(2)[4] is None
-    assert column(3)[:9] == [
+    assert column(8)[:4] == ["RL", "RM", "RR", "GLR"] and column(8)[4] is None
+    assert column(9)[:9] == [
         "PSL", "PSM", "PSR", "PML", "PMM", "PMR", "PLR", "PRD", "GLP",
     ]  # fmt: skip
-    assert column(4) == [
+    assert column(10) == [
         "RunLeft", "RunMiddle", "RunRight", "RunDazzle", "PassShort",
         "PassMedium", "PassLong", "PassDazzle", "GLrun", "GLpass",
     ]  # fmt: skip
@@ -349,13 +351,42 @@ def test_category_order_name_covers_its_list(
     assert ws.cell(row=last + 1, column=column).value is None
 
 
-def test_highlight_rule_reads_highlight_row(tmp_path: Path) -> None:
-    """No row is highlighted until the VBA sets HighlightRow."""
+def test_highlight_option_is_a_yes_no_list_set_to_yes(tmp_path: Path) -> None:
+    wb = _build(tmp_path, [], [])
+    ((sheet, ref),) = wb.defined_names["HighlightSelectedRow"].destinations
+    assert (sheet, ref) == ("Options", "$B$3")
+    ws = wb["Options"]
+    assert ws["B2"].value == "Highlight Selected Row"
+    assert ws["B3"].value == "Yes"
+    (validation,) = ws.data_validations.dataValidation
+    assert str(validation.sqref) == "B3"
+    assert (validation.type, validation.formula1) == ("list", '"Yes,No"')
+    assert ws["C3"].value == '      (when "Yes", hold [Ctrl] to paste data)'
+
+
+def test_options_sheet_shows_a_multi_column_sort_example(tmp_path: Path) -> None:
+    """A heading, the rule, then one numbered step per row, under the notes."""
+    ws = _build(tmp_path, [], [])["Options"]
+    assert ws["L5"].value is None  # a blank row after the notes
+    assert [ws.cell(row=row, column=12).value for row in range(6, 12)] == [
+        "EXAMPLE: SORT BY TEAM, THEN CATEGORY, THEN YARDS",
+        "Double-click the columns in reverse order; the last one is the main sort.",
+        "1. Double-click Yards until the most yards are on top.",
+        "2. Double-click Category.",
+        "3. Double-click Team.",
+        None,
+    ]
+
+
+def test_highlight_rule_reads_the_option(tmp_path: Path) -> None:
+    """The selected row is outlined while the Options sheet's option says Yes;
+    the VBA recalculates on each selection so the rule sees the new row."""
     wb = _build(tmp_path, [], [], out_name="out.xlsm")
-    assert wb.defined_names["HighlightRow"].attr_text == "0"
     for name in ("Run Plays", "Pass Plays", "Def Plays", "Tendencies"):
         rules = [r for cf in wb[name].conditional_formatting for r in cf.rules]
-        assert [r.formula for r in rules] == [["ROW()=HighlightRow"]], name
+        assert [r.formula for r in rules] == [
+            ['AND(CELL("row")=ROW(), INDIRECT("HighlightSelectedRow")="Yes")']
+        ], name
 
 
 def test_rows_follow_the_category_order(tmp_path: Path) -> None:

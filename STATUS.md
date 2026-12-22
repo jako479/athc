@@ -800,11 +800,16 @@ Open: `replace-play` should take a list of plays for bulk swaps.
 Working. Extracts a WinLogStats database into an Excel workbook. Docs:
 [pdbtoexcel.md](docs/design/pdbtoexcel.md)
 
+- Options sheet (2026-12-22): an example under the notes shows how to sort by
+  more than one column (team, then category, then yards), and the Category
+  Order heading names the files the order comes from, `athc.toml` and
+  `league.toml`.
+- Row highlight (2026-12-22): an `.xlsm` outlines the selected row while the
+  Options sheet's Highlight Selected Row option says Yes; hold Ctrl to paste.
+  Excel's Undo and Redo work.
 - Windows ANSI code page (2026-10-27): the `.pdb` team and play names are
   read in the code page and reach the workbook as they are; a byte it lacks
   is a reader error naming the record and field.
-- Row highlight (2026-10-17): an `.xlsm` always outlines the selected row;
-  the Options sheet's Highlight Selected Row option is gone.
 - Each sheet's filter covers the header and every row written; it is set when
   the workbook closes, once the row count is known.
 - The Type column's QB run and defensive front come from each play file, not

@@ -4,6 +4,21 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-22 — **convert-pdb**: coaches had no way to learn that the
+  double-click sorts stack, so the Options sheet now has an example under its
+  notes: team, then category, then yards, one numbered step per row. No older
+  template held one. The Category Order heading now names the two files the
+  order can come from, `athc.toml` and `league.toml`, and its three columns
+  are wider so the heading fits. The templates got the same changes; Excel
+  rewrites a template's macro file on every save, so the earlier macro file
+  was put back after each edit and the shipped macro files are unchanged. The
+  TODO entry for sort instructions on the Options sheet is done.
+- 2026-12-22 — **convert-pdb**: the always-on row highlight of 2026-10-17
+  had its macros change the workbook on every selection, which empties
+  Excel's Undo and Redo. The earlier highlight is back: the Options sheet's
+  Highlight Selected Row option, a recalculation on each selection, and Ctrl
+  held to paste. The macros' sort code was the same in both versions, so the
+  earlier macro files and templates were restored as they were.
 - 2026-12-22 — **check-ppp fixes**: the checks let three kinds of problem
   through. A profile could call a category its side cannot use (a Middle or
   Right pass, Run Clock or a random category on defense; a punt on a PAT)

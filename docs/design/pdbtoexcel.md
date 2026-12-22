@@ -56,12 +56,19 @@ src/athc/cli/_team.py         # shared team layer: league files, team, file loca
   is missing or can't be read.
 - Always adds a Total Stats team summing every team.
 - Writes `.xlsx` (plain) or `.xlsm` (with the VBA sort macros from `resources/`).
-- In an `.xlsm`, the macros set the workbook name `HighlightRow` to the
-  selected row, and a conditional format on every data sheet outlines that
-  row; it starts at 0, so nothing is outlined until a cell is selected.
-- The Options sheet holds the category order lists (named
-  `RunCategoryOrder`, `PassCategoryOrder`, `DefenseCategoryOrder` for the
-  sort macros) and the sorting notes.
+- In an `.xlsm`, a conditional format on every data sheet outlines the
+  selected row while the Options sheet's Highlight Selected Row option
+  (named `HighlightSelectedRow`) says Yes. The macros recalculate on every
+  selection to move the outline, which clears a pending copy, so holding
+  Ctrl skips it and lets the data be pasted. Excel's Undo and Redo keep
+  working.
+- The Options sheet holds the Highlight Selected Row option, the category
+  order lists (named `RunCategoryOrder`, `PassCategoryOrder`,
+  `DefenseCategoryOrder` for the sort macros; their heading names the two
+  files the order can come from), the sorting notes and, under
+  them, an example of sorting by more than one column: a heading, the rule,
+  then one numbered step per row. Each sort keeps the order of the one before
+  it inside its groups, so the columns are double-clicked last one first.
 
 ### PDB parser
 

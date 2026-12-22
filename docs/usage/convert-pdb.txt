@@ -21,7 +21,8 @@ file. If you keep them in a folder of your own, set it once:
 
    athc config set ppp_path FOLDER
 
-An .xlsm sorts a column when you double-click it; an .xlsx is plain.
+An .xlsm sorts a column when you double-click it, and its Options sheet
+shows how to sort by more than one column; an .xlsx is plain.
 
 
 ARGUMENTS

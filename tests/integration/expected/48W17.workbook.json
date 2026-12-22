@@ -1,17 +1,17 @@
 {
 "Options": [
-[null, "CATEGORY ORDER", null, null, null, "NOTES", null, null, null, null, null, null, null, null, null, null],
-[null, "RUN", "PASS", "DEFENSE", null, "1. Play data columns (attempts, yards, etc.) utilize bi-directional sort; All other columns sort in ascending order only.", null, null, null, null, null, null, null, null, null, null],
-[null, "RL", "PSL", "RunLeft", null, "2. Built-in columns can be sorted by double-clicking anywhere in the column (i.e. double-click does not invoke data editor).", null, null, null, null, null, null, null, null, null, null],
-[null, "RM", "PSM", "RunMiddle", null, "3. Sort user-added columns by double-clicking populated column header (retains double-click to invoke data editor).", null, null, null, null, null, null, null, null, null, null],
-[null, "RR", "PSR", "RunRight", null, null, null, null, null, null, null, null, null, null, null, null],
-[null, "GLR", "PML", "RunDazzle", null, null, null, null, null, null, null, null, null, null, null, null],
-[null, null, "PMM", "PassShort", null, null, null, null, null, null, null, null, null, null, null, null],
-[null, null, "PMR", "PassMedium", null, null, null, null, null, null, null, null, null, null, null, null],
-[null, null, "PLR", "PassLong", null, null, null, null, null, null, null, null, null, null, null, null],
-[null, null, "PRD", "PassDazzle", null, null, null, null, null, null, null, null, null, null, null, null],
-[null, null, "GLP", "GLrun", null, null, null, null, null, null, null, null, null, null, null, null],
-[null, null, null, "GLpass", null, null, null, null, null, null, null, null, null, null, null, null]
+[null, "OPTIONS", null, null, null, null, null, "CATEGORY ORDER (from athc.toml or league.toml)", null, null, null, "NOTES", null, null, null, null, null, null, null, null, null],
+[null, "Highlight Selected Row", null, null, null, null, null, "RUN", "PASS", "DEFENSE", null, "1. Play data columns (attempts, yards, etc.) utilize bi-directional sort; All other columns sort in ascending order only.", null, null, null, null, null, null, null, null, null],
+[null, "Yes", "      (when \"Yes\", hold [Ctrl] to paste data)", null, null, null, null, "RL", "PSL", "RunLeft", null, "2. Built-in columns can be sorted by double-clicking anywhere in the column (i.e. double-click does not invoke data editor).", null, null, null, null, null, null, null, null, null],
+[null, null, null, null, null, null, null, "RM", "PSM", "RunMiddle", null, "3. Sort user-added columns by double-clicking populated column header (retains double-click to invoke data editor).", null, null, null, null, null, null, null, null, null],
+[null, null, null, null, null, null, null, "RR", "PSR", "RunRight", null, null, null, null, null, null, null, null, null, null, null],
+[null, null, null, null, null, null, null, "GLR", "PML", "RunDazzle", null, "EXAMPLE: SORT BY TEAM, THEN CATEGORY, THEN YARDS", null, null, null, null, null, null, null, null, null],
+[null, null, null, null, null, null, null, null, "PMM", "PassShort", null, "Double-click the columns in reverse order; the last one is the main sort.", null, null, null, null, null, null, null, null, null],
+[null, null, null, null, null, null, null, null, "PMR", "PassMedium", null, "1. Double-click Yards until the most yards are on top.", null, null, null, null, null, null, null, null, null],
+[null, null, null, null, null, null, null, null, "PLR", "PassLong", null, "2. Double-click Category.", null, null, null, null, null, null, null, null, null],
+[null, null, null, null, null, null, null, null, "PRD", "PassDazzle", null, "3. Double-click Team.", null, null, null, null, null, null, null, null, null],
+[null, null, null, null, null, null, null, null, "GLP", "GLrun", null, null, null, null, null, null, null, null, null, null, null],
+[null, null, null, null, null, null, null, null, null, "GLpass", null, null, null, null, null, null, null, null, null, null, null]
 ],
 "Run Plays": [
 ["Team", "Category", "Slot 1", "Slot 2", "Play", "Type", "Rushes", "Yards", "Avg", "Fumbles", "Fumble %", "TD", "TD %"],

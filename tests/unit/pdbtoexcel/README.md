@@ -75,9 +75,11 @@ One row per behavior. `[P]` = parametrized. Input: `real` = `2045-2047.pdb`, its
 | Pass row: Screen + comp/att | synth + pool | "PSR"; "Screen"; att excludes sacks | `test_pass_row_screen_and_stats` | ☑ |
 | Defense row: front Type | synth + pool | "RunRight"; `defensive_front` value; total calls | `test_defense_row_front_type` | ☑ |
 | Unlabeled category shows its game name | synth + pool | "Razzle Dazzle Run" | `test_unlabeled_category_shows_its_game_name` | ☑ |
-| Options sheet lists the order by label | — | B/C/D columns = run/pass/defense labels | `test_options_sheet_lists_the_order_by_label` | ☑ |
+| Options sheet lists the order by label | — | the heading names `athc.toml` and `league.toml`; H/I/J columns = run/pass/defense labels | `test_options_sheet_lists_the_order_by_label` | ☑ |
 | Category order names cover their lists | — | each name spans its labels exactly: header just above, empty cell just below | `test_category_order_name_covers_its_list` `[P]` | ☑ |
-| Highlight rule reads HighlightRow | `.xlsm` | `HighlightRow` starts at 0; every data sheet's rule is `ROW()=HighlightRow` | `test_highlight_rule_reads_highlight_row` | ☑ |
+| Highlight option is a Yes/No list set to Yes | — | `HighlightSelectedRow` names Options B3; B3 is "Yes" with a Yes/No list; the hold-Ctrl note beside it | `test_highlight_option_is_a_yes_no_list_set_to_yes` | ☑ |
+| Options sheet shows a multi-column sort example | — | under the notes, after a blank row: the heading, the rule, then steps 1-3, one per row | `test_options_sheet_shows_a_multi_column_sort_example` | ☑ |
+| Highlight rule reads the option | `.xlsm` | every data sheet's rule is the selected row and the option at "Yes" | `test_highlight_rule_reads_the_option` | ☑ |
 | Rows follow the category order | synth + pool | RL row before RM row | `test_rows_follow_the_category_order` | ☑ |
 | Unlisted category left out | order with RL only | RM play absent | `test_unlisted_category_is_left_out` | ☑ |
 | Deleted play skipped quietly | not in pool, 2 teams | no row; no warning; one info line | `test_deleted_play_is_skipped_quietly` | ☑ |
