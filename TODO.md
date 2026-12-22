@@ -18,7 +18,7 @@
 - [ ] athc: go through and clean up the project README, STATUS and WORKLOG
 - [ ] gameplan: `replace-play` takes a list of play/replacement pairs to swap in one run, through an option that reads a file (`-` for the console), which makes both positionals optional
 - [ ] check-ppp: league plan and profile names
-- [ ] check-ppp: invalid defensive pass categories are not flagged, which makes the game call random pass defenses such as GL Pass D; see [docs/design/TODO/invalid-defensive-pass-category-bug.md](docs/design/TODO/invalid-defensive-pass-category-bug.md)
+- [ ] check-ppp: category issues; see [docs/design/TODO/check-ppp-category-issues.md](docs/design/TODO/check-ppp-category-issues.md)
 - [ ] convert-pdb: add clear sort instructions on Options page
 - [ ] athc: rename path parameters to the `<something>_dir` convention (`play_path`, `league_path`, ...)
 - [ ] RELEASE!!!
