@@ -16,7 +16,13 @@ One row per behavior. `[P]` = parametrized. Input: `make` = constructed `PlayFil
 | `find_by_name` case-insensitive | make | hit; miss → None | `test_find_by_name` | ☑ |
 | `add` files a play under its side | make | one list each | `test_add_files_by_side` | ☑ |
 | `add` rejects a bare `Play` | make | `TypeError` | `test_add_rejects_a_bare_play` | ☑ |
+| `add` rejects a play file outside the root | make | `ValueError` "is not in root"; nothing added | `test_add_rejects_a_play_outside_the_root` | ☑ |
 | Duplicate name → last added wins | make | last record | `test_duplicate_name_last_wins` | ☑ |
+| `find_by_path`: the path inside the pool | make; `\`, `/`, another case | the play | `test_find_by_path` `[P]` | ☑ |
+| `find_by_path`: any other path | make; the name alone, another folder, with the pool's own folder, no extension | None | `test_find_by_path_misses_any_other_path` `[P]` | ☑ |
+| `find_by_path` tells same-named plays apart | make | each by its own path | `test_find_by_path_tells_plays_of_one_name_apart` | ☑ |
+| Unreadable file remembered by its path | make | `is_unreadable` in any case, either separator; no play found there | `test_unreadable_file_is_remembered_by_its_path` | ☑ |
+| `add_unreadable` rejects a file outside the root | make | `ValueError` "is not in root" | `test_add_unreadable_rejects_a_file_outside_the_root` | ☑ |
 
 ## reader.py — file-driven classification (identical across league layout / arbitrary / flat)
 
@@ -41,6 +47,8 @@ One row per behavior. `[P]` = parametrized. Input: `make` = constructed `PlayFil
 | Duplicate name → last in sorted path order wins | tmp, glob | later folder's play; the warning text | `test_duplicate_winner_is_last_in_path_order` | ☑ |
 | Unreadable file (a folder named `.ply`) | tmp | "<path>: Access is denied. Skipped."; rest loads | `test_unreadable_file_is_an_issue` | ☑ |
 | Invalid file | tmp | "<path>: <reason> Skipped."; rest loads | `test_invalid_file_is_an_issue` | ☑ |
+| Each play found by its path inside the pool | tmp | the play at its own path; None at another | `test_each_play_is_found_by_its_path_inside_the_pool` | ☑ |
+| The pool remembers a file it could not read | tmp; an invalid `.ply`, a folder named `.ply` | `is_unreadable` at its path; no play found there | `test_pool_remembers_where_a_file_it_could_not_read_is` `[P]` | ☑ |
 | Issues in path order | tmp, glob | duplicate (`a/`, `b/`) before the `Offense/PML` mismatch | `test_issues_keep_path_order` | ☑ |
 | The reader never logs | tmp | no log records; both problems are issues | `test_reader_never_logs` | ☑ |
 

@@ -183,7 +183,9 @@ def _read_play_file(
 ) -> None:
     """Parse one .ply, classify it from its file and folders, and add it to
     `pool`; a play whose path inside the pool the game cannot store, like an
-    invalid or unreadable file, is skipped and noted as an issue."""
+    invalid or unreadable file, is skipped and noted as an issue. The pool
+    remembers where an invalid or unreadable file is, so a game plan that
+    names it can say so."""
     # The game plan writer stores the path inside the pool one byte per
     # character; the pool folder's own name is checked once, by `play_dir()`.
     rel = file_path.relative_to(pool.root_dir)
@@ -196,9 +198,11 @@ def _read_play_file(
         play_file = read_play(file_path)
     except InvalidPlayFileError as exc:
         _warn(pool, f"{exc} Skipped.")
+        pool.add_unreadable(file_path)
         return
     except OSError as exc:
         _warn(pool, f"{error_line(exc)} Skipped.")
+        pool.add_unreadable(file_path)
         return
 
     name = file_path.stem

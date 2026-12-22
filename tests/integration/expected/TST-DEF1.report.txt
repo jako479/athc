@@ -1,8 +1,85 @@
-TST-DEF1.prf: 7 violations (defense, FG range 36)
-  Situation 246  error    2 categories with non-zero weight; requires 3.
-  Situation 247  error    2 categories with non-zero weight; requires 3.
-  Situation 248  error    2 categories with non-zero weight; requires 3.
-  Situation 249  error    2 categories with non-zero weight; requires 3.
-  Situation 250  error    2 categories with non-zero weight; requires 3.
-  Situation 251  error    2 categories with non-zero weight; requires 3.
-  Situation 252  error    2 categories with non-zero weight; requires 3.
+TST-DEF1.prf: 84 violations (defense, FG range 36)
+  Situation 246   error    2 categories with non-zero weight; requires 3.
+  Situation 247   error    2 categories with non-zero weight; requires 3.
+  Situation 248   error    2 categories with non-zero weight; requires 3.
+  Situation 249   error    2 categories with non-zero weight; requires 3.
+  Situation 250   error    2 categories with non-zero weight; requires 3.
+  Situation 251   error    2 categories with non-zero weight; requires 3.
+  Situation 252   error    2 categories with non-zero weight; requires 3.
+  Situation 344   error    Uses invalid categories: Pass Long Right.
+  Situation 344   error    2 categories with non-zero weight; requires 3.
+  Situation 345   error    Uses invalid categories: Pass Long Right.
+  Situation 345   error    2 categories with non-zero weight; requires 3.
+  Situation 346   error    Uses invalid categories: Pass Long Right.
+  Situation 346   error    2 categories with non-zero weight; requires 3.
+  Situation 347   error    Uses invalid categories: Pass Long Right.
+  Situation 347   error    2 categories with non-zero weight; requires 3.
+  Situation 348   error    Uses invalid categories: Pass Long Right.
+  Situation 348   error    2 categories with non-zero weight; requires 3.
+  Situation 349   error    Uses invalid categories: Pass Long Right.
+  Situation 349   error    2 categories with non-zero weight; requires 3.
+  Situation 350   error    Uses invalid categories: Pass Long Right.
+  Situation 350   error    2 categories with non-zero weight; requires 3.
+  Situation 372   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 372   error    1 category with non-zero weight; requires 3.
+  Situation 373   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 373   error    1 category with non-zero weight; requires 3.
+  Situation 374   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 374   error    1 category with non-zero weight; requires 3.
+  Situation 375   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 375   error    1 category with non-zero weight; requires 3.
+  Situation 376   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 376   error    1 category with non-zero weight; requires 3.
+  Situation 377   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 377   error    1 category with non-zero weight; requires 3.
+  Situation 378   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 378   error    1 category with non-zero weight; requires 3.
+  Situation 848   error    Uses invalid categories: Pass Long Right.
+  Situation 849   error    Uses invalid categories: Pass Long Right.
+  Situation 850   error    Uses invalid categories: Pass Long Right.
+  Situation 851   error    Uses invalid categories: Pass Long Right.
+  Situation 852   error    Uses invalid categories: Pass Long Right.
+  Situation 853   error    Uses invalid categories: Pass Long Right.
+  Situation 854   error    Uses invalid categories: Pass Long Right.
+  Situation 876   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 876   error    1 category with non-zero weight; requires 2.
+  Situation 877   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 877   error    1 category with non-zero weight; requires 2.
+  Situation 878   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 878   error    1 category with non-zero weight; requires 2.
+  Situation 879   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 879   error    1 category with non-zero weight; requires 2.
+  Situation 880   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 880   error    1 category with non-zero weight; requires 2.
+  Situation 881   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 881   error    1 category with non-zero weight; requires 2.
+  Situation 882   error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 882   error    1 category with non-zero weight; requires 2.
+  Situation 1380  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1380  error    1 category with non-zero weight; requires 2.
+  Situation 1381  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1381  error    1 category with non-zero weight; requires 2.
+  Situation 1382  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1382  error    1 category with non-zero weight; requires 2.
+  Situation 1383  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1383  error    1 category with non-zero weight; requires 2.
+  Situation 1384  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1384  error    1 category with non-zero weight; requires 2.
+  Situation 1385  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1385  error    1 category with non-zero weight; requires 2.
+  Situation 1386  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1386  error    1 category with non-zero weight; requires 2.
+  Situation 1884  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1884  error    1 category with non-zero weight; requires 2.
+  Situation 1885  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1885  error    1 category with non-zero weight; requires 2.
+  Situation 1886  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1886  error    1 category with non-zero weight; requires 2.
+  Situation 1887  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1887  error    1 category with non-zero weight; requires 2.
+  Situation 1888  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1888  error    1 category with non-zero weight; requires 2.
+  Situation 1889  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1889  error    1 category with non-zero weight; requires 2.
+  Situation 1890  error    Uses invalid categories: Pass Long Right, Pass Medium Right.
+  Situation 1890  error    1 category with non-zero weight; requires 2.

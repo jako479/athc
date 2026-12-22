@@ -13,7 +13,7 @@ import re
 import shutil
 import subprocess
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 from click.testing import Result
@@ -21,6 +21,7 @@ from click.testing import Result
 from athc.cli import cli
 from athc.cli.check_ppp import check_ppp
 from athc.errors import AthcError
+from athc.fbpro98_gameplan import CustomPlayRef, read_gameplan
 from tests.conftest import (
     ACCESS_DENIED,
     CATEGORIES_TOML,
@@ -69,9 +70,12 @@ TEAM_NOT_SET = (
 )
 LEAGUE_LOCATION_HINT = "Run 'athc config set ppp_path FOLDER' or pass the folder."
 
-# Every PNFL offense label but GLP, as a TOML list.
+# Every PNFL offense label but GLP, then every special category by the game's
+# name, as a TOML list: the list is a whitelist, so it names the kicks too.
 ALL_BUT_GLP = (
-    '["GLR", "RL", "RM", "RR", "PRD", "PLR", "PML", "PMM", "PMR", "PSL", "PSM", "PSR"]'
+    '["GLR", "RL", "RM", "RR", "PRD", "PLR", "PML", "PMM", "PMR", "PSL", "PSM", "PSR",'
+    ' "Field Goal/PAT", "Fake FG Run", "Fake FG Pass", "Punt", "Fake Punt Run",'
+    ' "Fake Punt Pass", "Run Clock"]'
 )
 # The 42 situations TST-OFF1.prf gives Goal Line Pass (code 0x05) a weight in,
 # read by eye from the file's category-weight records (docs/formats/prf.md 2.3).
@@ -96,6 +100,26 @@ def full_league(build_league: BuildLeague, write_config: WriteConfig) -> Path:
 # The TST files under their own names, so the goldens apply.
 OFF = ("TST-OFF1.prf", "offense.pln")
 DEF = ("TST-DEF1.prf", "defense.pln")
+CLEAN = ("compat_off_clean.prf", "offense.pln")
+# The profile rules that only turn the cross-check on.
+CROSS_CHECK = (
+    "[gameplan_compatibility]\nrequire_all_profile_categories_in_gameplan = true\n"
+)
+
+
+def only(*pairs: tuple[str, str], folder: str | None = None) -> bytes:
+    """A team's .lg2 record that names only the files of `pairs`, so every
+    file it names is one the test decides about: one pair fills all four of
+    the team's slots, two are its offense and defense in both halves, and four
+    are its slots in .lg2 order."""
+    off1, def1, off2, def2 = {
+        1: pairs * 4,
+        2: pairs * 2,
+        4: pairs,
+    }[len(pairs)]
+    if folder is None:
+        return team(off1=off1, def1=def1, off2=off2, def2=def2)
+    return team(off1=off1, def1=def1, off2=off2, def2=def2, folder=folder)
 
 
 def put(folder: Path, *files: Path | tuple[Path, str]) -> Path:
@@ -304,34 +328,36 @@ def test_cli_file_order_does_not_matter(runner, full_league: Path) -> None:
     assert gameplan_first.stdout == profile_first.stdout
 
 
+@pytest.mark.parametrize(
+    ("profile_rules", "ending"),
+    [("", ""), (CROSS_CHECK, "; game plan compatible")],
+    ids=["cross-check off", "cross-check on"],
+)
 def test_cli_both_clean_exit_0(
     runner,
     build_league: BuildLeague,
     write_config: WriteConfig,
     tmp_path: Path,
+    profile_rules: str,
+    ending: str,
 ) -> None:
-    """Empty rules for both sides: two plain `OK` lines."""
+    """No other rule for either side: two plain `OK` lines. The profile's says
+    `game plan compatible` only when the cross-check ran."""
     build_league(
-        profile_rules=write_toml(tmp_path, "", "profile.toml"),
+        profile_rules=write_toml(tmp_path, profile_rules, "profile.toml"),
         gameplan_rules=write_toml(tmp_path, "", "gameplan.toml"),
     )
     write_config(athc_toml())
     result = run(runner, COMPAT_OFF_CLEAN, GP_OFFENSE)
     assert result.exit_code == 0
     assert result.stdout == (
-        f"OK   {COMPAT_OFF_CLEAN}: offense, FG range 20; game plan compatible\n"
+        f"OK   {COMPAT_OFF_CLEAN}: offense, FG range 20{ending}\n"
         f"OK   {GP_OFFENSE}: offense, 64 normal\n"
         "\n2 files checked, 0 with violations, 0 failed\n"
     )
 
 
-@pytest.mark.parametrize(
-    "forward,issues,files",
-    [
-        (True, 1, 2),
-        (False, 0, 1),
-    ],
-)
+@pytest.mark.parametrize(("forward", "issues"), [(True, 1), (False, 0)])
 def test_cli_cross_check_follows_league_settings(
     runner,
     build_league: BuildLeague,
@@ -339,12 +365,11 @@ def test_cli_cross_check_follows_league_settings(
     tmp_path: Path,
     forward: bool,
     issues: int,
-    files: int,
 ) -> None:
     """TST-DEF1 vs defense.pln: 1 profile category the gameplan lacks, counted
     only when the profile rules' `require_all_profile_categories_in_gameplan`
-    is on. `files` is how many files have findings (defense.pln always has its
-    own violation)."""
+    is on. Both files have findings either way: TST-DEF1 its invalid
+    categories, defense.pln its own violation."""
     settings = (
         "[gameplan_compatibility]\n"
         f"require_all_profile_categories_in_gameplan = {str(forward).lower()}\n"
@@ -358,7 +383,108 @@ def test_cli_cross_check_follows_league_settings(
     ]
     assert sum("  error    " in line for line in cross) == issues
     assert "  warning  " not in result.stdout
-    assert f"2 files checked, {files} with violations, 0 failed" in result.stdout
+    assert "2 files checked, 2 with violations, 0 failed" in result.stdout
+
+
+# ── the cross-check goes by the play files ────────────────────────────────────
+
+
+@pytest.fixture
+def own_pool(tmp_path: Path) -> Path:
+    """A copy of the test play pool for one test to change."""
+    return shutil.copytree(PLAYS, tmp_path / "own pool")
+
+
+def in_pool(pool_dir: Path, saved: str) -> Path:
+    """Where the play a game plan saved as `saved` is in `pool_dir`: the saved
+    path after the play folder's own name."""
+    return pool_dir.joinpath(*PureWindowsPath(saved).parts[1:])
+
+
+def cross_check_line(result: Result, category: str) -> bool:
+    """Whether the profile's report says the game plan has no custom play for
+    `category`."""
+    line = re.compile(rf"  {re.escape(category)} +error    {re.escape(MISSING)}")
+    return any(line.fullmatch(text) for text in result.stdout.splitlines())
+
+
+@pytest.mark.parametrize(
+    ("profile", "plan", "folder", "category"),
+    [
+        (COMPAT_OFF_CLEAN, GP_OFFENSE, "\\rm\\", "Run Middle"),
+        (DEF1, GP_DEFENSE, "\\passshort\\", "Pass Short"),
+    ],
+    ids=["offense", "defense"],
+)
+def test_cross_check_counts_only_the_plays_that_exist(
+    runner,
+    build_league: BuildLeague,
+    write_config: WriteConfig,
+    tmp_path: Path,
+    own_pool: Path,
+    profile: Path,
+    plan: Path,
+    folder: str,
+    category: str,
+) -> None:
+    """The profile calls `category` and the game plan holds plays of it, so the
+    cross-check is quiet. With every one of those plays deleted from the play
+    pool the game plan still names them, but none is there: the profile has no
+    play for the category, and the game plan reports each missing play."""
+    build_league(
+        profile_rules=write_toml(tmp_path, CROSS_CHECK, "profile.toml"),
+        gameplan_rules=write_toml(tmp_path, "", "gameplan.toml"),
+        play_path=own_pool,
+    )
+    write_config(athc_toml())
+    before = run(runner, profile, plan)
+    assert not cross_check_line(before, category)
+    entries = [
+        play
+        for play in read_gameplan(plan).normal_plays
+        if isinstance(play, CustomPlayRef) and folder in play.filename.casefold()
+    ]
+    assert entries
+    for entry in entries:
+        in_pool(own_pool, entry.filename).unlink()
+    after = run(runner, profile, plan)
+    assert after.exit_code == 1
+    assert cross_check_line(after, category)
+    gone = [
+        line for line in after.stdout.splitlines() if line.endswith(" does not exist.")
+    ]
+    assert len(gone) == len(entries)
+
+
+def test_cross_check_needs_the_special_play_to_exist(
+    runner,
+    build_league: BuildLeague,
+    write_config: WriteConfig,
+    tmp_path: Path,
+    own_pool: Path,
+) -> None:
+    """compat_off_clean.prf calls Field Goal/PAT on every PAT. offense.pln's
+    custom Field Goal/PAT play is deleted from the play pool: the profile has
+    no play for it, and the game plan says its play does not exist."""
+    build_league(
+        profile_rules=write_toml(tmp_path, CROSS_CHECK, "profile.toml"),
+        gameplan_rules=write_toml(tmp_path, "", "gameplan.toml"),
+        play_path=own_pool,
+    )
+    write_config(athc_toml())
+    entry = read_gameplan(GP_OFFENSE).custom_special_plays[0]
+    assert entry is not None
+    in_pool(own_pool, entry.filename).unlink()
+    result = run(runner, COMPAT_OFF_CLEAN, GP_OFFENSE)
+    assert result.exit_code == 1
+    assert result.stdout == (
+        f"{COMPAT_OFF_CLEAN}: 0 violations, 1 game plan issue (offense, FG range 20)\n"
+        f"  Field Goal/PAT  error    {MISSING}\n"
+        f"{GP_OFFENSE}: 1 violation (offense, 64 normal)\n"
+        f"  {entry.name}  error    In the Field Goal/PAT slot, "
+        f"but {entry.filename} does not exist.\n"
+        "\n2 files checked, 2 with violations, 0 failed\n"
+    )
 
 
 # ── side mismatch ─────────────────────────────────────────────────────────────
@@ -800,59 +926,77 @@ def test_dir_checks_each_pair_in_league_file_order(
 ) -> None:
     """Offense first, as the .lg2 lists it (by name, defense would sort first);
     each pair reads exactly as two-file mode prints it."""
-    lg2_league(team(off1=OFF, def1=DEF))
+    lg2_league(only(OFF, DEF))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE, DEF1, GP_DEFENSE)
     result = run(runner, "--all-teams", folder)
     assert result.exit_code == 1
     files = [folder / p.name for p in (OFF1, GP_OFFENSE, DEF1, GP_DEFENSE)]
     assert normalized(result, *files) == (
         golden("compat_offense", "offense", "compat_defense", "defense")
-        + "\n4 files checked, 4 with violations, 0 failed, 0 missing, "
-        "0 teams with no files\n"
+        + "\n4 files checked, 4 with violations, 0 failed, 0 teams with no files\n"
     )
 
 
-def test_dir_clean_exit_0(runner, lg2_league, tmp_path: Path) -> None:
-    """Empty rules for both sides."""
+@pytest.mark.parametrize(
+    ("profile_rules", "ending"),
+    [("", ""), (CROSS_CHECK, "; game plan compatible")],
+    ids=["cross-check off", "cross-check on"],
+)
+def test_dir_clean_exit_0(
+    runner, lg2_league, tmp_path: Path, profile_rules: str, ending: str
+) -> None:
+    """No other rule for either side. The profile's line says `game plan
+    compatible` only when the cross-check ran."""
     lg2_league(
-        team(off1=("compat_off_clean.prf", "offense.pln")),
-        profile_rules=write_toml(tmp_path, "", "profile.toml"),
+        only(CLEAN),
+        profile_rules=write_toml(tmp_path, profile_rules, "profile.toml"),
         gameplan_rules=write_toml(tmp_path, "", "gameplan.toml"),
     )
     folder = put(tmp_path / "plans", COMPAT_OFF_CLEAN, GP_OFFENSE)
     result = run(runner, "--all-teams", folder)
     assert result.exit_code == 0
     assert result.stdout == (
-        f"OK   {folder / 'compat_off_clean.prf'}: offense, FG range 20; "
-        "game plan compatible\n"
+        f"OK   {folder / 'compat_off_clean.prf'}: offense, FG range 20{ending}\n"
         f"OK   {folder / 'offense.pln'}: offense, 64 normal\n"
-        "\n2 files checked, 0 with violations, 0 failed, 0 missing, "
-        "0 teams with no files\n"
+        "\n2 files checked, 0 with violations, 0 failed, 0 teams with no files\n"
     )
 
 
 def test_dir_teams_in_league_file_order(runner, lg2_league, tmp_path: Path) -> None:
-    lg2_league(team(def1=DEF), team(off1=OFF))
+    lg2_league(only(DEF), only(OFF))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE, DEF1, GP_DEFENSE)
     result = run(runner, "--all-teams", folder)
     files = [folder / p.name for p in (OFF1, GP_OFFENSE, DEF1, GP_DEFENSE)]
     assert normalized(result, *files) == (
         golden("compat_defense", "defense", "compat_offense", "offense")
-        + "\n4 files checked, 4 with violations, 0 failed, 0 missing, "
-        "0 teams with no files\n"
+        + "\n4 files checked, 4 with violations, 0 failed, 0 teams with no files\n"
     )
 
 
 def test_dir_second_half_pairs(runner, lg2_league, tmp_path: Path) -> None:
-    lg2_league(team(off2=OFF, def2=DEF))
-    folder = put(tmp_path / "plans", OFF1, GP_OFFENSE, DEF1, GP_DEFENSE)
+    """TST-OFF1.prf is named for the second half alone, so only that pair
+    brings it in; its game plan was reported with the first half's profile."""
+    lg2_league(only(CLEAN, DEF, OFF, DEF))
+    folder = put(
+        tmp_path / "plans", COMPAT_OFF_CLEAN, OFF1, GP_OFFENSE, DEF1, GP_DEFENSE
+    )
     result = run(runner, "--all-teams", folder)
     assert result.exit_code == 1
-    assert "4 files checked, 4 with violations, 0 failed" in result.stdout
+    assert heads(result) == [
+        str(folder / name)
+        for name in (
+            "compat_off_clean.prf",
+            "offense.pln",
+            "TST-DEF1.prf",
+            "defense.pln",
+            "TST-OFF1.prf",
+        )
+    ]
+    assert "5 files checked, 5 with violations, 0 failed" in result.stdout
 
 
 def test_dir_names_ignore_case(runner, lg2_league, tmp_path: Path) -> None:
-    lg2_league(team(off1=("TST-OFF1.PRF", "OFFENSE.PLN")))
+    lg2_league(only(("TST-OFF1.PRF", "OFFENSE.PLN")))
     folder = put(tmp_path / "plans", (OFF1, "tst-off1.prf"), GP_OFFENSE)
     result = run(runner, "--all-teams", folder)
     assert result.exit_code == 1
@@ -860,31 +1004,33 @@ def test_dir_names_ignore_case(runner, lg2_league, tmp_path: Path) -> None:
     assert "2 files checked, 2 with violations, 0 failed" in result.stdout
 
 
-def test_dir_half_a_pair_is_skipped(runner, lg2_league, tmp_path: Path) -> None:
+def test_dir_missing_file_is_a_fail_and_its_partner_is_checked_alone(
+    runner, lg2_league, tmp_path: Path
+) -> None:
     """TST-OFF1.prf's gameplan is not there: the profile is checked alone, its
-    gameplan a `WARN` where its report would be, counted as missing."""
-    lg2_league(team(off1=OFF, def1=DEF))
+    gameplan a `FAIL` where its report would be, counted as checked and as
+    failed."""
+    lg2_league(only(OFF, DEF))
     folder = put(tmp_path / "plans", OFF1, DEF1, GP_DEFENSE)
     result = run(runner, "--all-teams", folder)
-    assert result.exit_code == 1
-    assert f"WARN {folder / 'offense.pln'}: {FILE_NOT_FOUND}\n" in result.stderr
+    assert result.exit_code == 2
+    assert f"FAIL {folder / 'offense.pln'}: {FILE_NOT_FOUND}\n" in result.stderr
+    assert "WARN " not in result.stderr
     files = [folder / p.name for p in (OFF1, DEF1, GP_DEFENSE)]
     assert normalized(result, *files) == (
         golden("TST-OFF1", "compat_defense", "defense")
-        + "\n3 files checked, 3 with violations, 0 failed, 1 missing, "
-        "0 teams with no files\n"
+        + "\n4 files checked, 3 with violations, 1 failed, 0 teams with no files\n"
     )
 
 
 def test_dir_unlisted_files_are_ignored(runner, lg2_league, tmp_path: Path) -> None:
-    lg2_league(team(off1=OFF))
+    lg2_league(only(OFF))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE, DEF1, (GP_DEFENSE, "spare.pln"))
     result = run(runner, "--all-teams", folder)
     files = [folder / p.name for p in (OFF1, GP_OFFENSE)]
     assert normalized(result, *files) == (
         golden("compat_offense", "offense")
-        + "\n2 files checked, 2 with violations, 0 failed, 0 missing, "
-        "0 teams with no files\n"
+        + "\n2 files checked, 2 with violations, 0 failed, 0 teams with no files\n"
     )
 
 
@@ -936,7 +1082,7 @@ def test_dir_shared_gameplan_is_reported_once(
 ) -> None:
     """One gameplan for both halves: its own report prints once, while each
     profile gets its own cross-check against it."""
-    lg2_league(team(off1=OFF, off2=("compat_off_clean.prf", "offense.pln")))
+    lg2_league(only(OFF, OFF, CLEAN, CLEAN))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE, COMPAT_OFF_CLEAN)
     result = run(runner, "--all-teams", folder)
     files = [folder / p.name for p in (OFF1, GP_OFFENSE, COMPAT_OFF_CLEAN)]
@@ -952,7 +1098,8 @@ def test_dir_profile_in_two_pairs_is_reported_twice(
 ) -> None:
     """Each report holds its own cross-check, so a profile listed with two
     gameplans is reported with each."""
-    lg2_league(team(off1=OFF, off2=("TST-OFF1.prf", "other.pln")))
+    other = ("TST-OFF1.prf", "other.pln")
+    lg2_league(only(OFF, OFF, other, other))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE, (GP_OFFENSE, "other.pln"))
     result = run(runner, "--all-teams", folder)
     assert result.exit_code == 1
@@ -963,7 +1110,7 @@ def test_dir_profile_in_two_pairs_is_reported_twice(
 def test_dir_same_pair_twice_is_checked_once(
     runner, lg2_league, tmp_path: Path
 ) -> None:
-    lg2_league(team(off1=OFF), team(off1=OFF))
+    lg2_league(only(OFF), only(OFF))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE)
     result = run(runner, "--all-teams", folder)
     assert "2 files checked, 2 with violations, 0 failed" in result.stdout
@@ -973,34 +1120,33 @@ def test_dir_league_file_folders_are_ignored(
     runner, lg2_league, tmp_path: Path
 ) -> None:
     """Only the file names count; the folder in each .lg2 entry doesn't."""
-    lg2_league(team(off1=OFF, folder="Somewhere\\Else"))
+    lg2_league(only(OFF, folder="Somewhere\\Else"))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE)
     assert run(runner, "--all-teams", folder).exit_code == 1
 
 
 def test_dir_subfolders_are_not_searched(runner, lg2_league, tmp_path: Path) -> None:
-    """No file has to be there, so a team with none is a warning, exit 0."""
-    lg2_league(team(off1=OFF))
+    """With `--all-teams`, a team with no file in the folder is a warning,
+    exit 0."""
+    lg2_league(only(OFF))
     folder = tmp_path / "plans"
     put(folder / "week1", OFF1, GP_OFFENSE)
     result = run(runner, "--all-teams", folder)
     assert result.exit_code == 0
     assert result.stdout == (
-        "\n0 files checked, 0 with violations, 0 failed, 0 missing, "
-        "1 team with no files\n"
+        "\n0 files checked, 0 with violations, 0 failed, 1 team with no files\n"
     )
     assert result.stderr.endswith(f"WARN {folder}: No files for 1 team: Denver.\n")
 
 
 def test_dir_empty(runner, lg2_league, tmp_path: Path) -> None:
-    lg2_league(team(off1=OFF))
+    lg2_league(only(OFF))
     folder = tmp_path / "plans"
     folder.mkdir()
     result = run(runner, "--all-teams", folder)
     assert result.exit_code == 0
     assert result.stdout == (
-        "\n0 files checked, 0 with violations, 0 failed, 0 missing, "
-        "1 team with no files\n"
+        "\n0 files checked, 0 with violations, 0 failed, 1 team with no files\n"
     )
     assert result.stderr.endswith(f"WARN {folder}: No files for 1 team: Denver.\n")
 
@@ -1009,7 +1155,7 @@ def test_dir_locked_gameplan_is_access_denied(
     runner, lg2_league, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A gameplan Windows will not open fails in Windows' words."""
-    lg2_league(team(off1=OFF))
+    lg2_league(only(OFF))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE)
 
     def locked(path: str) -> None:
@@ -1026,7 +1172,7 @@ def test_dir_expected_error_in_a_pair_is_its_fail_line(
 ) -> None:
     """An expected error inside one pair's check fails that pair, not the run;
     naming no file of its own, its line names the pair."""
-    lg2_league(team(off1=OFF))
+    lg2_league(only(OFF))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE)
 
     def boom(prof: object, rules: object) -> tuple[()]:
@@ -1039,8 +1185,7 @@ def test_dir_expected_error_in_a_pair_is_its_fail_line(
     assert result.stderr.splitlines()[-1] == f"FAIL {pair}: Rules exploded."
     assert "Unexpected error" not in result.stderr
     assert result.stdout.endswith(
-        "0 files checked, 0 with violations, 1 failed, 0 missing, "
-        "0 teams with no files\n"
+        "0 files checked, 0 with violations, 1 failed, 0 teams with no files\n"
     )
 
 
@@ -1049,7 +1194,7 @@ def test_dir_bug_in_one_pair_keeps_the_run_going(
 ) -> None:
     """A bug in one pair's check is reported as unexpected, naming the pair;
     the other pair is still checked, and the run still exits 2."""
-    lg2_league(team(off1=OFF, def1=DEF))
+    lg2_league(only(OFF, DEF))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE, DEF1, GP_DEFENSE)
     from athc.cli import check_ppp as check_ppp_module
 
@@ -1070,8 +1215,7 @@ def test_dir_bug_in_one_pair_keeps_the_run_going(
     files = [folder / p.name for p in (DEF1, GP_DEFENSE)]
     assert normalized(result, *files) == (
         golden("compat_defense", "defense")
-        + "\n2 files checked, 2 with violations, 1 failed, 0 missing, "
-        "0 teams with no files\n"
+        + "\n2 files checked, 2 with violations, 1 failed, 0 teams with no files\n"
     )
 
 
@@ -1079,7 +1223,7 @@ def test_dir_setup_error_stops_before_the_pairs(
     runner, lg2_league, tmp_path: Path
 ) -> None:
     """The setup error stops the run before the folder is even looked at."""
-    lg2_league(team(off1=OFF), profile_rules=None)
+    lg2_league(only(OFF), profile_rules=None)
     folder = tmp_path / "plans"
     folder.mkdir()
     result = run(runner, "--all-teams", folder)
@@ -1117,14 +1261,13 @@ def test_dir_unreadable_directory_has_no_pairs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Skipped like `os.walk` does, so it reads as a folder with no files."""
-    lg2_league(team(off1=OFF))
+    lg2_league(only(OFF))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE)
     message = deny(monkeypatch, folder)
     result = run(runner, "--all-teams", folder)
     assert result.exit_code == 0
     assert result.stdout == (
-        "\n0 files checked, 0 with violations, 0 failed, 0 missing, "
-        "1 team with no files\n"
+        "\n0 files checked, 0 with violations, 0 failed, 1 team with no files\n"
     )
     assert message not in result.stderr
     assert f"WARN {folder}: No files for 1 team: Denver.\n" in result.stderr
@@ -1135,7 +1278,7 @@ def test_dir_side_mismatch_is_that_pairs_error(
 ) -> None:
     """The mismatched pair gets its error line and the rest still run; the
     gameplan it shares with a later pair is reported there."""
-    lg2_league(team(off1=("TST-OFF1.prf", "defense.pln"), def1=DEF))
+    lg2_league(only(("TST-OFF1.prf", "defense.pln"), DEF))
     folder = put(tmp_path / "plans", OFF1, DEF1, GP_DEFENSE)
     result = run(runner, "--all-teams", folder)
     assert result.exit_code == 2
@@ -1146,13 +1289,12 @@ def test_dir_side_mismatch_is_that_pairs_error(
     )
     assert normalized(result, *files) == (
         golden("compat_defense", "defense")
-        + "\n3 files checked, 2 with violations, 1 failed, 0 missing, "
-        "0 teams with no files\n"
+        + "\n3 files checked, 2 with violations, 1 failed, 0 teams with no files\n"
     )
 
 
 def test_dir_unreadable_file(runner, lg2_league, tmp_path: Path) -> None:
-    lg2_league(team(off1=("broken.prf", "offense.pln")))
+    lg2_league(only(("broken.prf", "offense.pln")))
     folder = put(tmp_path / "plans", GP_OFFENSE)
     bad = write_bytes(folder, "broken.prf")
     result = run(runner, "--all-teams", folder)
@@ -1160,8 +1302,7 @@ def test_dir_unreadable_file(runner, lg2_league, tmp_path: Path) -> None:
     assert f"FAIL {bad}: " in result.stderr
     assert normalized(result, folder / "offense.pln") == (
         golden("offense")
-        + "\n2 files checked, 1 with violations, 1 failed, 0 missing, "
-        "0 teams with no files\n"
+        + "\n2 files checked, 1 with violations, 1 failed, 0 teams with no files\n"
     )
 
 
@@ -1169,7 +1310,8 @@ def test_dir_unreadable_shared_gameplan_is_reported_once(
     runner, lg2_league, tmp_path: Path
 ) -> None:
     """Each profile still gets its report, with no cross-check."""
-    lg2_league(team(off1=("TST-OFF1.prf", "broken.pln"), off2=("x.prf", "broken.pln")))
+    first, second = ("TST-OFF1.prf", "broken.pln"), ("x.prf", "broken.pln")
+    lg2_league(only(first, first, second, second))
     folder = put(tmp_path / "plans", OFF1, (OFF1, "x.prf"))
     bad = write_bytes(folder, "broken.pln")
     result = run(runner, "--all-teams", folder)
@@ -1275,7 +1417,7 @@ def test_dir_relative_path_is_in_the_league_folder(
 ) -> None:
     folder = build_league(path="lg2")
     (folder / "lg2").mkdir()
-    (folder / "lg2" / f"{LEAGUE}.lg2").write_bytes(team(off1=OFF))
+    (folder / "lg2" / f"{LEAGUE}.lg2").write_bytes(only(OFF))
     (folder / "lg2" / f"{LEAGUE}.lge").write_bytes(lge(TEAM_NAMES[0]))
     write_config(athc_toml())
     plans = put(tmp_path / "plans", OFF1, GP_OFFENSE)
@@ -1287,51 +1429,79 @@ def test_dir_relative_path_is_in_the_league_folder(
 # ── a folder: missing files and teams with none ───────────────────────────────
 
 
-def test_dir_missing_partner_keeps_the_code(
+def test_dir_missing_profile_fails_the_run_with_a_clean_game_plan(
     runner, lg2_league, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A `WARN` never changes the exit code: the game plan alone is clean."""
-    lg2_league(team(off1=("compat_off_clean.prf", "offense.pln")))
+    """A missing file is a `FAIL`, so the run exits 2 though the game plan,
+    checked alone, is clean."""
+    lg2_league(only(CLEAN))
     monkeypatch.setattr(
         "athc.cli.check_ppp.validate_gameplan", lambda gp, rules, pool: ()
     )
     folder = put(tmp_path / "plans", GP_OFFENSE)
     result = run(runner, "--all-teams", folder)
-    assert result.exit_code == 0
+    assert result.exit_code == 2
     assert (
-        f"WARN {folder / 'compat_off_clean.prf'}: {FILE_NOT_FOUND}\n" in result.stderr
+        f"FAIL {folder / 'compat_off_clean.prf'}: {FILE_NOT_FOUND}\n" in result.stderr
     )
     assert result.stdout == (
         f"OK   {folder / 'offense.pln'}: offense, 64 normal\n"
-        "\n1 file checked, 0 with violations, 0 failed, 1 missing, "
-        "0 teams with no files\n"
+        "\n2 files checked, 0 with violations, 1 failed, 0 teams with no files\n"
     )
 
 
 def test_dir_shared_gameplan_missing_once(runner, lg2_league, tmp_path: Path) -> None:
-    """A game plan two pairs share is noted missing once; each profile is
-    checked alone."""
-    lg2_league(team(off1=OFF, off2=("x.prf", "offense.pln")))
+    """A game plan two pairs share is a `FAIL` once; each profile is checked
+    alone."""
+    second = ("x.prf", "offense.pln")
+    lg2_league(only(OFF, OFF, second, second))
     folder = put(tmp_path / "plans", OFF1, (OFF1, "x.prf"))
     result = run(runner, "--all-teams", folder)
-    assert result.exit_code == 1
-    assert result.stderr.count(f"WARN {folder / 'offense.pln'}: ") == 1
+    assert result.exit_code == 2
+    assert result.stderr.count(f"FAIL {folder / 'offense.pln'}: ") == 1
     assert heads(result) == [str(folder / "TST-OFF1.prf"), str(folder / "x.prf")]
     assert tally(result) == (
-        "2 files checked, 2 with violations, 0 failed, 1 missing, 0 teams with no files"
+        "3 files checked, 2 with violations, 1 failed, 0 teams with no files"
     )
 
 
-def test_dir_whole_pair_missing_prints_nothing(
+@pytest.mark.parametrize("how", ["missing", "unreadable"])
+def test_dir_failed_profile_of_two_pairs_is_reported_once(
+    runner, lg2_league, tmp_path: Path, how: str
+) -> None:
+    """One profile, named with a different game plan for each half, is missing
+    or not a profile: one `FAIL`, and each game plan is checked alone."""
+    first, second = ("bad.prf", "offense.pln"), ("bad.prf", "other.pln")
+    lg2_league(only(first, first, second, second))
+    folder = put(tmp_path / "plans", GP_OFFENSE, (GP_OFFENSE, "other.pln"))
+    if how == "unreadable":
+        write_bytes(folder, "bad.prf")
+    result = run(runner, "--all-teams", folder)
+    assert result.exit_code == 2
+    assert result.stderr.count(f"FAIL {folder / 'bad.prf'}: ") == 1
+    assert heads(result) == [str(folder / "offense.pln"), str(folder / "other.pln")]
+    assert tally(result) == (
+        "3 files checked, 2 with violations, 1 failed, 0 teams with no files"
+    )
+
+
+def test_dir_whole_pair_missing_is_a_fail_for_each_file(
     runner, lg2_league, tmp_path: Path
 ) -> None:
-    lg2_league(team(off1=OFF, def1=DEF))
+    """The folder holds the team's offense alone: its defensive profile and
+    game plan are each missing, each with its own line."""
+    lg2_league(only(OFF, DEF))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE)
     result = run(runner, "--all-teams", folder)
-    assert "TST-DEF1.prf" not in result.stderr + result.stdout
-    assert "defense.pln" not in result.stderr + result.stdout
+    assert result.exit_code == 2
+    assert result.stderr.endswith(
+        f"FAIL {folder / 'TST-DEF1.prf'}: {FILE_NOT_FOUND}\n"
+        f"FAIL {folder / 'defense.pln'}: {FILE_NOT_FOUND}\n"
+    )
+    assert result.stderr.count("TST-DEF1.prf") == 1
+    assert result.stderr.count("defense.pln") == 1
     assert tally(result) == (
-        "2 files checked, 2 with violations, 0 failed, 0 missing, 0 teams with no files"
+        "4 files checked, 2 with violations, 2 failed, 0 teams with no files"
     )
 
 
@@ -1339,10 +1509,10 @@ def test_dir_missing_file_in_league_file_spelling(
     runner, lg2_league, tmp_path: Path
 ) -> None:
     """A found file prints its on-disk name; a missing one the league file's."""
-    lg2_league(team(off1=("TST-OFF1.PRF", "OFFENSE.PLN")))
+    lg2_league(only(("TST-OFF1.PRF", "OFFENSE.PLN")))
     folder = put(tmp_path / "plans", GP_OFFENSE)
     result = run(runner, "--all-teams", folder)
-    assert f"WARN {folder / 'TST-OFF1.PRF'}: {FILE_NOT_FOUND}\n" in result.stderr
+    assert f"FAIL {folder / 'TST-OFF1.PRF'}: {FILE_NOT_FOUND}\n" in result.stderr
     assert heads(result) == [str(folder / "offense.pln")]
 
 
@@ -1350,22 +1520,41 @@ def test_dir_missing_file_in_league_file_spelling(
 def test_dir_your_team_with_no_files(
     runner, lg2_league, tmp_path: Path, others: bool
 ) -> None:
-    """One team with no file in the folder: one `WARN` with the names the
-    league file gives its files, whether other teams' files are there or not."""
+    """One team with no file in the folder: one `FAIL` for the folder, with
+    the names the league file gives its files, whether other teams' files are
+    there or not."""
     lg2_league(team(off1=OFF), team(def1=DEF), team="Las Vegas")
     folder = tmp_path / "plans"
     folder.mkdir()
     if others:
         put(folder, OFF1, GP_OFFENSE)
     result = run(runner, folder)
-    assert result.exit_code == 0
+    assert result.exit_code == 2
     assert result.stderr.endswith(
-        f"WARN {folder}: No Las Vegas files. The league file names none-o1.prf, "
+        f"FAIL {folder}: No Las Vegas files. The league file names none-o1.prf, "
         "none-o1.pln, TST-DEF1.prf, defense.pln, none-o2.prf, none-o2.pln, "
         "none-d2.prf, none-d2.pln.\n"
     )
-    assert (
-        result.stdout == "\n0 files checked, 0 with violations, 0 failed, 0 missing\n"
+    assert result.stderr.count("FAIL ") == 1
+    assert result.stdout == "\n0 files checked, 0 with violations, 1 failed\n"
+
+
+def test_dir_your_team_with_one_file_fails_each_of_the_rest(
+    runner, lg2_league, tmp_path: Path
+) -> None:
+    """One file of the team's is enough for the folder to be its folder: every
+    other file the league file names is then a `FAIL` of its own, in .lg2
+    order, and the one file is checked alone."""
+    lg2_league(only(OFF, DEF), team="Denver")
+    folder = put(tmp_path / "plans", OFF1)
+    result = run(runner, folder)
+    assert result.exit_code == 2
+    assert [line for line in result.stderr.splitlines() if "FAIL " in line] == [
+        f"FAIL {folder / name}: {FILE_NOT_FOUND}"
+        for name in ("offense.pln", "TST-DEF1.prf", "defense.pln")
+    ]
+    assert normalized(result, folder / OFF1.name) == (
+        golden("TST-OFF1") + "\n4 files checked, 1 with violations, 3 failed\n"
     )
 
 
@@ -1377,7 +1566,7 @@ def test_dir_no_files_names_each_file_once(
     folder.mkdir()
     result = run(runner, "--team", "Las Vegas", folder)
     assert result.stderr.endswith(
-        f"WARN {folder}: No Las Vegas files. The league file names LVOFF1.prf, "
+        f"FAIL {folder}: No Las Vegas files. The league file names LVOFF1.prf, "
         "RAIDEROFF.pln, LVDEF1.prf, RAIDERDEF.pln, LVOFF2.prf, LVDEF2.prf.\n"
     )
 
@@ -1386,7 +1575,7 @@ def test_dir_all_teams_with_no_files_on_one_line(
     runner, lg2_league, tmp_path: Path
 ) -> None:
     """Every team with no file, in `.lge` order, on one line."""
-    lg2_league(team(), team(def1=DEF), team())
+    lg2_league(team(), only(DEF), team())
     folder = put(tmp_path / "plans", DEF1, GP_DEFENSE)
     result = run(runner, "--all-teams", folder)
     assert result.exit_code == 1
@@ -1394,7 +1583,7 @@ def test_dir_all_teams_with_no_files_on_one_line(
         f"WARN {folder}: No files for 2 teams: Denver, Jacksonville.\n"
     )
     assert tally(result) == (
-        "2 files checked, 2 with violations, 0 failed, 0 missing, 2 teams with no files"
+        "2 files checked, 2 with violations, 0 failed, 2 teams with no files"
     )
 
 
@@ -1408,28 +1597,31 @@ def test_dir_all_teams_real_league(runner, pnfl_league: Path) -> None:
         "Atlanta, New York, Philadelphia, Washington, Green Bay, Chicago, "
         "Detroit, Minnesota, San Francisco.\n"
     )
-    assert tally(result).endswith(", 0 missing, 17 teams with no files")
+    assert tally(result).endswith(", 0 failed, 17 teams with no files")
 
 
 def test_tree_is_the_scope_for_no_files(runner, lg2_league, tmp_path: Path) -> None:
-    """With `-r` the team's files anywhere in the tree count; with none in it,
-    the one `WARN` names the top folder."""
-    lg2_league(team(off1=OFF), team(), team="Denver")
+    """With `-r` the team's files anywhere in the tree count, and a folder
+    that holds none of them is passed over; with none in the whole tree, the
+    one `FAIL` names the top folder."""
+    lg2_league(only(OFF), team(), team="Denver")
     folder = tmp_path / "plans"
     week1 = put(folder / "week1", OFF1, GP_OFFENSE)
     found = run(runner, "-r", folder)
-    assert "No Denver files" not in found.stderr
+    assert found.exit_code == 1
+    assert "FAIL " not in found.stderr
     assert heads(found) == [str(week1 / "TST-OFF1.prf"), str(week1 / "offense.pln")]
     other = run(runner, "-r", "--team", "Las Vegas", folder)
+    assert other.exit_code == 2
     assert other.stderr.count("No Las Vegas files.") == 1
-    assert f"WARN {folder}: No Las Vegas files." in other.stderr
+    assert f"FAIL {folder}: No Las Vegas files." in other.stderr
 
 
 # ── a tree (-r): each folder on its own ───────────────────────────────────────
 
 
 def test_tree_finds_pairs_in_subfolders(runner, lg2_league, tmp_path: Path) -> None:
-    lg2_league(team(off1=OFF))
+    lg2_league(only(OFF))
     folder = tmp_path / "plans"
     put(folder / "week1", OFF1, GP_OFFENSE)
     result = run(runner, "--all-teams", "-r", folder)
@@ -1441,24 +1633,17 @@ def test_tree_folder_order(runner, lg2_league, tmp_path: Path) -> None:
     """The top folder first, then each subfolder (and its own subfolders) by
     name, ignoring case. `_x` sorts first by name, though Windows lists it
     after the letters, so the order is athc's, not the file system's."""
-    lg2_league(team(off1=OFF, def1=DEF))
+    lg2_league(only(OFF))
     top = put(tmp_path / "plans", OFF1, GP_OFFENSE)
-    upper = put(top / "B week", DEF1, GP_DEFENSE)
+    upper = put(top / "B week", OFF1, GP_OFFENSE)
     lower = put(top / "a week", OFF1, GP_OFFENSE)
-    nested = put(lower / "z", DEF1, GP_DEFENSE)
-    underscore = put(top / "_x", DEF1, GP_DEFENSE)
+    nested = put(lower / "z", OFF1, GP_OFFENSE)
+    underscore = put(top / "_x", OFF1, GP_OFFENSE)
     result = run(runner, "--all-teams", top, "-r")
     assert heads(result) == [
-        str(top / "TST-OFF1.prf"),
-        str(top / "offense.pln"),
-        str(underscore / "TST-DEF1.prf"),
-        str(underscore / "defense.pln"),
-        str(lower / "TST-OFF1.prf"),
-        str(lower / "offense.pln"),
-        str(nested / "TST-DEF1.prf"),
-        str(nested / "defense.pln"),
-        str(upper / "TST-DEF1.prf"),
-        str(upper / "defense.pln"),
+        str(folder / name)
+        for folder in (top, underscore, lower, nested, upper)
+        for name in OFF
     ]
     assert "10 files checked, 10 with violations, 0 failed" in result.stdout
 
@@ -1468,18 +1653,17 @@ def test_tree_pair_split_across_folders_is_not_found(
 ) -> None:
     """Weeks and seasons reuse the same names, so a pair is never matched
     across folders: each half is checked alone in its own folder, its partner
-    a `WARN`."""
-    lg2_league(team(off1=OFF))
+    a `FAIL` there."""
+    lg2_league(only(OFF))
     folder = put(tmp_path / "plans", OFF1)
     week1 = put(folder / "week1", GP_OFFENSE)
     result = run(runner, "--all-teams", "-r", folder)
-    assert result.exit_code == 1
-    assert f"WARN {folder / 'offense.pln'}: {FILE_NOT_FOUND}\n" in result.stderr
-    assert f"WARN {week1 / 'TST-OFF1.prf'}: {FILE_NOT_FOUND}\n" in result.stderr
+    assert result.exit_code == 2
+    assert f"FAIL {folder / 'offense.pln'}: {FILE_NOT_FOUND}\n" in result.stderr
+    assert f"FAIL {week1 / 'TST-OFF1.prf'}: {FILE_NOT_FOUND}\n" in result.stderr
     assert normalized(result, folder / OFF1.name, week1 / GP_OFFENSE.name) == (
         golden("TST-OFF1", "offense")
-        + "\n2 files checked, 2 with violations, 0 failed, 2 missing, "
-        "0 teams with no files\n"
+        + "\n4 files checked, 2 with violations, 2 failed, 0 teams with no files\n"
     )
 
 
@@ -1490,7 +1674,7 @@ def test_tree_unreadable_folder_is_skipped(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Like `os.walk`: no message, and the rest of the tree is checked."""
-    lg2_league(team(off1=OFF))
+    lg2_league(only(OFF))
     folder = put(tmp_path / "plans", OFF1, GP_OFFENSE)
     locked = put(folder / "locked", OFF1, GP_OFFENSE)
     message = deny(monkeypatch, locked)
@@ -1655,14 +1839,15 @@ def test_team_matches_two_teams(runner, lg2_league, config_dir: Path) -> None:
 def test_team_option_match_count(
     runner, lg2_league, tmp_path: Path, name: str, error: str | None
 ) -> None:
-    """Exactly one team must match: one is accepted, none or two rejected."""
+    """Exactly one team must match: one is accepted, and the run goes on to
+    look for its files; none or two are rejected."""
     lg2_league(team(), team(), names=NEW_YORK)
     folder = tmp_path / "plans"
     folder.mkdir()
     result = run(runner, "--team", name, folder)
     if error is None:
-        assert result.exit_code == 0
-        assert f"WARN {folder}: No New York files." in result.stderr
+        assert "Invalid value for '--team'" not in result.stderr
+        assert f"FAIL {folder}: No New York files." in result.stderr
     else:
         assert result.exit_code == 2
         assert result.stderr.endswith(f"Error: Invalid value for '--team': {error}\n")
@@ -1713,7 +1898,9 @@ def test_source_ppp_path(runner, pnfl_league: Path) -> None:
     set_league(pnfl_league, team="Denver", ppp_path=DENVER)
     result = run(runner)
     assert heads(result) == denver_heads(DENVER)
-    assert tally(result).endswith(", 0 missing")
+    assert re.fullmatch(
+        r"8 files checked, \d+ with violations, 0 failed", tally(result)
+    )
 
 
 def test_source_league_locations_without_ppp_path(
@@ -1838,7 +2025,7 @@ def test_league_recursive_is_ignored(runner, pnfl_league: Path) -> None:
 def test_league_no_files_for_your_team(runner, lg2_league, present: bool) -> None:
     """One line for the team's folder, with the `ppp_path` hint: the run
     checks your team alone."""
-    lg2 = lg2_league(team(off1=OFF), team="Denver")
+    lg2 = lg2_league(only(OFF), team="Denver")
     folder = lg2.parent / "PNFL" / "2049" / "Plans" / "Team"
     if present:
         folder.mkdir(parents=True)
@@ -1941,8 +2128,8 @@ def test_league_flag_picks_the_league_file(
     both leagues share one folder, each file named after its league."""
     lg2_dir = tmp_path / "lg2"
     lg2_dir.mkdir()
-    (lg2_dir / f"{LEAGUE}.lg2").write_bytes(team(def1=DEF))
-    (lg2_dir / f"{OTHER_LEAGUE}.lg2").write_bytes(team(off1=OFF))
+    (lg2_dir / f"{LEAGUE}.lg2").write_bytes(only(DEF))
+    (lg2_dir / f"{OTHER_LEAGUE}.lg2").write_bytes(only(OFF))
     for name in (LEAGUE, OTHER_LEAGUE):
         (lg2_dir / f"{name}.lge").write_bytes(lge(TEAM_NAMES[0]))
     build_league(LEAGUE, path=lg2_dir)

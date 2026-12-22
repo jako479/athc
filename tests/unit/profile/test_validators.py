@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Iterable
 from functools import partial
 from pathlib import Path
@@ -9,10 +10,12 @@ from pathlib import Path
 import pytest
 
 from athc.fbpro98_profile import (
+    CategoryWeights,
     Down,
     FieldPosition,
     MinutesRemaining,
     Profile,
+    ProfileCategory,
     ProfileType,
     SubstitutionPair,
     SubstitutionSettings,
@@ -29,7 +32,10 @@ from athc.profile import (
     validate_profile,
 )
 from athc.profile import load_rules as _load_rules
-from athc.profile.rules import (
+from athc.profile.rules import SituationRule
+from tests.conftest import PNFL_LABELS
+from tests.unit.profile.conftest import (
+    DATA,
     FAKE_FIELD_GOAL_PASS,
     FAKE_FIELD_GOAL_RUN,
     FAKE_PUNT_PASS,
@@ -40,11 +46,13 @@ from athc.profile.rules import (
     PASS_LONG_LEFT,
     PASS_LONG_MIDDLE,
     PASS_LONG_RANDOM,
+    PASS_LONG_RIGHT,
     PASS_MEDIUM_LEFT,
     PASS_MEDIUM_RANDOM,
-    PASS_SHORT_ANY,
     PASS_SHORT_LEFT,
+    PASS_SHORT_MIDDLE,
     PASS_SHORT_RANDOM,
+    PASS_SHORT_RIGHT,
     PUNT,
     RAZZLE_DAZZLE_PASS,
     RAZZLE_DAZZLE_RUN,
@@ -52,11 +60,6 @@ from athc.profile.rules import (
     RUN_LEFT,
     RUN_MIDDLE,
     RUN_RANDOM,
-    SituationRule,
-)
-from tests.conftest import PNFL_LABELS
-from tests.unit.profile.conftest import (
-    DATA,
     exact_substitution,
     make_profile,
     weights,
@@ -91,9 +94,9 @@ def rule(
     down: Down | None = None,
     yards: YardsToGo | None = None,
     fields: set[FieldPosition] | None = None,
-    allowed: frozenset[int] | None = None,
-    disallowed: frozenset[int] = frozenset(),
-    mandatory: tuple[frozenset[int], ...] = (),
+    allowed: frozenset[ProfileCategory] | None = None,
+    disallowed: frozenset[ProfileCategory] = frozenset(),
+    mandatory: tuple[frozenset[ProfileCategory], ...] = (),
     min_categories: int | None = None,
 ) -> SituationRule:
     return SituationRule(
@@ -110,6 +113,53 @@ def rule(
 
 def names(profile: Profile, rules: ProfileRules) -> set[RuleName]:
     return {v.rule_name for v in validate_profile(profile, rules)}
+
+
+OFFENSE = ProfileType.OFFENSE
+DEFENSE = ProfileType.DEFENSE
+ALL_PATS = range(1, Profile.NUMBER_PAT_SITUATIONS + 1)
+
+# What each side can call, written out from docs/formats/prf.md section 2.3.2:
+# offense every category; defense one category per pass depth (its Left one),
+# no Run Clock and no random category. A PAT takes neither Punt, a fake punt
+# nor Run Clock.
+_OFFENSE_VALID = frozenset(range(0x00, 0x1B))
+_DEFENSE_VALID = frozenset({*range(0x00, 0x08), 0x0A, 0x0D, *range(0x10, 0x16)})
+_NOT_FOR_A_PAT = frozenset({0x13, 0x14, 0x15, 0x16})
+_VALID = {OFFENSE: _OFFENSE_VALID, DEFENSE: _DEFENSE_VALID}
+_EVERY_CATEGORY = [
+    (ptype, category) for ptype in (OFFENSE, DEFENSE) for category in range(0x00, 0x1B)
+]
+
+_INVALID = {
+    OFFENSE: RuleName.OFFENSE_INVALID_CATEGORY,
+    DEFENSE: RuleName.DEFENSE_INVALID_CATEGORY,
+}
+_BANNED = {
+    OFFENSE: RuleName.OFFENSE_DISALLOWED_CATEGORY,
+    DEFENSE: RuleName.DEFENSE_DISALLOWED_CATEGORY,
+}
+_MINIMUM = {
+    OFFENSE: RuleName.OFFENSE_MIN_CATEGORIES,
+    DEFENSE: RuleName.DEFENSE_MIN_CATEGORIES,
+}
+_NO_CATEGORY = {
+    OFFENSE: RuleName.OFFENSE_NO_CATEGORY,
+    DEFENSE: RuleName.DEFENSE_NO_CATEGORY,
+}
+
+
+def with_pats(profile: Profile, category_weights: CategoryWeights) -> Profile:
+    """A copy of `profile` whose every PAT situation has `category_weights`."""
+    out = copy.deepcopy(profile)
+    for pat in out.pat_situations:
+        pat.category_weights = copy.copy(category_weights)
+    return out
+
+
+def _of_situations(violations: Iterable[RuleViolation]) -> list[RuleViolation]:
+    """The violations of the regular situations, leaving out the PATs'."""
+    return [v for v in violations if v.situation_number is not None]
 
 
 # ── audibles ──────────────────────────────────────────────────────────────────
@@ -628,10 +678,42 @@ def test_multiple_mandatory_categories_each_required() -> None:
     ]
 
 
-def test_defense_mandatory_met_by_any_direction() -> None:
-    """The baseline uses Pass Short Left only; `PassShort` asks for any of three."""
-    rules = make_rules(defense_situations=(rule(mandatory=(PASS_SHORT_ANY,)),))
-    assert validate_profile(make_profile(ProfileType.DEFENSE), rules) == ()
+@pytest.mark.parametrize(
+    ("category", "met"),
+    [
+        (PASS_SHORT_LEFT, True),  # defense's Pass Short
+        (PASS_SHORT_MIDDLE, False),
+        (PASS_SHORT_RIGHT, False),
+    ],
+)
+def test_defense_mandatory_pass_is_met_by_its_one_category(
+    category: int, met: bool
+) -> None:
+    """A defensive pass has no direction: only Pass Short itself meets a
+    mandatory `PassShort`, never the Middle or Right category."""
+    mandatory = (frozenset({PASS_SHORT_LEFT}),)
+    rules = make_rules(defense_situations=(rule(mandatory=mandatory),))
+    profile = make_profile(
+        ProfileType.DEFENSE, category_weights=weights(RUN_MIDDLE, 4, category, 3, 0, 0)
+    )
+    missing = [
+        v
+        for v in validate_profile(profile, rules)
+        if v.rule_name == RuleName.DEFENSE_MANDATORY_CATEGORY
+    ]
+    assert missing == (
+        []
+        if met
+        else [
+            RuleViolation(
+                RuleName.DEFENSE_MANDATORY_CATEGORY,
+                f"Situation {n}",
+                "Missing a mandatory category (one of: Pass Short).",
+                situation_number=n,
+            )
+            for n in ALL_SITUATIONS
+        ]
+    )
 
 
 def test_mandatory_category_of_two_matching_rules_reported_once() -> None:
@@ -690,9 +772,12 @@ def _banned_messages(profile: Profile, rules: ProfileRules) -> list[str]:
 
 def test_category_outside_allowed_list_is_banned() -> None:
     """A used category the allowed list leaves out is banned in every situation
-    that uses it. The baseline profile uses RUN_MIDDLE (0x03), PSL and PML."""
+    that uses it. The baseline profile uses RUN_MIDDLE (0x03), PSL and PML, and
+    Field Goal/PAT in its PATs."""
     rules = make_rules(
-        offense_allowed_categories=frozenset({PASS_SHORT_LEFT, PASS_MEDIUM_LEFT})
+        offense_allowed_categories=frozenset(
+            {PASS_SHORT_LEFT, PASS_MEDIUM_LEFT, FIELD_GOAL_PAT}
+        )
     )
     assert _banned_messages(make_profile(), rules) == [
         f"Situation {n}: Uses banned categories: Run Middle."
@@ -703,7 +788,7 @@ def test_category_outside_allowed_list_is_banned() -> None:
 def test_allowed_list_clean_when_every_used_category_is_listed() -> None:
     rules = make_rules(
         offense_allowed_categories=frozenset(
-            {RUN_MIDDLE, PASS_SHORT_LEFT, PASS_MEDIUM_LEFT}
+            {RUN_MIDDLE, PASS_SHORT_LEFT, PASS_MEDIUM_LEFT, FIELD_GOAL_PAT}
         )
     )
     assert _banned_messages(make_profile(), rules) == []
@@ -717,20 +802,15 @@ def test_empty_allowed_list_enforces_nothing(ptype: ProfileType) -> None:
     assert _banned_messages(profile, make_rules()) == []
 
 
-# Every category of each side against a list naming only RUN_MIDDLE. The lists
-# limit offense 0x00-0x0F and the randoms 0x17-0x1A (no league label), and
-# defense 0x00-0x0F; the special categories (offense 0x10-0x16, defense
-# 0x10-0x15) are never limited.
-_OFFENSE_LIMITED = frozenset(range(0x00, 0x10)) | frozenset(range(0x17, 0x1B))
-_DEFENSE_LIMITED = frozenset(range(0x00, 0x10))
-
-
+# The league's list is a whitelist: of the categories a side can use, every one
+# it leaves out is banned, a special category like any other. Each such
+# category against a list naming only RUN_MIDDLE.
 @pytest.mark.parametrize(
     ("ptype", "category"),
-    [(ProfileType.OFFENSE, category) for category in range(0x00, 0x1B)]
-    + [(ProfileType.DEFENSE, category) for category in range(0x00, 0x16)],
+    [(OFFENSE, category) for category in sorted(_OFFENSE_VALID)]
+    + [(DEFENSE, category) for category in sorted(_DEFENSE_VALID)],
 )
-def test_allowed_categories_cover_only_non_special_categories(
+def test_allowed_list_bans_every_category_it_leaves_out(
     ptype: ProfileType, category: int
 ) -> None:
     profile = make_profile(ptype, category_weights=weights(category, 4, 0, 0, 0, 0))
@@ -738,22 +818,69 @@ def test_allowed_categories_cover_only_non_special_categories(
     rules = make_rules(
         offense_allowed_categories=listed, defense_allowed_categories=listed
     )
-    if ptype == ProfileType.OFFENSE:
-        limited, rule_name = _OFFENSE_LIMITED, RuleName.OFFENSE_DISALLOWED_CATEGORY
-    else:
-        limited, rule_name = _DEFENSE_LIMITED, RuleName.DEFENSE_DISALLOWED_CATEGORY
-    banned = category in limited - listed
-    expected = tuple(
+    expected = [
         RuleViolation(
-            rule_name,
+            _BANNED[ptype],
             f"Situation {n}",
             f"Uses banned categories: {category_name(category, ptype)}.",
             situation_number=n,
         )
         for n in ALL_SITUATIONS
-        if banned
+        if category != RUN_MIDDLE
+    ]
+    assert _of_situations(validate_profile(profile, rules)) == expected
+
+
+@pytest.mark.parametrize("ptype", [OFFENSE, DEFENSE])
+def test_allowed_list_applies_in_every_time_bucket(ptype: ProfileType) -> None:
+    """Under 5:00 too: the baseline's Run Middle, left off the list, is banned
+    in all 504 situations of each of the five time buckets."""
+    listed = frozenset({PASS_SHORT_LEFT, PASS_MEDIUM_LEFT, FIELD_GOAL_PAT})
+    rules = make_rules(
+        offense_allowed_categories=listed, defense_allowed_categories=listed
+    )
+    violations = validate_profile(make_profile(ptype), rules)
+    assert {v.rule_name for v in violations} == {_BANNED[ptype]}
+    per_bucket = dict.fromkeys(MinutesRemaining, 0)
+    for v in violations:
+        assert v.message == "Uses banned categories: Run Middle."
+        assert v.situation_number is not None
+        per_bucket[Profile.game_state(v.situation_number).minutes_remaining] += 1
+    assert per_bucket == dict.fromkeys(MinutesRemaining, 504)
+
+
+@pytest.mark.parametrize(
+    ("ptype", "category"),
+    [(OFFENSE, category) for category in sorted(_OFFENSE_VALID - _NOT_FOR_A_PAT)]
+    + [(DEFENSE, category) for category in sorted(_DEFENSE_VALID - _NOT_FOR_A_PAT)],
+)
+def test_allowed_list_bans_every_pat_category_it_leaves_out(
+    ptype: ProfileType, category: int
+) -> None:
+    """The league's list applies to every PAT situation too."""
+    profile = with_pats(make_profile(ptype), weights(category, 4, 0, 0, 0, 0))
+    listed = frozenset({RUN_MIDDLE, PASS_SHORT_LEFT, PASS_MEDIUM_LEFT})
+    rules = make_rules(
+        offense_allowed_categories=listed, defense_allowed_categories=listed
+    )
+    expected = tuple(
+        RuleViolation(
+            _BANNED[ptype],
+            f"PAT situation {n}",
+            f"Uses banned categories: {category_name(category, ptype)}.",
+        )
+        for n in ALL_PATS
+        if category not in listed
     )
     assert validate_profile(profile, rules) == expected
+
+
+@pytest.mark.parametrize("ptype", [OFFENSE, DEFENSE])
+def test_empty_allowed_list_bans_nothing_in_a_pat(ptype: ProfileType) -> None:
+    profile = with_pats(
+        make_profile(ptype), weights(FAKE_FIELD_GOAL_RUN, 4, 0, 0, 0, 0)
+    )
+    assert validate_profile(profile, make_rules()) == ()
 
 
 def test_rule_disallowed_fires_only_where_the_rule_matches() -> None:
@@ -825,39 +952,236 @@ def test_two_matching_rules_disallowed_union() -> None:
     ]
 
 
-def test_banned_category_names_each_once() -> None:
-    """Defense names Pass Long Left and Pass Long Middle alike, so a situation
-    using both names the group once."""
+def test_banned_categories_are_named_in_category_order() -> None:
+    """Defense names Pass Long by depth alone; the list reads in category
+    order whatever order the situation holds them in."""
     profile = make_profile(
         ProfileType.DEFENSE,
-        category_weights=weights(PASS_LONG_LEFT, 4, PASS_LONG_MIDDLE, 3, 0, 0),
+        category_weights=weights(PASS_LONG_LEFT, 4, RUN_LEFT, 3, 0, 0),
     )
-    r = rule(disallowed=frozenset({PASS_LONG_LEFT, PASS_LONG_MIDDLE}))
+    r = rule(disallowed=frozenset({PASS_LONG_LEFT, RUN_LEFT}))
     hits = [
         v
         for v in validate_profile(profile, make_rules(defense_situations=(r,)))
-        if v.rule_name == RuleName.DEFENSE_DISALLOWED_CATEGORY
-        and v.situation_number == 11
+        if v.situation_number == 11
     ]
-    assert [(v.subject, v.message) for v in hits] == [
-        ("Situation 11", "Uses banned categories: Pass Long.")
+    assert [(v.rule_name, v.subject, v.message) for v in hits] == [
+        (
+            RuleName.DEFENSE_DISALLOWED_CATEGORY,
+            "Situation 11",
+            "Uses banned categories: Run Left, Pass Long.",
+        )
     ]
 
 
-def test_unnamed_category_stays_hex() -> None:
-    """A defense category with no name (0x16) is written in hex."""
+# ── the game's whitelist: what a side can call ────────────────────────────────
+
+
+@pytest.mark.parametrize(("ptype", "category"), _EVERY_CATEGORY)
+def test_category_the_side_cannot_call_is_invalid_in_every_situation(
+    ptype: ProfileType, category: int
+) -> None:
+    """Every category on each side, with nothing else enforced: one the side
+    cannot call is reported in every situation that uses it."""
+    profile = make_profile(ptype, category_weights=weights(category, 4, 0, 0, 0, 0))
+    expected = tuple(
+        RuleViolation(
+            _INVALID[ptype],
+            f"Situation {n}",
+            f"Uses invalid categories: {category_name(category, ptype)}.",
+            situation_number=n,
+        )
+        for n in ALL_SITUATIONS
+        if category not in _VALID[ptype]
+    )
+    assert validate_profile(profile, ProfileRules()) == expected
+
+
+@pytest.mark.parametrize(("ptype", "category"), _EVERY_CATEGORY)
+def test_category_a_pat_cannot_call_is_invalid_in_every_pat(
+    ptype: ProfileType, category: int
+) -> None:
+    """A PAT takes what the side can call but Punt, the fake punts and Run
+    Clock."""
+    profile = with_pats(make_profile(ptype), weights(category, 4, 0, 0, 0, 0))
+    expected = tuple(
+        RuleViolation(
+            _INVALID[ptype],
+            f"PAT situation {n}",
+            f"Uses invalid categories: {category_name(category, ptype)}.",
+        )
+        for n in ALL_PATS
+        if category not in _VALID[ptype] - _NOT_FOR_A_PAT
+    )
+    assert validate_profile(profile, ProfileRules()) == expected
+
+
+def test_invalid_categories_are_named_in_category_order() -> None:
+    """Every direction and random category a defensive situation can hold is
+    named in full, so none reads like the valid Pass Long."""
     profile = make_profile(
-        ProfileType.DEFENSE, category_weights=weights(0x16, 4, 0, 0, 0, 0)
+        DEFENSE,
+        category_weights=weights(RUN_CLOCK, 4, PASS_LONG_RIGHT, 3, PASS_LONG_MIDDLE, 3),
     )
-    r = rule(allowed=frozenset({RUN_MIDDLE}))
-    hits = [
-        v
-        for v in validate_profile(profile, make_rules(defense_situations=(r,)))
-        if v.rule_name == RuleName.DEFENSE_ALLOWED_CATEGORIES
-        and v.situation_number == 11
-    ]
-    assert [(v.subject, v.message) for v in hits] == [
-        ("Situation 11", "Uses disallowed categories: 0x16.")
+    violations = validate_profile(profile, ProfileRules())
+    assert violations[0] == RuleViolation(
+        RuleName.DEFENSE_INVALID_CATEGORY,
+        "Situation 1",
+        "Uses invalid categories: Pass Long Middle, Pass Long Right, Run Clock.",
+        situation_number=1,
+    )
+
+
+def test_invalid_category_is_reported_as_invalid_only() -> None:
+    """An invalid category is no category of the side, so no league rule names
+    it again: not the allowed list, a rule's `allowed` nor its `disallowed`."""
+    profile = make_profile(
+        DEFENSE,
+        category_weights=weights(RUN_MIDDLE, 4, PASS_LONG_MIDDLE, 3, RUN_RANDOM, 3),
+    )
+    r = rule(
+        allowed=frozenset({RUN_MIDDLE}),
+        disallowed=frozenset({PASS_LONG_LEFT}),
+    )
+    rules = make_rules(
+        defense_allowed_categories=frozenset({RUN_MIDDLE, FIELD_GOAL_PAT}),
+        defense_situations=(r,),
+    )
+    assert validate_profile(profile, rules) == tuple(
+        RuleViolation(
+            RuleName.DEFENSE_INVALID_CATEGORY,
+            f"Situation {n}",
+            "Uses invalid categories: Pass Long Middle, Run Random.",
+            situation_number=n,
+        )
+        for n in ALL_SITUATIONS
+    )
+
+
+# Defense's Pass Long, Middle and Right no longer count as three categories.
+@pytest.mark.parametrize(
+    ("categories", "minimum", "counted"),
+    [
+        ((PASS_LONG_LEFT, PASS_LONG_MIDDLE, PASS_LONG_RIGHT), 1, None),
+        ((PASS_LONG_LEFT, PASS_LONG_MIDDLE, PASS_LONG_RIGHT), 2, 1),
+        (
+            (PASS_LONG_LEFT, PASS_MEDIUM_LEFT, PASS_LONG_RIGHT),
+            2,
+            None,
+        ),  # at the minimum
+        ((PASS_LONG_LEFT, PASS_MEDIUM_LEFT, PASS_LONG_RIGHT), 3, 2),  # one short
+        ((RUN_MIDDLE, RUN_RANDOM, RUN_CLOCK), 2, 1),
+        ((PASS_SHORT_MIDDLE, PASS_SHORT_RIGHT, PASS_SHORT_RANDOM), 1, 0),
+    ],
+)
+def test_invalid_category_does_not_count_toward_the_minimum(
+    categories: tuple[int, int, int], minimum: int, counted: int | None
+) -> None:
+    c1, c2, c3 = categories
+    profile = make_profile(DEFENSE, category_weights=weights(c1, 4, c2, 3, c3, 3))
+    expected = (
+        []
+        if counted is None
+        else _too_few(ALL_SITUATIONS, counted, minimum, RuleName.DEFENSE_MIN_CATEGORIES)
+    )
+    assert _min_violations(profile, make_rules(min_categories=minimum)) == expected
+
+
+def test_invalid_category_beside_an_exempt_one_keeps_the_waiver() -> None:
+    """A field goal with an invalid category is still a field goal alone."""
+    profile = make_profile(
+        DEFENSE, category_weights=weights(FIELD_GOAL_PAT, 4, PASS_LONG_MIDDLE, 3, 0, 0)
+    )
+    assert names(profile, make_rules(min_categories=3)) == {
+        RuleName.DEFENSE_INVALID_CATEGORY
+    }
+
+
+# ── PAT situations ────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("ptype", [OFFENSE, DEFENSE])
+@pytest.mark.parametrize(("weight", "flagged"), [(0, True), (1, False)])
+def test_pat_with_no_category_is_an_error(
+    ptype: ProfileType, weight: int, flagged: bool
+) -> None:
+    """A PAT situation whose weights are all 0 selects no category; one weight
+    of 1 is enough. It is an error whatever the league's rules."""
+    profile = make_profile(ptype)
+    profile.pat_situations[6].category_weights = weights(
+        FIELD_GOAL_PAT, weight, FAKE_FIELD_GOAL_RUN, 0, FAKE_FIELD_GOAL_PASS, 0
+    )
+    expected = (
+        (
+            RuleViolation(
+                _NO_CATEGORY[ptype], "PAT situation 7", "No category selected."
+            ),
+        )
+        if flagged
+        else ()
+    )
+    assert validate_profile(profile, ProfileRules()) == expected
+
+
+def test_pat_with_only_an_invalid_category_is_invalid_not_empty() -> None:
+    profile = make_profile(OFFENSE)
+    profile.pat_situations[0].category_weights = weights(PUNT, 4, 0, 0, 0, 0)
+    assert validate_profile(profile, ProfileRules()) == (
+        RuleViolation(
+            RuleName.OFFENSE_INVALID_CATEGORY,
+            "PAT situation 1",
+            "Uses invalid categories: Punt.",
+        ),
+    )
+
+
+def test_pat_invalid_and_banned_categories_are_each_reported() -> None:
+    """One PAT situation holding a category a PAT cannot call and a valid one
+    the league's list leaves out gets a line for each."""
+    profile = make_profile(OFFENSE)
+    profile.pat_situations[59].category_weights = weights(
+        FAKE_PUNT_RUN, 4, FAKE_FIELD_GOAL_RUN, 3, FIELD_GOAL_PAT, 3
+    )
+    listed = frozenset({RUN_MIDDLE, PASS_SHORT_LEFT, PASS_MEDIUM_LEFT, FIELD_GOAL_PAT})
+    assert validate_profile(profile, make_rules(offense_allowed_categories=listed)) == (
+        RuleViolation(
+            RuleName.OFFENSE_INVALID_CATEGORY,
+            "PAT situation 60",
+            "Uses invalid categories: Fake Punt Run.",
+        ),
+        RuleViolation(
+            RuleName.OFFENSE_DISALLOWED_CATEGORY,
+            "PAT situation 60",
+            "Uses banned categories: Fake FG Run.",
+        ),
+    )
+
+
+@pytest.mark.parametrize("ptype", [OFFENSE, DEFENSE])
+def test_pat_takes_no_situation_rule(ptype: ProfileType) -> None:
+    """A situation rule has no PAT filter, and the minimum is for regular
+    situations: a PAT with one category breaks neither."""
+    r = rule(
+        allowed=frozenset({RUN_LEFT}),
+        disallowed=frozenset(),
+        mandatory=(frozenset({RUN_LEFT}),),
+        min_categories=5,
+    )
+    rules = make_rules(
+        min_categories=3, offense_situations=(r,), defense_situations=(r,)
+    )
+    violations = validate_profile(make_profile(ptype), rules)
+    assert violations
+    assert all(v.situation_number is not None for v in violations)
+
+
+def test_pat_violations_follow_the_situations() -> None:
+    profile = with_pats(make_profile(DEFENSE), weights(PUNT, 4, 0, 0, 0, 0))
+    profile.situations[2519].category_weights = weights(RUN_CLOCK, 4, 0, 0, 0, 0)
+    violations = validate_profile(profile, ProfileRules())
+    assert [v.subject for v in violations] == [
+        "Situation 2520",
+        *(f"PAT situation {n}" for n in ALL_PATS),
     ]
 
 
@@ -930,14 +1254,36 @@ def test_offense_full_rules() -> None:
 
 
 def test_defense_full_rules() -> None:
-    """DL, LB and DB sub out at 96, past the rules' maximum of 95."""
+    """DL, LB and DB sub out at 96, past the rules' maximum of 95. Six cells of
+    seven situations, all 3rd down inside the offense's 5, hold a Right pass
+    (the file's bytes: Run Left, Pass Long Right and Pass Medium in 344-350 and
+    848-854; Razzle Dazzle Pass, Pass Long Right and Pass Medium Right in the
+    other four), which leaves two valid categories in the first two cells and
+    one in the rest: under the minimum of 3 above 5:00, and in the last four
+    under the baseline of 2."""
     violations = validate_profile(DEF1, FULL)
     assert [f"{v.subject}: {v.message}" for v in violations[:3]] == [
         "Defensive linemen: Out percent must be <= 95, got 96.",
         "Linebackers: Out percent must be <= 95, got 96.",
         "Defensive backs: Out percent must be <= 95, got 96.",
     ]
+    invalid = RuleName.DEFENSE_INVALID_CATEGORY
+    minimum = RuleName.DEFENSE_MIN_CATEGORIES
     assert [(v.situation_number, v.rule_name) for v in violations] == [
         *((None, RuleName.SUBSTITUTION) for _ in range(3)),
-        *((n, RuleName.DEFENSE_MIN_CATEGORIES) for n in range(246, 253)),
+        *((n, minimum) for n in range(246, 253)),
+        *((n, name) for n in range(344, 351) for name in (invalid, minimum)),
+        *((n, name) for n in range(372, 379) for name in (invalid, minimum)),
+        *((n, invalid) for n in range(848, 855)),
+        *((n, name) for n in range(876, 883) for name in (invalid, minimum)),
+        *((n, name) for n in range(1380, 1387) for name in (invalid, minimum)),
+        *((n, name) for n in range(1884, 1891) for name in (invalid, minimum)),
     ]
+    by_number = {(v.situation_number, v.rule_name): v.message for v in violations[3:]}
+    assert by_number[344, invalid] == "Uses invalid categories: Pass Long Right."
+    assert by_number[344, minimum] == ("2 categories with non-zero weight; requires 3.")
+    assert by_number[372, invalid] == (
+        "Uses invalid categories: Pass Long Right, Pass Medium Right."
+    )
+    assert by_number[372, minimum] == "1 category with non-zero weight; requires 3."
+    assert by_number[876, minimum] == "1 category with non-zero weight; requires 2."

@@ -22,6 +22,7 @@ from athc.fbpro98_profile import (
     CategoryWeights,
     PatSituation,
     Profile,
+    ProfileCategory,
     ProfileType,
     Situation,
     SubstitutionSettings,
@@ -32,7 +33,8 @@ from athc.profile import (
     category_name,
     check_gameplan_compatibility,
 )
-from athc.profile.rules import (
+from tests.unit.profile.conftest import (
+    DEFENSE_CATEGORIES_BY_NAME,
     FAKE_FIELD_GOAL_PASS,
     FAKE_FIELD_GOAL_RUN,
     FAKE_PUNT_PASS,
@@ -40,16 +42,13 @@ from athc.profile.rules import (
     FIELD_GOAL_PAT,
     GOAL_LINE_PASS,
     GOAL_LINE_RUN,
+    OFFENSE_CATEGORIES_BY_NAME,
     PASS_LONG_LEFT,
     PASS_LONG_MIDDLE,
     PASS_SHORT_RANDOM,
     PUNT,
     RUN_CLOCK,
     RUN_MIDDLE,
-)
-from tests.unit.profile.conftest import (
-    DEFENSE_CATEGORIES_BY_NAME,
-    OFFENSE_CATEGORIES_BY_NAME,
     weights,
 )
 
@@ -57,10 +56,13 @@ from tests.unit.profile.conftest import (
 OFF_RUN_MIDDLE = 0x09
 OFF_GOAL_LINE_RUN = 0x31
 DEF_RUN_MIDDLE = 0x08
-DEF_PASS_LONG = 0x22  # collapses long left/middle/right
+DEF_PASS_LONG = 0x22  # a defensive pass has no direction
 DEF_GOAL_LINE_PASS = 0x32
 
 NORMAL_CATEGORIES = frozenset(range(0x00, 0x10))
+# Of those, what defense can call (docs/formats/prf.md section 2.3.2): a
+# defensive pass is its Left category alone.
+DEFENSE_NORMAL_CATEGORIES = frozenset({*range(0x00, 0x08), 0x0A, 0x0D})
 
 
 def make_profile(
@@ -159,22 +161,22 @@ def make_gameplan(
 def test_custom_play_backs_exactly_its_profile_categories(
     offense: bool, category: OffensiveCategory | DefensiveCategory
 ) -> None:
-    """A custom play of each game category backs that category's profile categories and no
-    other: a profile using every normal category is missing all the rest, one issue
-    per name (defense names each pass group once, by its first category)."""
+    """A custom play of each game category backs that category's profile category
+    and no other: a profile using every normal category is missing all the rest
+    its side can call. Defense cannot call a Middle or Right pass, so those six
+    are never reported."""
     backed = (OFFENSE_CATEGORIES_BY_NAME if offense else DEFENSE_CATEGORIES_BY_NAME)[
         category.long
     ]
+    callable_ = NORMAL_CATEGORIES if offense else DEFENSE_NORMAL_CATEGORIES
     ptype = ProfileType.OFFENSE if offense else ProfileType.DEFENSE
-    first_category_per_name: dict[str, int] = {}
-    for profile_category in sorted(NORMAL_CATEGORIES - backed):
-        first_category_per_name.setdefault(
-            category_name(profile_category, ptype), profile_category
-        )
     prof = profile_using(NORMAL_CATEGORIES, offense=offense)
     gp = make_gameplan(offense=offense, normal=(category.code,))
     issues = check_gameplan_compatibility(prof, gp)
-    assert [i.category for i in issues] == list(first_category_per_name.values())
+    assert [i.category for i in issues] == sorted(callable_ - backed)
+    assert [i.subject for i in issues] == [
+        category_name(c, ptype) for c in sorted(callable_ - backed)
+    ]
 
 
 def test_offense_normal_missing() -> None:
@@ -209,7 +211,7 @@ def test_offense_normal_missing() -> None:
     ],
 )
 def test_special_category_needs_a_custom_play_in_its_slot(
-    category: int, slot: int, name: str
+    category: ProfileCategory, slot: int, name: str
 ) -> None:
     """Each special category is backed by its own slot alone: that slot's custom
     play covers it, and custom plays in every other slot do not."""
@@ -247,9 +249,37 @@ def test_special_stock_only_is_not_enough() -> None:
 # ── defense ────────────────────────────────────────────────────────────────────
 
 
-def test_missing_defense_pass_group_reported_once() -> None:
-    """With no Pass Long play, a profile using two long-pass directions gets one
-    issue for the group, by its first category."""
+@pytest.mark.parametrize(
+    "category",
+    [0x08, 0x09, 0x0B, 0x0C, 0x0E, 0x0F, 0x16, 0x17, 0x18, 0x19, 0x1A],
+)
+def test_category_defense_cannot_call_is_skipped(category: int) -> None:
+    """Each Middle and Right pass, Run Clock and each random category: no play
+    could back it, and the profile's own check reports it, so it is no game
+    plan issue even with no play at all."""
+    prof = make_profile(
+        offense=False,
+        sit=weights(category, 4, category, 0, category, 0),
+        pat=weights(category, 4, category, 0, category, 0),
+    )
+    assert check_gameplan_compatibility(prof, make_gameplan(offense=False)) == ()
+
+
+def test_defense_pass_play_backs_its_one_category() -> None:
+    """A Pass Long play backs defense's Pass Long, and with it the profile is
+    clean whatever invalid direction it also holds."""
+    prof = make_profile(
+        offense=False,
+        sit=weights(PASS_LONG_LEFT, 4, PASS_LONG_MIDDLE, 3, PASS_LONG_LEFT, 0),
+        pat=weights(PASS_LONG_LEFT, 4, PASS_LONG_LEFT, 0, PASS_LONG_LEFT, 0),
+    )
+    gp = make_gameplan(offense=False, normal=(DEF_PASS_LONG,))
+    assert check_gameplan_compatibility(prof, gp) == ()
+
+
+def test_missing_defense_pass_is_reported_once() -> None:
+    """With no Pass Long play, a profile using Pass Long and the invalid Pass
+    Long Middle gets the one issue, for Pass Long."""
     prof = make_profile(
         offense=False,
         sit=weights(PASS_LONG_LEFT, 4, PASS_LONG_MIDDLE, 3, RUN_MIDDLE, 3),
@@ -360,6 +390,39 @@ def test_pat_only_category_is_checked() -> None:
     assert [i.category for i in check_gameplan_compatibility(prof, gp)] == [
         FIELD_GOAL_PAT
     ]
+
+
+@pytest.mark.parametrize("offense", [True, False], ids=["offense", "defense"])
+@pytest.mark.parametrize("category", [PUNT, FAKE_PUNT_RUN, FAKE_PUNT_PASS])
+def test_category_a_pat_cannot_call_is_skipped_when_only_pats_use_it(
+    offense: bool, category: ProfileCategory
+) -> None:
+    """No PAT can call a punt or a fake punt: the profile's own check reports
+    it there, and no play could back it. The game plan has no custom special
+    play at all."""
+    prof = make_profile(
+        offense=offense,
+        sit=weights(RUN_MIDDLE, 4, RUN_MIDDLE, 0, RUN_MIDDLE, 0),
+        pat=weights(category, 10, category, 0, category, 0),
+    )
+    run_middle = OFF_RUN_MIDDLE if offense else DEF_RUN_MIDDLE
+    gp = make_gameplan(offense=offense, normal=(run_middle,))
+    assert check_gameplan_compatibility(prof, gp) == ()
+
+
+@pytest.mark.parametrize("offense", [True, False], ids=["offense", "defense"])
+def test_category_a_pat_cannot_call_is_still_checked_for_a_situation(
+    offense: bool,
+) -> None:
+    """Punt in every situation and every PAT: the situations can call it, so it
+    needs its custom play."""
+    prof = make_profile(
+        offense=offense,
+        sit=weights(PUNT, 4, PUNT, 0, PUNT, 0),
+        pat=weights(PUNT, 10, PUNT, 0, PUNT, 0),
+    )
+    gp = make_gameplan(offense=offense)
+    assert [i.category for i in check_gameplan_compatibility(prof, gp)] == [PUNT]
 
 
 def test_fully_compatible_returns_empty() -> None:

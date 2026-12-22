@@ -18,3 +18,21 @@ resolver, each team's files and where each one is, and the team checks and
 lines the commands share). It uses the `profile`,
 `gameplan`, `fbpro98_lg2` and `fbpro98_lge` libraries and the gameplan
 group's `build_pool`. Tests: `tests/integration/test_check_ppp.py`.
+
+- The cross-check runs only when the league's profile rules turn it on
+  (`[gameplan_compatibility] require_all_profile_categories_in_gameplan`);
+  only then does a clean profile's line say `game plan compatible`. It gets
+  the game plan as its play files make it (`loaded_gameplan`,
+  [gameplan.md](gameplan.md#check)): each play's category from its play file,
+  plays that do not fit their slots left out.
+- Where a folder holds any of a team's files (a folder given, `ppp_path` or
+  a league location), each of the team's files missing there is its own
+  `FAIL`, counted as checked and failed, and its partner is checked alone.
+- A file two pairs share is reported once (`Seen`): a game plan its own
+  report or its missing line, a profile that is missing or unreadable its
+  one `FAIL`. A readable profile is reported with each game plan, since each
+  report holds its own cross-check.
+- In a folder given or `ppp_path`, a folder that holds none of a team's
+  files is passed over. A team with no file in the whole folder (the whole
+  tree with `-r`) is one `FAIL` for the folder; with `--all-teams` those
+  teams are one `WARN` line and a tally field instead.

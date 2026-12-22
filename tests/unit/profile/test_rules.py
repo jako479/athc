@@ -8,7 +8,13 @@ from pathlib import Path
 import pytest
 
 from athc.fbpro98_play import CategoryLabels
-from athc.fbpro98_profile import Down, FieldPosition, MinutesRemaining, YardsToGo
+from athc.fbpro98_profile import (
+    Down,
+    FieldPosition,
+    MinutesRemaining,
+    ProfileCategory,
+    YardsToGo,
+)
 from athc.profile import (
     PercentBound,
     ProfileRules,
@@ -112,12 +118,16 @@ def test_load_valid_full() -> None:
         "LB": ranged,
         "DB": ranged,
     }
-    assert rules.offense_allowed_categories == frozenset(range(0x00, 0x10)) - {
+    # Every run and pass category but three, then the seven special ones.
+    assert rules.offense_allowed_categories == frozenset(range(0x00, 0x17)) - {
         0x01,  # Razzle Dazzle Run
         0x07,  # Pass Long Left
         0x08,  # Pass Long Middle
     }
-    assert rules.defense_allowed_categories == frozenset(range(0x00, 0x10))
+    # A defensive pass is its Left category alone; defense has no Run Clock.
+    assert rules.defense_allowed_categories == frozenset(
+        {*range(0x00, 0x08), 0x0A, 0x0D, *range(0x10, 0x16)}
+    )
     assert (len(rules.offense_situations), len(rules.defense_situations)) == (15, 4)
 
 
@@ -192,8 +202,8 @@ def test_filter_value_selects_its_bucket(
     assert getattr(rule, key) == expected
 
 
-# Every category name a situation rule takes -> its categories; a defense pass name
-# covers all three directions.
+# Every category name a situation rule takes -> its category; a defensive pass
+# has no direction, so each depth is its Left category alone.
 @pytest.mark.parametrize(
     ("side", "name", "expected"),
     [
@@ -217,9 +227,9 @@ def test_filter_value_selects_its_bucket(
         ("defense", "RunRight", {0x04}),
         ("defense", "GLpass", {0x05}),
         ("defense", "PassDazzle", {0x06}),
-        ("defense", "PassLong", {0x07, 0x08, 0x09}),
-        ("defense", "PassMedium", {0x0A, 0x0B, 0x0C}),
-        ("defense", "PassShort", {0x0D, 0x0E, 0x0F}),
+        ("defense", "PassLong", {0x07}),
+        ("defense", "PassMedium", {0x0A}),
+        ("defense", "PassShort", {0x0D}),
     ],
 )
 def test_situation_category_name_selects_its_categories(
@@ -263,14 +273,79 @@ def load_error(tmp_path: Path, text: str, labels: CategoryLabels = PNFL_LABELS) 
 
 
 def test_allowed_categories_parse(tmp_path: Path) -> None:
-    """Labels resolve to categories; a defense label covers each of its categories."""
+    """Each label resolves to its one category."""
     text = (
         MINIMAL + 'allowed_offensive_categories = ["RL", "PSR"]\n'
         'allowed_defensive_categories = ["PassShort"]\n'
     )
     rules = load_rules([write(tmp_path, text)])
     assert rules.offense_allowed_categories == frozenset({0x02, 0x0F})  # RL, PSR
-    assert rules.defense_allowed_categories == frozenset({0x0D, 0x0E, 0x0F})
+    assert rules.defense_allowed_categories == frozenset({0x0D})
+
+
+# Every special category a list takes, by the game's name -> its category. A
+# league labels none of them; defense has no Run Clock.
+_SPECIAL_NAMES = {
+    "Field Goal/PAT": 0x10,
+    "Fake FG Run": 0x11,
+    "Fake FG Pass": 0x12,
+    "Punt": 0x13,
+    "Fake Punt Run": 0x14,
+    "Fake Punt Pass": 0x15,
+    "Run Clock": 0x16,
+}
+
+
+@pytest.mark.parametrize(
+    "labels", [PNFL_LABELS, CategoryLabels()], ids=["pnfl", "none"]
+)
+@pytest.mark.parametrize(("name", "category"), _SPECIAL_NAMES.items())
+def test_allowed_offensive_list_takes_special_categories_by_name(
+    tmp_path: Path, labels: CategoryLabels, name: str, category: int
+) -> None:
+    """With or without league labels: the game's name is the only one."""
+    text = f'allowed_offensive_categories = ["{name}"]\n'
+    rules = _load_rules([write(tmp_path, text)], labels=labels)
+    assert rules.offense_allowed_categories == frozenset({category})
+
+
+@pytest.mark.parametrize(("name", "category"), _SPECIAL_NAMES.items())
+def test_allowed_defensive_list_takes_its_special_categories_by_name(
+    tmp_path: Path, name: str, category: int
+) -> None:
+    text = f'allowed_defensive_categories = ["{name}"]\n'
+    if name == "Run Clock":  # not a defensive category
+        assert load_error(tmp_path, text) == (
+            f"{tmp_path / 'rules.toml'}: Invalid 'allowed_defensive_categories'."
+        )
+    else:
+        rules = load_rules([write(tmp_path, text)])
+        assert rules.defense_allowed_categories == frozenset({category})
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Run Random", "Pass Long Random", "Pass Medium Random", "Pass Short Random"],
+)
+@pytest.mark.parametrize(
+    "key", ["allowed_offensive_categories", "allowed_defensive_categories"]
+)
+def test_allowed_list_rejects_a_random_category(
+    tmp_path: Path, key: str, name: str
+) -> None:
+    """A random category has no name a list takes, so a list always bans it."""
+    assert load_error(tmp_path, f'{key} = ["{name}"]\n') == (
+        f"{tmp_path / 'rules.toml'}: Invalid '{key}'."
+    )
+
+
+def test_allowed_list_label_wins_over_a_special_name(tmp_path: Path) -> None:
+    """A league may label a category with a special category's name; in its
+    list the name then means the league's category."""
+    labels = CategoryLabels.from_tables({"Run Left": "Punt"}, {})
+    text = 'allowed_offensive_categories = ["Punt"]\n'
+    rules = _load_rules([write(tmp_path, text)], labels=labels)
+    assert rules.offense_allowed_categories == frozenset({0x02})  # Run Left
 
 
 @pytest.mark.parametrize(
@@ -366,7 +441,7 @@ def test_layering_replaces_allowed_list(tmp_path: Path) -> None:
     b = tmp_path / "b.toml"
     b.write_text('allowed_offensive_categories = ["PSL"]\n', encoding="utf-8")
     assert load_rules([a, b]) == ProfileRules(
-        offense_allowed_categories=frozenset({0x0D})  # PSL
+        offense_allowed_categories=frozenset({ProfileCategory(0x0D)})  # PSL
     )
 
 
@@ -396,8 +471,8 @@ def test_layering_omitted_keeps_allowed(tmp_path: Path) -> None:
     b.write_text("min_categories = 2\n", encoding="utf-8")
     assert load_rules([a, b]) == ProfileRules(
         min_categories=2,
-        offense_allowed_categories=frozenset({0x02}),  # RL
-        defense_allowed_categories=frozenset({0x0D, 0x0E, 0x0F}),  # PassShort
+        offense_allowed_categories=frozenset({ProfileCategory(0x02)}),  # RL
+        defense_allowed_categories=frozenset({ProfileCategory(0x0D)}),  # PassShort
     )
 
 
@@ -1007,13 +1082,13 @@ def test_shipped_rules_load(path: Path) -> None:
 @pytest.mark.parametrize("path", shipped_files("*/profile.toml"), ids=shipped_id)
 def test_shipped_rules_ban_the_old_categories(path: Path) -> None:
     """With its league's labels, each file's allowed lists ban exactly what the
-    old disallowed lists did."""
+    old disallowed lists did: of the categories a side can use, written out
+    from docs/formats/prf.md section 2.3.2, offense loses these seven and
+    defense none."""
     rules = _load_rules([path], labels=league_labels(path))
-    # The lists cover every category but the special ones (docs/design/profile.md):
-    # offense 0x00-0x0F and the randoms 0x17-0x1A, defense 0x00-0x0F.
-    offense_scope = frozenset(range(0x00, 0x10)) | {0x17, 0x18, 0x19, 0x1A}
-    defense_scope = frozenset(range(0x00, 0x10))
-    assert offense_scope - rules.offense_allowed_categories == frozenset(
+    offense = frozenset(range(0x00, 0x1B))
+    defense = frozenset({*range(0x00, 0x08), 0x0A, 0x0D, *range(0x10, 0x16)})
+    assert offense - rules.offense_allowed_categories == frozenset(
         {
             0x01,  # Razzle Dazzle Run
             0x07,  # Pass Long Left
@@ -1024,4 +1099,4 @@ def test_shipped_rules_ban_the_old_categories(path: Path) -> None:
             0x1A,  # Pass Short Random
         }
     )
-    assert defense_scope - rules.defense_allowed_categories == frozenset()
+    assert rules.defense_allowed_categories == defense

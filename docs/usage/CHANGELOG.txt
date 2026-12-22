@@ -4,6 +4,23 @@ athc - Changes
 Newest first.
 
 
+UNRELEASED
+----------
+
+Changed
+- athc gameplan check, check-ppp and gameplan replace-play look for each play only at the path its game plan saved, in the league's play folder; a play that was moved or deleted is an error.
+- A league's allowed lists in profile.toml name every category a profile may use, the special categories too, and apply to every situation and every PAT.
+- athc check-ppp: a profile or game plan missing from a folder is an error, as it already was at the league file's paths; the summary no longer counts missing files.
+- Upgrading from 1.0.0 or older replaces each league's profile.toml, whose allowed lists now name the special categories; every other settings file is kept.
+
+Fixed
+- athc profile check and check-ppp report a category a side cannot use, such as a Middle or Right pass on defense, and no longer count it toward the minimum number of categories.
+- athc profile check and check-ppp check the PAT situations: a category a PAT cannot use, a category the league does not allow, or no category at all.
+- athc gameplan check and check-ppp check the custom special plays too, and report a play file that is for the other side, is the wrong kind for its slot or changed category since the game plan was saved.
+- athc check-ppp counts each play by its play file's category, and leaves out the plays that cannot be used, when it checks a profile against its game plan.
+- athc check-ppp says "game plan compatible" only when the league has it check profiles against their game plans.
+
+
 1.0.0 - 2026-12-19
 ------------------
 

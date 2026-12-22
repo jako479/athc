@@ -4,7 +4,7 @@ Where things stand now, per component: what is in, how it is laid out, what
 is open, and the decisions behind it. The details of a change live here, not
 in CHANGELOG.
 
-Updated 2026-12-18. Task list: [TODO.md](TODO.md). History:
+Updated 2026-12-22. Task list: [TODO.md](TODO.md). History:
 [WORKLOG.md](WORKLOG.md). Detail: [docs/](docs).
 
 Game plan, profile and league tools for Front Page Sports Football Pro '98.
@@ -319,9 +319,11 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
   `league.toml` replaces the fixed file.
 - Rule files live only in league folders, never next to `athc.toml`.
 - The installer seeds the tree below once; an upgrade never overwrites a file
-  in it, only adds missing ones. The one exception (2026-12-18): over a
-  version before 1.0.0 it replaces each league's `gameplan.toml`, which
-  1.0.0 cannot read.
+  in it, only adds missing ones. The two exceptions: over a version before
+  1.0.0 it replaces each league's `gameplan.toml`, which 1.0.0 cannot read
+  (2026-12-18), and over 1.0.0 or older each league's `profile.toml`, whose
+  allowed lists name no special category and would now ban every punt and
+  field goal (2026-12-22).
 - Unreadable config files, blank or unknown league names and a missing league
   each stop with a one-line message. No old-layout compatibility code: the
   layout predates the first release.
@@ -421,6 +423,13 @@ Working. Docs: [autocontinue.md](docs/design/autocontinue.md)
 Working. Checks profiles with their gameplans, and how they fit. Docs:
 [check_ppp.md](docs/design/check_ppp.md)
 
+- Missing files and the cross-check (2026-12-22): a file missing from a
+  folder is a `FAIL`, as it already was where the league file puts it, and
+  the tally has no `missing` field. A team with no file in the folder is one
+  `FAIL` for the folder; with `--all-teams` those teams are one `WARN` line.
+  The cross-check counts each play by its play file's category and leaves
+  out the plays that do not fit their slots, and a profile's line says `game
+  plan compatible` only when the cross-check ran.
 - Cross-check lines (2026-12-12): a missing custom play is an `error`.
 - With no path, checks your team's files (`team` in `league.toml`) where the
   league file puts them, or in `ppp_path`; `--team NAME` picks another team,
@@ -428,9 +437,9 @@ Working. Checks profiles with their gameplans, and how they fit. Docs:
   tree) is searched for the team's files by their `.lg2` names; one `.prf`
   and one `.pln` are checked as a pair.
 - The league's `.lg2` and `.lge` (in the `path` folder) name each team's four
-  pairs. Where the league file puts them a missing file is a `FAIL`; in a
-  folder a missing partner is a `WARN`, counted as missing. A gameplan used
-  for both halves reports once. A stock league's `.lg2` is an error.
+  pairs. A missing file is a `FAIL`, and its partner is checked alone. A
+  gameplan used for both halves reports once, and so does a profile that is
+  missing or unreadable. A stock league's `.lg2` is an error.
 - Each file is checked and printed exactly as `profile check` and
   `gameplan check` do, with its own code. A pair must be the same side, and
   each side's rules decide what fails: the profile rules'
@@ -605,6 +614,11 @@ Reads `.ply` play files. Docs: [spec](docs/formats/ply.md)
 Reads and writes `.prf` coaching profiles. Docs:
 [spec](docs/formats/prf.md)
 
+- Categories (2026-12-22): `ProfileCategory` and the categories each side
+  and a PAT can use are in `categories.py`, the one list every tool reads.
+  Defense has one category per pass depth and no Run Clock or random
+  category; the spec said three per depth and is fixed. The reader and
+  `validate()` still take any category: the file allows it.
 - Spec names (2026-12-18): the I95 fields are the specific-play count and
   the plan flag; a count other than 0 is invalid only when the plan flag is
   0, and a plan flag other than 0 is unsupported.
@@ -725,6 +739,12 @@ season and career, and the honors. Docs:
 Working. Validates and edits `.pln` game plans. Docs:
 [gameplan.md](docs/design/gameplan.md) · [rules](config/release/leagues/PNFL/gameplan.toml)
 
+- Saved paths (2026-12-22): `check` looks up each custom play, normal and
+  special, at the path its game plan saved, whatever the play folder is
+  called, and nowhere else; `check-ppp` and `replace-play` follow. A play
+  that does not exist, cannot be read, is for the other side or does not fit
+  its slot is an error and counts for nothing; a normal play whose category
+  changed is reported and counted by its play file.
 - `create` (2026-12-13) builds a new game plan from a normals list and a
   specials list, read as `set-normals` and `set-specials` read them; any bad
   play stops it and nothing is written; `--force` replaces an existing one.
@@ -819,6 +839,9 @@ changes.
 Working. Backs `gameplan` and `convert-pdb`; `playpool check` checks the pool.
 Docs: [playpool.md](docs/design/playpool.md)
 
+- Path index (2026-12-22): `PlayPool.find_by_path` finds a play by its path
+  inside the pool, and the pool remembers where an invalid or unreadable
+  file is; `add` refuses a play file outside the pool.
 - Rollout margin (2026-12-11): `[playpool] rollout_margin` in league.toml
   (a whole number from 0 to 2000, 100 when not set) decides how far outside the line a
   QB must get for a rollout; every command that reads the pool uses the
@@ -862,6 +885,12 @@ Open: count plays by file name type (TODO).
 Working. Validates and compares `.prf` coaching profiles. Docs:
 [profile.md](docs/design/profile.md) · [rules](config/release/leagues/PNFL/profile.toml)
 
+- Categories (2026-12-22): a category the side or a PAT cannot use is `Uses
+  invalid categories`, with or without league rules, and counts for nothing
+  else. The league's allowed lists are whitelists over every category, in
+  every situation and every PAT. PAT situations are checked; one with no
+  category is an error. The cross-check takes a defensive pass play as its
+  one category.
 - Names (2026-12-12): checks and `diff` name categories instead of hex
   codes (hex only where two defense pass directions share a name); `diff`
   headers read `Profile: N changed` and settings read as a coach knows them.
@@ -871,11 +900,11 @@ Working. Validates and compares `.prf` coaching profiles. Docs:
   category name, league label and special slot, and each limit at the limit
   and one past it are tested; the goldens pin every violation the full rule
   set finds on the test profiles.
-- `allowed_offensive_categories` / `allowed_defensive_categories` list the
-  categories a profile may use, by the league's labels; special categories
-  are never limited, and the shipped lists ban what the old never-use lists did.
-  A situation's banned set is what its side's list leaves out plus every
-  matching rule's `disallowed`.
+- `allowed_offensive_categories` / `allowed_defensive_categories` list every
+  category a profile may use: run and pass categories by the league's
+  labels, special categories by the game's names. The shipped lists ban what
+  the old never-use lists did. A situation's banned set is what its side's
+  list leaves out plus every matching rule's `disallowed`.
 - A situation rule's `disallowed` forbids only the categories it lists.
 - `copy --pat-logic` copies the whole 60-situation PAT table, either side.
 - `check` defaults to the current directory when no path is given, like

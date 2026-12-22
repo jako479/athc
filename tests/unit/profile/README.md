@@ -17,10 +17,13 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | Rule-level `min_categories` | tmp | `rule.min_categories == 3` | `test_min_categories_on_rule` | ☑ |
 | Omitted buckets → None | tmp | all filters None | `test_omitted_buckets_are_none` | ☑ |
 | Every time / down / yards / fields value → its bucket | tmp | 5 + 4 + 4 + 5 values | `test_filter_value_selects_its_bucket` `[P]` | ☑ |
-| Every situation category name → its categories | tmp | 13 offense, 10 defense; a defense pass name → all three directions | `test_situation_category_name_selects_its_categories` `[P]` | ☑ |
+| Every situation category name → its category | tmp | 13 offense, 10 defense; a defense pass name → its one category | `test_situation_category_name_selects_its_categories` `[P]` | ☑ |
 | Section `allowed = []` | tmp | empty set, not None | `test_situation_allowed_empty_list_is_an_empty_set` | ☑ |
-| Allowed category lists: labels → categories, defense label → each category | tmp | `{RL, PSR}`; `PassShort` → all three pass-short categories | `test_allowed_categories_parse` | ☑ |
-| Every category's league label → exactly its profile categories | tmp, one label per test | 16 offense, 10 defense categories | `test_allowed_list_label_stands_for_its_categories` `[P]` | ☑ |
+| Allowed category lists: each label → its one category | tmp | `{RL, PSR}`; `PassShort` → Pass Short alone | `test_allowed_categories_parse` | ☑ |
+| Allowed offensive list takes each special category by the game's name | tmp, with and without league labels; the seven names | that category | `test_allowed_offensive_list_takes_special_categories_by_name` `[P]` | ☑ |
+| Allowed defensive list takes its special categories by the game's name | tmp; the seven names | that category; `Run Clock` → "Invalid 'allowed_defensive_categories'." | `test_allowed_defensive_list_takes_its_special_categories_by_name` `[P]` | ☑ |
+| A league label equal to a special name wins | `"Run Left" = "Punt"`, list `["Punt"]` | Run Left | `test_allowed_list_label_wins_over_a_special_name` | ☑ |
+| Every category's league label → exactly its profile category | tmp, one label per test | 16 offense, 10 defense categories | `test_allowed_list_label_stands_for_its_categories` `[P]` | ☑ |
 | Allowed lists omitted / `[]` → not enforced | tmp | both empty | `test_allowed_categories_omitted_is_empty` / `_empty_list_is_empty` | ☑ |
 | Layering: later allowed list replaces / `[]` clears / omitted keeps | tmp ×2 | whole result | `test_layering_replaces_allowed_list` / `test_layering_empty_list_clears_allowed` / `test_layering_omitted_keeps_allowed` | ☑ |
 | `audibles_allowed` omitted → default | tmp | True (no audibles check) | `test_audibles_allowed_defaults_when_omitted` | ☑ |
@@ -46,7 +49,7 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | `gameplan_compatibility` not a table | tmp | "Invalid 'gameplan_compatibility=true'." | `test_gameplan_compatibility_must_be_table` | ☑ |
 | Layering overrides a compat flag | tmp ×2 | later value wins | `test_layering_overrides_gameplan_compatibility` | ☑ |
 | Every shipped league's rules load | `config/release/` `leagues/<league>/profile.toml`, with the labels of the `league.toml` beside it | loads | `test_shipped_rules_load` `[P]` | ☑ |
-| Shipped allowed lists ban the old categories | same | offense RDR, PLL, PLM + the four randoms; defense none | `test_shipped_rules_ban_the_old_categories` `[P]` | ☑ |
+| Shipped allowed lists ban the old categories | same | of the categories each side can use: offense RDR, PLL, PLM + the four randoms; defense none | `test_shipped_rules_ban_the_old_categories` `[P]` | ☑ |
 | UTF-8 BOM skipped | tmp | loads | `test_bom_is_skipped` | ☑ |
 
 ### Error → `RulesFileError`
@@ -84,6 +87,7 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | Allowed list: game name rejected | tmp | "Invalid 'allowed_offensive_categories'." | `test_allowed_categories_reject_game_name` | ☑ |
 | Allowed list: other side's label rejected | tmp | "Invalid 'allowed_defensive_categories'." | `test_allowed_categories_reject_unknown_defense_label` | ☑ |
 | Allowed list: User Specific label rejected | tmp | "Invalid 'allowed_offensive_categories'." | `test_allowed_categories_reject_user_specific_label` | ☑ |
+| Allowed list: a random category's name rejected, either side | tmp; the four names | "Invalid '<key>'." | `test_allowed_list_rejects_a_random_category` `[P]` | ☑ |
 | Allowed list: league with no labels | tmp | "Invalid 'allowed_offensive_categories'." | `test_allowed_categories_without_league_labels` | ☑ |
 | Allowed list not a list / non-string entry | tmp | "Invalid 'allowed_offensive_categories=RL'." / "Invalid 'allowed_offensive_categories'." | `test_allowed_categories_must_be_list` / `_entries_must_be_strings` | ☑ |
 | Unknown field name | tmp | "Invalid 'fields' in section 'offense.x'." | `test_unknown_field_name` | ☑ |
@@ -139,38 +143,55 @@ One row per behavior. `[P]` = parametrized. Input: `data/` real `.prf` + `profil
 | Each filter must hold; `fields` any one listed | rule | matches / not, per filter and all together | `test_rule_matches_each_filter` `[P]` | ☑ |
 | Each side's rules stay on that side | built + make | the other side's rules and list never applied | `test_rules_apply_to_their_own_side_only` `[P]` | ☑ |
 | Multiple `mandatory` each required | built + make | situations 8-14 each flagged once, for the missing category only | `test_multiple_mandatory_categories_each_required` | ☑ |
-| Defense `mandatory` met by any direction | built + make | no violation | `test_defense_mandatory_met_by_any_direction` | ☑ |
+| Defense `mandatory` pass met by its one category | built + make; Pass Short, Pass Short Middle, Pass Short Right | met by Pass Short only; else "Missing a mandatory category (one of: Pass Short).", every situation | `test_defense_mandatory_pass_is_met_by_its_one_category` `[P]` | ☑ |
 | Same `mandatory` in two matching rules | built + make | one violation per situation | `test_mandatory_category_of_two_matching_rules_reported_once` | ☑ |
 | Two matching rules' `allowed` intersect | built + make | RM+PSL and RM+PML → "Uses disallowed categories: Pass Medium Left, Pass Short Left.", every situation | `test_two_matching_rules_allowed_intersect` | ☑ |
 | Category outside the allowed list banned | built + make | `Situation N`: "Uses banned categories: Run Middle.", every situation | `test_category_outside_allowed_list_is_banned` | ☑ |
 | Allowed list clean when every used category listed | built + make | no violation | `test_allowed_list_clean_when_every_used_category_is_listed` | ☑ |
 | Empty allowed list enforces nothing, both sides | built + make | no violation | `test_empty_allowed_list_enforces_nothing` `[P]` | ☑ |
-| Allowed categories cover only non-special categories, every category of each side | built + make | offense 0x00-0x0F and 0x17-0x1A banned, 0x10-0x16 not; defense 0x00-0x0F banned, 0x10-0x15 not; under the side's rule name | `test_allowed_categories_cover_only_non_special_categories` `[P]` | ☑ |
+| Allowed list bans every category it leaves out, every category each side can use | built + make, a list naming Run Middle only | every other category banned in every situation, the special ones too; under the side's rule name | `test_allowed_list_bans_every_category_it_leaves_out` `[P]` | ☑ |
+| Allowed list applies in every time bucket, both sides | built + make | Run Middle banned in all 504 situations of each of the five buckets | `test_allowed_list_applies_in_every_time_bucket` `[P]` | ☑ |
+| Allowed list bans every PAT category it leaves out, every category a PAT of each side can use | built + make | `PAT situation N`: "Uses banned categories: <name>.", every PAT; a listed one clean | `test_allowed_list_bans_every_pat_category_it_leaves_out` `[P]` | ☑ |
+| Empty allowed list bans nothing in a PAT, both sides | built + make | no violation | `test_empty_allowed_list_bans_nothing_in_a_pat` `[P]` | ☑ |
 | Rule `disallowed` fires only where the rule matches | built + make | sit 11 flagged, sit 515 not | `test_rule_disallowed_fires_only_where_the_rule_matches` | ☑ |
 | Rule `disallowed` leaves unlabeled categories alone | built + make | Pass Long Left not flagged | `test_rule_disallowed_leaves_unlabeled_categories_alone` | ☑ |
 | Rule `disallowed` + allowed list → one violation | built + make | `Situation 11`: "Uses banned categories: Run Middle, Pass Short Left." | `test_rule_disallowed_combines_with_allowed_list` | ☑ |
 | Two matching rules' `disallowed` union | built + make | one violation listing both names | `test_two_matching_rules_disallowed_union` | ☑ |
-| Defense pass group named once | built + make | Pass Long Left and Middle banned → "Uses banned categories: Pass Long." | `test_banned_category_names_each_once` | ☑ |
-| A category with no name stays hex | built + make | defense 0x16 outside a rule's `allowed` → "Uses disallowed categories: 0x16." | `test_unnamed_category_stays_hex` | ☑ |
+| Banned categories named in category order | built + make; defense, Pass Long and Run Left banned | "Uses banned categories: Run Left, Pass Long." | `test_banned_categories_are_named_in_category_order` | ☑ |
+| A category the side cannot use is invalid in every situation, every category of each side | built, no rules | `Situation N`: "Uses invalid categories: <name>.", every situation; a category the side can use clean | `test_category_the_side_cannot_call_is_invalid_in_every_situation` `[P]` | ☑ |
+| A category a PAT cannot use is invalid in every PAT, every category of each side | built, no rules | `PAT situation N`: "Uses invalid categories: <name>."; Punt, the fake punts and Run Clock too | `test_category_a_pat_cannot_call_is_invalid_in_every_pat` `[P]` | ☑ |
+| Invalid categories named in full, in category order | built; defense Run Clock, Pass Long Right, Pass Long Middle | "Uses invalid categories: Pass Long Middle, Pass Long Right, Run Clock." | `test_invalid_categories_are_named_in_category_order` | ☑ |
+| An invalid category is reported as invalid only | built + make; allowed list, a rule's `allowed` and `disallowed` | one invalid line per situation, nothing else | `test_invalid_category_is_reported_as_invalid_only` | ☑ |
+| An invalid category does not count toward the minimum | built + make; defense, three categories, some invalid, at the minimum and one short | counted by the valid ones only | `test_invalid_category_does_not_count_toward_the_minimum` `[P]` | ☑ |
+| An invalid category beside an exempt one keeps the waiver | built + make; defense FG + Pass Long Middle, min 3 | the invalid line only | `test_invalid_category_beside_an_exempt_one_keeps_the_waiver` | ☑ |
+| PAT with no category, both sides | built, no rules; weights all 0 / one weight of 1 | `PAT situation 7`: "No category selected." / clean | `test_pat_with_no_category_is_an_error` `[P]` | ☑ |
+| PAT with only an invalid category | built; offense, Punt | "Uses invalid categories: Punt.", not "No category selected." | `test_pat_with_only_an_invalid_category_is_invalid_not_empty` | ☑ |
+| PAT invalid and banned categories each reported | built + make; PAT 60 with Fake Punt Run, Fake FG Run and FG/PAT | one invalid line, one banned line | `test_pat_invalid_and_banned_categories_are_each_reported` | ☑ |
+| A PAT takes no situation rule, both sides | built + make; a rule with every constraint, min 3 | every violation is a regular situation's | `test_pat_takes_no_situation_rule` `[P]` | ☑ |
+| PAT violations follow the situations' | built; defense | `Situation 2520`, then `PAT situation 1` to `60` | `test_pat_violations_follow_the_situations` | ☑ |
 | All issues reported, under the profile's side | built + make | the side's disallowed, allowed, mandatory and min rule names | `test_all_issues_reported_under_the_profiles_side` `[P]` | ☑ |
 | Full offense rules | OFF1 + data | 18, each situation and rule pinned | `test_offense_full_rules` | ☑ |
-| Full defense rules | DEF1 + data | DL, LB, DB "Out percent must be <= 95, got 96." + 7 min-categories | `test_defense_full_rules` | ☑ |
+| Full defense rules | DEF1 + data | DL, LB, DB "Out percent must be <= 95, got 96." + 7 min-categories, then the six cells of seven situations that hold a Right pass: an invalid line each, and a min-categories line where too few valid categories are left | `test_defense_full_rules` | ☑ |
 
 ## compat.py — `check_gameplan_compatibility` (constructed `Profile` + `GamePlan`)
 One row per behavior. Input: `built` = `Profile`/`GamePlan` constructed in-test.
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| A custom play of each category backs exactly its profile categories | built, profile using every normal category | the rest missing; defense pass plays cover all three directions | `test_custom_play_backs_exactly_its_profile_categories` `[P]` | ☑ |
+| A custom play of each category backs exactly its profile category | built, profile using every normal category | the rest its side can use missing, each by name; defense's Middle and Right passes never reported | `test_custom_play_backs_exactly_its_profile_categories` `[P]` | ☑ |
 | Offense normal missing | built | subject `Goal Line Run`, "No custom play in the game plan." | `test_offense_normal_missing` | ☑ |
 | Each special category needs a custom play in its own slot | built | covered by its slot only; else subject the special's name, "No custom play in the game plan." | `test_special_category_needs_a_custom_play_in_its_slot` `[P]` | ☑ |
 | Stock-only special not enough | built | missing (custom required) | `test_special_stock_only_is_not_enough` | ☑ |
-| Defense: a pass group missing in several directions is one issue | built, 0x07 + 0x08 | one issue `Pass Long`, category 0x07 | `test_missing_defense_pass_group_reported_once` | ☑ |
+| Defense: a category it cannot use is skipped | built; each Middle and Right pass, Run Clock, each random; no play at all | no issues | `test_category_defense_cannot_call_is_skipped` `[P]` | ☑ |
+| Defense: a pass play backs its one category | built; Pass Long and the invalid Pass Long Middle, a Pass Long play | no issues | `test_defense_pass_play_backs_its_one_category` | ☑ |
+| Defense: Pass Long missing, beside the invalid Pass Long Middle | built, 0x07 + 0x08 | one issue `Pass Long`, category 0x07 | `test_missing_defense_pass_is_reported_once` | ☑ |
 | Defense normal / special missing | built | `MISSING_NORMAL` (GLpass) / `MISSING_SPECIAL` (FG/PAT) | `test_defense_normal_missing` / `test_defense_special_missing` | ☑ |
 | User Specific play covers nothing | built | RM still flagged | `test_user_specific_normal_play_covers_nothing` | ☑ |
 | Clock / random skipped | built | no issues | `test_clock_and_random_categories_are_skipped` | ☑ |
 | Category used from weight 1, not at weight 0 | built | GLR flagged at 1 only | `test_category_is_used_from_weight_one` `[P]` | ☑ |
 | Multiple issues sorted (normal then special) | built | ascending categories | `test_multiple_issues_sorted_normal_then_special` | ☑ |
 | PAT-only category checked | built | FG/PAT flagged | `test_pat_only_category_is_checked` | ☑ |
+| A category a PAT cannot use, used by PATs only, is skipped | built, both sides; Punt, Fake Punt Run, Fake Punt Pass; no custom special play | no issues | `test_category_a_pat_cannot_call_is_skipped_when_only_pats_use_it` `[P]` | ☑ |
+| The same category used by a situation is still checked | built, both sides; Punt in every situation and PAT | Punt missing | `test_category_a_pat_cannot_call_is_still_checked_for_a_situation` `[P]` | ☑ |
 | Fully compatible | built | empty | `test_fully_compatible_returns_empty` | ☑ |
 
 ## diff.py — `diff_profiles`
@@ -191,7 +212,7 @@ One row per behavior. Input: `built` = `Profile`/`GamePlan` constructed in-test.
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
 | Category label, every category of each side | code | offense caps, defense words with the pass directions collapsed; a category without a label → its name | `test_category_label_of_every_category` `[P]` | ☑ |
-| Category name, every category of each side | code | the profile's names; defense names one pass group for its three directions; defense 0x16 and up → `0xNN` | `test_category_name_of_every_category` `[P]` | ☑ |
+| Category name, every category of each side | code | the profile's names; defense names Pass Long, Pass Medium and Pass Short by depth alone, and a category it cannot use in full; one past the last → `0x1B` | `test_category_name_of_every_category` `[P]` | ☑ |
 | Situation label, every situation | every walked game state | its five bucket labels in order | `test_situation_label_of_every_situation` | ☑ |
 | PAT label, every PAT situation | every walked PAT game state | its two bucket labels | `test_pat_label_of_every_pat_situation` | ☑ |
 | Sub label, every group | str | `OL` … `K` | `test_sub_label_of_every_group` | ☑ |

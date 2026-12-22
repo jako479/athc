@@ -46,6 +46,10 @@ Checks profiles against the league's rules.
                      the current folder)
    -r, --recursive   include subfolders
 
+Every situation and every PAT situation is checked. Whatever the league's
+rules, a category the side or a PAT cannot use is an error, and so is a
+PAT situation with no category.
+
 Examples:
 
    athc profile check                    every profile in this folder
@@ -133,10 +137,36 @@ IF SOMETHING GOES WRONG
 "The file cannot be copied onto itself."
    Pick a target other than the source.
 
+"Uses invalid categories: ..."
+   The situation or PAT situation calls a category its side cannot use.
+   Defense has one category for each pass depth (Pass Long, Pass Medium,
+   Pass Short): it cannot use a Middle or Right pass, Run Clock or a
+   random category. A PAT cannot use Punt, Fake Punt Run, Fake Punt Pass
+   or Run Clock. Change the category in the game.
+
+"Uses banned categories: ..."
+   The league does not allow the category. Either a league rule bans it
+   in that situation, or it is not in the league's allowed list
+   (allowed_offensive_categories or allowed_defensive_categories in
+   profile.toml), which covers every situation and every PAT.
+
+Every profile "Uses banned categories: Field Goal/PAT" or "Punt"
+   The allowed lists in the league's profile.toml do not name the
+   special categories. A list names every category a profile may use, so
+   add the special ones by the game's names:
+      "Field Goal/PAT", "Fake FG Run", "Fake FG Pass", "Punt",
+      "Fake Punt Run", "Fake Punt Pass", "Run Clock" (offense only)
+   To open the file:
+      athc config edit profile
+
+"No category selected."
+   The PAT situation has no category with a weight above 0. Give it one
+   in the game.
+
 Violations from check
-   Each line under the file names what it is about (a situation or a
-   setting), "error", and the rule broken. Fix the profile in the game,
-   then check again.
+   Each line under the file names what it is about (a situation, a PAT
+   situation or a setting), "error", and the rule broken. Fix the
+   profile in the game, then check again.
 
 
 SEE ALSO

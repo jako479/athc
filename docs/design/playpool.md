@@ -28,6 +28,7 @@ pool = read_play_pool("plays", labels=cfg.categories, rollout_margin=cfg.rollout
 
 len(pool.offensive_plays), len(pool.defensive_plays), len(pool.special_plays)
 play = pool.find_by_name("AF3ArshZ")        # case-insensitive
+pool.find_by_path("Offense\\RL\\OR45RL01.ply")  # by its path inside the pool
 play.category.long                           # the game's category name
 play.file_path
 pool.issues                                  # every problem found while building
@@ -53,7 +54,7 @@ A pass can be both a rollout and a timed pass.
 
 - `read_play_pool(root_dir, *, labels=None, rollout_margin=ROLLOUT_MARGIN)` walks `root_dir/**/*.ply` in sorted path order and returns a `PlayPool`; invalid and unreadable files are noted in `issues` and skipped, never raised, a play whose path inside the pool has a character the Windows ANSI code page lacks is noted and skipped the same way, and nothing is logged, and of two same-named plays the later in that order wins. `labels` is the league's `CategoryLabels`; without it no folder name means a category. `rollout_margin` is the league's (`LeagueConfig.rollout_margin`); every command passes it.
 - `folder_warnings(rel_path, play, labels)`: the folder/file mismatch warnings for one play, as the pool reports them.
-- `PlayPool`: `root_dir`, `offensive_plays`, `defensive_plays`, `special_plays`, `issues` (every problem, word for word); `find_by_name(name)` (case-insensitive); `add(play)` files an `OffensivePlay` / `DefensivePlay` / `SpecialPlay` under its side and indexes it.
+- `PlayPool`: `root_dir`, `offensive_plays`, `defensive_plays`, `special_plays`, `issues` (every problem, word for word); `find_by_name(name)` (case-insensitive; of several plays of one name, the last added); `find_by_path(path)` (the play at a path inside the pool, counted from its root, any case, either separator); `is_unreadable(path)` (whether the file at that path is one the reader could not read as a play); `add(play)` files an `OffensivePlay` / `DefensivePlay` / `SpecialPlay` under its side and indexes it by name and by path, and raises `ValueError` for a play file outside `root_dir`; `add_unreadable(file_path)` notes a file that could not be read.
 - `Play`: `name`, `play_file` (the parsed `PlayFile`), `file_path`, `category` (an `fbpro98_play` enum member), `play_category`, `special_category`, `user_category`; `to_dict()`. `OffensivePlay` adds `screen`, `rollout`, `qb_run`, `pass_logic` (`PassLogic.TIMED` / `CHECK_RECEIVERS`); `DefensivePlay` adds `defensive_front` (an `fbpro98_play` `DefensiveFront`: `THREE_FOUR` / `FOUR_THREE` / `TWO_DL`, or `None`); `SpecialPlay` adds nothing. Each attribute is set as [How athc reads a play](#how-athc-reads-a-play) describes; the default rollout margin is `ROLLOUT_MARGIN` (100) in `playpool.reader`.
 
 ## Testing
@@ -79,7 +80,8 @@ src/athc/playpool/
   `PlayPool`: walks
   `root/**/*.ply` in sorted path order, parses each via `fbpro98_play`,
   classifies, indexes by name (case-insensitive; of two same-named plays the
-  later in that order wins).
+  later in that order wins) and by path inside the pool, which tells
+  same-named plays apart.
 - Classifies each play **from its file**:
   - side from the category bytes (`is_offensive` / `is_defensive` /
     `is_special`);
@@ -105,6 +107,9 @@ src/athc/playpool/
   Windows ANSI code page lacks, noted and skipped the same way) in
   `PlayPool.issues`, word for word, so `playpool check` can print and count
   them; it never logs.
+- Remembers where each invalid or unreadable file is (`is_unreadable`), so a
+  game plan that names it can say the file cannot be read, not that it does
+  not exist.
 
 ### Records — fixed, typed attributes
 
@@ -134,5 +139,5 @@ labels are league data.
 - `tests/unit/playpool/` — file-driven classification over three layouts
   (PNFL / non-PNFL / flat); attributes from the play file (rollout margin,
   category gates); folder attributes; mismatch warnings; `issues`; record
-  classes.
+  classes; the path index and the unreadable files.
 - Matrix: `tests/unit/playpool/README.md`.

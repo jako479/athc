@@ -7,13 +7,18 @@ import re
 import shutil
 import subprocess
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
 from athc.cli.gameplan.check import check, check_file
-from athc.fbpro98_gameplan import InvalidGamePlanError
-from athc.gameplan import Rules, load_rules
+from athc.fbpro98_gameplan import (
+    CustomPlayRef,
+    InvalidGamePlanError,
+    read_gameplan,
+    write_gameplan,
+)
+from athc.gameplan import Rules, load_rules, validate_gameplan
 from athc.playpool import PlayPool, read_play_pool
 from tests.conftest import (
     ACCESS_DENIED,
@@ -109,6 +114,171 @@ def test_check_file_matches_golden(path: Path, rules: Rules, pool: PlayPool) -> 
     normalized = report.replace(str(path), path.name)
     golden = (EXPECTED / f"{path.stem}.report.txt").read_text(encoding="utf-8")
     assert normalized + "\n" == golden
+
+
+# ── a play pool that does not match the game plan ─────────────────────────────
+
+# offense.pln and defense.pln save each play as the test pool lays it out:
+# `PNFL\<side>\<category>\<name>.ply`. Each test here works on a play pool of
+# its own, never the shared one: a copy with one play changed, or a flat one.
+BOTH_PLANS = pytest.mark.parametrize(
+    "plan", [GP_OFFENSE, GP_DEFENSE], ids=["offense", "defense"]
+)
+# Each side's game name for its custom special slots, by category 1-10.
+SPECIAL_SLOTS = {
+    GP_OFFENSE: (
+        "Field Goal/PAT", "Kickoff", "Punt", "Onside Kick", "Fake FG Run",
+        "Fake FG Pass", "Fake Punt Run", "Fake Punt Pass", "Free Kick", "Squib Kick",
+    ),
+    GP_DEFENSE: (
+        "Field Goal/PAT Defense", "Kick Return", "Punt Return", "Onside Return",
+        "Fake FG Run", "Fake FG Pass", "Fake Punt Run", "Fake Punt Pass",
+        "Free Kick Return", "Squib Return",
+    ),
+}  # fmt: skip
+
+
+@pytest.fixture
+def own_pool(tmp_path: Path) -> Path:
+    """A copy of the test play pool, in a folder of another name, for one test
+    to change."""
+    return shutil.copytree(PLAYS, tmp_path / "A Pool Of My Own")
+
+
+def in_pool(pool_dir: Path, saved: str) -> Path:
+    """Where the play a game plan saved as `saved` is in `pool_dir`: the saved
+    path after the play folder's own name."""
+    return pool_dir.joinpath(*PureWindowsPath(saved).parts[1:])
+
+
+def findings(plan: Path, pool_dir: Path) -> list[tuple[str, str]]:
+    """Each finding (`subject`, `message`) of `plan` checked with no rules
+    against `pool_dir`: what is wrong with its plays, and nothing else."""
+    pool = read_play_pool(pool_dir, labels=PNFL_LABELS)
+    violations = validate_gameplan(read_gameplan(plan), Rules(), pool)
+    return [(violation.subject, violation.message) for violation in violations]
+
+
+# What each game plan has wrong with the test pool as it is: defense.pln
+# holds MN31PL02 twice.
+OWN_FINDINGS: dict[Path, list[tuple[str, str]]] = {
+    GP_OFFENSE: [],
+    GP_DEFENSE: [
+        ("MN31PL02", "Duplicate in slot 48 (12-4); already in slot 44 (11-4).")
+    ],
+}
+
+
+@BOTH_PLANS
+def test_play_pool_folder_of_any_name_changes_nothing(
+    plan: Path, own_pool: Path
+) -> None:
+    """The game plans say `PNFL\\...`; the play folder is called something else."""
+    assert findings(plan, own_pool) == OWN_FINDINGS[plan]
+
+
+@BOTH_PLANS
+@pytest.mark.parametrize("how", ["moved", "deleted"])
+def test_play_not_at_its_saved_path_does_not_exist(
+    plan: Path, own_pool: Path, how: str
+) -> None:
+    """The play in slot 1 is moved to another folder of the pool, or deleted:
+    either way it is not where the game plan says, and it is not looked for."""
+    entry = read_gameplan(plan).normal_plays[0]
+    assert isinstance(entry, CustomPlayRef)
+    file = in_pool(own_pool, entry.filename)
+    if how == "moved":
+        elsewhere = own_pool / "Elsewhere"
+        elsewhere.mkdir()
+        file.rename(elsewhere / file.name)
+    else:
+        file.unlink()
+    assert findings(plan, own_pool) == [
+        (entry.name, f"In slot 1 (1-1), but {entry.filename} does not exist."),
+        *OWN_FINDINGS[plan],
+    ]
+
+
+@BOTH_PLANS
+def test_play_file_that_is_not_a_play_cannot_be_read(
+    plan: Path, own_pool: Path
+) -> None:
+    entry = read_gameplan(plan).normal_plays[0]
+    assert isinstance(entry, CustomPlayRef)
+    in_pool(own_pool, entry.filename).write_bytes(b"\x00\x01\x02")
+    assert findings(plan, own_pool) == [
+        (entry.name, f"In slot 1 (1-1), but {entry.filename} cannot be read."),
+        *OWN_FINDINGS[plan],
+    ]
+
+
+def test_play_file_whose_category_changed(own_pool: Path) -> None:
+    """OR45RL01, offense.pln's Run Left play in slot 1, has its file replaced
+    by DN28RM01's, a Run Middle play."""
+    run_middle = own_pool / "Offense" / "RM" / "DN28RM01.ply"
+    shutil.copy(run_middle, own_pool / "Offense" / "RL" / "OR45RL01.ply")
+    assert findings(GP_OFFENSE, own_pool) == [
+        ("OR45RL01", "Run Left in the game plan, but Run Middle in the play file.")
+    ]
+
+
+@BOTH_PLANS
+def test_custom_special_play_must_exist(plan: Path, own_pool: Path) -> None:
+    """The first custom special play of the game plan is deleted from the pool."""
+    specials = read_gameplan(plan).custom_special_plays
+    category, entry = next(
+        (number, play) for number, play in enumerate(specials, 1) if play is not None
+    )
+    in_pool(own_pool, entry.filename).unlink()
+    slot = SPECIAL_SLOTS[plan][category - 1]
+    assert findings(plan, own_pool) == [
+        *OWN_FINDINGS[plan],
+        (entry.name, f"In the {slot} slot, but {entry.filename} does not exist."),
+    ]
+
+
+@BOTH_PLANS
+def test_flat_play_pool_with_a_game_plan_saved_for_it(
+    plan: Path, tmp_path: Path
+) -> None:
+    """A play pool with no folders at all, and the game plan as saved from it
+    (`flat\\<name>.ply`): the layout is the pool's own business. The game plan
+    saved from the league's layout finds none of its plays there."""
+    flat = tmp_path / "flat"
+    flat.mkdir()
+    for play in PLAYS.glob("**/*.ply"):
+        shutil.copy(play, flat / play.name)
+    gp = read_gameplan(plan)
+    customs = [play for play in gp.normal_plays if isinstance(play, CustomPlayRef)]
+    customs += [play for play in gp.custom_special_plays if play is not None]
+    for play in customs:
+        play.filename = f"flat\\{play.name}.ply"
+    saved_for_it = tmp_path / plan.name
+    write_gameplan(gp, saved_for_it)
+    assert findings(saved_for_it, flat) == OWN_FINDINGS[plan]
+    with_league_paths = findings(plan, flat)
+    assert len(with_league_paths) == len(customs) + len(OWN_FINDINGS[plan])
+    gone = [m for _, m in with_league_paths if m.endswith(" does not exist.")]
+    assert len(gone) == len(customs)
+
+
+def test_cli_reports_a_moved_play(
+    runner, make_league: MakeLeague, write_config: WriteConfig, own_pool: Path
+) -> None:
+    """Through the command: the league's play_path is the changed pool."""
+    folder = make_league(LEAGUE, league_toml(own_pool))
+    (folder / "gameplan.toml").write_text("", encoding="utf-8")
+    write_config(athc_toml())
+    moved = own_pool / "Offense" / "RL" / "OR45RL01.ply"
+    moved.rename(own_pool / "Offense" / "RM" / "OR45RL01.ply")
+    result = runner.invoke(check, [str(GP_OFFENSE)])
+    assert result.exit_code == 1
+    assert result.stdout == (
+        f"{GP_OFFENSE}: 1 violation (offense, 64 normal)\n"
+        "  OR45RL01  error    In slot 1 (1-1), "
+        "but PNFL\\Offense\\RL\\OR45RL01.ply does not exist.\n"
+        "\n1 file checked, 1 with violations, 0 failed\n"
+    )
 
 
 # ── command (CliRunner) ───────────────────────────────────────────────────────

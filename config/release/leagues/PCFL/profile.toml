@@ -5,19 +5,27 @@
 audibles_allowed = false   # true or false; false: profiles save with audibles off
 min_categories = 2         # baseline distinct categories per situation (>= 0)
 
-# Categories a profile may use, by the league's names. A used category not
-# listed is a violation; random plays have no league name, so a list always
-# bans them. Special categories (field goal, punt, fakes, run clock) are
-# never limited. Omitted = not enforced.
+# Every category a profile may use, in any situation or PAT. A used category
+# not listed is a violation. Run and pass categories go by the league's names,
+# special categories by the game's:
+#   "Field Goal/PAT" "Fake FG Run" "Fake FG Pass"
+#   "Punt" "Fake Punt Run" "Fake Punt Pass" "Run Clock" (offense only)
+# Random plays cannot be listed, so a list always bans them.
+# Omitted = not enforced.
 allowed_offensive_categories = [
     "GLR", "RL", "RM", "RR",
     "GLP", "PRD", "PLR",
     "PML", "PMM", "PMR",
     "PSL", "PSM", "PSR",
+    "Field Goal/PAT", "Fake FG Run", "Fake FG Pass",
+    "Punt", "Fake Punt Run", "Fake Punt Pass",
+    "Run Clock",
 ]
 allowed_defensive_categories = [
     "GLrun", "RunDazzle", "RunLeft", "RunMiddle", "RunRight",
     "GLpass", "PassDazzle", "PassLong", "PassMedium", "PassShort",
+    "Field Goal/PAT", "Fake FG Run", "Fake FG Pass",
+    "Punt", "Fake Punt Run", "Fake Punt Pass",
 ]
 
 # Cross-check between a profile and a gameplan, applied by `check-ppp`.
@@ -210,7 +218,8 @@ disallowed = ["PRD"]
 # ── DEFENSE matrix ────────────────────────────────────────────────────────────
 # Labels: GLrun RunDazzle RunLeft RunMiddle RunRight  GLpass PassDazzle PassLong PassMedium PassShort
 
-# Pass Long and Pass Dazzle on 1st and 2nd down only with more than 10 to go.
+# Above 5:00: Pass Long and Pass Dazzle on 1st and 2nd down only with more
+# than 10 to go.
 [defense.first_and_0_1]
 time = ">5:00"
 down = "first"
@@ -287,7 +296,7 @@ fields = [
 ]
 disallowed = ["PassLong", "PassDazzle"]
 
-# Pass Dazzle on 3rd down only with more than 1 to go.
+# Above 5:00: Pass Dazzle on 3rd down only with more than 1 to go.
 [defense.third_and_0_1]
 time = ">5:00"
 down = "third"

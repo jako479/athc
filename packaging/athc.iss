@@ -73,7 +73,7 @@ Source: "{#ConfigDir}\athc.toml"; DestDir: "{localappdata}\athc"; \
     Flags: onlyifdoesntexist
 Source: "{#ConfigDir}\leagues\*"; DestDir: "{localappdata}\athc\leagues"; \
     Flags: recursesubdirs createallsubdirs onlyifdoesntexist
-; The one exception: 1.0.0 dropped a section from the game plan rules, and a
+; The exceptions. 1.0.0 dropped a section from the game plan rules, and a
 ; 0.1.0 file stops every game plan check, so an install over a version before
 ; 1.0.0 replaces it.
 Source: "{#ConfigDir}\leagues\PNFL\gameplan.toml"; \
@@ -82,6 +82,16 @@ Source: "{#ConfigDir}\leagues\PNFL\gameplan.toml"; \
 Source: "{#ConfigDir}\leagues\PCFL\gameplan.toml"; \
     DestDir: "{localappdata}\athc\leagues\PCFL"; Flags: ignoreversion; \
     Check: InstalledBefore('1.0.0')
+; The release after 1.0.0 made the profile rules' allowed lists cover every
+; category, the special ones included, and a 1.0.0 file names none of those: it
+; would ban every punt and field goal, so an install over 1.0.0 or older
+; replaces it.
+Source: "{#ConfigDir}\leagues\PNFL\profile.toml"; \
+    DestDir: "{localappdata}\athc\leagues\PNFL"; Flags: ignoreversion; \
+    Check: InstalledBefore('1.0.1')
+Source: "{#ConfigDir}\leagues\PCFL\profile.toml"; \
+    DestDir: "{localappdata}\athc\leagues\PCFL"; Flags: ignoreversion; \
+    Check: InstalledBefore('1.0.1')
 
 [Icons]
 ; Every README in one Start menu folder: users who never open the install

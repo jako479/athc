@@ -17,7 +17,7 @@ import pytest
 
 from athc.fbpro98_gameplan import GamePlan, PlayRef, ProfileType
 from athc.fbpro98_gameplan.model import CustomPlayRef, SpecialSlot, StockPlayRef
-from athc.fbpro98_play import DefensiveFront, PlayFile
+from athc.fbpro98_play import DefensiveFront, PlayFile, resolve_category
 from athc.gameplan import RuleName, RuleViolation, validate_gameplan
 from athc.gameplan.rules import DefenseCategoryRule, OffenseCategoryRule, Rules
 from athc.playpool import (
@@ -26,7 +26,9 @@ from athc.playpool import (
     PassLogic,
     Play,
     PlayPool,
+    SpecialPlay,
 )
+from tests.conftest import PNFL_LABELS
 
 RUN_LEFT = 0x04  # defense game-category byte
 PASS_SHORT = 0x02
@@ -39,28 +41,59 @@ OFF_PASS_SHORT_RIGHT = 0x03
 OFF_PASS_MEDIUM_RIGHT = 0x13
 
 
+# The test play folder, laid out as the league lays out its own: a play is in
+# its side's folder, then its category's (`PNFL/Defense/RunLeft/RL0.ply`); a
+# special play is in `Special`.
+POOL = Path("PNFL")
+
+
+def play_file(
+    name: str, play_category: int, user_category: int, special_category: int = 0
+) -> PlayFile:
+    """A play file where the league keeps a play of its side and category."""
+    if special_category:
+        folder = POOL / "Special"
+    else:
+        side = "Offense" if play_category % 2 else "Defense"
+        category = resolve_category(play_category, 0, user_category)
+        folder = POOL / side / PNFL_LABELS.label(category)
+    return PlayFile(
+        folder / f"{name}.ply",
+        0,
+        play_category,
+        special_category,
+        user_category,
+        [],
+        [],
+    )
+
+
 def make_record(
     name: str, *, user_category: int, front: DefensiveFront | None = None
 ) -> DefensivePlay:
-    play_file = PlayFile(Path(f"{name}.ply"), 0, 0x00, 0, user_category, [], [])
-    return DefensivePlay(name, play_file, defensive_front=front)
+    return DefensivePlay(
+        name, play_file(name, 0x00, user_category), defensive_front=front
+    )
 
 
-def make_pool(records: Iterable[OffensivePlay | DefensivePlay]) -> PlayPool:
-    pool = PlayPool("root")
+def make_pool(
+    records: Iterable[OffensivePlay | DefensivePlay | SpecialPlay],
+) -> PlayPool:
+    pool = PlayPool(POOL)
     for record in records:
         pool.add(record)
     return pool
 
 
 def plan_entry(record: Play) -> CustomPlayRef:
-    """The slot entry a gameplan holds for `record`: its file and category bytes."""
-    play_file = record.play_file
+    """The slot entry a gameplan holds for `record`: its category bytes, and
+    its path from the play folder's own name on, as a game plan saves it."""
+    file = record.play_file
     return CustomPlayRef(
-        filename=f"{record.name}.PLY",
-        play_category=play_file.play_category,
-        special_category=play_file.special_category,
-        user_category=play_file.user_category,
+        filename="\\".join(file.file_path.parts),
+        play_category=file.play_category,
+        special_category=file.special_category,
+        user_category=file.user_category,
     )
 
 
@@ -383,9 +416,491 @@ def test_unresolved_play_message_names_the_play_and_its_slot() -> None:
         RuleViolation(
             RuleName.UNRESOLVED_PLAY,
             "GHOST",
+            "In slot 1 (1-1), but PNFL\\Defense\\RunLeft\\GHOST.ply does not exist.",
+        ),
+    )
+
+
+def test_offense_unresolved_play_names_its_saved_path() -> None:
+    """Slot 64, the last one."""
+    ghost = make_off_record("GHOST", user_category=OFF_RUN_MIDDLE)
+    gp = offense_gameplan([])
+    gp.normal_plays[63] = plan_entry(ghost)
+    assert validate_gameplan(gp, Rules(), make_pool([])) == (
+        RuleViolation(
+            RuleName.UNRESOLVED_PLAY,
+            "GHOST",
+            "In slot 64 (16-4), but PNFL\\Offense\\RM\\GHOST.ply does not exist.",
+        ),
+    )
+
+
+def at(record: Play, *folders: str) -> CustomPlayRef:
+    """`record`'s gameplan entry, saved as being in `folders` of the play
+    folder instead of where its file is."""
+    entry = plan_entry(record)
+    entry.filename = "\\".join(("PNFL", *folders, f"{record.name}.ply"))
+    return entry
+
+
+def defense_plan_of(*entries: PlayRef) -> GamePlan:
+    """A defense gameplan holding `entries` in its first normal slots."""
+    gp = defense_gameplan([])
+    gp.normal_plays[: len(entries)] = entries
+    return gp
+
+
+def offense_plan_of(*entries: PlayRef) -> GamePlan:
+    """An offense gameplan holding `entries` in its first normal slots."""
+    gp = offense_gameplan([])
+    gp.normal_plays[: len(entries)] = entries
+    return gp
+
+
+def test_play_is_looked_up_only_where_the_gameplan_says() -> None:
+    """MOVED is in the pool, in RunLeft, but the gameplan saved it in
+    RunMiddle: it is not looked for by name."""
+    moved = make_record("MOVED", user_category=RUN_LEFT)
+    gp = defense_plan_of(at(moved, "Defense", "RunMiddle"))
+    assert validate_gameplan(gp, Rules(), make_pool([moved])) == (
+        RuleViolation(
+            RuleName.UNRESOLVED_PLAY,
+            "MOVED",
+            "In slot 1 (1-1), but PNFL\\Defense\\RunMiddle\\MOVED.ply does not exist.",
+        ),
+    )
+
+
+@pytest.mark.parametrize("folder", ["PNFL", "pnfl", "PLAYS", "Anything Else"])
+def test_play_folders_own_name_is_not_checked(folder: str) -> None:
+    """The saved path starts with the play folder's name; any name does, since
+    only the path inside the folder is looked up."""
+    record = make_record("RL0", user_category=RUN_LEFT)
+    entry = plan_entry(record)
+    entry.filename = f"{folder}\\Defense\\RunLeft\\RL0.ply"
+    gp = defense_plan_of(entry)
+    assert validate_gameplan(gp, Rules(), make_pool([record])) == ()
+
+
+def test_saved_path_is_matched_without_case() -> None:
+    record = make_record("RL0", user_category=RUN_LEFT)
+    entry = plan_entry(record)
+    entry.filename = "PNFL\\DEFENSE\\RUNLEFT\\RL0.PLY"
+    assert validate_gameplan(defense_plan_of(entry), Rules(), make_pool([record])) == ()
+
+
+def test_saved_path_with_no_folder_is_the_play_folder_itself() -> None:
+    """A bare file name is looked up in the play folder, not in its subfolders."""
+    top = DefensivePlay("TOP", PlayFile(POOL / "TOP.ply", 0, 0x00, 0, RUN_LEFT, [], []))
+    deep = make_record("DEEP", user_category=RUN_LEFT)
+    entries = []
+    for record in (top, deep):
+        entry = plan_entry(record)
+        entry.filename = f"{record.name}.ply"
+        entries.append(entry)
+    gp = defense_plan_of(*entries)
+    assert validate_gameplan(gp, Rules(), make_pool([top, deep])) == (
+        RuleViolation(
+            RuleName.UNRESOLVED_PLAY,
+            "DEEP",
+            "In slot 2 (1-2), but DEEP.ply does not exist.",
+        ),
+    )
+
+
+def test_saved_path_with_a_drive_is_the_files_whole_path() -> None:
+    """A path with a drive is not relative to the game folder (pln.md 2.3):
+    the play is in the pool when that file is under the play folder, wherever
+    the folder is, and does not exist when it is anywhere else."""
+    inside = make_record("IN", user_category=RUN_LEFT)
+    outside = make_record("OUT", user_category=RUN_LEFT)
+    here = plan_entry(inside)
+    here.filename = str(POOL.resolve() / "Defense" / "RunLeft" / "IN.ply")
+    there = plan_entry(outside)
+    there.filename = "Q:\\Elsewhere\\PNFL\\Defense\\RunLeft\\OUT.ply"
+    gp = defense_plan_of(here, there)
+    assert validate_gameplan(gp, Rules(), make_pool([inside, outside])) == (
+        RuleViolation(
+            RuleName.UNRESOLVED_PLAY,
+            "OUT",
+            "In slot 2 (1-2), "
+            "but Q:\\Elsewhere\\PNFL\\Defense\\RunLeft\\OUT.ply does not exist.",
+        ),
+    )
+
+
+def test_unreadable_play_file_cannot_be_read() -> None:
+    """A file is at the saved path, but it is not a play: not `does not
+    exist`."""
+    bad = make_record("BAD", user_category=RUN_LEFT)
+    pool = make_pool([])
+    pool.add_unreadable(bad.file_path)
+    assert validate_gameplan(defense_gameplan([bad]), Rules(), pool) == (
+        RuleViolation(
+            RuleName.UNRESOLVED_PLAY,
+            "BAD",
+            "In slot 1 (1-1), but PNFL\\Defense\\RunLeft\\BAD.ply cannot be read.",
+        ),
+    )
+
+
+def test_stock_play_in_a_normal_slot_is_not_in_the_play_pool() -> None:
+    """A stock play has no file, whatever the pool holds under its name."""
+    rl0 = make_record("RL0", user_category=RUN_LEFT)
+    gp = defense_plan_of(StockPlayRef("RL0", 0, 0, 0x00, 0, RUN_LEFT))
+    assert validate_gameplan(gp, Rules(), make_pool([rl0])) == (
+        RuleViolation(
+            RuleName.UNRESOLVED_PLAY,
+            "RL0",
             "In slot 1 (1-1) but not in the play pool.",
         ),
     )
+
+
+# ── a play file that no longer fits its slot ──────────────────────────────────
+
+OFF_RUN_LEFT = 0x05  # offense game-category byte
+DEF_RUN_MIDDLE = 0x08  # defense game-category byte
+
+
+def test_defensive_play_file_in_an_offense_gameplan() -> None:
+    """The gameplan saved an offensive Run Left; the file there is defensive."""
+    saved = make_off_record("FLIP", user_category=OFF_RUN_LEFT)
+    file = DefensivePlay(
+        "FLIP", PlayFile(saved.file_path, 0, 0x00, 0, RUN_LEFT, [], [])
+    )
+    gp = offense_gameplan([saved])
+    assert validate_gameplan(gp, Rules(), make_pool([file])) == (
+        RuleViolation(
+            RuleName.UNUSABLE_PLAY,
+            "FLIP",
+            "In slot 1 (1-1), but it is a defensive play.",
+        ),
+    )
+
+
+def test_offensive_play_file_in_a_defense_gameplan() -> None:
+    saved = make_record("FLIP", user_category=RUN_LEFT)
+    file = OffensivePlay(
+        "FLIP", PlayFile(saved.file_path, 0, 0x01, 0, OFF_RUN_LEFT, [], [])
+    )
+    gp = defense_gameplan([saved])
+    assert validate_gameplan(gp, Rules(), make_pool([file])) == (
+        RuleViolation(
+            RuleName.UNUSABLE_PLAY,
+            "FLIP",
+            "In slot 1 (1-1), but it is an offensive play.",
+        ),
+    )
+
+
+@pytest.mark.parametrize("offense", [True, False], ids=["offense", "defense"])
+def test_special_play_file_in_a_normal_slot(offense: bool) -> None:
+    """The file there is now a special play of the gameplan's own side."""
+    if offense:
+        saved: Play = make_off_record("KICK", user_category=OFF_RUN_LEFT)
+        gp = offense_gameplan([saved])
+    else:
+        saved = make_record("KICK", user_category=RUN_LEFT)
+        gp = defense_gameplan([saved])
+    side = 0x01 if offense else 0x00
+    file = SpecialPlay("KICK", PlayFile(saved.file_path, 0, side, 2, side, [], []))
+    assert validate_gameplan(gp, Rules(), make_pool([file])) == (
+        RuleViolation(
+            RuleName.UNUSABLE_PLAY,
+            "KICK",
+            "In slot 1 (1-1), but it is a special play.",
+        ),
+    )
+
+
+def test_play_that_cannot_be_used_counts_toward_no_category() -> None:
+    """The defensive file's Run Left is not the offense's: the required
+    category has no plays."""
+    saved = make_off_record("FLIP", user_category=OFF_RUN_LEFT)
+    file = DefensivePlay(
+        "FLIP", PlayFile(saved.file_path, 0, 0x00, 0, RUN_LEFT, [], [])
+    )
+    rules = Rules(offense_categories={"Run Left": OffenseCategoryRule(required=True)})
+    violations = validate_gameplan(offense_gameplan([saved]), rules, make_pool([file]))
+    assert [(v.rule_name, v.subject) for v in violations] == [
+        (RuleName.UNUSABLE_PLAY, "FLIP"),
+        (RuleName.CATEGORY_REQUIRED, "Run Left"),
+    ]
+
+
+# ── a play whose category changed ─────────────────────────────────────────────
+
+
+def test_offense_changed_category_is_reported_and_counted_by_the_play_file() -> None:
+    """Saved as Run Left; the file is now Run Middle. The play counts as Run
+    Middle: Run Left is left with none, and Run Middle is over its cap of 0."""
+    saved = make_off_record("OR45RL01", user_category=OFF_RUN_LEFT)
+    file = OffensivePlay(
+        "OR45RL01", PlayFile(saved.file_path, 0, 0x01, 0, OFF_RUN_MIDDLE, [], [])
+    )
+    rules = Rules(
+        offense_categories={
+            "Run Left": OffenseCategoryRule(required=True),
+            "Run Middle": OffenseCategoryRule(max_count=0),
+        }
+    )
+    assert validate_gameplan(offense_gameplan([saved]), rules, make_pool([file])) == (
+        RuleViolation(
+            RuleName.CATEGORY_CHANGED,
+            "OR45RL01",
+            "Run Left in the game plan, but Run Middle in the play file.",
+        ),
+        RuleViolation(
+            RuleName.CATEGORY_REQUIRED, "Run Left", "Required, but has no plays."
+        ),
+        RuleViolation(
+            RuleName.CATEGORY_MAX_COUNT, "Run Middle", "1 play; allows at most 0."
+        ),
+    )
+
+
+def test_defense_changed_category_is_reported_and_counted_by_the_play_file() -> None:
+    saved = make_record("NY31RL01", user_category=RUN_LEFT)
+    file = DefensivePlay(
+        "NY31RL01", PlayFile(saved.file_path, 0, 0x00, 0, DEF_RUN_MIDDLE, [], [])
+    )
+    rules = Rules(
+        defense_categories={
+            "Run Left": DefenseCategoryRule(required=True),
+            "Run Middle": DefenseCategoryRule(max_count=0),
+        }
+    )
+    assert validate_gameplan(defense_gameplan([saved]), rules, make_pool([file])) == (
+        RuleViolation(
+            RuleName.CATEGORY_CHANGED,
+            "NY31RL01",
+            "Run Left in the game plan, but Run Middle in the play file.",
+        ),
+        RuleViolation(
+            RuleName.CATEGORY_REQUIRED, "Run Left", "Required, but has no plays."
+        ),
+        RuleViolation(
+            RuleName.CATEGORY_MAX_COUNT, "Run Middle", "1 play; allows at most 0."
+        ),
+    )
+
+
+def test_saved_bytes_that_name_the_same_category_are_not_a_change() -> None:
+    """Bits 7-6 of the category byte vary within a category (pln.md 2.3): 0x85
+    is Run Left, as 0x05 is."""
+    saved = make_off_record("SAME", user_category=OFF_RUN_LEFT)
+    file = OffensivePlay("SAME", PlayFile(saved.file_path, 0, 0x01, 0, 0x85, [], []))
+    assert (
+        validate_gameplan(offense_gameplan([saved]), Rules(), make_pool([file])) == ()
+    )
+
+
+# ── custom special plays ──────────────────────────────────────────────────────
+
+
+def special_record(name: str, category: int, *, offense: bool) -> SpecialPlay:
+    """A special play of `category` for one side, in the pool's Special folder."""
+    side = 0x01 if offense else 0x00
+    return SpecialPlay(name, play_file(name, side, side, special_category=category))
+
+
+def with_special(offense: bool, category: int, record: Play) -> GamePlan:
+    """A gameplan of one side whose custom special slot `category` holds
+    `record`'s entry, saved as a special play of that category."""
+    gp = offense_gameplan([]) if offense else defense_gameplan([])
+    side = 0x01 if offense else 0x00
+    gp.special_plays[category - 1].custom = CustomPlayRef(
+        filename="\\".join(record.file_path.parts),
+        play_category=side,
+        special_category=category,
+        user_category=side,
+    )
+    return gp
+
+
+# Each side's game name for the first and the last custom special slot.
+SLOT_NAMES = [
+    (True, 1, "Field Goal/PAT"),
+    (True, 10, "Squib Kick"),
+    (False, 1, "Field Goal/PAT Defense"),
+    (False, 10, "Squib Return"),
+]
+SLOT_IDS = ["offense first", "offense last", "defense first", "defense last"]
+
+
+@pytest.mark.parametrize(("offense", "category", "name"), SLOT_NAMES, ids=SLOT_IDS)
+def test_special_play_in_the_pool_is_clean(
+    offense: bool, category: int, name: str
+) -> None:
+    record = special_record("KICK", category, offense=offense)
+    gp = with_special(offense, category, record)
+    assert validate_gameplan(gp, Rules(), make_pool([record])) == ()
+
+
+@pytest.mark.parametrize(("offense", "category", "name"), SLOT_NAMES, ids=SLOT_IDS)
+def test_special_play_that_does_not_exist(
+    offense: bool, category: int, name: str
+) -> None:
+    """A custom special play is looked up like a normal one; its message
+    names the slot by the side's game name."""
+    record = special_record("KICK", category, offense=offense)
+    gp = with_special(offense, category, record)
+    assert validate_gameplan(gp, Rules(), make_pool([])) == (
+        RuleViolation(
+            RuleName.UNRESOLVED_PLAY,
+            "KICK",
+            f"In the {name} slot, but PNFL\\Special\\KICK.ply does not exist.",
+        ),
+    )
+
+
+@pytest.mark.parametrize("offense", [True, False], ids=["offense", "defense"])
+def test_special_play_file_that_cannot_be_read(offense: bool) -> None:
+    record = special_record("KICK", 2, offense=offense)
+    pool = make_pool([])
+    pool.add_unreadable(record.file_path)
+    name = "Kickoff" if offense else "Kick Return"
+    assert validate_gameplan(with_special(offense, 2, record), Rules(), pool) == (
+        RuleViolation(
+            RuleName.UNRESOLVED_PLAY,
+            "KICK",
+            f"In the {name} slot, but PNFL\\Special\\KICK.ply cannot be read.",
+        ),
+    )
+
+
+@pytest.mark.parametrize("offense", [True, False], ids=["offense", "defense"])
+def test_normal_play_file_in_a_special_slot(offense: bool) -> None:
+    """The file there is now a normal play of the gameplan's own side."""
+    record = special_record("KICK", 2, offense=offense)
+    side, run_left = (0x01, OFF_RUN_LEFT) if offense else (0x00, RUN_LEFT)
+    play = PlayFile(record.file_path, 0, side, 0, run_left, [], [])
+    file: OffensivePlay | DefensivePlay = (
+        OffensivePlay("KICK", play) if offense else DefensivePlay("KICK", play)
+    )
+    name = "Kickoff" if offense else "Kick Return"
+    gp = with_special(offense, 2, record)
+    assert validate_gameplan(gp, Rules(), make_pool([file])) == (
+        RuleViolation(
+            RuleName.UNUSABLE_PLAY,
+            "KICK",
+            f"In the {name} slot, but it is not a special play.",
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("offense", "message"),
+    [
+        (True, "In the Kickoff slot, but it is a defensive play."),
+        (False, "In the Kick Return slot, but it is an offensive play."),
+    ],
+    ids=["offense", "defense"],
+)
+def test_other_sides_special_play_file_in_a_special_slot(
+    offense: bool, message: str
+) -> None:
+    saved = special_record("KICK", 2, offense=offense)
+    file = special_record("KICK", 2, offense=not offense)
+    gp = with_special(offense, 2, saved)
+    assert validate_gameplan(gp, Rules(), make_pool([file])) == (
+        RuleViolation(RuleName.UNUSABLE_PLAY, "KICK", message),
+    )
+
+
+@pytest.mark.parametrize(
+    ("offense", "message"),
+    [
+        (True, "Field Goal/PAT in the game plan, but Punt in the play file."),
+        (
+            False,
+            "Field Goal/PAT Defense in the game plan, "
+            "but Punt Return in the play file.",
+        ),
+    ],
+    ids=["offense", "defense"],
+)
+def test_special_play_whose_category_changed_leaves_its_slot_empty(
+    offense: bool, message: str
+) -> None:
+    """The Field Goal/PAT slot's file is now a punt: reported, and a special
+    slot takes only a play of its own category (pln.md section 3), so the
+    required category has no custom play."""
+    saved = special_record("KICK", 1, offense=offense)
+    file = special_record("KICK", 3, offense=offense)  # the same path
+    rules = Rules(required_special_categories=frozenset({1}))
+    gp = with_special(offense, 1, saved)
+    assert validate_gameplan(gp, rules, make_pool([file])) == (
+        RuleViolation(RuleName.CATEGORY_CHANGED, "KICK", message),
+        RuleViolation(
+            RuleName.SPECIAL_CATEGORY_REQUIRED,
+            "Field Goal/PAT" if offense else "Field Goal/PAT Defense",
+            "Required, but has no custom play.",
+        ),
+    )
+
+
+@pytest.mark.parametrize("offense", [True, False], ids=["offense", "defense"])
+def test_special_play_that_cannot_be_used_leaves_its_slot_empty(offense: bool) -> None:
+    """A required category whose custom play does not exist has no custom
+    play: both lines show."""
+    record = special_record("KICK", 2, offense=offense)
+    rules = Rules(required_special_categories=frozenset({2}))
+    gp = with_special(offense, 2, record)
+    name = "Kickoff" if offense else "Kick Return"
+    assert validate_gameplan(gp, rules, make_pool([])) == (
+        RuleViolation(
+            RuleName.UNRESOLVED_PLAY,
+            "KICK",
+            f"In the {name} slot, but PNFL\\Special\\KICK.ply does not exist.",
+        ),
+        RuleViolation(
+            RuleName.SPECIAL_CATEGORY_REQUIRED,
+            name,
+            "Required, but has no custom play.",
+        ),
+    )
+
+
+def test_special_play_that_cannot_be_used_leaves_the_stock_play() -> None:
+    """With custom_special_play_required, a slot whose custom play does not
+    exist is down to its stock play."""
+    gp = special_gameplan(SpecialSlot(stock=STOCK_FG, custom=CUSTOM_FG))
+    rules = Rules(custom_special_play_required=True)
+    assert validate_gameplan(gp, rules, make_pool([])) == (
+        RuleViolation(
+            RuleName.UNRESOLVED_PLAY,
+            "FGDEF",
+            "In the Field Goal/PAT Defense slot, "
+            "but PNFL\\Special\\FGDEF.ply does not exist.",
+        ),
+        RuleViolation(
+            RuleName.CUSTOM_SPECIAL_PLAY_REQUIRED,
+            "Field Goal/PAT Defense",
+            "Uses a stock play; a custom play is required.",
+        ),
+    )
+
+
+def test_play_problems_come_first_normal_slots_then_special_ones() -> None:
+    """Each normal slot's problem in slot order, then each special slot's in
+    category order, then the category rules."""
+    ghost = make_record("GHOST", user_category=RUN_LEFT)
+    gone = make_record("GONE", user_category=RUN_LEFT)
+    gp = defense_gameplan_at({3: ghost, 1: gone})
+    for category, name in ((9, "LATE"), (2, "EARLY")):
+        record = special_record(name, category, offense=False)
+        gp.special_plays[category - 1].custom = plan_entry(record)
+    rules = Rules(defense_categories={"Run Left": DefenseCategoryRule(required=True)})
+    violations = validate_gameplan(gp, rules, make_pool([]))
+    assert [(v.rule_name, v.subject) for v in violations] == [
+        (RuleName.UNRESOLVED_PLAY, "GONE"),
+        (RuleName.UNRESOLVED_PLAY, "GHOST"),
+        (RuleName.UNRESOLVED_PLAY, "EARLY"),
+        (RuleName.UNRESOLVED_PLAY, "LATE"),
+        (RuleName.CATEGORY_REQUIRED, "Run Left"),
+    ]
 
 
 def test_unresolved_play_is_not_counted_in_its_category() -> None:
@@ -450,10 +965,9 @@ def make_off_record(
     rollout: bool = False,
     pass_logic: PassLogic | None = None,
 ) -> OffensivePlay:
-    play_file = PlayFile(Path(f"{name}.ply"), 0, 0x01, 0, user_category, [], [])
     return OffensivePlay(
         name,
-        play_file,
+        play_file(name, 0x01, user_category),
         qb_run=qb_run,
         rollout=rollout,
         pass_logic=pass_logic,
@@ -781,9 +1295,9 @@ def special_gameplan(slot: SpecialSlot, *, category: int = 1) -> GamePlan:
     )
 
 
-CUSTOM_FG = CustomPlayRef(
-    filename="FGDEF.PLY", play_category=0x00, special_category=1, user_category=0
-)
+# A defense Field Goal/PAT Defense play in the pool, and its game plan entry.
+FG_RECORD = SpecialPlay("FGDEF", play_file("FGDEF", 0x00, 0, special_category=1))
+CUSTOM_FG = plan_entry(FG_RECORD)
 STOCK_FG = StockPlayRef("STOCK1", 0, 0, 0x00, 1, 0x00)
 
 
@@ -835,7 +1349,8 @@ def test_special_category_required_stock_only_fires(category: int, name: str) ->
 )
 def test_special_category_required_met_by_custom_play(slot: SpecialSlot) -> None:
     rules = Rules(required_special_categories=frozenset({1}))
-    assert validate_gameplan(special_gameplan(slot), rules, make_pool([])) == ()
+    pool = make_pool([FG_RECORD])
+    assert validate_gameplan(special_gameplan(slot), rules, pool) == ()
 
 
 @pytest.mark.parametrize(
@@ -871,7 +1386,8 @@ def test_custom_special_play_required_clean(slot: SpecialSlot) -> None:
     """Only a stock play with no custom one trips the rule; an empty slot is
     the required-special rule's concern."""
     rules = Rules(custom_special_play_required=True)
-    assert validate_gameplan(special_gameplan(slot), rules, make_pool([])) == ()
+    pool = make_pool([FG_RECORD])
+    assert validate_gameplan(special_gameplan(slot), rules, pool) == ()
 
 
 def test_custom_special_play_not_required_by_default() -> None:

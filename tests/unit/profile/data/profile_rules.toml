@@ -8,10 +8,15 @@ allowed_offensive_categories = [
     "GLP", "PRD", "PLR",
     "PML", "PMM", "PMR",
     "PSL", "PSM", "PSR",
+    "Field Goal/PAT", "Fake FG Run", "Fake FG Pass",
+    "Punt", "Fake Punt Run", "Fake Punt Pass",
+    "Run Clock",
 ]
 allowed_defensive_categories = [
     "GLrun", "RunDazzle", "RunLeft", "RunMiddle", "RunRight",
     "GLpass", "PassDazzle", "PassLong", "PassMedium", "PassShort",
+    "Field Goal/PAT", "Fake FG Run", "Fake FG Pass",
+    "Punt", "Fake Punt Run", "Fake Punt Pass",
 ]
 
 [gameplan_compatibility]

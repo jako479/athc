@@ -115,8 +115,12 @@ the uninstaller does not run.
 
 When a release must replace a specific seeded file, its setup.exe gives that
 one file its own overwrite entry, which applies only over a version older
-than that release. So far: each league's `gameplan.toml` over a version
-before 1.0.0, since athc can no longer read the 0.1.0 file.
+than that release. So far:
+
+- Each league's `gameplan.toml` over a version before 1.0.0, since athc can
+  no longer read the 0.1.0 file.
+- Each league's `profile.toml` over 1.0.0 or older, since its allowed lists
+  name no special category and would now ban every punt and field goal.
 
 ## Config evolution
 
@@ -149,7 +153,9 @@ network, which also proves it installs offline:
    refreshed, an edited `athc.toml` and rule TOML are kept, a deleted seeded
    file comes back.
 4. Upgrade over 0.1.0 (the installed version faked): each league's edited
-   `gameplan.toml` is replaced, and every other edited file is kept.
+   `gameplan.toml` and `profile.toml` are replaced, and every other edited
+   file is kept. Over 1.0.0 (faked too): each `profile.toml` is replaced and
+   an edited `gameplan.toml` is kept.
 5. Over a newer version (the installed version faked one patch ahead): the
    setup.exe refuses and changes nothing.
 6. Silent uninstall: the program, `%LOCALAPPDATA%\athc`, the Start-menu folder

@@ -19,7 +19,7 @@ from athc.profile import (
     SlotChange,
     diff_profiles,
 )
-from athc.profile.rules import (
+from tests.unit.profile.conftest import (
     FAKE_FIELD_GOAL_PASS,
     FAKE_FIELD_GOAL_RUN,
     FIELD_GOAL_PAT,
@@ -27,8 +27,6 @@ from athc.profile.rules import (
     PASS_SHORT_LEFT,
     PASS_SHORT_RIGHT,
     RUN_MIDDLE,
-)
-from tests.unit.profile.conftest import (
     edited,
     make_profile,
     replace_situation,

@@ -2,9 +2,22 @@
 
 Cases covered for the `.prf` coaching-profile library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-One row per behavior. `[P]` = parametrized over variants. Input: `golden` = the real game-produced profiles in `data/`: `TST-OFF1/OFF2/DEF1/DEF2.prf`, `TST-OFF1-AUD.prf` (OFF1 with audibles on), `TST-DEF1-AUD.prf` (DEF1 with audibles on and OFF1's situation 1), `TST-OFF1-PL.prf` / `TST-DEF1-PL.prf` (saved with an embedded game plan: `G95:` and `S98:` blocks between F95 and I95, then a 2- or 3-byte trailer) and the game-shipped `stock_profiles/OFF1.PRF` / `DEF1.PRF`; `mutated` = a golden's bytes changed at an offset from [prf.md](../../../docs/formats/prf.md) (the tests use the spec's literal offsets, not the schema's); `constructed` = a `Profile` built in the test. Golden expected values are the bytes at the spec's offsets. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_profile` → 171 passing.
+One row per behavior. `[P]` = parametrized over variants. Input: `golden` = the real game-produced profiles in `data/`: `TST-OFF1/OFF2/DEF1/DEF2.prf`, `TST-OFF1-AUD.prf` (OFF1 with audibles on), `TST-DEF1-AUD.prf` (DEF1 with audibles on and OFF1's situation 1), `TST-OFF1-PL.prf` / `TST-DEF1-PL.prf` (saved with an embedded game plan: `G95:` and `S98:` blocks between F95 and I95, then a 2- or 3-byte trailer) and the game-shipped `stock_profiles/OFF1.PRF` / `DEF1.PRF`; `mutated` = a golden's bytes changed at an offset from [prf.md](../../../docs/formats/prf.md) (the tests use the spec's literal offsets, not the schema's); `constructed` = a `Profile` built in the test. Golden expected values are the bytes at the spec's offsets. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/fbpro98_profile` → 183 passing.
 
 No `test_schema.py`: the reader and writer tests pin every constant.
+
+## categories.py — `test_categories.py`
+
+Expected IDs and sets are written out from [prf.md](../../../docs/formats/prf.md) section 2.3.2, not taken from the library.
+
+| Case | Expected | Test | Status |
+|---|---|---|---|
+| Every `ProfileCategory` member | its name and ID, 0x00-0x1A | `test_every_category_has_its_id` | ☑ |
+| A member as a number | equal to its ID, looked up by it, found in a set by it | `test_a_category_is_its_id` | ☑ |
+| ID −1 / 0x1B | `ValueError` | `test_one_past_the_ids_is_no_category` `[P]` | ☑ |
+| The four sets | offense every category; defense 16; each side's PAT set without Punt, the fake punts and Run Clock | `test_what_each_side_can_call` | ☑ |
+| What defense cannot use | each Middle and Right pass, Run Clock and the randoms | `test_what_defense_cannot_call` | ☑ |
+| `Profile.valid_categories` / `valid_pat_categories`, offense and defense | its side's sets | `test_a_profile_knows_what_its_side_can_call` `[P]` | ☑ |
 
 ## reader.py — `test_reader.py`
 

@@ -23,7 +23,6 @@ from athc.cli._team import (
     TEAM_KEY,
     LeagueFiles,
     Located,
-    Source,
     folder_reason,
     folders,
     is_yours,
@@ -60,7 +59,7 @@ from athc.fbpro98_profile import (
     UnsupportedProfileError,
     read_profile,
 )
-from athc.gameplan import Rules, validate_gameplan
+from athc.gameplan import Rules, loaded_gameplan, validate_gameplan
 from athc.gameplan.config import load_config as load_gameplan_config
 from athc.playpool import PlayPool
 from athc.plural import count_noun
@@ -75,8 +74,7 @@ from athc.profile.config import load_config as load_profile_config
 # A report is `(count, line)`: a file's findings (0 or more), or one of these.
 Report = tuple[int, str]
 FAILED = -1  # a FAIL line about a file: counted as checked and as failed
-MISSING = -2  # a file missing from a folder: a WARN line, counted as missing
-NO_FILES = -3  # none of a team's files at a league location: FAIL, failed only
+NO_FILES = -2  # none of a team's files in a folder: a FAIL line, failed only
 
 TEAM_NOT_SET = team_not_set("--team or --all-teams")
 PATH_NOT_SET = path_not_set("the folder")
@@ -102,11 +100,13 @@ class Setup:
 
 @dataclass(slots=True)
 class Seen:
-    """What a run has checked so far, by resolved path: each pair once, and
-    each game plan's own report (or missing line) once."""
+    """What a run has checked so far, by resolved path: each pair once, each
+    game plan's own report (or missing line) once, and each profile that is
+    missing or unreadable once."""
 
     pairs: set[tuple[Path, Path]] = field(default_factory=set)
     gameplans: set[Path] = field(default_factory=set)
+    failed_profiles: set[Path] = field(default_factory=set)
 
 
 class CheckPppCommand(AthcCommand):
@@ -318,44 +318,45 @@ def check_folders(
 ) -> int:
     """The teams' pairs in `scope`, each file found by its `.lg2` name (with
     `recursive`, each folder of the tree on its own); return the exit code.
-    Nothing has to be there: a missing partner is a `WARN`, a whole pair
-    missing prints nothing, and a team with no file in the scope is a `WARN`
-    after the reports."""
+    In a folder that holds any of a team's files, each one missing is a
+    `FAIL` and its partner is checked alone; a folder that holds none of them
+    is passed over. A team with no file in the whole scope is one `FAIL` for
+    the scope, or with `all_teams` a `WARN` after the reports."""
     reports: list[Report] = []
     failed = 0
     seen = Seen()
     found: set[int] = set()
     for folder in folders(scope, recursive=recursive):
         for number in numbers:
-            pairs = [
-                pair
-                for pair in located_pairs(files, number, folder, league_path)
-                if pair[0].exists or pair[1].exists
-            ]
-            if pairs:
-                found.add(number)
+            pairs = located_pairs(files, number, folder, league_path)
+            if not any(item.exists for pair in pairs for item in pair):
+                continue
+            found.add(number)
             failed += check_pairs(pairs, setup, seen, reports)
     absent = [number for number in numbers if number not in found]
-    return summarize(
-        reports,
-        failed,
-        missing=True,
-        no_files=len(absent) if all_teams else None,
-        last=no_files_lines(scope, files, absent, all_teams=all_teams),
-    )
+    if all_teams:
+        return summarize(
+            reports,
+            failed,
+            no_files=len(absent),
+            last=no_files_lines(scope, files, absent),
+        )
+    reports.extend((NO_FILES, no_files_line(scope, files, number)) for number in absent)
+    return summarize(reports, failed)
 
 
-def no_files_lines(
-    scope: Path, files: LeagueFiles, absent: Sequence[int], *, all_teams: bool
-) -> list[str]:
-    """The `WARN` line for the teams with no file in `scope`: every such team
-    on one line with `all_teams`, else the one team with its file names."""
+def no_files_lines(scope: Path, files: LeagueFiles, absent: Sequence[int]) -> list[str]:
+    """With `--all-teams`, the one `WARN` line for the teams with no file in
+    `scope`."""
     if not absent:
         return []
-    if all_teams:
-        labels = ", ".join(team_label(files, number) for number in absent)
-        return [f"{scope}: No files for {count_noun(len(absent), 'team')}: {labels}."]
-    (number,) = absent
+    labels = ", ".join(team_label(files, number) for number in absent)
+    return [f"{scope}: No files for {count_noun(len(absent), 'team')}: {labels}."]
+
+
+def no_files_line(scope: Path, files: LeagueFiles, number: int) -> str:
+    """The `FAIL` line for the one team checked having no file in `scope`,
+    with the names the league file gives its files."""
     team = files.lg2.teams[number - 1]
     locations = [
         location
@@ -364,10 +365,10 @@ def no_files_lines(
         )
         for location in (profile, gameplan)
     ]
-    return [
+    return (
         f"{scope}: No {team_label(files, number)} files. The league file names "
         f"{league_file_names(locations)}."
-    ]
+    )
 
 
 def located_pairs(
@@ -392,7 +393,8 @@ def check_pairs(
 ) -> int:
     """Check each pair not checked yet, adding its reports to `reports`; return
     how many pairs failed without a report. A game plan two pairs share gets
-    its own report once; each profile gets its own cross-check."""
+    its own report once; each profile gets its own cross-check, and one that
+    is missing or unreadable its one `FAIL`."""
     failed = 0
     for profile, gameplan in pairs:
         key = (profile.path.resolve(), gameplan.path.resolve())
@@ -420,35 +422,34 @@ def check_pairs(
             reports.append((FAILED, mismatch))
             continue
         seen.gameplans.add(key[1])
+        # The profile's report comes first. One that is missing or unreadable
+        # has no cross-check to show with a second game plan, so it is said
+        # once.
+        if pair_reports[0][0] == FAILED:
+            if key[0] in seen.failed_profiles:
+                pair_reports = pair_reports[1:]
+            seen.failed_profiles.add(key[0])
         reports.extend(pair_reports)
     return failed
 
 
 def missing_report(located: Located) -> Report:
-    """A missing file's report: a `WARN` in a folder, where nothing has to be
-    there, and a `FAIL` at its league location, where the game reads it."""
-    kind = MISSING if located.source is Source.FOLDER else FAILED
-    return kind, f"{located.path}: {missing_reason(located.path)}"
+    """A missing file's report: a `FAIL`, wherever the file was looked for."""
+    return FAILED, f"{located.path}: {missing_reason(located.path)}"
 
 
 def summarize(
     reports: Sequence[Report],
     failed: int = 0,
     *,
-    missing: bool = False,
     no_files: int | None = None,
     last: Sequence[str] = (),
 ) -> int:
     """Print every report, then the `last` warnings, then the tally; return the
-    exit code. `failed` counts the pairs that never produced a report;
-    `missing` adds the missing files to the tally, and `no_files` the teams
-    with none."""
-    total = files_with_violations = missing_files = 0
+    exit code. `failed` counts the pairs that never produced a report, and
+    `no_files` adds the teams with no files to the tally."""
+    total = files_with_violations = 0
     for count, line in reports:
-        if count == MISSING:
-            missing_files += 1
-            console.warn(line)
-            continue
         if count == NO_FILES:
             failed += 1
             console.fail(line)
@@ -474,8 +475,6 @@ def summarize(
         f"{files_with_violations} with violations",
         f"{failed} failed",
     ]
-    if missing:
-        fields.append(f"{missing_files} missing")
     if no_files is not None:
         fields.append(f"{count_noun(no_files, 'team')} with no files")
     console.result(", ".join(fields))
@@ -614,20 +613,24 @@ def side_mismatch(path: Path, prof: Profile, gameplan: GamePlan) -> str | None:
 def profile_report(
     path: Path, prof: Profile, setup: Setup, gameplan: GamePlan | None
 ) -> Report:
-    """`(count, line)` in `profile check`'s format. With a same-side gameplan,
-    profile categories the gameplan lacks are issues when the profile rules
-    require it, else unchecked."""
+    """`(count, line)` in `profile check`'s format. With a same-side gameplan
+    and profile rules that require it, profile categories the gameplan lacks
+    are issues too, and a clean profile is `game plan compatible`. The
+    gameplan is taken as its play files make it (`loaded_gameplan`)."""
     violations = validate_profile(prof, setup.profile_rules)
     summary = f"{_side(prof.is_offense)}, FG range {prof.field_goal_range}"
-    if gameplan is None:
+    if (
+        gameplan is None
+        or not setup.profile_rules.require_all_profile_categories_in_gameplan
+    ):
         if not violations:
             return 0, f"{path}: {summary}"
         head = f"{path}: {count_noun(len(violations), 'violation')} ({summary})"
         return len(violations), "\n".join([head, *finding_lines(violations)])
 
-    issues: tuple[CompatIssue, ...] = ()
-    if setup.profile_rules.require_all_profile_categories_in_gameplan:
-        issues += check_gameplan_compatibility(prof, gameplan)
+    issues: tuple[CompatIssue, ...] = check_gameplan_compatibility(
+        prof, loaded_gameplan(gameplan, setup.pool)
+    )
     total = len(violations) + len(issues)
     if total == 0:
         head = f"{path}: {summary}; game plan compatible"

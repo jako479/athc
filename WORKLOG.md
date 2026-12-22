@@ -4,6 +4,22 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-22 — **check-ppp fixes**: the checks let three kinds of problem
+  through. A profile could call a category its side cannot use (a Middle or
+  Right pass, Run Clock or a random category on defense; a punt on a PAT)
+  and nothing was said, because each tool kept its own idea of the
+  categories; there is now one list, in the profile library, that every tool
+  reads. The league's allowed lists skipped the special categories and the
+  PAT situations, so they became plain whitelists over everything a profile
+  calls; the shipped lists now name the special categories, and since an
+  older `profile.toml` would ban every punt and field goal, the installer
+  replaces it. A game plan's plays were looked up by name anywhere in the
+  play pool, so a play that was moved, or replaced by another kind of play,
+  still passed; each play is now looked up at the path its game plan saved,
+  its file's side, kind and category are checked, and the profile
+  cross-check goes by the play files. A file missing from a folder was only
+  a warning, which let half a set pass; it is an error, as it already was
+  where the league file puts the files.
 - 2026-12-21 — **Categories, not codes**: profile code, tests and docs called
   the same thing a "category" in some names and a "code" in others, so every
   name that just holds profile categories now says category, and the

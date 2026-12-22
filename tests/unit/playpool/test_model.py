@@ -116,7 +116,7 @@ def test_to_dict_file_path(
 
 def test_find_by_name(make_play: MakePlay) -> None:
     pool = PlayPool("root")
-    play = OffensivePlay("AFGZoutX", make_play("AFGZoutX"))
+    play = OffensivePlay("AFGZoutX", make_play("root/Offense/PSR/AFGZoutX"))
     pool.add(play)
     assert pool.find_by_name("afgzoutx") is play
     assert pool.find_by_name("AFGZOUTX") is play
@@ -125,9 +125,11 @@ def test_find_by_name(make_play: MakePlay) -> None:
 
 def test_add_files_by_side(make_play: MakePlay) -> None:
     pool = PlayPool("root")
-    offense = OffensivePlay("o", make_play("o"))
-    defense = DefensivePlay("d", make_play("d", play_category=0x00, user_category=0x02))
-    special = SpecialPlay("k", make_play("k", special_category=0x02))
+    offense = OffensivePlay("o", make_play("root/Offense/PSR/o"))
+    defense = DefensivePlay(
+        "d", make_play("root/Defense/d", play_category=0x00, user_category=0x02)
+    )
+    special = SpecialPlay("k", make_play("root/Special/k", special_category=0x02))
     for play in (offense, defense, special):
         pool.add(play)
     assert pool.offensive_plays == [offense]
@@ -137,17 +139,83 @@ def test_add_files_by_side(make_play: MakePlay) -> None:
 
 def test_duplicate_name_last_wins(make_play: MakePlay) -> None:
     pool = PlayPool("root")
-    first = OffensivePlay("DUP", make_play("DUP", user_category=0x01))
-    second = OffensivePlay("DUP", make_play("DUP", user_category=0x09))
+    first = OffensivePlay("DUP", make_play("root/Offense/RR/DUP", user_category=0x01))
+    second = OffensivePlay("DUP", make_play("root/Offense/RM/DUP", user_category=0x09))
     pool.add(first)
     pool.add(second)
     assert pool.find_by_name("DUP") is second
     assert pool.offensive_plays == [first, second]
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "Offense\\PSR\\AFGZoutX.ply",  # as a game plan saves it
+        "Offense/PSR/AFGZoutX.ply",
+        "OFFENSE\\psr\\afgzoutx.PLY",  # any case
+    ],
+)
+def test_find_by_path(make_play: MakePlay, path: str) -> None:
+    """A play is found by its path inside the pool, counted from the root."""
+    pool = PlayPool("root")
+    play = OffensivePlay("AFGZoutX", make_play("root/Offense/PSR/AFGZoutX"))
+    pool.add(play)
+    assert pool.find_by_path(path) is play
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "AFGZoutX.ply",  # the name alone
+        "Offense\\PSL\\AFGZoutX.ply",  # another folder
+        "root\\Offense\\PSR\\AFGZoutX.ply",  # with the pool's own folder
+        "Offense\\PSR\\AFGZoutX",  # no extension
+    ],
+)
+def test_find_by_path_misses_any_other_path(make_play: MakePlay, path: str) -> None:
+    pool = PlayPool("root")
+    pool.add(OffensivePlay("AFGZoutX", make_play("root/Offense/PSR/AFGZoutX")))
+    assert pool.find_by_path(path) is None
+
+
+def test_find_by_path_tells_plays_of_one_name_apart(make_play: MakePlay) -> None:
+    pool = PlayPool("root")
+    first = OffensivePlay("DUP", make_play("root/Offense/RR/DUP", user_category=0x01))
+    second = OffensivePlay("DUP", make_play("root/Offense/RM/DUP", user_category=0x09))
+    pool.add(first)
+    pool.add(second)
+    assert pool.find_by_path("Offense\\RR\\DUP.ply") is first
+    assert pool.find_by_path("Offense\\RM\\DUP.ply") is second
+
+
+def test_unreadable_file_is_remembered_by_its_path() -> None:
+    """Any case, either separator; no play is found there."""
+    pool = PlayPool("root")
+    pool.add_unreadable(Path("root") / "Offense" / "RL" / "BAD.ply")
+    assert pool.is_unreadable("Offense\\RL\\BAD.ply")
+    assert pool.is_unreadable("offense/rl/bad.PLY")
+    assert not pool.is_unreadable("Offense\\RM\\BAD.ply")
+    assert pool.find_by_path("Offense\\RL\\BAD.ply") is None
+
+
+def test_add_rejects_a_play_outside_the_root(make_play: MakePlay) -> None:
+    """A pool holds the plays under its root, so each has a path inside it."""
+    pool = PlayPool("root")
+    with pytest.raises(ValueError, match="is not in root"):
+        pool.add(OffensivePlay("p", make_play("elsewhere/p")))
+    assert pool.find_by_name("p") is None
+    assert pool.offensive_plays == []
+
+
+def test_add_unreadable_rejects_a_file_outside_the_root() -> None:
+    pool = PlayPool("root")
+    with pytest.raises(ValueError, match="is not in root"):
+        pool.add_unreadable(Path("elsewhere") / "BAD.ply")
+
+
 def test_add_rejects_a_bare_play(make_play: MakePlay) -> None:
     """Only the three sided play types belong in a pool."""
     pool = PlayPool("root")
     with pytest.raises(TypeError):
-        pool.add(Play("p", make_play("p")))  # type: ignore[arg-type]
+        pool.add(Play("p", make_play("root/p")))  # type: ignore[arg-type]
     assert pool.find_by_name("p") is None

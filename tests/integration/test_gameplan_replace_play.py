@@ -192,18 +192,14 @@ def _entries(pool: PlayPool, *names: str) -> list[CustomPlayRef]:
 
 
 def test_pick_skips_play_already_in_gameplan(pool: PlayPool) -> None:
-    gp = _offense_gameplan(
-        normals={0: offense_normal("OLDRUN"), 1: offense_normal(NORMAL_REPL, 0x09)}
-    )
     entries = _entries(pool, NORMAL_REPL, NORMAL_TARGET)
+    gp = _offense_gameplan(normals={0: offense_normal("OLDRUN"), 1: entries[0]})
     picked = pick_replacement(gp, "OLDRUN", entries, Rules(), pool)
     assert picked.skipped == (Skipped(NORMAL_REPL, ("already in the game plan",)),)
     assert picked.entry is not None and picked.entry.name == NORMAL_TARGET
     assert picked.updated is not None
     assert play_name(picked.updated.normal_plays[0]) == NORMAL_TARGET
-    assert picked.updated == _offense_gameplan(
-        normals={0: entries[1], 1: offense_normal(NORMAL_REPL, 0x09)}
-    )
+    assert picked.updated == _offense_gameplan(normals={0: entries[1], 1: entries[0]})
 
 
 def test_pick_skips_play_breaking_a_rule(pool: PlayPool) -> None:
@@ -221,15 +217,36 @@ def test_pick_skips_play_breaking_a_rule(pool: PlayPool) -> None:
 
 
 def test_pick_none_fits(pool: PlayPool) -> None:
-    gp = _offense_gameplan(
-        normals={0: offense_normal("OLDRUN"), 1: offense_normal(NORMAL_TARGET)}
-    )
+    (target,) = _entries(pool, NORMAL_TARGET)
+    gp = _offense_gameplan(normals={0: offense_normal("OLDRUN"), 1: target})
     picked = pick_replacement(
         gp, "OLDRUN", _entries(pool, NORMAL_REPL, NORMAL_TARGET), RM_MAX_0, pool
     )
     assert picked.updated is None and picked.entry is None
     assert [i for i, _ in picked.normal_hits] == [0]
     assert [s.name for s in picked.skipped] == [NORMAL_REPL, NORMAL_TARGET]
+
+
+def test_pick_game_plan_with_a_play_that_does_not_exist_is_not_replaced(
+    pool: PlayPool,
+) -> None:
+    """GHOST, in slot 2, is not in the pool, so the game plan fails `check`
+    with any replacement, as it did before the swap."""
+    (target,) = _entries(pool, NORMAL_TARGET)
+    gp = _offense_gameplan(normals={0: target, 1: offense_normal("GHOST")})
+    picked = pick_replacement(
+        gp, NORMAL_TARGET, _entries(pool, NORMAL_REPL), Rules(), pool
+    )
+    assert picked.updated is None and picked.entry is None
+    assert picked.skipped == (
+        Skipped(
+            NORMAL_REPL,
+            (
+                "fails check: GHOST: In slot 2 (1-2), "
+                "but plays\\GHOST.PLY does not exist.",
+            ),
+        ),
+    )
 
 
 def test_pick_no_hits(pool: PlayPool) -> None:
@@ -240,9 +257,8 @@ def test_pick_no_hits(pool: PlayPool) -> None:
 
 def test_pick_plan_still_failing_check_is_not_replaced(pool: PlayPool) -> None:
     """Run Middle is over its cap before the swap and still is after it."""
-    gp = _offense_gameplan(
-        normals={0: offense_normal("OLDRUN"), 1: offense_normal(NORMAL_REPL, 0x09)}
-    )
+    (run_middle,) = _entries(pool, NORMAL_REPL)
+    gp = _offense_gameplan(normals={0: offense_normal("OLDRUN"), 1: run_middle})
     picked = pick_replacement(gp, "OLDRUN", _entries(pool, OTHER_RM), RM_MAX_0, pool)
     assert picked.updated is None and picked.entry is None
     assert picked.skipped == (
@@ -256,7 +272,7 @@ def test_pick_plan_still_failing_check_is_not_replaced(pool: PlayPool) -> None:
 def test_pick_swap_that_fixes_the_plan_is_used(pool: PlayPool) -> None:
     """The play being replaced puts Run Middle over its cap; swapping it fixes
     the plan, so the replacement is used."""
-    gp = _offense_gameplan(normals={0: offense_normal(NORMAL_REPL, 0x09)})
+    gp = _offense_gameplan(normals={0: _entries(pool, NORMAL_REPL)[0]})
     picked = pick_replacement(
         gp, NORMAL_REPL, _entries(pool, NORMAL_TARGET), RM_MAX_0, pool
     )
@@ -266,7 +282,7 @@ def test_pick_swap_that_fixes_the_plan_is_used(pool: PlayPool) -> None:
 
 def test_pick_play_replaced_by_itself(pool: PlayPool) -> None:
     """The play being replaced is not 'already in the game plan'."""
-    gp = _offense_gameplan(normals={0: offense_normal(NORMAL_TARGET)})
+    gp = _offense_gameplan(normals={0: _entries(pool, NORMAL_TARGET)[0]})
     picked = pick_replacement(
         gp, NORMAL_TARGET, _entries(pool, NORMAL_TARGET), Rules(), pool
     )
@@ -290,10 +306,8 @@ def test_pick_refused_later_replacement_named_and_skips_kept(
     pool: PlayPool,
 ) -> None:
     """With a list, the refusal names the replacement; earlier skips stay."""
-    gp = _offense_gameplan(
-        normals={0: offense_normal("OLDRUN"), 1: offense_normal(NORMAL_REPL, 0x09)}
-    )
     entries = _entries(pool, NORMAL_REPL, DEFENSE_REPL, NORMAL_TARGET)
+    gp = _offense_gameplan(normals={0: offense_normal("OLDRUN"), 1: entries[0]})
     picked = pick_replacement(gp, "OLDRUN", entries, Rules(), pool, Path("x.pln"))
     assert picked.updated is None and picked.entry is None
     assert picked.skipped == (Skipped(NORMAL_REPL, ("already in the game plan",)),)
@@ -304,12 +318,9 @@ def test_pick_refused_later_replacement_named_and_skips_kept(
 
 
 def test_pick_defense_skips_play_already_in_gameplan(pool: PlayPool) -> None:
-    gp = _defense_gameplan(
-        normals={0: defense_normal("OLDDEF"), 1: defense_normal(DEFENSE_REPL)}
-    )
-    picked = pick_replacement(
-        gp, "OLDDEF", _entries(pool, DEFENSE_REPL, OTHER_DEFENSE), Rules(), pool
-    )
+    entries = _entries(pool, DEFENSE_REPL, OTHER_DEFENSE)
+    gp = _defense_gameplan(normals={0: defense_normal("OLDDEF"), 1: entries[0]})
+    picked = pick_replacement(gp, "OLDDEF", entries, Rules(), pool)
     assert picked.skipped == (Skipped(DEFENSE_REPL, ("already in the game plan",)),)
     assert picked.entry is not None and picked.entry.name == OTHER_DEFENSE
 

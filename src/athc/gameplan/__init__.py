@@ -2,6 +2,7 @@
 against league rules."""
 
 from athc.gameplan.model import RuleName, RuleViolation
+from athc.gameplan.plays import loaded_gameplan
 from athc.gameplan.rules import (
     DefenseCategoryRule,
     OffenseCategoryRule,
@@ -19,5 +20,6 @@ __all__ = [
     "Rules",
     "RulesFileError",
     "load_rules",
+    "loaded_gameplan",
     "validate_gameplan",
 ]

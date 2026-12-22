@@ -88,7 +88,11 @@ Three weighted play-category picks for the situation at this position. The AI se
 
 #### 2.3.2 Play Categories
 
-Offense uses all 27 categories (`0x00`–`0x1A`). Defense uses 22 (`0x00`–`0x15`); `0x16`–`0x1A` are unused on defense. Defense doesn't distinguish pass direction, so `0x07`–`0x0F` collapse to three labels.
+Offense uses all 27 categories (`0x00`–`0x1A`). Defense uses 16: `0x00`–`0x07`, `0x0A`, `0x0D` and `0x10`–`0x15`. A defensive pass has no direction, so each depth is one category: Pass Long is `0x07`, Pass Medium `0x0A` and Pass Short `0x0D`. The Middle and Right pass categories (`0x08`, `0x09`, `0x0B`, `0x0C`, `0x0E`, `0x0F`), Run Clock (`0x16`) and the random categories (`0x17`–`0x1A`) are not defensive categories.
+
+A PAT situation (section 2.5) uses its side's categories except Punt, Fake Punt Run, Fake Punt Pass and Run Clock (`0x13`–`0x16`).
+
+The file itself can hold any category `0x00`–`0x1A` in any record (section 6).
 
 | Value  | Offense Name         | Defense Name         |
 | :----- | :------------------- | :------------------- |
@@ -100,14 +104,14 @@ Offense uses all 27 categories (`0x00`–`0x1A`). Defense uses 22 (`0x00`–`0x1
 | `0x05` | Goal Line Pass       | Goal Line Pass       |
 | `0x06` | Razzle Dazzle Pass   | Razzle Dazzle Pass   |
 | `0x07` | Pass Long Left       | Pass Long            |
-| `0x08` | Pass Long Middle     | Pass Long            |
-| `0x09` | Pass Long Right      | Pass Long            |
+| `0x08` | Pass Long Middle     | _(unused)_           |
+| `0x09` | Pass Long Right      | _(unused)_           |
 | `0x0A` | Pass Medium Left     | Pass Medium          |
-| `0x0B` | Pass Medium Middle   | Pass Medium          |
-| `0x0C` | Pass Medium Right    | Pass Medium          |
+| `0x0B` | Pass Medium Middle   | _(unused)_           |
+| `0x0C` | Pass Medium Right    | _(unused)_           |
 | `0x0D` | Pass Short Left      | Pass Short           |
-| `0x0E` | Pass Short Middle    | Pass Short           |
-| `0x0F` | Pass Short Right     | Pass Short           |
+| `0x0E` | Pass Short Middle    | _(unused)_           |
+| `0x0F` | Pass Short Right     | _(unused)_           |
 | `0x10` | Field Goal / PAT     | Field Goal / PAT     |
 | `0x11` | Fake Field Goal Run  | Fake Field Goal Run  |
 | `0x12` | Fake Field Goal Pass | Fake Field Goal Pass |

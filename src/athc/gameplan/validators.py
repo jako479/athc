@@ -1,7 +1,11 @@
 """Validate a `GamePlan` against a `Rules` set, using a `PlayPool` to resolve
 each play's category and attributes.
 
-`validate_gameplan` is the entry point. Attribute caps read the typed fields the
+`validate_gameplan` is the entry point. Each custom play is looked up at the
+path the game plan saved for it (`athc.gameplan.plays`); a play that is not
+there, cannot be read, is for the other side or is the wrong kind for its slot
+is reported and counts for nothing else, and a play whose category changed is
+reported and counted by its play file. Attribute caps read the typed fields the
 playpool sets on each record from its play file: offense `qb_run` / `rollout`
 (bool) and `pass_logic` (`PassLogic.TIMED`); defense `defensive_front`
 (`DefensiveFront.TWO_DL`, the Run-and-Shoot front).
@@ -13,9 +17,10 @@ import math
 from collections.abc import Iterable, Mapping
 from fractions import Fraction
 
-from athc.fbpro98_gameplan import GamePlan, normal_slot_label
+from athc.fbpro98_gameplan import CustomPlayRef, GamePlan, normal_slot_label
 from athc.fbpro98_play import DefensiveFront, resolve_category
 from athc.gameplan.model import RuleName, RuleViolation
+from athc.gameplan.plays import PlanPlay, PlayProblem, find_play, loaded_gameplan
 from athc.gameplan.rules import DefenseCategoryRule, OffenseCategoryRule, Rules
 from athc.playpool import (
     DefensivePlay,
@@ -33,8 +38,9 @@ def validate_gameplan(
     """Run every validator against `gameplan` and return the combined report."""
     violations: list[RuleViolation] = []
 
-    resolved, name_violations = _resolve_normal_plays(gameplan, play_pool)
-    violations.extend(name_violations)
+    resolved, play_violations = _resolve_normal_plays(gameplan, play_pool)
+    violations.extend(play_violations)
+    violations.extend(_resolve_special_plays(gameplan, play_pool))
     by_category = _group_by_category(resolved)
 
     if gameplan.is_offense:
@@ -48,12 +54,15 @@ def validate_gameplan(
             _validate_allowed(by_category, rules.allowed_defensive_categories)
         )
 
+    # A special play that cannot be used fills no slot, as a normal one
+    # counts toward no category.
+    loaded = loaded_gameplan(gameplan, play_pool)
     violations.extend(
-        _validate_special_categories(gameplan, rules.required_special_categories)
+        _validate_special_categories(loaded, rules.required_special_categories)
     )
     if rules.custom_special_play_required:
         violations.extend(
-            _validate_custom_special_plays(gameplan, rules.required_special_categories)
+            _validate_custom_special_plays(loaded, rules.required_special_categories)
         )
 
     return tuple(violations)
@@ -62,8 +71,10 @@ def validate_gameplan(
 def _resolve_normal_plays(
     gameplan: GamePlan, play_pool: PlayPool
 ) -> tuple[list[Play], list[RuleViolation]]:
-    """Resolve each filled normal slot against the pool, reporting duplicate and
-    unresolved plays. Unresolved plays are dropped from category counts."""
+    """Look up each filled normal slot's play at its saved path in the pool,
+    reporting each duplicate play and each play with a problem. The plays
+    returned are the ones that can be used, each counted by its play file's
+    category; the rest count toward no category."""
     resolved: list[Play] = []
     violations: list[RuleViolation] = []
     seen: dict[str, int] = {}
@@ -84,8 +95,7 @@ def _resolve_normal_plays(
         else:
             seen[upper] = slot
 
-        record = play_pool.find_by_name(play.name)
-        if record is None:
+        if not isinstance(play, CustomPlayRef):  # a stock play has no file
             violations.append(
                 RuleViolation(
                     RuleName.UNRESOLVED_PLAY,
@@ -94,9 +104,85 @@ def _resolve_normal_plays(
                 )
             )
             continue
-        resolved.append(record)
+        found = find_play(
+            play, play_pool, is_offense=gameplan.is_offense, normal_slot=slot
+        )
+        violation = _problem_violation(found)
+        if violation is not None:
+            violations.append(violation)
+        if found.usable and found.record is not None:
+            resolved.append(found.record)
 
     return resolved, violations
+
+
+def _resolve_special_plays(
+    gameplan: GamePlan, play_pool: PlayPool
+) -> list[RuleViolation]:
+    """Look up each custom special play at its saved path in the pool,
+    reporting each one with a problem."""
+    violations: list[RuleViolation] = []
+    for category, play in zip(
+        GamePlan.CUSTOM_SPECIAL_CATEGORIES, gameplan.custom_special_plays, strict=True
+    ):
+        if play is None:
+            continue
+        found = find_play(
+            play, play_pool, is_offense=gameplan.is_offense, special_category=category
+        )
+        violation = _problem_violation(found)
+        if violation is not None:
+            violations.append(violation)
+    return violations
+
+
+def _problem_violation(play: PlanPlay) -> RuleViolation | None:
+    """The violation for what is wrong with one custom play, if anything."""
+    problem = play.problem
+    if problem is None:
+        return None
+    name = play.ref.name
+    where = _where(play)
+    match problem:
+        case PlayProblem.MISSING:
+            return RuleViolation(
+                RuleName.UNRESOLVED_PLAY,
+                name,
+                f"{where}, but {play.ref.filename} does not exist.",
+            )
+        case PlayProblem.UNREADABLE:
+            return RuleViolation(
+                RuleName.UNRESOLVED_PLAY,
+                name,
+                f"{where}, but {play.ref.filename} cannot be read.",
+            )
+        case PlayProblem.WRONG_KIND:
+            kind = "a" if play.normal_slot is not None else "not a"
+            return RuleViolation(
+                RuleName.UNUSABLE_PLAY, name, f"{where}, but it is {kind} special play."
+            )
+        case PlayProblem.WRONG_SIDE:
+            side = "a defensive" if play.is_offense else "an offensive"
+            return RuleViolation(
+                RuleName.UNUSABLE_PLAY, name, f"{where}, but it is {side} play."
+            )
+        case PlayProblem.CATEGORY_CHANGED:
+            file_category = play.file_category
+            assert file_category is not None  # a changed category has its file
+            return RuleViolation(
+                RuleName.CATEGORY_CHANGED,
+                name,
+                f"{play.saved_category.long} in the game plan, "
+                f"but {file_category.long} in the play file.",
+            )
+
+
+def _where(play: PlanPlay) -> str:
+    """Where a custom play is in its game plan, to start a message: `In slot
+    1 (1-1)`, or `In the Kickoff slot`."""
+    if play.normal_slot is not None:
+        return f"In {_slot_label(play.normal_slot)}"
+    return f"In the {play.saved_category.long} slot"
 
 
 def _validate_offense(

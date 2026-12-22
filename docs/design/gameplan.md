@@ -42,6 +42,7 @@ src/athc/gameplan/        # tool logic (no Click)
 ├── __init__.py           # public API
 ├── model.py              # RuleViolation, RuleName
 ├── rules.py              # Rules, OffenseCategoryRule, DefenseCategoryRule, load_rules
+├── plays.py              # find_plays, loaded_gameplan (each custom play at its saved path)
 ├── validators.py         # validate_gameplan
 ├── writer.py             # apply_normal_plays / apply_special_plays (name -> slot)
 └── config.py             # Config (play_path, rollout_margin + rules from the league folder)
@@ -103,6 +104,15 @@ Each league's rule set is `config/release/leagues/<NAME>/gameplan.toml` — data
 
 `athc gameplan check [GAME_PLAN]...` walks the GAME_PLANs (`.pln` files, folders, wildcards or the four names; the current folder when none is given), builds one `PlayPool` from `play_path`, loads the gameplan `Rules`, and runs `validate_gameplan(read_gameplan(file), rules, pool)` per `.pln`. A name's missing game plan is a failed item. Exit `0` = clean, `1` = violations, `2` = usage/config error. `athc check-ppp` checks your team's game plans with their profiles.
 
+Each custom play, normal and special, is looked up at the path the game plan saved for it (`gameplan/plays.py`):
+
+- A game plan saves `<play folder's name>\<path inside the play folder>` (`PNFL\Offense\RL\OR45RL01.ply`). The play folder's own name is ignored, since the `play_path` folder can have any name; the path inside it is matched without case (`pool_path`, `PlayPool.find_by_path`). A saved path with a drive (`C:\SIERRA\FbPro98\PNFL\Offense\RL\X.ply`) is the file's whole path: the play is found only when that file is under the `play_path` folder. A play that is not there is not looked for anywhere else.
+- `find_plays` gives each custom play with the pool's play at its path and what is wrong with it (`PlayProblem`): no file there, a file that cannot be read, a special play in a normal slot or a normal play in a special slot, a play of the other side, or a category that is not the one the game plan saved. Each is a violation under the play's name (`In slot 1 (1-1), but PNFL\Offense\RL\OR45RL01.ply does not exist.`, `In the Kickoff slot, but it is not a special play.`, `Run Left in the game plan, but Run Middle in the play file.`).
+- A play with one of the first four problems does not fit its slot (`PlanPlay.usable`): it counts toward no category and fills no special slot, so the required-special and custom-special rules see its slot as having no custom play. A normal play whose category changed still fits, and is counted by its play file's category. A special play whose file is of another special category does not fit: it gets the same line (`Field Goal/PAT in the game plan, but Punt in the play file.`), and its slot counts as having no custom play ([pln.md section 3](../formats/pln.md#3-play-slots)).
+- `loaded_gameplan` is the game plan those play files make, in a copy: each normal play with its play file's category, the plays that do not fit their slots left out. `check-ppp` hands it to the profile cross-check.
+- A stock play in a normal slot has no file: `In slot 1 (1-1) but not in the play pool.`
+- The play problems come first in a report, normal slots in order and then special slots, before the category rules.
+
 ### list-normals / list-specials
 
 `athc gameplan list-normals GAME_PLAN [OUTPUT]` and `list-specials GAME_PLAN [OUTPUT]` read one `.pln` (a path or one of the four names, through `one_game_plan`) and emit play names — no pool or rules. `list-normals` resolves the league like every league-reading command (`--league`, else `[athc] league`) for its category labels; `list-specials` reads the league only for a name. `list-normals` takes `--sort slot|name|category` (slot keeps the 64 positions with blanks; name drops blanks, sorts case-insensitively; category drops blanks and groups the plays in the league's reading order — offense Run Left, Run Middle, Run Right, Pass Short Left/Middle/Right, Pass Medium Left/Middle/Right, Pass Long Left/Middle/Right, Razzle Dazzle Run, Razzle Dazzle Pass, Goal Line Run, Goal Line Pass; defense Run Left, Run Middle, Run Right, Pass Short, Pass Medium, Pass Long, Razzle Dazzle Pass, Razzle Dazzle Run, Goal Line Run, Goal Line Pass; then User Specific — each group under a `:: <label>` header carrying the league's label, else the game name, slot order within a group, no header for an empty category); `list-specials` is source order. Each writes `<name>.normals.txt` / `<name>.specials.txt` next to the `.pln`, or to `OUTPUT`: a folder (one that exists, or a path ending in `\`) gets that name inside it, and a name with no extension gets `.txt` ([architecture.md](architecture.md#output-files)); an existing file is replaced; an `OUTPUT` of `-` prints to stdout (the POSIX convention for `-` as a file). A written file has a `:: <source>` header then the names; the count in the `OK` line leaves out blanks and `::` headers. Exit `0` = ok, `2` = error or usage.
@@ -147,7 +157,9 @@ the rest are preserved.
 than as `play` itself) is skipped; otherwise it is swapped in memory and the
 result validated (`validate_gameplan`). A replacement with which the gameplan
 would fail `check` is skipped — so a play in several slots, which becomes a
-duplicate, never fits — and the first one with which it passes is written.
+duplicate, never fits, and neither does any replacement in a game plan that
+holds another play that is not at its saved path — and the first one with
+which it passes is written.
 None fitting leaves the file untouched (a finding).
 The rules are the league's, as `check` reads them (none configured: no league
 rule is checked); the pool is built as `check` builds it, so the attribute

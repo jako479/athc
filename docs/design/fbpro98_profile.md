@@ -7,6 +7,7 @@ Library for reading and writing Front Page Sports Football Pro '98 coaching prof
 - `.prf` reader and writer
 - Typed `Situation` (2520) and `PatSituation` (60), edited by assignment
 - Game state decoded from a situation's place in the profile
+- One list of the play categories, and which of them each side and a PAT can use
 - `SubstitutionSettings` (8 position groups)
 - Stop-clock situation filter
 - In-memory codec (`parse_profile` / `build_profile`)
@@ -54,7 +55,8 @@ write_profile(profile, "TST-OFF1.prf")
 - `Situation`: `stop_clock`, `category_weights`. `PatSituation`: `category_weights`. A situation's number is its place in the list, from 1.
 - `Profile.game_state(number)` decodes a situation number (1-2520) into a `GameState`: `minutes_remaining`, `down`, `yards_to_go`, `field_position`, `point_spread`. `Profile.pat_game_state(number)` decodes a PAT number (1-60) into a `PatGameState`: `minutes_remaining`, `point_spread`. A number outside the range raises `ValueError`.
 - `iter_situations()` / `iter_pat_situations()` walk every slot in order as `(number, state, situation)`. `stop_clock_situations` is the walk's entries with Stop Clock set.
-- `CategoryWeights`: `play_category1` / `weight1` through `play_category3` / `weight3`; `categories_with_weight()` is the distinct categories whose weight is above 0. The buckets are the enums `MinutesRemaining`, `Down`, `YardsToGo`, `FieldPosition`, `PointSpread`, `PatMinutesRemaining` and `PatPointSpread`; `OFFENSE_DISPLAY_CATEGORIES` / `DEFENSE_DISPLAY_CATEGORIES` are the categories the game labels on each side.
+- `CategoryWeights`: `play_category1` / `weight1` through `play_category3` / `weight3`; `categories_with_weight()` is the distinct categories whose weight is above 0. The buckets are the enums `MinutesRemaining`, `Down`, `YardsToGo`, `FieldPosition`, `PointSpread`, `PatMinutesRemaining` and `PatPointSpread`.
+- `ProfileCategory`: the 27 play categories, an `IntEnum` whose value is the ID the file stores (0x00-0x1A). `OFFENSE_CATEGORIES` / `DEFENSE_CATEGORIES` are what a situation of each side can use, and `OFFENSE_PAT_CATEGORIES` / `DEFENSE_PAT_CATEGORIES` what a PAT situation can; `Profile.valid_categories` / `valid_pat_categories` give the sets of the profile's own side. The sets are those of [`formats/prf.md` section 2.3.2](../formats/prf.md#232-play-categories). This is the one list: every tool that needs to know whether a category is valid takes it from here.
 - `InvalidProfileError`: malformed bytes, and any model rule a parsed file breaks; the conditions are the validity rules in [`formats/prf.md`](../formats/prf.md).
 - `UnsupportedProfileError`: a structurally valid profile in a variant the library does not handle:
   - **Stock layout** — the older format of game-shipped profiles (`OFF1.PRF`, `DEF1.PRF`), detected by an F95 size of `0x3F69` or `0x4509`. Re-saving a stock profile in the game converts it to the saved layout (`0x3C9D`).
@@ -74,6 +76,7 @@ pytest
 ```
 src/athc/fbpro98_profile/
 ├── __init__.py    # public API re-exports
+├── categories.py  # ProfileCategory and the categories each side, and a PAT, can use
 ├── model.py       # Profile + validate(), Situation, PatSituation, GameState, PatGameState,
 │                  # CategoryWeights, SubstitutionSettings/Pair, ProfileType,
 │                  # bucket enums
@@ -94,6 +97,7 @@ The library follows the file-library conventions in [architecture.md](architectu
 
 ### What this package does NOT do
 
+- Reject a category its side cannot use: the file takes any category 0x00-0x1A in any profile, so the reader and `validate()` do not apply the side's set. `athc profile check` does ([profile.md](profile.md#rules)).
 - Handle the older "stock" on-disk layout — `F95.size` ∈ {`0x3F69`, `0x4509`} → `UnsupportedProfileError`.
 - Handle profiles saved with embedded game plans — a non-zero I95 plan flag or G95/J95/S98 magic in I95's place or after I95 → `UnsupportedProfileError`.
 
@@ -101,6 +105,7 @@ See [formats/prf.md](../formats/prf.md) sections 6-7 for the full reader validat
 
 ### Testing
 
+- `tests/unit/fbpro98_profile/test_categories.py` — every category's ID, and the sets each side and a PAT can use, written out from prf.md.
 - `tests/unit/fbpro98_profile/test_model.py` — `validate()` on synthesized instances: every rule, each limit at the limit and one past it; editing by assignment.
 - `tests/unit/fbpro98_profile/test_reader.py` — real-fixture parsing pinned against expected metadata; structural-error paths.
 - `tests/unit/fbpro98_profile/test_writer.py` — round-trip byte identity, edits by assignment read back, from-scratch construction, a refused write, no temp file left.

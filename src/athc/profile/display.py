@@ -1,11 +1,11 @@
 """Display labels for profiles: game-state buckets and play categories.
 
 Bucket strings follow the in-game UI. Category names are the profile's own
-(docs/formats/prf.md section 2.3.2); defense names one pass group for its three
-directions. Category labels, for diffs, use short names — offense caps (`RM`,
-`PSL`), defense words (`PassShort`, `GLpass`) — and fall back to the name. A
-category with no name renders as raw `0xNN`. These are display labels only
-(presentation), not rules.
+(docs/formats/prf.md section 2.3.2); defense names its three pass categories
+by depth alone (`Pass Long`). Category labels, for diffs, use short names —
+offense caps (`RM`, `PSL`), defense words (`PassShort`, `GLpass`) — and fall
+back to the name. A category with no name renders as raw `0xNN`. These are
+display labels only (presentation), not rules.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from athc.fbpro98_profile import (
     PatMinutesRemaining,
     PatPointSpread,
     PointSpread,
+    ProfileCategory,
     ProfileType,
     YardsToGo,
 )
@@ -78,8 +79,8 @@ _PAT_SPREAD = {
     PatPointSpread.BEHIND_13_OR_MORE: "Beh13+",
 }
 
-# .prf category -> the profile's name, per side (see module docstring).
-_OFFENSE_NAMES = (
+# .prf category -> the profile's name (see module docstring).
+_NAMES = (
     "Goal Line Run", "Razzle Dazzle Run", "Run Left", "Run Middle", "Run Right",
     "Goal Line Pass", "Razzle Dazzle Pass",
     "Pass Long Left", "Pass Long Middle", "Pass Long Right",
@@ -90,15 +91,13 @@ _OFFENSE_NAMES = (
     "Run Clock", "Run Random", "Pass Long Random", "Pass Medium Random",
     "Pass Short Random",
 )  # fmt: skip
-_DEFENSE_NAMES = (
-    "Goal Line Run", "Razzle Dazzle Run", "Run Left", "Run Middle", "Run Right",
-    "Goal Line Pass", "Razzle Dazzle Pass",
-    "Pass Long", "Pass Long", "Pass Long",
-    "Pass Medium", "Pass Medium", "Pass Medium",
-    "Pass Short", "Pass Short", "Pass Short",
-    "Field Goal/PAT", "Fake FG Run", "Fake FG Pass",
-    "Punt", "Fake Punt Run", "Fake Punt Pass",
-)  # fmt: skip
+# A defensive pass has no direction, so defense names its three pass
+# categories by depth alone.
+_DEFENSE_PASS_NAMES = {
+    ProfileCategory.PASS_LONG_LEFT: "Pass Long",
+    ProfileCategory.PASS_MEDIUM_LEFT: "Pass Medium",
+    ProfileCategory.PASS_SHORT_LEFT: "Pass Short",
+}
 
 # .prf category -> short string, per side (see module docstring).
 _OFFENSE_SHORT = {
@@ -139,9 +138,12 @@ _SUB_LABELS = {
 
 
 def category_name(category: int, profile_type: ProfileType) -> str:
-    """The profile's name for a category, or `0xNN` if it has none."""
-    names = _OFFENSE_NAMES if profile_type == ProfileType.OFFENSE else _DEFENSE_NAMES
-    return names[category] if 0 <= category < len(names) else f"0x{category:02X}"
+    """The profile's name for a category, or `0xNN` if it has none. A category
+    the side cannot use keeps its full name, so it never reads like a valid
+    one: on defense `Pass Long Middle`, not `Pass Long`."""
+    if profile_type == ProfileType.DEFENSE and category in _DEFENSE_PASS_NAMES:
+        return _DEFENSE_PASS_NAMES[ProfileCategory(category)]
+    return _NAMES[category] if 0 <= category < len(_NAMES) else f"0x{category:02X}"
 
 
 def category_label(category: int, profile_type: ProfileType) -> str:

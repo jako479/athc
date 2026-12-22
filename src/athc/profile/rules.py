@@ -2,7 +2,8 @@
 
 Rule data lives in external TOML files — none ship with this package. Use
 `load_rules(paths, labels=...)` to load one or more into a `ProfileRules`. The
-`allowed_*_categories` lists take the league's labels only. Rule semantics:
+`allowed_*_categories` lists take the league's labels for the run and pass
+categories and the game's names for the special ones. Rule semantics:
 config/release/leagues/PNFL/profile.toml.
 """
 
@@ -27,66 +28,19 @@ from athc.fbpro98_play import (
     OffensiveCategory,
     PlayCategory,
 )
-from athc.fbpro98_profile import Down, FieldPosition, MinutesRemaining, YardsToGo
+from athc.fbpro98_profile import (
+    DEFENSE_CATEGORIES,
+    Down,
+    FieldPosition,
+    MinutesRemaining,
+    ProfileCategory,
+    ProfileType,
+    YardsToGo,
+)
+from athc.profile.display import category_name
 from athc.rulesfile import merge_rules_files
 
-# ---------------------------------------------------------------------------
-# Play categories (.prf category byte values)
-# ---------------------------------------------------------------------------
-
-GOAL_LINE_RUN: Final = 0x00
-RAZZLE_DAZZLE_RUN: Final = 0x01
-RUN_LEFT: Final = 0x02
-RUN_MIDDLE: Final = 0x03
-RUN_RIGHT: Final = 0x04
-GOAL_LINE_PASS: Final = 0x05
-RAZZLE_DAZZLE_PASS: Final = 0x06
-PASS_LONG_LEFT: Final = 0x07
-PASS_LONG_MIDDLE: Final = 0x08
-PASS_LONG_RIGHT: Final = 0x09
-PASS_MEDIUM_LEFT: Final = 0x0A
-PASS_MEDIUM_MIDDLE: Final = 0x0B
-PASS_MEDIUM_RIGHT: Final = 0x0C
-PASS_SHORT_LEFT: Final = 0x0D
-PASS_SHORT_MIDDLE: Final = 0x0E
-PASS_SHORT_RIGHT: Final = 0x0F
-FIELD_GOAL_PAT: Final = 0x10
-FAKE_FIELD_GOAL_RUN: Final = 0x11
-FAKE_FIELD_GOAL_PASS: Final = 0x12
-PUNT: Final = 0x13
-FAKE_PUNT_RUN: Final = 0x14
-FAKE_PUNT_PASS: Final = 0x15
-RUN_CLOCK: Final = 0x16
-RUN_RANDOM: Final = 0x17
-PASS_LONG_RANDOM: Final = 0x18
-PASS_MEDIUM_RANDOM: Final = 0x19
-PASS_SHORT_RANDOM: Final = 0x1A
-
-OFFENSE_CATEGORIES: Final[frozenset[int]] = frozenset(range(0x00, 0x1B))
-DEFENSE_CATEGORIES: Final[frozenset[int]] = frozenset(range(0x00, 0x16))
-
-# The categories the top-level allowed lists limit: all but the special ones
-# (FG/PAT, the fakes, punt, run clock), which leagues give no labels.
-OFFENSE_NON_SPECIAL_CATEGORIES: Final[frozenset[int]] = frozenset(range(0x00, 0x10)) | {
-    RUN_RANDOM,
-    PASS_LONG_RANDOM,
-    PASS_MEDIUM_RANDOM,
-    PASS_SHORT_RANDOM,
-}
-DEFENSE_NON_SPECIAL_CATEGORIES: Final[frozenset[int]] = frozenset(range(0x00, 0x10))
-
-# Defense doesn't distinguish pass direction; the three direction categories
-# share a single label.
-PASS_LONG_ANY: Final[frozenset[int]] = frozenset(
-    {PASS_LONG_LEFT, PASS_LONG_MIDDLE, PASS_LONG_RIGHT}
-)
-PASS_MEDIUM_ANY: Final[frozenset[int]] = frozenset(
-    {PASS_MEDIUM_LEFT, PASS_MEDIUM_MIDDLE, PASS_MEDIUM_RIGHT}
-)
-PASS_SHORT_ANY: Final[frozenset[int]] = frozenset(
-    {PASS_SHORT_LEFT, PASS_SHORT_MIDDLE, PASS_SHORT_RIGHT}
-)
-
+_C = ProfileCategory
 
 # ---------------------------------------------------------------------------
 # Substitution position groups (prf spec section 2.2)
@@ -129,9 +83,9 @@ class SituationRule:
     down: Down | None
     yards: YardsToGo | None
     fields: frozenset[FieldPosition] | None
-    allowed_categories: frozenset[int] | None
-    disallowed_categories: frozenset[int]
-    mandatory_alternatives: tuple[frozenset[int], ...]
+    allowed_categories: frozenset[ProfileCategory] | None
+    disallowed_categories: frozenset[ProfileCategory]
+    mandatory_alternatives: tuple[frozenset[ProfileCategory], ...]
     min_categories: int | None
 
     def matches(
@@ -178,9 +132,9 @@ class ProfileRules:
 
     `audibles_allowed` omitted in the file defaults to True — no audibles check.
 
-    `offense_allowed_categories` / `defense_allowed_categories` hold the
-    categories a profile may use among the side's non-special categories
-    (`OFFENSE_NON_SPECIAL_CATEGORIES`, `DEFENSE_NON_SPECIAL_CATEGORIES`); empty
+    `offense_allowed_categories` / `defense_allowed_categories` are the
+    league's whitelists: every category a profile of that side may use, in a
+    situation or a PAT. A category the list leaves out is banned; empty
     enforces nothing.
 
     The `[gameplan_compatibility]` flag gates the profile-vs-gameplan check
@@ -194,8 +148,8 @@ class ProfileRules:
     offense_situations: tuple[SituationRule, ...] = ()
     defense_situations: tuple[SituationRule, ...] = ()
     min_categories: int = 0
-    offense_allowed_categories: frozenset[int] = frozenset()
-    defense_allowed_categories: frozenset[int] = frozenset()
+    offense_allowed_categories: frozenset[ProfileCategory] = frozenset()
+    defense_allowed_categories: frozenset[ProfileCategory] = frozenset()
     require_all_profile_categories_in_gameplan: bool = False
 
 
@@ -229,67 +183,88 @@ _TIME_BY_NAME: Final[Mapping[str, MinutesRemaining]] = {
     ">0:15-1:00": MinutesRemaining.FIFTEEN_SEC_TO_ONE,
     "0:00-0:15": MinutesRemaining.ZERO_TO_FIFTEEN_SEC,
 }
-# Short labels for offense play categories — one category each.
-_OFFENSE_CATEGORY_BY_NAME: Final[Mapping[str, frozenset[int]]] = {
-    "GLR": frozenset({GOAL_LINE_RUN}),
-    "RL":  frozenset({RUN_LEFT}),
-    "RM":  frozenset({RUN_MIDDLE}),
-    "RR":  frozenset({RUN_RIGHT}),
-    "GLP": frozenset({GOAL_LINE_PASS}),
-    "PRD": frozenset({RAZZLE_DAZZLE_PASS}),
-    "PLR": frozenset({PASS_LONG_RIGHT}),
-    "PML": frozenset({PASS_MEDIUM_LEFT}),
-    "PMM": frozenset({PASS_MEDIUM_MIDDLE}),
-    "PMR": frozenset({PASS_MEDIUM_RIGHT}),
-    "PSL": frozenset({PASS_SHORT_LEFT}),
-    "PSM": frozenset({PASS_SHORT_MIDDLE}),
-    "PSR": frozenset({PASS_SHORT_RIGHT}),
+# Short labels for offense play categories in a situation section.
+_OFFENSE_CATEGORY_BY_NAME: Final[Mapping[str, ProfileCategory]] = {
+    "GLR": _C.GOAL_LINE_RUN,
+    "RL":  _C.RUN_LEFT,
+    "RM":  _C.RUN_MIDDLE,
+    "RR":  _C.RUN_RIGHT,
+    "GLP": _C.GOAL_LINE_PASS,
+    "PRD": _C.RAZZLE_DAZZLE_PASS,
+    "PLR": _C.PASS_LONG_RIGHT,
+    "PML": _C.PASS_MEDIUM_LEFT,
+    "PMM": _C.PASS_MEDIUM_MIDDLE,
+    "PMR": _C.PASS_MEDIUM_RIGHT,
+    "PSL": _C.PASS_SHORT_LEFT,
+    "PSM": _C.PASS_SHORT_MIDDLE,
+    "PSR": _C.PASS_SHORT_RIGHT,
 }  # fmt: skip
-# Defense names collapse the three pass directions to a single label.
-_DEFENSE_CATEGORY_BY_NAME: Final[Mapping[str, frozenset[int]]] = {
-    "GLrun":      frozenset({GOAL_LINE_RUN}),
-    "RunDazzle":  frozenset({RAZZLE_DAZZLE_RUN}),
-    "RunLeft":    frozenset({RUN_LEFT}),
-    "RunMiddle":  frozenset({RUN_MIDDLE}),
-    "RunRight":   frozenset({RUN_RIGHT}),
-    "GLpass":     frozenset({GOAL_LINE_PASS}),
-    "PassDazzle": frozenset({RAZZLE_DAZZLE_PASS}),
-    "PassLong":   PASS_LONG_ANY,
-    "PassMedium": PASS_MEDIUM_ANY,
-    "PassShort":  PASS_SHORT_ANY,
+# A defensive pass has no direction: each depth is its Left category.
+_DEFENSE_CATEGORY_BY_NAME: Final[Mapping[str, ProfileCategory]] = {
+    "GLrun":      _C.GOAL_LINE_RUN,
+    "RunDazzle":  _C.RAZZLE_DAZZLE_RUN,
+    "RunLeft":    _C.RUN_LEFT,
+    "RunMiddle":  _C.RUN_MIDDLE,
+    "RunRight":   _C.RUN_RIGHT,
+    "GLpass":     _C.GOAL_LINE_PASS,
+    "PassDazzle": _C.RAZZLE_DAZZLE_PASS,
+    "PassLong":   _C.PASS_LONG_LEFT,
+    "PassMedium": _C.PASS_MEDIUM_LEFT,
+    "PassShort":  _C.PASS_SHORT_LEFT,
 }  # fmt: skip
-# League category -> its .prf categories, for the top-level allowed lists. User
+# League category -> its .prf category, for the top-level allowed lists. User
 # Specific has no profile category, so its league label is not a list label.
-_OFFENSE_PROFILE_CATEGORIES: Final[Mapping[OffensiveCategory, frozenset[int]]] = {
-    OffensiveCategory.GOAL_LINE_RUN:      frozenset({GOAL_LINE_RUN}),
-    OffensiveCategory.RAZZLE_DAZZLE_RUN:  frozenset({RAZZLE_DAZZLE_RUN}),
-    OffensiveCategory.RUN_LEFT:           frozenset({RUN_LEFT}),
-    OffensiveCategory.RUN_MIDDLE:         frozenset({RUN_MIDDLE}),
-    OffensiveCategory.RUN_RIGHT:          frozenset({RUN_RIGHT}),
-    OffensiveCategory.GOAL_LINE_PASS:     frozenset({GOAL_LINE_PASS}),
-    OffensiveCategory.RAZZLE_DAZZLE_PASS: frozenset({RAZZLE_DAZZLE_PASS}),
-    OffensiveCategory.PASS_LONG_LEFT:     frozenset({PASS_LONG_LEFT}),
-    OffensiveCategory.PASS_LONG_MIDDLE:   frozenset({PASS_LONG_MIDDLE}),
-    OffensiveCategory.PASS_LONG_RIGHT:    frozenset({PASS_LONG_RIGHT}),
-    OffensiveCategory.PASS_MEDIUM_LEFT:   frozenset({PASS_MEDIUM_LEFT}),
-    OffensiveCategory.PASS_MEDIUM_MIDDLE: frozenset({PASS_MEDIUM_MIDDLE}),
-    OffensiveCategory.PASS_MEDIUM_RIGHT:  frozenset({PASS_MEDIUM_RIGHT}),
-    OffensiveCategory.PASS_SHORT_LEFT:    frozenset({PASS_SHORT_LEFT}),
-    OffensiveCategory.PASS_SHORT_MIDDLE:  frozenset({PASS_SHORT_MIDDLE}),
-    OffensiveCategory.PASS_SHORT_RIGHT:   frozenset({PASS_SHORT_RIGHT}),
+_OFFENSE_PROFILE_CATEGORIES: Final[Mapping[OffensiveCategory, ProfileCategory]] = {
+    OffensiveCategory.GOAL_LINE_RUN:      _C.GOAL_LINE_RUN,
+    OffensiveCategory.RAZZLE_DAZZLE_RUN:  _C.RAZZLE_DAZZLE_RUN,
+    OffensiveCategory.RUN_LEFT:           _C.RUN_LEFT,
+    OffensiveCategory.RUN_MIDDLE:         _C.RUN_MIDDLE,
+    OffensiveCategory.RUN_RIGHT:          _C.RUN_RIGHT,
+    OffensiveCategory.GOAL_LINE_PASS:     _C.GOAL_LINE_PASS,
+    OffensiveCategory.RAZZLE_DAZZLE_PASS: _C.RAZZLE_DAZZLE_PASS,
+    OffensiveCategory.PASS_LONG_LEFT:     _C.PASS_LONG_LEFT,
+    OffensiveCategory.PASS_LONG_MIDDLE:   _C.PASS_LONG_MIDDLE,
+    OffensiveCategory.PASS_LONG_RIGHT:    _C.PASS_LONG_RIGHT,
+    OffensiveCategory.PASS_MEDIUM_LEFT:   _C.PASS_MEDIUM_LEFT,
+    OffensiveCategory.PASS_MEDIUM_MIDDLE: _C.PASS_MEDIUM_MIDDLE,
+    OffensiveCategory.PASS_MEDIUM_RIGHT:  _C.PASS_MEDIUM_RIGHT,
+    OffensiveCategory.PASS_SHORT_LEFT:    _C.PASS_SHORT_LEFT,
+    OffensiveCategory.PASS_SHORT_MIDDLE:  _C.PASS_SHORT_MIDDLE,
+    OffensiveCategory.PASS_SHORT_RIGHT:   _C.PASS_SHORT_RIGHT,
 }  # fmt: skip
-_DEFENSE_PROFILE_CATEGORIES: Final[Mapping[DefensiveCategory, frozenset[int]]] = {
-    DefensiveCategory.GOAL_LINE_RUN:      frozenset({GOAL_LINE_RUN}),
-    DefensiveCategory.RAZZLE_DAZZLE_RUN:  frozenset({RAZZLE_DAZZLE_RUN}),
-    DefensiveCategory.RUN_LEFT:           frozenset({RUN_LEFT}),
-    DefensiveCategory.RUN_MIDDLE:         frozenset({RUN_MIDDLE}),
-    DefensiveCategory.RUN_RIGHT:          frozenset({RUN_RIGHT}),
-    DefensiveCategory.GOAL_LINE_PASS:     frozenset({GOAL_LINE_PASS}),
-    DefensiveCategory.RAZZLE_DAZZLE_PASS: frozenset({RAZZLE_DAZZLE_PASS}),
-    DefensiveCategory.PASS_LONG:          PASS_LONG_ANY,
-    DefensiveCategory.PASS_MEDIUM:        PASS_MEDIUM_ANY,
-    DefensiveCategory.PASS_SHORT:         PASS_SHORT_ANY,
+_DEFENSE_PROFILE_CATEGORIES: Final[Mapping[DefensiveCategory, ProfileCategory]] = {
+    DefensiveCategory.GOAL_LINE_RUN:      _C.GOAL_LINE_RUN,
+    DefensiveCategory.RAZZLE_DAZZLE_RUN:  _C.RAZZLE_DAZZLE_RUN,
+    DefensiveCategory.RUN_LEFT:           _C.RUN_LEFT,
+    DefensiveCategory.RUN_MIDDLE:         _C.RUN_MIDDLE,
+    DefensiveCategory.RUN_RIGHT:          _C.RUN_RIGHT,
+    DefensiveCategory.GOAL_LINE_PASS:     _C.GOAL_LINE_PASS,
+    DefensiveCategory.RAZZLE_DAZZLE_PASS: _C.RAZZLE_DAZZLE_PASS,
+    DefensiveCategory.PASS_LONG:          _C.PASS_LONG_LEFT,
+    DefensiveCategory.PASS_MEDIUM:        _C.PASS_MEDIUM_LEFT,
+    DefensiveCategory.PASS_SHORT:         _C.PASS_SHORT_LEFT,
 }  # fmt: skip
+# The special categories, which leagues give no labels: a top-level allowed
+# list names them as the game does. Defense has no Run Clock. The random
+# categories have neither a label nor a place in a list, so a list bans them.
+_SPECIAL_CATEGORIES: Final = (
+    _C.FIELD_GOAL_PAT,
+    _C.FAKE_FIELD_GOAL_RUN,
+    _C.FAKE_FIELD_GOAL_PASS,
+    _C.PUNT,
+    _C.FAKE_PUNT_RUN,
+    _C.FAKE_PUNT_PASS,
+    _C.RUN_CLOCK,
+)
+_OFFENSE_SPECIAL_BY_NAME: Final[Mapping[str, ProfileCategory]] = {
+    category_name(category, ProfileType.OFFENSE): category
+    for category in _SPECIAL_CATEGORIES
+}
+_DEFENSE_SPECIAL_BY_NAME: Final[Mapping[str, ProfileCategory]] = {
+    name: category
+    for name, category in _OFFENSE_SPECIAL_BY_NAME.items()
+    if category in DEFENSE_CATEGORIES
+}
 
 # Allowed keys at each nesting level. Any other key raises RulesFileError so
 # typos like `[my_rule]` (missing `offense.`/`defense.` prefix) are caught early.
@@ -338,8 +313,8 @@ class _MergedData:
     min_categories: int | None = None
     require_all_profile_categories_in_gameplan: bool | None = None
     substitutions: dict[str, SubstitutionRule] = field(default_factory=dict)
-    offense_allowed: frozenset[int] | None = None
-    defense_allowed: frozenset[int] | None = None
+    offense_allowed: frozenset[ProfileCategory] | None = None
+    defense_allowed: frozenset[ProfileCategory] | None = None
     # Keyed by section label so a later file's same-named rule replaces it.
     offense_rules: dict[str, SituationRule] = field(default_factory=dict)
     defense_rules: dict[str, SituationRule] = field(default_factory=dict)
@@ -394,7 +369,9 @@ def _merge_file(
                 _merge_substitutions(merged, value, bad)
             case "allowed_offensive_categories":
                 by_label = _categories_by_label(
-                    labels.offense, _OFFENSE_PROFILE_CATEGORIES
+                    labels.offense,
+                    _OFFENSE_PROFILE_CATEGORIES,
+                    _OFFENSE_SPECIAL_BY_NAME,
                 )
                 categories = _expand_categories(value, by_label)
                 if categories is None:
@@ -403,7 +380,9 @@ def _merge_file(
                     merged.offense_allowed = categories
             case "allowed_defensive_categories":
                 by_label = _categories_by_label(
-                    labels.defense, _DEFENSE_PROFILE_CATEGORIES
+                    labels.defense,
+                    _DEFENSE_PROFILE_CATEGORIES,
+                    _DEFENSE_SPECIAL_BY_NAME,
                 )
                 categories = _expand_categories(value, by_label)
                 if categories is None:
@@ -452,7 +431,7 @@ def _unknown_names(data: Mapping[str, Any]) -> list[str]:
 def _situation_rules(
     value: object,
     side: str,
-    category_map: Mapping[str, frozenset[int]],
+    category_map: Mapping[str, ProfileCategory],
     problems: list[str],
 ) -> dict[str, SituationRule]:
     """The `[<side>.<label>]` situation rules of one document, by label. A
@@ -474,7 +453,7 @@ def _situation_rules(
 
 def _situation_rule(
     section: Mapping[str, Any],
-    category_map: Mapping[str, frozenset[int]],
+    category_map: Mapping[str, ProfileCategory],
     name: str,
     problems: list[str],
 ) -> SituationRule | None:
@@ -520,27 +499,26 @@ def _situation_rule(
 
 
 def _expand_categories(
-    names: object, category_map: Mapping[str, frozenset[int]]
-) -> frozenset[int] | None:
+    names: object, category_map: Mapping[str, ProfileCategory]
+) -> frozenset[ProfileCategory] | None:
     """The categories of a list of category names; None when it is not one."""
     if not isinstance(names, list):
         return None
-    categories: set[int] = set()
+    categories: set[ProfileCategory] = set()
     for name in names:
         if not isinstance(name, str) or name not in category_map:
             return None
-        categories.update(category_map[name])
+        categories.add(category_map[name])
     return frozenset(categories)
 
 
 def _mandatory(
-    names: object, category_map: Mapping[str, frozenset[int]]
-) -> tuple[frozenset[int], ...] | None:
-    # Flat list: every category listed must be used. One name per entry; a name
-    # that covers several categories (e.g. defensive PassShort) is met by any.
+    names: object, category_map: Mapping[str, ProfileCategory]
+) -> tuple[frozenset[ProfileCategory], ...] | None:
+    # Flat list: every category listed must be used, one name per entry.
     if not isinstance(names, list):
         return None
-    out: list[frozenset[int]] = []
+    out: list[frozenset[ProfileCategory]] = []
     for name in names:
         categories = _expand_categories([name], category_map)
         if categories is None:
@@ -550,16 +528,20 @@ def _mandatory(
 
 
 def _categories_by_label[C: PlayCategory](
-    labels: Mapping[C, str], profile_categories: Mapping[C, frozenset[int]]
-) -> dict[str, frozenset[int]]:
-    """The league's label -> profile categories, for each labeled category that
-    has some. Only league labels count in the top-level allowed lists — never a
-    game name."""
-    return {
-        label: profile_categories[c]
+    labels: Mapping[C, str],
+    profile_categories: Mapping[C, ProfileCategory],
+    special_by_name: Mapping[str, ProfileCategory],
+) -> dict[str, ProfileCategory]:
+    """The names a top-level allowed list takes -> profile category: the
+    league's label for each labeled run or pass category (never its game
+    name), and the game's name for each special category."""
+    by_label = dict(special_by_name)
+    by_label.update(
+        (label, profile_categories[c])
         for c, label in labels.items()
         if c in profile_categories
-    }
+    )
+    return by_label
 
 
 def _merge_gameplan_compatibility(
@@ -689,13 +671,6 @@ def _build_rules(m: _MergedData) -> ProfileRules:
 
 
 __all__ = [
-    "DEFENSE_CATEGORIES",
-    "DEFENSE_NON_SPECIAL_CATEGORIES",
-    "OFFENSE_CATEGORIES",
-    "OFFENSE_NON_SPECIAL_CATEGORIES",
-    "PASS_LONG_ANY",
-    "PASS_MEDIUM_ANY",
-    "PASS_SHORT_ANY",
     "SUBSTITUTION_POSITIONS",
     "PercentBound",
     "ProfileRules",

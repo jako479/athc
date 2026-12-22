@@ -51,6 +51,11 @@ Checks game plans against the league's rules.
                      the current folder)
    -r, --recursive   include subfolders
 
+Each play, normal and special, must be in the league's play folder at the
+path the game plan saved for it. The first folder of a saved path is the
+play folder itself, whatever its name. A saved path with a drive letter is
+the file's full path, and must be inside the league's play folder.
+
 Examples:
 
    athc gameplan check                every game plan in this folder
@@ -221,9 +226,44 @@ EXIT CODES
 IF SOMETHING GOES WRONG
 -----------------------
 
-Every play "is not in the play pool"
+Every play "does not exist" or "is not in the play pool"
    play_path is not your league's play folder. Set the right one:
       athc config set play_path FOLDER
+
+"In slot 1 (1-1), but PNFL\Offense\RL\OR45RL01.ply does not exist."
+   The game plan saved the play at that path, and no play is there in
+   the league's play folder: the play was moved, renamed or deleted, or
+   a path with a drive letter is outside the play folder. A play is
+   looked for only at its saved path. Put the play back, or put it in
+   the game plan again. A special play's line names its slot ("In the
+   Kickoff slot, ...").
+
+"... cannot be read."
+   A file is at the saved path, but it is not a valid play. To see what
+   is wrong with it:
+      athc playpool check
+
+"... but it is a special play." or "... but it is not a special play."
+   The play file at the saved path is a special play in a normal slot,
+   or a normal play in a special slot.
+
+"... but it is a defensive play." or "... but it is an offensive play."
+   The play file at the saved path is for the other side.
+
+"Run Left in the game plan, but Run Middle in the play file."
+   The play's category changed after the game plan was saved. A normal
+   play is counted by the play file's category. A special play no longer
+   fits its slot ("Field Goal/PAT in the game plan, but Punt in the play
+   file.").
+
+"In slot 1 (1-1) but not in the play pool."
+   The slot holds one of the game's stock plays, not a play from the
+   league's play folder.
+
+A category short of plays beside one of the lines above
+   A play with one of the problems above counts toward no category and
+   fills no special slot. The one exception is a normal play whose
+   category changed.
 
 "The system cannot find the file specified."
    The file at the start of the line is missing. For off1, def1, off2 and

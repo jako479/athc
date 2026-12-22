@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from os import PathLike
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from athc.fbpro98_play import DefensiveFront, PlayCategory, PlayFile
 
@@ -110,7 +110,8 @@ class SpecialPlay(Play):
 
 
 class PlayPool:
-    """All plays under a root directory, indexed by name and split by side."""
+    """All plays under a root directory, indexed by name and by their path
+    inside it, and split by side."""
 
     def __init__(self, root_dir: StrPath) -> None:
         self.root_dir = Path(root_dir)
@@ -121,22 +122,53 @@ class PlayPool:
         # check can print and count them as findings.
         self.issues: list[str] = []
         self._plays_by_name: dict[str, Play] = {}
+        self._plays_by_path: dict[str, Play] = {}
+        self._unreadable: set[str] = set()
 
     def find_by_name(self, name: str) -> Play | None:
+        """The play named `name` (any case); of several, the last one added."""
         return self._plays_by_name.get(name.upper())
 
+    def find_by_path(self, path: StrPath) -> Play | None:
+        """The play at `path` inside the pool, counted from its root (any case,
+        either separator)."""
+        return self._plays_by_path.get(_path_key(path))
+
+    def is_unreadable(self, path: StrPath) -> bool:
+        """Whether the file at `path` inside the pool is one the reader could
+        not read as a play."""
+        return _path_key(path) in self._unreadable
+
     def add(self, play: OffensivePlay | DefensivePlay | SpecialPlay) -> None:
-        """File `play` under its side and index it by name (case-insensitive); a
-        repeated name replaces the earlier entry in the index."""
+        """File `play` under its side and index it by name (case-insensitive; a
+        repeated name replaces the earlier entry in that index) and by its
+        path inside the pool. ValueError when its file is not under the root."""
+        if not isinstance(play, OffensivePlay | DefensivePlay | SpecialPlay):
+            raise TypeError(f"not an offensive, defensive or special play: {play!r}")
+        key = _path_key(self._inside(play.file_path))
         if isinstance(play, OffensivePlay):
             self.offensive_plays.append(play)
         elif isinstance(play, DefensivePlay):
             self.defensive_plays.append(play)
-        elif isinstance(play, SpecialPlay):
-            self.special_plays.append(play)
         else:
-            raise TypeError(f"not an offensive, defensive or special play: {play!r}")
+            self.special_plays.append(play)
         self._plays_by_name[play.name.upper()] = play
+        self._plays_by_path[key] = play
+
+    def add_unreadable(self, file_path: StrPath) -> None:
+        """Note a file under the root that could not be read as a play."""
+        self._unreadable.add(_path_key(self._inside(Path(file_path))))
+
+    def _inside(self, file_path: Path) -> Path:
+        try:
+            return file_path.relative_to(self.root_dir)
+        except ValueError:
+            raise ValueError(f"{file_path} is not in {self.root_dir}") from None
+
+
+def _path_key(path: StrPath) -> str:
+    """`path` as the pool's path index spells it: either separator, any case."""
+    return "/".join(PureWindowsPath(path).parts).casefold()
 
 
 __all__ = [

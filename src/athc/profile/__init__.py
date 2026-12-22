@@ -21,8 +21,6 @@ from athc.profile.display import (
 from athc.profile.errors import ProfileTypeMismatchError
 from athc.profile.model import RuleName, RuleViolation
 from athc.profile.rules import (
-    DEFENSE_CATEGORIES,
-    OFFENSE_CATEGORIES,
     PercentBound,
     ProfileRules,
     RulesFileError,
@@ -34,8 +32,6 @@ from athc.profile.validators import validate_profile
 from athc.profile.writer import ProfileWriter
 
 __all__ = [
-    "DEFENSE_CATEGORIES",
-    "OFFENSE_CATEGORIES",
     "CompatIssue",
     "CompatKind",
     "PercentBound",

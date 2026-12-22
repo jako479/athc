@@ -1,13 +1,17 @@
 """Validators that surface rule violations in a `Profile`.
 
 Each validator returns a list of `RuleViolation`; `validate_profile` is the public
-entry point. Thresholds come from the supplied `ProfileRules`; the only built-in
-policy is the min-categories exemption (below). A situation is checked against
-every rule it matches: `allowed` sets intersect, `disallowed` sets union,
-`mandatory` requirements accumulate, and `min_categories` takes the strictest
-(highest) value, falling back to the rule set's baseline. The side's top-level
-allowed list, when non-empty, adds every in-scope category it leaves out to
-each situation's banned set.
+entry point. Two whitelists apply to every situation and every PAT situation:
+the game's (`Profile.valid_categories` / `valid_pat_categories`, always) and
+the league's (the side's top-level allowed list, when non-empty). A category
+outside the game's is invalid, and counts for nothing else; a valid one outside
+the league's is banned. Thresholds come from the supplied `ProfileRules`; the
+built-in policies are the game's whitelist, the PAT that selects no category
+and the min-categories exemption (below). A situation is also checked against
+every rule it matches: `allowed` sets intersect, `disallowed` sets union with
+the league's banned categories, `mandatory` requirements accumulate, and
+`min_categories` takes the strictest (highest) value, falling back to the rule
+set's baseline.
 """
 
 from __future__ import annotations
@@ -15,16 +19,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
-from athc.fbpro98_profile import Profile, ProfileType
+from athc.fbpro98_profile import Profile, ProfileCategory, ProfileType
 from athc.plural import count_noun
 from athc.profile.display import category_name
 from athc.profile.model import RuleName, RuleViolation
 from athc.profile.rules import (
-    DEFENSE_NON_SPECIAL_CATEGORIES,
-    FIELD_GOAL_PAT,
-    OFFENSE_NON_SPECIAL_CATEGORIES,
-    PUNT,
-    RUN_CLOCK,
     SUBSTITUTION_POSITIONS,
     PercentBound,
     ProfileRules,
@@ -34,8 +33,16 @@ from athc.profile.rules import (
 # Categories exempt from min_categories: a situation that uses only these is never
 # flagged for too few categories. Built in (not rules-driven): kick (FG/PAT) and
 # punt on both sides, plus run-clock on offense; fakes are never exempt.
-OFFENSE_EXEMPT_CATEGORIES: Final = frozenset({FIELD_GOAL_PAT, PUNT, RUN_CLOCK})
-DEFENSE_EXEMPT_CATEGORIES: Final = frozenset({FIELD_GOAL_PAT, PUNT})
+OFFENSE_EXEMPT_CATEGORIES: Final = frozenset(
+    {
+        ProfileCategory.FIELD_GOAL_PAT,
+        ProfileCategory.PUNT,
+        ProfileCategory.RUN_CLOCK,
+    }
+)
+DEFENSE_EXEMPT_CATEGORIES: Final = frozenset(
+    {ProfileCategory.FIELD_GOAL_PAT, ProfileCategory.PUNT}
+)
 
 
 def validate_profile(
@@ -46,6 +53,7 @@ def validate_profile(
     violations.extend(_validate_audibles(profile, rules))
     violations.extend(_validate_substitutions(profile, rules))
     violations.extend(_validate_situations(profile, rules))
+    violations.extend(_validate_pat_situations(profile, rules))
     return tuple(violations)
 
 
@@ -121,50 +129,75 @@ def _unmet_bound(bound: PercentBound, value: int) -> str | None:
 
 
 @dataclass(frozen=True, slots=True)
-class _SideRuleNames:
+class _Side:
+    """What a profile's side brings to each of its situations: the side's rule
+    names and the league's rules for it."""
+
+    profile_type: ProfileType
+    invalid: RuleName
     allowed: RuleName
     disallowed: RuleName
     mandatory: RuleName
     min_categories: RuleName
+    no_category: RuleName
+    rules: tuple[SituationRule, ...]
+    """The league's situation rules for this side."""
+
+    whitelist: frozenset[ProfileCategory]
+    """The league's top-level allowed list; empty enforces nothing."""
+
+    exempt: frozenset[ProfileCategory]
+
+    def league_banned(
+        self, valid: frozenset[ProfileCategory]
+    ) -> frozenset[ProfileCategory]:
+        """The categories of `valid` the league's whitelist leaves out."""
+        return valid - self.whitelist if self.whitelist else frozenset()
 
 
-_OFFENSE_NAMES = _SideRuleNames(
-    allowed=RuleName.OFFENSE_ALLOWED_CATEGORIES,
-    disallowed=RuleName.OFFENSE_DISALLOWED_CATEGORY,
-    mandatory=RuleName.OFFENSE_MANDATORY_CATEGORY,
-    min_categories=RuleName.OFFENSE_MIN_CATEGORIES,
-)
-_DEFENSE_NAMES = _SideRuleNames(
-    allowed=RuleName.DEFENSE_ALLOWED_CATEGORIES,
-    disallowed=RuleName.DEFENSE_DISALLOWED_CATEGORY,
-    mandatory=RuleName.DEFENSE_MANDATORY_CATEGORY,
-    min_categories=RuleName.DEFENSE_MIN_CATEGORIES,
-)
+def _side(profile: Profile, rules: ProfileRules) -> _Side:
+    if profile.is_offense:
+        return _Side(
+            profile_type=profile.profile_type,
+            invalid=RuleName.OFFENSE_INVALID_CATEGORY,
+            allowed=RuleName.OFFENSE_ALLOWED_CATEGORIES,
+            disallowed=RuleName.OFFENSE_DISALLOWED_CATEGORY,
+            mandatory=RuleName.OFFENSE_MANDATORY_CATEGORY,
+            min_categories=RuleName.OFFENSE_MIN_CATEGORIES,
+            no_category=RuleName.OFFENSE_NO_CATEGORY,
+            rules=rules.offense_situations,
+            whitelist=rules.offense_allowed_categories,
+            exempt=OFFENSE_EXEMPT_CATEGORIES,
+        )
+    return _Side(
+        profile_type=profile.profile_type,
+        invalid=RuleName.DEFENSE_INVALID_CATEGORY,
+        allowed=RuleName.DEFENSE_ALLOWED_CATEGORIES,
+        disallowed=RuleName.DEFENSE_DISALLOWED_CATEGORY,
+        mandatory=RuleName.DEFENSE_MANDATORY_CATEGORY,
+        min_categories=RuleName.DEFENSE_MIN_CATEGORIES,
+        no_category=RuleName.DEFENSE_NO_CATEGORY,
+        rules=rules.defense_situations,
+        whitelist=rules.defense_allowed_categories,
+        exempt=DEFENSE_EXEMPT_CATEGORIES,
+    )
 
 
 def _validate_situations(profile: Profile, rules: ProfileRules) -> list[RuleViolation]:
-    if profile.is_offense:
-        side_rules = rules.offense_situations
-        exempt = OFFENSE_EXEMPT_CATEGORIES
-        scope = OFFENSE_NON_SPECIAL_CATEGORIES
-        allowed = rules.offense_allowed_categories
-        names = _OFFENSE_NAMES
-    else:
-        side_rules = rules.defense_situations
-        exempt = DEFENSE_EXEMPT_CATEGORIES
-        scope = DEFENSE_NON_SPECIAL_CATEGORIES
-        allowed = rules.defense_allowed_categories
-        names = _DEFENSE_NAMES
-    # An empty allowed list enforces nothing; otherwise every in-scope category
-    # it leaves out is banned in every situation.
-    disallowed = scope - allowed if allowed else frozenset()
+    side = _side(profile, rules)
+    valid = profile.valid_categories
+    league_banned = side.league_banned(valid)
 
     violations: list[RuleViolation] = []
     for number, state, situation in profile.iter_situations():
-        cats = situation.category_weights.categories_with_weight()
+        subject = f"Situation {number}"
+        used = situation.category_weights.categories_with_weight()
+        cats = _valid_only(used, valid)
+        if len(cats) != len(used):
+            violations.append(_invalid(side, subject, used, valid, number))
         matching = [
             rule
-            for rule in side_rules
+            for rule in side.rules
             if rule.matches(
                 state.minutes_remaining,
                 state.down,
@@ -173,45 +206,93 @@ def _validate_situations(profile: Profile, rules: ProfileRules) -> list[RuleViol
             )
         ]
         violations.extend(
-            _check_situation(
-                number,
-                cats,
-                matching,
-                disallowed,
-                exempt,
-                names,
-                rules,
-                profile.profile_type,
-            )
+            _check_situation(number, cats, matching, league_banned, side, rules)
         )
     return violations
 
 
+def _validate_pat_situations(
+    profile: Profile, rules: ProfileRules
+) -> list[RuleViolation]:
+    """Each PAT situation against the two whitelists; the league's situation
+    rules have no PAT filter, so none applies. A PAT that selects no category
+    is an error whatever the rules."""
+    side = _side(profile, rules)
+    valid = profile.valid_pat_categories
+    league_banned = side.league_banned(valid)
+
+    violations: list[RuleViolation] = []
+    for number, _, pat in profile.iter_pat_situations():
+        subject = f"PAT situation {number}"
+        used = pat.category_weights.categories_with_weight()
+        if not used:
+            violations.append(
+                RuleViolation(side.no_category, subject, "No category selected.")
+            )
+            continue
+        cats = _valid_only(used, valid)
+        if len(cats) != len(used):
+            violations.append(_invalid(side, subject, used, valid))
+        banned = cats & league_banned
+        if banned:
+            violations.append(_banned(side, subject, banned))
+    return violations
+
+
+def _valid_only(
+    used: frozenset[int], valid: frozenset[ProfileCategory]
+) -> frozenset[ProfileCategory]:
+    """The used categories the side can call: only these count toward a rule."""
+    return frozenset(category for category in valid if category in used)
+
+
+def _invalid(
+    side: _Side,
+    subject: str,
+    used: frozenset[int],
+    valid: frozenset[ProfileCategory],
+    situation_number: int | None = None,
+) -> RuleViolation:
+    """The violation for the used categories outside the game's whitelist."""
+    invalid = frozenset(category for category in used if category not in valid)
+    return RuleViolation(
+        side.invalid,
+        subject,
+        f"Uses invalid categories: {_category_list(invalid, side.profile_type)}.",
+        situation_number=situation_number,
+    )
+
+
+def _banned(
+    side: _Side,
+    subject: str,
+    banned: frozenset[ProfileCategory],
+    situation_number: int | None = None,
+) -> RuleViolation:
+    return RuleViolation(
+        side.disallowed,
+        subject,
+        f"Uses banned categories: {_category_list(banned, side.profile_type)}.",
+        situation_number=situation_number,
+    )
+
+
 def _check_situation(
     n: int,
-    cats: frozenset[int],
+    cats: frozenset[ProfileCategory],
     matching: list[SituationRule],
-    disallowed: frozenset[int],
-    exempt: frozenset[int],
-    names: _SideRuleNames,
+    league_banned: frozenset[ProfileCategory],
+    side: _Side,
     rules: ProfileRules,
-    profile_type: ProfileType,
 ) -> list[RuleViolation]:
+    """One situation's valid categories against the league's rules."""
     violations: list[RuleViolation] = []
     subject = f"Situation {n}"
 
-    disallowed = disallowed.union(*(rule.disallowed_categories for rule in matching))
+    disallowed = league_banned.union(*(rule.disallowed_categories for rule in matching))
     used_disallowed = cats & disallowed
     if used_disallowed:
-        violations.append(
-            RuleViolation(
-                names.disallowed,
-                subject,
-                "Uses banned categories: "
-                f"{_category_list(used_disallowed, profile_type)}.",
-                situation_number=n,
-            )
-        )
+        violations.append(_banned(side, subject, used_disallowed, n))
 
     allowed_sets = [
         rule.allowed_categories
@@ -222,28 +303,29 @@ def _check_situation(
         effective = frozenset.intersection(*allowed_sets)
         bad = cats - effective
         if bad:
+            names = _category_list(bad, side.profile_type)
             violations.append(
                 RuleViolation(
-                    names.allowed,
+                    side.allowed,
                     subject,
-                    f"Uses disallowed categories: {_category_list(bad, profile_type)}.",
+                    f"Uses disallowed categories: {names}.",
                     situation_number=n,
                 )
             )
 
-    seen: set[frozenset[int]] = set()
+    seen: set[frozenset[ProfileCategory]] = set()
     for rule in matching:
         for alternative in rule.mandatory_alternatives:
             if alternative in seen:
                 continue
             seen.add(alternative)
             if not (cats & alternative):
+                names = _category_list(alternative, side.profile_type)
                 violations.append(
                     RuleViolation(
-                        names.mandatory,
+                        side.mandatory,
                         subject,
-                        "Missing a mandatory category "
-                        f"(one of: {_category_list(alternative, profile_type)}).",
+                        f"Missing a mandatory category (one of: {names}).",
                         situation_number=n,
                     )
                 )
@@ -252,11 +334,11 @@ def _check_situation(
         [rules.min_categories]
         + [r.min_categories for r in matching if r.min_categories is not None]
     )
-    waive = bool(cats) and cats.issubset(exempt)
+    waive = bool(cats) and cats.issubset(side.exempt)
     if not waive and len(cats) < side_min:
         violations.append(
             RuleViolation(
-                names.min_categories,
+                side.min_categories,
                 subject,
                 f"{count_noun(len(cats), 'category', 'categories')} with non-zero "
                 f"weight; requires {side_min}.",
@@ -267,10 +349,10 @@ def _check_situation(
 
 
 def _category_list(categories: frozenset[int], profile_type: ProfileType) -> str:
-    """The categories' names in category order, each name once: defense names one
-    pass group for its three directions."""
-    names = [category_name(category, profile_type) for category in sorted(categories)]
-    return ", ".join(dict.fromkeys(names))
+    """The categories' names in category order."""
+    return ", ".join(
+        category_name(category, profile_type) for category in sorted(categories)
+    )
 
 
 __all__ = [

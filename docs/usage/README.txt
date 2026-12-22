@@ -215,11 +215,19 @@ A setting seems ignored
       athc config get league
       athc config path league
 
-Every play "is not in the play pool"
+Every play "does not exist" or "is not in the play pool"
    play_path is not your league's play folder. Check it, then set the
    right one:
       athc config get play_path
       athc config set play_path FOLDER
+
+A play "does not exist", "cannot be read" or is the wrong kind of play
+   The play file is not what its game plan saved. See IF SOMETHING GOES
+   WRONG in gameplan.txt.
+
+"Uses invalid categories: ..." or "Uses banned categories: ..."
+   A profile calls a category its side cannot use, or one the league
+   does not allow. See IF SOMETHING GOES WRONG in profile.txt.
 
 "The system cannot find the file specified."
    The file at the start of the line is not there. For off1, def1, off2

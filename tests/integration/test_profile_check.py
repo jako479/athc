@@ -46,9 +46,12 @@ from tests.integration.conftest import (
 WriteConfig = Callable[..., Path]
 MakeLeague = Callable[..., Path]
 
-# Every PNFL offense label but GLP, as a TOML list.
+# Every PNFL offense label but GLP, then every special category by the game's
+# name, as a TOML list: the list is a whitelist, so it names the kicks too.
 ALL_BUT_GLP = (
-    '["GLR", "RL", "RM", "RR", "PRD", "PLR", "PML", "PMM", "PMR", "PSL", "PSM", "PSR"]'
+    '["GLR", "RL", "RM", "RR", "PRD", "PLR", "PML", "PMM", "PMR", "PSL", "PSM", "PSR",'
+    ' "Field Goal/PAT", "Fake FG Run", "Fake FG Pass", "Punt", "Fake Punt Run",'
+    ' "Fake Punt Pass", "Run Clock"]'
 )
 # The 42 situations TST-OFF1.prf gives Goal Line Pass (code 0x05) a weight in,
 # read by eye from the file's category-weight records (docs/formats/prf.md 2.3).

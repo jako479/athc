@@ -37,21 +37,35 @@ category labels — multiple files layer in order (scalars and lists overwrite;
 per-situation rules replace by section label). **No rules ship in the
 package**; `validate_profile` requires a rule set and never falls back to one.
 
-`allowed_offensive_categories` / `allowed_defensive_categories` list, by the
-league's labels only, the categories a profile may use; an omitted or empty
-list enforces nothing. They cover every category but the special ones (FG/PAT,
-the fakes, punt, run clock), which they never limit; the randoms have no
-label, so a non-empty list always bans them. A defense label stands for all of
-its categories (`PassShort` for the three pass-short categories). An entry that is not
-one of the side's labels (a game name, a User Specific label) is an error.
+Which categories a side can use is not a league rule: it comes from
+[fbpro98_profile](fbpro98_profile.md) (`Profile.valid_categories`, and
+`valid_pat_categories` for a PAT). A used category outside that set is `Uses
+invalid categories: ...`, in every situation and every PAT situation, with or
+without league rules. An invalid category counts for nothing else: not toward
+`min_categories`, not as a `mandatory` category, not as banned.
+
+`allowed_offensive_categories` / `allowed_defensive_categories` list every
+category a profile may use, in any situation of any time bucket and in any
+PAT: a valid category the list leaves out is banned. An omitted or empty list
+enforces nothing. Run and pass categories go by the league's labels, special
+categories by the game's names (`Field Goal/PAT`, `Fake FG Run`, `Fake FG
+Pass`, `Punt`, `Fake Punt Run`, `Fake Punt Pass`, and `Run Clock` on offense);
+the randoms have no name a list takes, so a non-empty list always bans them. A
+defense pass label is its one category (`PassShort` is Pass Short). Any other
+entry (a run or pass category's game name, a User Specific label, `Run Clock`
+on defense) is an error.
 
 Situation rules are a list: each has optional game-state filters
 (time/down/yards/fields — omitted = all) and constraints (`allowed`,
 `disallowed`, `mandatory`, `min_categories`); a situation gets every rule it
 matches. `allowed` limits a matching situation to the listed categories;
 `disallowed` forbids exactly the listed ones and nothing else; a situation's
-banned set is every in-scope category its side's allowed list leaves out plus
-every matching rule's `disallowed`, reported as one violation. Substitution
+banned set is every category its side's allowed list leaves out plus
+every matching rule's `disallowed`, reported as one violation. A PAT
+situation (subject `PAT situation N`) is checked for invalid and banned
+categories only: situation rules have no PAT filter, and `min_categories` is
+for regular situations. A PAT with no category selected is `No category
+selected.`, whatever the rules. Substitution
 rules are one `SubstitutionRule` per position group, a
 `PercentBound` per side (out/in): an exact value or an optional min/max range;
 a side with no key is unchecked, and each unmet side is its own violation. The
@@ -59,7 +73,8 @@ shipped [config/release/leagues/PNFL/profile.toml](../../config/release/leagues/
 is the reference; its comments cover the matrix, category counts, allowed
 categories and substitutions.
 
-The min-categories exemption is built into `validators.py`, not the rules file: a
+Three checks are built into `validators.py`, not the rules file: the invalid
+categories, the PAT with no category, and the min-categories exemption: a
 situation using only kick/punt (plus run-clock on offense; never fakes) is never
 flagged for too few categories.
 
@@ -112,12 +127,15 @@ means the current folder). Reads each via `fbpro98_profile.read_profile`, runs
 `check` does not look at gameplans. `compat.py` is the profile-vs-gameplan
 logic that `athc check-ppp` runs ([check_ppp.md](check_ppp.md)):
 `check_gameplan_compatibility` maps each used profile category to the
-gameplan's custom plays — normal categories (0x00–0x0F) to the 64 normal slots
-(resolved by `category_name`, defense collapsing pass directions), special
-categories (FG/PAT, punt, fakes) to the 10 custom special slots; clock/random
-categories are skipped, and rules are not consulted here. A category with no
-custom play is a `CompatIssue`, one per name (a defense pass group under its
-first category).
+gameplan's custom plays — run and pass categories to the 64 normal slots
+(offense keeps the pass directions; a defensive pass play backs its one
+category), special categories (FG/PAT, punt, fakes) to the 10 custom special
+slots. Run Clock, the random categories and the categories the side cannot
+use are skipped, and so is a category a PAT cannot use (Punt and the fake
+punts) when only PATs use it; rules are not consulted here. A category with
+no custom play is a `CompatIssue`. A play's category is the one its gameplan entry
+holds; `check-ppp` passes the gameplan as its play files make it
+(`loaded_gameplan` in [gameplan.md](gameplan.md#check)).
 
 ### Diff
 

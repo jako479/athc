@@ -1,8 +1,13 @@
 """Parse and edit a Front Page Sports Football Pro '98 coaching profile (.prf)."""
 
+from athc.fbpro98_profile.categories import (
+    DEFENSE_CATEGORIES,
+    DEFENSE_PAT_CATEGORIES,
+    OFFENSE_CATEGORIES,
+    OFFENSE_PAT_CATEGORIES,
+    ProfileCategory,
+)
 from athc.fbpro98_profile.model import (
-    DEFENSE_DISPLAY_CATEGORIES,
-    OFFENSE_DISPLAY_CATEGORIES,
     CategoryWeights,
     Down,
     FieldPosition,
@@ -32,8 +37,10 @@ from athc.fbpro98_profile.writer import (
 )
 
 __all__ = [
-    "DEFENSE_DISPLAY_CATEGORIES",
-    "OFFENSE_DISPLAY_CATEGORIES",
+    "DEFENSE_CATEGORIES",
+    "DEFENSE_PAT_CATEGORIES",
+    "OFFENSE_CATEGORIES",
+    "OFFENSE_PAT_CATEGORIES",
     "CategoryWeights",
     "Down",
     "FieldPosition",
@@ -46,6 +53,7 @@ __all__ = [
     "PatSituation",
     "PointSpread",
     "Profile",
+    "ProfileCategory",
     "ProfileType",
     "Situation",
     "SubstitutionPair",

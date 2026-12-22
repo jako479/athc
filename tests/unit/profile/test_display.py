@@ -120,17 +120,19 @@ _OFFENSE_NAMES = (
     "Run Clock", "Run Random", "Pass Long Random", "Pass Medium Random",
     "Pass Short Random", "0x1B",
 )  # fmt: skip
-# Defense names one pass group for its three directions and has no name for
-# 0x16 and up, which stay hex; offense has none past 0x1A.
+# Defense names its three pass categories (0x07, 0x0A, 0x0D) by depth alone. A
+# category defense cannot use keeps its full name, so it never reads like a
+# valid one; neither side has a name past 0x1A.
 _DEFENSE_NAMES = (
     "Goal Line Run", "Razzle Dazzle Run", "Run Left", "Run Middle", "Run Right",
     "Goal Line Pass", "Razzle Dazzle Pass",
-    "Pass Long", "Pass Long", "Pass Long",
-    "Pass Medium", "Pass Medium", "Pass Medium",
-    "Pass Short", "Pass Short", "Pass Short",
+    "Pass Long", "Pass Long Middle", "Pass Long Right",
+    "Pass Medium", "Pass Medium Middle", "Pass Medium Right",
+    "Pass Short", "Pass Short Middle", "Pass Short Right",
     "Field Goal/PAT", "Fake FG Run", "Fake FG Pass",
     "Punt", "Fake Punt Run", "Fake Punt Pass",
-    "0x16", "0x17", "0x18", "0x19", "0x1A", "0x1B",
+    "Run Clock", "Run Random", "Pass Long Random", "Pass Medium Random",
+    "Pass Short Random", "0x1B",
 )  # fmt: skip
 
 

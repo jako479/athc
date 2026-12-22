@@ -15,6 +15,14 @@ from dataclasses import dataclass
 from enum import Enum, IntEnum
 from typing import ClassVar
 
+from athc.fbpro98_profile.categories import (
+    DEFENSE_CATEGORIES,
+    DEFENSE_PAT_CATEGORIES,
+    OFFENSE_CATEGORIES,
+    OFFENSE_PAT_CATEGORIES,
+    ProfileCategory,
+)
+
 
 class ProfileType(IntEnum):
     """Whether a profile is for defense (0) or offense (1). Encoded in I95 data."""
@@ -223,26 +231,15 @@ class PatSituation:
     category_weights: CategoryWeights
 
 
-# Display-name lookup sets per docs/formats/prf.md section 2.3.2. These describe which
-# play_category values the in-game UI labels under each side; they are NOT a
-# wire-format constraint, so neither the model nor the reader rejects bytes
-# from outside the side's set. Defense covers 0x00-0x15 (the directional pass
-# categories 0x07-0x0F all collapse to PASS_LONG/MEDIUM/SHORT in the defense
-# UI); 0x16-0x1A are unused on defense. Exposed for downstream consumers that
-# want to surface "this category isn't user-facing for this profile type" hints.
-OFFENSE_DISPLAY_CATEGORIES: frozenset[int] = frozenset(range(0x00, 0x1B))
-DEFENSE_DISPLAY_CATEGORIES: frozenset[int] = frozenset(range(0x00, 0x16))
-
-
 @dataclass(slots=True)
 class CategoryWeights:
     """Three weighted play-category picks used to drive AI play selection.
 
     Each Profile holds one CategoryWeights record per game situation (indexed by
     the game's internal situation number). `weightN` values are in [0, 10].
-    `play_categoryN` values are in [0x00, 0x1A] regardless of the parent
-    Profile's side; see `OFFENSE_DISPLAY_CATEGORIES` /
-    `DEFENSE_DISPLAY_CATEGORIES` for which categories the game UI labels per side.
+    `play_categoryN` values are `ProfileCategory` IDs, 0x00-0x1A, whatever the
+    parent Profile's side: the file takes any of them, so which ones a side
+    can use (`Profile.valid_categories`) is for a checking tool to apply.
     """
 
     play_category1: int
@@ -277,7 +274,7 @@ class CategoryWeights:
 
 
 # The file's field widths: a play category and a weight.
-_PLAY_CATEGORY_MAX = 0x1A
+_PLAY_CATEGORY_MAX = max(ProfileCategory)
 _WEIGHT_MAX = 10
 _PERCENT_MAX = 100
 
@@ -351,6 +348,16 @@ class Profile:
     @property
     def is_defense(self) -> bool:
         return self.profile_type == ProfileType.DEFENSE
+
+    @property
+    def valid_categories(self) -> frozenset[ProfileCategory]:
+        """The categories a situation of this profile's side can call."""
+        return OFFENSE_CATEGORIES if self.is_offense else DEFENSE_CATEGORIES
+
+    @property
+    def valid_pat_categories(self) -> frozenset[ProfileCategory]:
+        """The categories a PAT situation of this profile's side can call."""
+        return OFFENSE_PAT_CATEGORIES if self.is_offense else DEFENSE_PAT_CATEGORIES
 
     @staticmethod
     def game_state(situation_number: int) -> GameState:

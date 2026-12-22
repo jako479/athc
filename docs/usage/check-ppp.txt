@@ -22,6 +22,11 @@ you keep them in a folder of your own, set it once:
 
    athc config set ppp_path FOLDER
 
+Every profile and game plan the league file names for the team must be
+there: a missing one is an error, and the other file of its pair is still
+checked. With -r, each folder is checked on its own, and a folder with
+none of the team's files is skipped.
+
 
 ARGUMENTS
 ---------
@@ -91,13 +96,17 @@ IF SOMETHING GOES WRONG
    the league shows it.
 
 "No Denver files." (with your team's name)
-   Your files aren't where the league file puts them. Set the folder you
-   keep them in, or pass that folder:
+   None of the team's files are in the folder at the start of the line.
+   If that is where the league file puts them, set the folder you keep
+   them in, or pass that folder:
       athc config set ppp_path FOLDER
+   If it is a folder of your own, the line lists the names the league
+   file gives the files. Name yours the same.
 
 "The system cannot find the file specified."
-   The file at the start of the line is missing. Check path, team and
-   ppp_path in league.toml.
+   The file at the start of the line is missing. Every profile and game
+   plan the league file names for the team must be there. Check path,
+   team and ppp_path in league.toml.
 
 "Profile is offense but game plan is defense." (or the other way round)
    Pass a profile and a game plan of the same side.
@@ -113,7 +122,18 @@ IF SOMETHING GOES WRONG
 
 "No custom play in the game plan."
    The league requires a custom play for each category the profile
-   calls. Add one to the game plan, or change the profile.
+   calls. Add one to the game plan, or change the profile. A play counts
+   by its play file's category. A play that does not exist, cannot be
+   read or does not fit its slot does not count (see gameplan.txt).
+
+"Uses invalid categories: ...", "Uses banned categories: ..." or
+"No category selected."
+   A problem in the profile. See IF SOMETHING GOES WRONG in profile.txt.
+
+"... does not exist.", "... cannot be read.", "... but it is a ... play."
+or "... in the game plan, but ... in the play file."
+   A play file is not what the game plan saved. See IF SOMETHING GOES
+   WRONG in gameplan.txt.
 
 Violations
    Each line under the file names what it is about, then "error" and the

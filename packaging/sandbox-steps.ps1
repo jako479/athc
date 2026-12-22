@@ -363,23 +363,41 @@ Check 'upgrade: user-added league left alone'     (Test-Path (Join-Path $testLea
 $ver2 = (& $exe --version 2>&1 | Out-String).Trim()
 Check "upgrade: athc still runs (got '$ver2')"    ($ver2 -match [regex]::Escape($version))
 
-# --- upgrade from 0.1.0: its game plan rules are replaced ---------------------
-# athc cannot read 0.1.0's gameplan.toml any more, so setup replaces it when the
-# installed version (faked here) is older than 1.0.0, and nothing else.
+# --- upgrade from 0.1.0: its rules files are replaced -------------------------
+# athc cannot read 0.1.0's gameplan.toml any more, and a profile.toml from
+# 1.0.0 or older bans every punt and field goal, so setup replaces each when the
+# installed version (faked here) is older than the release that changed it, and
+# nothing else.
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A60A37FC-32E8-41F5-BF9E-C78F8A2C53C2}_is1'
 $installed = (Get-ItemProperty $uninstallKey).DisplayVersion
 $rules2  = Join-Path $leagues 'PCFL\gameplan.toml'
 $profileRules = Join-Path $leagues 'PNFL\profile.toml'
+$profileRules2 = Join-Path $leagues 'PCFL\profile.toml'
 Add-Content $rules2 '# user-edit-marker'
 Add-Content $profileRules '# user-edit-marker'
+Add-Content $profileRules2 '# user-edit-marker'
 Set-ItemProperty $uninstallKey -Name DisplayVersion -Value '0.1.0'
 Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$out\install3.log" -Wait
 Check 'upgrade from 0.1.0: PNFL gameplan.toml replaced' (-not ((Get-Content $rules -Raw) -match 'user-edit-marker'))
 Check 'upgrade from 0.1.0: PCFL gameplan.toml replaced' (-not ((Get-Content $rules2 -Raw) -match 'user-edit-marker'))
 Check 'upgrade from 0.1.0: edited athc.toml left alone' ((Get-Content $settings -Raw) -match 'user-edit-marker')
-Check 'upgrade from 0.1.0: edited profile.toml left alone' ((Get-Content $profileRules -Raw) -match 'user-edit-marker')
+Check 'upgrade from 0.1.0: PNFL profile.toml replaced' (-not ((Get-Content $profileRules -Raw) -match 'user-edit-marker'))
+Check 'upgrade from 0.1.0: PCFL profile.toml replaced' (-not ((Get-Content $profileRules2 -Raw) -match 'user-edit-marker'))
 Check 'upgrade from 0.1.0: user-added league left alone' (Test-Path (Join-Path $testLeague 'gameplan.toml'))
 Check "upgrade from 0.1.0: installed version is $installed again" ((Get-ItemProperty $uninstallKey).DisplayVersion -eq $installed)
+
+# --- upgrade from 1.0.0: its profile rules are replaced -----------------------
+# 1.0.0 is the newest version whose profile.toml is replaced; its gameplan.toml
+# is one athc still reads, so that edited file is kept.
+Add-Content $rules '# user-edit-marker'
+Add-Content $profileRules '# user-edit-marker'
+Add-Content $profileRules2 '# user-edit-marker'
+Set-ItemProperty $uninstallKey -Name DisplayVersion -Value '1.0.0'
+Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$out\install3b.log" -Wait
+Check 'upgrade from 1.0.0: PNFL profile.toml replaced' (-not ((Get-Content $profileRules -Raw) -match 'user-edit-marker'))
+Check 'upgrade from 1.0.0: PCFL profile.toml replaced' (-not ((Get-Content $profileRules2 -Raw) -match 'user-edit-marker'))
+Check 'upgrade from 1.0.0: edited gameplan.toml left alone' ((Get-Content $rules -Raw) -match 'user-edit-marker')
+Check "upgrade from 1.0.0: installed version is $installed again" ((Get-ItemProperty $uninstallKey).DisplayVersion -eq $installed)
 
 # --- newer version installed: setup refuses and changes nothing ---------------
 # The upgrades above are the same version over itself and over an older one;

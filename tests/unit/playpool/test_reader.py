@@ -301,6 +301,35 @@ def test_invalid_file_is_an_issue(tmp_path: Path) -> None:
     assert pool.find_by_name("AF21rm12") is not None
 
 
+def test_each_play_is_found_by_its_path_inside_the_pool(tmp_path: Path) -> None:
+    """As a game plan saves it, after the play folder's own name."""
+    _copy_play("AF21rm12", tmp_path / "Offense" / "RM")
+    pool = read_play_pool(tmp_path)
+    play = pool.find_by_path("Offense\\RM\\AF21rm12.ply")
+    assert play is not None
+    assert play is pool.find_by_name("AF21rm12")
+    assert pool.find_by_path("Offense\\RL\\AF21rm12.ply") is None
+    assert not pool.is_unreadable("Offense\\RM\\AF21rm12.ply")
+
+
+@pytest.mark.parametrize("kind", ["invalid", "locked"])
+def test_pool_remembers_where_a_file_it_could_not_read_is(
+    tmp_path: Path, kind: str
+) -> None:
+    """An invalid .ply, or one that cannot be opened (here a folder by that
+    name): no play is at its path, and the pool knows a file is."""
+    folder = tmp_path / "Offense" / "RL"
+    folder.mkdir(parents=True)
+    if kind == "invalid":
+        (folder / "bad.ply").write_bytes(b"\x00\x01\x02")
+    else:
+        (folder / "bad.ply").mkdir()
+    pool = read_play_pool(tmp_path)
+    assert pool.is_unreadable("Offense\\RL\\bad.ply")
+    assert pool.find_by_path("Offense\\RL\\bad.ply") is None
+    assert not pool.is_unreadable("Offense\\RL\\other.ply")
+
+
 def test_accented_play_name_loads(tmp_path: Path) -> None:
     shutil.copy(next(PLAYS.glob("**/AF21rm12.ply")), tmp_path / "É.ply")
     pool = read_play_pool(tmp_path)

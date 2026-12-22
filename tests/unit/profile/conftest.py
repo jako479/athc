@@ -9,41 +9,46 @@ from athc.fbpro98_profile import (
     CategoryWeights,
     PatSituation,
     Profile,
+    ProfileCategory,
     ProfileType,
     Situation,
     SubstitutionSettings,
 )
-from athc.profile.rules import (
-    FAKE_FIELD_GOAL_PASS,
-    FAKE_FIELD_GOAL_RUN,
-    FIELD_GOAL_PAT,
-    GOAL_LINE_PASS,
-    GOAL_LINE_RUN,
-    PASS_LONG_ANY,
-    PASS_LONG_LEFT,
-    PASS_LONG_MIDDLE,
-    PASS_LONG_RIGHT,
-    PASS_MEDIUM_ANY,
-    PASS_MEDIUM_LEFT,
-    PASS_MEDIUM_MIDDLE,
-    PASS_MEDIUM_RIGHT,
-    PASS_SHORT_ANY,
-    PASS_SHORT_LEFT,
-    PASS_SHORT_MIDDLE,
-    PASS_SHORT_RIGHT,
-    RAZZLE_DAZZLE_PASS,
-    RAZZLE_DAZZLE_RUN,
-    RUN_LEFT,
-    RUN_MIDDLE,
-    RUN_RIGHT,
-    PercentBound,
-    SubstitutionRule,
-)
+from athc.profile.rules import PercentBound, SubstitutionRule
 
 DATA = Path(__file__).resolve().parent / "data"
 
-# Each game category -> the .prf categories it stands for. Offense keeps the pass
-# directions; defense has one category per pass length, covering all three.
+# The profile categories by their bare names, so a test's weights stay short.
+GOAL_LINE_RUN = ProfileCategory.GOAL_LINE_RUN
+RAZZLE_DAZZLE_RUN = ProfileCategory.RAZZLE_DAZZLE_RUN
+RUN_LEFT = ProfileCategory.RUN_LEFT
+RUN_MIDDLE = ProfileCategory.RUN_MIDDLE
+RUN_RIGHT = ProfileCategory.RUN_RIGHT
+GOAL_LINE_PASS = ProfileCategory.GOAL_LINE_PASS
+RAZZLE_DAZZLE_PASS = ProfileCategory.RAZZLE_DAZZLE_PASS
+PASS_LONG_LEFT = ProfileCategory.PASS_LONG_LEFT
+PASS_LONG_MIDDLE = ProfileCategory.PASS_LONG_MIDDLE
+PASS_LONG_RIGHT = ProfileCategory.PASS_LONG_RIGHT
+PASS_MEDIUM_LEFT = ProfileCategory.PASS_MEDIUM_LEFT
+PASS_MEDIUM_MIDDLE = ProfileCategory.PASS_MEDIUM_MIDDLE
+PASS_MEDIUM_RIGHT = ProfileCategory.PASS_MEDIUM_RIGHT
+PASS_SHORT_LEFT = ProfileCategory.PASS_SHORT_LEFT
+PASS_SHORT_MIDDLE = ProfileCategory.PASS_SHORT_MIDDLE
+PASS_SHORT_RIGHT = ProfileCategory.PASS_SHORT_RIGHT
+FIELD_GOAL_PAT = ProfileCategory.FIELD_GOAL_PAT
+FAKE_FIELD_GOAL_RUN = ProfileCategory.FAKE_FIELD_GOAL_RUN
+FAKE_FIELD_GOAL_PASS = ProfileCategory.FAKE_FIELD_GOAL_PASS
+PUNT = ProfileCategory.PUNT
+FAKE_PUNT_RUN = ProfileCategory.FAKE_PUNT_RUN
+FAKE_PUNT_PASS = ProfileCategory.FAKE_PUNT_PASS
+RUN_CLOCK = ProfileCategory.RUN_CLOCK
+RUN_RANDOM = ProfileCategory.RUN_RANDOM
+PASS_LONG_RANDOM = ProfileCategory.PASS_LONG_RANDOM
+PASS_MEDIUM_RANDOM = ProfileCategory.PASS_MEDIUM_RANDOM
+PASS_SHORT_RANDOM = ProfileCategory.PASS_SHORT_RANDOM
+
+# Each game category -> the .prf category it stands for. Offense keeps the pass
+# directions; a defensive pass has none, so each depth is its Left category.
 OFFENSE_CATEGORIES_BY_NAME: dict[str, frozenset[int]] = {
     "Goal Line Run": frozenset({GOAL_LINE_RUN}),
     "Razzle Dazzle Run": frozenset({RAZZLE_DAZZLE_RUN}),
@@ -70,9 +75,9 @@ DEFENSE_CATEGORIES_BY_NAME: dict[str, frozenset[int]] = {
     "Run Right": frozenset({RUN_RIGHT}),
     "Goal Line Pass": frozenset({GOAL_LINE_PASS}),
     "Razzle Dazzle Pass": frozenset({RAZZLE_DAZZLE_PASS}),
-    "Pass Long": PASS_LONG_ANY,
-    "Pass Medium": PASS_MEDIUM_ANY,
-    "Pass Short": PASS_SHORT_ANY,
+    "Pass Long": frozenset({PASS_LONG_LEFT}),
+    "Pass Medium": frozenset({PASS_MEDIUM_LEFT}),
+    "Pass Short": frozenset({PASS_SHORT_LEFT}),
 }
 
 
