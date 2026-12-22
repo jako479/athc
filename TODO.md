@@ -33,7 +33,7 @@
 - athc: tests: remove the help description length test (`test_description_fits_the_range`)
 - playpool: add a `playpool find-play` command
 - playpool: add a `playpool show` command
-- convert-pdb: Total Stats filtering (from pnfl's TODO): remove filtering via script? add filtering to config? convert to a table for filtering (greater-than, less-than)?
+- convert-pdb: change the data to a table so it's easy to filter data by value, such as by YPC
 - gameplan-check: rule for excluded files [ME ONLY?]
 - playpool-check: check that each play's name matches its play category
 - playpool-check: count plays by file name type
