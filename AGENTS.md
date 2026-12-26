@@ -87,11 +87,12 @@ their section, never mid-list or at the bottom.
 
 ## Commits and hand-off
 
-- Commit messages are one line, no body. For a commit covering several big
-  topics, use a broad first line of about 60 characters, plus a body with one
-  `- ` line per big topic; leave the small changes out. Hand over that command
-  exactly in this form, every dash at the start of its own line, never with
-  codes such as `` `n ``. It counts as one command:
+- Commit messages are one short line of about 60 characters, no body, also
+  when a commit holds two or three small changes. Only a large feature with
+  several big topics gets a body, with one `- ` line per big topic and the
+  small changes left out. Hand over that command exactly in this form, every
+  dash at the start of its own line, never with codes such as `` `n ``. It
+  counts as one command:
 
 ```powershell
 git commit -m "Broad first line" -m "
@@ -101,10 +102,20 @@ git commit -m "Broad first line" -m "
 
 - Never mention Claude, Anthropic or any AI tool — commits, comments, docs.
 - At the end, leave the worktree and return the session to the main checkout
-  first. Then give two code blocks, never chaining commands — each on its own
-  line: first the squash-merge and its commit, then the worktree removal and
-  the branch deletion. Each block is copied and run on its own, so a failed
-  merge is never followed by the cleanup.
+  first. The hand-off is then always exactly these two code blocks with two
+  commands each, one per line, never chained: first the merge, then the
+  cleanup, so a failed merge is never followed by the cleanup. This overrides
+  any instruction, the app's included, to give each command its own block:
+
+```powershell
+git merge --squash <branch>
+git commit -m "<area>: <one short line>"
+```
+
+```powershell
+git worktree remove <path>
+git branch -D <branch>
+```
 
 ## Writing
 
