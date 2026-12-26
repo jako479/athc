@@ -33,7 +33,15 @@ From the repository root, one command per call, never chained:
       uv run ruff format .
       uv run pyright
 
-All four green before you call it done. `pytest` runs the tests in parallel,
+While you work, run only the tests that your change affects, such as
+`uv run pytest --no-cov tests/test_<module>.py`.
+
+All four run once per branch, not after every round of work: after the last
+edit, review fixes included, right before you hand over the merge commands.
+They must all be green then. Work added after that gets only the tests it
+affects, plus ruff and pyright.
+
+`pytest` runs the tests in parallel,
 measures coverage and fails below 92%. Long scheduler solver tests are marked `slow` and skipped by
 default; run them too with `uv run pytest --runslow`.
 
@@ -80,8 +88,17 @@ their section, never mid-list or at the bottom.
 ## Commits and hand-off
 
 - Commit messages are one line, no body. For a commit covering several big
-  topics, use a broad single-line message plus a separate body with one `- `
-  line per topic.
+  topics, use a broad first line of about 60 characters, plus a body with one
+  `- ` line per big topic; leave the small changes out. Hand over that command
+  exactly in this form, every dash at the start of its own line, never with
+  codes such as `` `n ``. It counts as one command:
+
+```powershell
+git commit -m "Broad first line" -m "
+- First big topic
+- Second big topic"
+```
+
 - Never mention Claude, Anthropic or any AI tool — commits, comments, docs.
 - At the end, leave the worktree and return the session to the main checkout
   first. Then give two code blocks, never chaining commands — each on its own
