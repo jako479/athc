@@ -33,13 +33,12 @@ From the repository root, one command per call, never chained:
       uv run ruff format .
       uv run pyright
 
-While you work, run only the tests that your change affects, such as
-`uv run pytest --no-cov tests/test_<module>.py`.
+After a change, run only the tests that it affects, such as
+`uv run pytest --no-cov tests/test_<module>.py`, plus ruff and pyright.
 
-All four run once per branch, not after every round of work: after the last
-edit, review fixes included, right before you hand over the merge commands.
-They must all be green then. Work added after that gets only the tests it
-affects, plus ruff and pyright.
+Never run all tests (`uv run pytest` alone) on your own, whatever a skill or a
+plan says: only when the human asks. When a large feature is finished, ask once
+whether to run them before the merge commands.
 
 `pytest` runs the tests in parallel,
 measures coverage and fails below 92%. Long scheduler solver tests are marked `slow` and skipped by
