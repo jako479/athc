@@ -4,11 +4,11 @@ Where things stand now, per component: what is in, how it is laid out, what
 is open, and the decisions behind it. The details of a change live here, not
 in CHANGELOG.
 
-Updated 2026-12-22. Task list: [TODO.md](TODO.md). History:
+Updated 2026-12-31. Task list: [TODO.md](TODO.md). History:
 [WORKLOG.md](WORKLOG.md). Detail: [docs/](docs).
 
 Game plan, profile and league tools for Front Page Sports Football Pro '98.
-Eleven commands are in. 0.1.0 (2026-12-11) is the first release; 1.0.0
+Twelve commands are in. 0.1.0 (2026-12-11) is the first release; 1.0.0
 (2026-12-19) is the latest.
 
 All non-scheduler work was committed in one batch on 2026-07-19, so git dates
@@ -40,8 +40,47 @@ athc playpool check             DONE
 athc profile check              DONE
 athc profile copy               DONE
 athc profile diff               DONE
+athc scorebug                   DONE
 athc standings                  DONE
 ```
+
+## scorebug
+
+- `athc scorebug` (2026-12-31): a network-style score bug over the game
+  itself, or over a video of it on YouTube or in Discord: the score,
+  quarter, time, timeouts, down and distance, in plain text or as the bar
+  of CBS, FOX, NBC, Prime, ESPN, Netflix or the world feed. A video and the
+  game itself are both read from the picture of their window; the game's own
+  window tells where its picture is, so nothing is searched there. Every
+  window with a game has its own, all at once; keyboard shortcuts change the look
+  of the active window's. It runs until Ctrl+C, which ends it with exit code 0.
+  It was built as a program of its own and came into athc whole: code,
+  pictures, fonts, tests, picture tools and documents.
+- As an athc tool: it has no options; its lines go through athc's console
+  and into the run log, with no log of its own; a second one, a wrong name
+  or value in its settings file and a missing module are a `FAIL` and exit
+  code 2. The package prints nothing itself: `run` takes callbacks and
+  hands them to `messages.py`, which its modules and threads speak through.
+- Settings: all of them are in a file of its own, `scorebug.toml`, beside
+  `athc.toml`: `[shortcuts]`, and the look used last under `[last_used]`.
+  The scorebug makes the file, adds a shortcut that is missing from it and
+  rewrites only the look. It is not an athc config file: nothing of it is
+  in `athc.toml`, and `athc config` does not know it.
+- Layout: `src/athc/scorebug/` with `video/`, the command in
+  `src/athc/cli/scorebug.py`, the tests in `tests/unit/scorebug/` with their
+  frames and clips in `data/`, the picture tools in
+  `tools/scorebug/` and their pictures in `docs/images/scorebug/`.
+- Tests: `tests/unit/scorebug` (3,401), `tests/integration/test_scorebug.py`
+  for the command, and `tests/ai_driven`, a test on two games and two
+  YouTube videos that is run by hand. The hand-run test passed on
+  2026-12-31, before the game's own window was read by its picture: that has
+  not been tried on real windows. The installer's Sandbox test has not been
+  run since the move.
+- Open: thirteen entries in [TODO.md](TODO.md), four with a design in
+  `docs/design/TODO/`.
+- Design: [docs/design/scorebug.md](docs/design/scorebug.md); a new season
+  and a new color: [scorebug-new-season.md](docs/design/scorebug-new-season.md),
+  [scorebug-team-colors.md](docs/design/scorebug-team-colors.md).
 
 ## fpi
 

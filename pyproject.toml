@@ -20,12 +20,21 @@ dependencies = [
     # autocontinue: pyautogui pulls pyscreeze, but pyscreeze 1.0.1 imports Pillow
     # without declaring it, so list Pillow ourselves; opencv backs confidence match.
     "pyautogui>=0.9",
-    "Pillow>=10",
-    "opencv-python>=4.7",
+    "pillow>=13.0.0",
+    "opencv-python>=5.1",
     "ortools>=9.10",  # generate-schedule solver
     "rich>=15.0.0",
-    "tomlkit>=0.15.1",
+    "tomlkit>=0.15.3",
     "numpy>=2.4.6",
+    "comtypes>=1.5.1",
+    "windows-capture>=2.0.1",
+    "winrt-runtime>=4.2.1",
+    "winrt-windows-foundation>=4!10.0.28000.3231",
+    "winrt-windows-foundation-collections>=4!10.0.28000.3231",
+    "winrt-windows-globalization>=4!10.0.28000.3231",
+    "winrt-windows-graphics-imaging>=4!10.0.28000.3231",
+    "winrt-windows-media-ocr>=4!10.0.28000.3231",
+    "winrt-windows-storage-streams>=4!10.0.28000.3231",
 ]
 
 # Dev tooling is a dependency group, not an extra: extras ship to whoever
@@ -42,6 +51,7 @@ dev =[
     "ipython",
     "openpyxl>=3.1",
     "pytest-xdist>=3.9.0",
+    "websocket-client>=1.9.2",
 ]
 
 [project.scripts]
@@ -59,6 +69,7 @@ generate-schedule = "athc.cli.generate_schedule:generate_schedule"
 injuries = "athc.cli.injuries:injuries"
 playpool = "athc.cli.playpool:playpool"
 profile = "athc.cli.profile:profile"
+scorebug = "athc.cli.scorebug:scorebug"
 standings = "athc.cli.standings:standings"
 
 # [project.urls]
@@ -71,6 +82,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 "athc.autocontinue" = ["images/*.png"]
 "athc.pdbtoexcel" = ["resources/*.bin"]
+"athc.scorebug" = ["images/**/*.png", "fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -97,6 +109,8 @@ fail_under = 92
 [tool.ruff]
 line-length = 88
 target-version = "py313"
+# Little helper programs that draw the documents' pictures, not the scorebug's code.
+extend-exclude = ["tools"]
 
 [tool.ruff.lint]
 select = [

@@ -18,6 +18,10 @@ Making a release (end users skip this): build the setup.exe with `packaging/rele
 `athc <group> --help` lists subcommands
 `athc <group> <subcommand> --help` for flags
 
+`athc scorebug` shows a network-style score bug over the game, or over a video of it on YouTube or in Discord, until Ctrl+C: [docs/design/scorebug.md](docs/design/scorebug.md).
+
+![Every look of the score bug](docs/images/scorebug/score-styles.png)
+
 ## Configuration
 
 `athc` reads `%LOCALAPPDATA%\athc\athc.toml` for app-wide settings and `leagues\<NAME>\` next to it for each league (`league.toml` and rule TOMLs); missing file, table or key falls back to defaults. A league's `league.toml` can hold a tool's table too, with only the keys that differ (convert-pdb so far). `athc config set league NAME` picks the league.
@@ -98,6 +102,15 @@ They need:
 - The PC unlocked while they run.
 
 Each test plays its own copy of the game, so your install, settings and leagues never change.
+
+The scorebug has a test on real windows that is run by hand, and is not part of `uv run pytest`: two games and two YouTube videos at once. It takes over the mouse and the screen. Its steps are in [tests/ai_driven/README.md](tests/ai_driven/README.md); it starts with:
+
+```
+uv run python tests/ai_driven/stage.py copy E:\SIERRA\FbPro98 E:\SBTEST
+uv run python tests/ai_driven/run_scorebug.py --fresh
+```
+
+`tools/scorebug/` holds the helper programs that draw the scorebug's pictures in `docs/images/scorebug/`: [tools/scorebug/README.md](tools/scorebug/README.md).
 
 ## License
 

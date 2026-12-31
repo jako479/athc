@@ -7,6 +7,9 @@ Newest first.
 UNRELEASED
 ----------
 
+Added
+- athc scorebug: a score bug over the game or a video of it.
+
 Changed
 - athc convert-pdb: the Options sheet shows how to sort by more than one column, and says which files the category order comes from.
 - athc gameplan check, check-ppp and gameplan replace-play look for each play only at the path its game plan saved, in the league's play folder; a play that was moved or deleted is an error.

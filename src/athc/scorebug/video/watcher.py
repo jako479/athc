@@ -1,0 +1,456 @@
+"""Capture a window live, read the game in it, and pause it when the game is paused."""
+
+import threading
+import time
+from types import FunctionType
+from typing import cast
+
+from athc.scorebug import messages
+from athc.scorebug.display import Cover, Display
+from athc.scorebug.messages import about_window
+from athc.scorebug.picture import GAME_HEIGHT, Image, Picture
+from athc.scorebug.sources import DISCORD, GAME
+from athc.scorebug.video.locate import (
+    cut_sides,
+    find_picture,
+    may_be_play_calling,
+    same_sides,
+    still_there,
+)
+from athc.scorebug.video.pause import GameScreen, Message, read_message, read_screen
+from athc.scorebug.video.reader import GameReader
+from athc.scorebug.video.screens import cut_view, is_break, is_main_menu
+from athc.scorebug.video.toss import is_blank
+
+# Seconds between checks that the picture is still in place, and between searches
+# while it is nowhere to be found.
+CHECK_EVERY = 0.5
+SEARCH_EVERY = 1.0
+# Seconds out of sight before the picture counts as gone, for instance scrolled away.
+# Until then the player's own controls may just be covering the landmark.
+LOST_AFTER = 10.0
+# A picture found this many pixels away from where it was has moved. Less is only the
+# same place measured again.
+MOVED_BY = 5
+
+
+def _is_elsewhere(before: Picture, now: Picture) -> bool:
+    """Tell whether the picture is in another place, or has another size."""
+    return (
+        max(
+            abs(now.left - before.left),
+            abs(now.top - before.top),
+            abs(now.scale - before.scale) * GAME_HEIGHT,
+        )
+        > MOVED_BY
+    )
+
+
+class Watcher:
+    """Reads every frame of one window, and searches for the picture on the side."""
+
+    def __init__(self) -> None:
+        self.closed = threading.Event()
+        self.picture: Picture | None = None
+        # From the halftime or results screen until the field, a scoreboard or a coin
+        # toss that is read. Other screens without a score follow, such as the stadium
+        # and the choice to kick or receive.
+        self.on_break = False
+        # The video that plays in the window, and the game in it.
+        self.video = ""
+        self.game = GameReader()
+        # What the log calls the window.
+        self.tag = ""
+        self._paused = False
+        # What stops the game itself: its window is not in front, or one of its messages
+        # or one of its own screens is up.
+        self._in_front = True
+        self._message_up = False
+        self._screen: GameScreen | None = None
+        # Whether frames went by unread since the last one that was read.
+        self._looked_away = False
+        self.frames = 0
+        self._lock = threading.Lock()
+        self._size: tuple[int, ...] = ()
+        self._frame_wanted = threading.Event()
+        self._frame_ready = threading.Event()
+        self._frame: Image | None = None
+        self._candidate: Image | None = None
+        self._control = None
+        self._error_reported = False
+        self._missing_since: float | None = None
+        self._sides: Image | None = None
+
+    @property
+    def paused(self) -> bool:
+        """Whether this window rests, as nobody looks at it; the game goes on."""
+        return self._paused
+
+    @paused.setter
+    def paused(self, paused: bool) -> None:
+        if self._paused and not paused:
+            self._come_back()
+        self._paused = paused
+
+    def _come_back(self) -> None:
+        """Do what is needed when the window rests no more."""
+
+    @property
+    def lost(self) -> bool:
+        """Tell whether the picture has been out of sight for long."""
+        since = self._missing_since
+        return since is not None and time.monotonic() - since > LOST_AFTER
+
+    @property
+    def cover(self) -> Cover:
+        """Tell what a score on top would lie on."""
+        # A screen goes away and the next one is read in one step. In between, the score
+        # would show for a moment.
+        with self._lock:
+            if self.on_break or self._screen is not None or self.game.toss_up:
+                return Cover.SCREEN
+            return Cover.SCOREBOARD if self.game.on_scoreboard else Cover.NOTHING
+
+    @property
+    def may_be_old(self) -> bool:
+        """Tell whether the score may lack the last play: at halftime, on the results
+        and during the coin toss."""
+        with self._lock:
+            return self.on_break or self.game.toss_up
+
+    @property
+    def in_the_way(self) -> bool:
+        """Tell whether a score on top would hide plays, statistics, the coin toss or
+        one of the game's own screens."""
+        return self.cover is not Cover.NOTHING
+
+    @property
+    def after_snap(self) -> bool:
+        """Tell whether no scoreboard has followed the last snap yet."""
+        return self.game.after_snap
+
+    @property
+    def report_up(self) -> bool:
+        """Tell whether a play report is up, or was and the game has not gone on."""
+        return self.game.report_up
+
+    @property
+    def injury_up(self) -> bool:
+        """Tell whether an injury message is in the bottom right corner of the field."""
+        return self.game.injury_up
+
+    @property
+    def display(self) -> Display | None:
+        """Return what to show, or None before the first good read."""
+        with self._lock:
+            return self.game.display
+
+    def new_game(self, game: GameReader | None = None) -> None:
+        """Start over for a new video, or go on with a game from before."""
+        with self._lock:
+            self.game = game or GameReader()
+            # A game from before comes back with another picture than it left with.
+            self.game.look_away()
+            self._candidate = None  # that was the last video
+            self._message_up = False
+            self._screen = None
+            self._keep_time()
+            self.on_break = False
+        self._sides = None  # the next video may have another shape
+
+    def set_in_front(self, in_front: bool) -> None:
+        """Take note whether the window is in front, for a game that needs to be."""
+        if in_front == self._in_front:
+            return
+        with self._lock:
+            self._in_front = in_front
+            self._keep_time()
+
+    @property
+    def _is_on_youtube(self) -> bool:
+        return self.video not in (GAME, DISCORD)
+
+    def _look_for_screen(self, frame: Image, picture: Picture) -> None:
+        """Take note which of the game's own screens is up, if any. Needs the lock.
+
+        A video on YouTube is not looked at for them.
+        """
+        if self._is_on_youtube:
+            return
+        before, screen = self._screen, read_screen(frame, picture)
+        if screen is not None:
+            self.game.leave_field()
+        if before is None or screen is not None:
+            self._screen = screen
+            return
+        if is_blank(cut_view(frame, picture)):
+            return  # one comes between two screens, and ends none
+        self._screen = None
+        if before is GameScreen.CAMERA:
+            self.game.move_camera()
+        else:
+            # The play is set up again.
+            self.game.look_away()
+
+    def _look_for_pause(self, frame: Image, picture: Picture) -> None:
+        """Take note whether a frame shows that the game is paused.
+
+        The game is over once it asks whether to save it: that comes after a Yes to
+        quitting, and there is no way back from it. That is the only message that counts
+        in a video on YouTube.
+        """
+        message = read_message(frame, picture)
+        if self._is_on_youtube and message is not Message.SAVE:
+            message = None
+        self._message_up = message is not None
+        if message is Message.SAVE:
+            self._forget_game()
+        self._keep_time()
+
+    @property
+    def _is_video_still(self) -> bool:
+        """Tell whether the video stands still, where that is known."""
+        return False
+
+    def _forget_game(self) -> None:
+        """Start clean, as the game was quit. Needs the lock.
+
+        new_game() is for another video: it also forgets the strips beside the picture,
+        which would then count as lost.
+        """
+        self.game = GameReader()
+        self.on_break = False
+        self._screen = None
+        self._keep_time()
+
+    def _forget_pause(self) -> None:
+        """Take the game as going on, until a frame says otherwise. Needs the lock.
+
+        While the place of the picture is not known, or was not, no message and no
+        screen can be read, so the game may have gone on unnoticed.
+        """
+        self._message_up = False
+        self._screen = None
+        self._keep_time()
+
+    def _keep_time(self) -> None:
+        """Stop the game's time while anything pauses the game. Needs the lock."""
+        self.game.hold(
+            not self._in_front
+            or self._message_up
+            or self._screen is not None
+            or self._is_video_still
+        )
+
+    def start(self, handle: int) -> None:
+        """Start capturing the window."""
+        from windows_capture import Frame, InternalCaptureControl, WindowsCapture
+
+        # Only this window's own picture is captured, so the overlay on top of it
+        # can never be read back.
+        capture = WindowsCapture(
+            cursor_capture=False, draw_border=False, window_hwnd=handle
+        )
+
+        def on_frame_arrived(frame: Frame, control: InternalCaptureControl) -> None:
+            if self.closed.is_set():
+                control.stop()
+                return
+            self._on_frame(frame.frame_buffer)
+
+        def on_closed() -> None:
+            self.closed.set()
+
+        capture.event(cast(FunctionType, on_frame_arrived))
+        capture.event(cast(FunctionType, on_closed))
+        try:
+            self._control = capture.start_free_threaded()
+        except Exception:
+            self.closed.set()  # the window may just have closed
+            raise
+        threading.Thread(target=self._keep_located, daemon=True).start()
+
+    def _on_frame(self, frame: Image) -> None:
+        """Read one captured frame; a bad one does not end the capture."""
+        # The capture's thread is not one of Python's, so nothing stays set there.
+        with about_window(self.tag):
+            try:
+                self.take(frame)
+            except Exception as error:
+                self._report_error(error)
+
+    def stop(self) -> None:
+        """Stop capturing."""
+        self.closed.set()
+        if self._control is not None and not self._control.is_finished():
+            self._control.stop()
+
+    def take(self, frame: Image) -> bool:
+        """Read one captured frame; return True if the score or a name changed."""
+        self.frames += 1
+        game, picture = self.game, self._find_place(frame)
+        if self._frame_wanted.is_set():
+            self._frame_wanted.clear()
+            self._frame = frame.copy()
+            self._frame_ready.set()
+        if picture is None or self.paused:
+            self._looked_away = True
+            return False
+        is_menu = is_main_menu(frame, picture)
+        with self._lock:
+            if self.game is not game:
+                # Another video started meanwhile, and this frame is of the last one.
+                return False
+            if is_menu:
+                self._message_up = False
+                self._forget_game()
+                return False
+            self._catch_up()
+            # Beside the game's own window nothing is sped up or slowed down.
+            self.game.clock.measures = self.video != GAME
+            self._look_for_screen(frame, picture)
+            self._look_for_pause(frame, picture)
+            if self._screen is not None:
+                return False  # nothing on it tells of the game
+            changed = self.game.read(frame, picture)
+            at_break = is_break(frame, picture)
+            # That scoreboard may be there for a single frame, which the browser can
+            # skip. The field comes right after it.
+            self.on_break = at_break or (self.on_break and not self.game.is_playing)
+            is_seen = self.game.scoreboard_rendered or at_break
+        self._check_place(frame, picture, is_seen)
+        return changed
+
+    def _find_place(self, frame: Image) -> Picture | None:
+        """Return where the picture is in this frame, as far as that is known."""
+        size = frame.shape[:2]
+        if size != self._size:
+            with self._lock:
+                self._size = size
+                self.picture = None
+                self._forget_pause()
+        picture = self.picture
+        searching = picture is None or self._missing_since is not None
+        if searching and not self.paused and may_be_play_calling(frame):
+            # These screens can be gone in a tenth of a second, so keep the latest one
+            # until the slow search gets to it.
+            self._candidate = frame.copy()
+        return picture
+
+    def _catch_up(self) -> None:
+        """Tell the game what became of its picture since the last frame that was read.
+        Needs the lock."""
+        if self._looked_away:
+            self._looked_away = False
+            self.game.look_away()
+
+    def _check_place(self, frame: Image, picture: Picture, is_seen: bool) -> None:
+        """Look whether a frame that was read tells that the picture has moved.
+
+        `is_seen` says that a scoreboard or a break screen was where it should be.
+        """
+        if not is_seen and may_be_play_calling(frame, picture):
+            # Its scoreboard is not where it should be. That its colors are about there
+            # does not tell.
+            self._candidate = frame.copy()
+
+    def locate(self, frame: Image) -> None:
+        """Check the picture's place in this frame; search again if it moved.
+
+        A search that comes up empty changes nothing: the player's own controls
+        may be covering the landmark.
+        """
+        picture = self.picture
+        if picture is not None and self._in_place(frame, picture):
+            self._missing_since = None
+            return
+        found = find_picture(frame)
+        with self._lock:
+            if found is not None and self._settle(frame, found):
+                return
+        if self._missing_since is None:
+            self._missing_since = time.monotonic()
+
+    def _settle(self, frame: Image, found: Picture) -> bool:
+        """Take the picture's place, unless the window was resized since this frame.
+
+        Only to be called with the lock held.
+        """
+        if frame.shape[:2] != self._size:
+            return False
+        if self.picture is None or _is_elsewhere(self.picture, found):
+            self._forget_pause()
+        self._sides = cut_sides(frame, found)
+        self.picture = found
+        self._missing_since = None
+        return True
+
+    def find_and_read(self, frame: Image) -> None:
+        """Find the picture in a frame that may be a while old, and read that frame."""
+        if self.picture is not None:
+            self.locate(frame)
+            return
+        game = self.game
+        found = find_picture(frame)
+        if found is None:
+            return
+        with self._lock:
+            # Another video may have started during the search. This frame gets read
+            # before the live ones, which are newer, get their turn.
+            if self.game is game and self._settle(frame, found):
+                self.game.read(frame, found)
+
+    def _in_place(self, frame: Image, picture: Picture) -> bool:
+        if still_there(frame, picture):
+            self._sides = cut_sides(frame, picture)
+            return True
+        # Between two score screens, only the strips beside the picture are left. During
+        # one, the scoreboard itself must be there.
+        if self._sides is None or may_be_play_calling(frame, picture):
+            return False
+        return same_sides(self._sides, cut_sides(frame, picture))
+
+    def _report_error(self, error: Exception) -> None:
+        """Tell the first error; one bad frame must not stop the watching."""
+        if not self._error_reported:
+            self._error_reported = True
+            messages.warn_unexpected(error, "Continuing with the next picture.")
+
+    def _keep_located(self) -> None:
+        with about_window(self.tag):
+            self._search_until_closed()
+
+    def _search_until_closed(self) -> None:
+        while not self.closed.is_set():
+            if self._control is not None and self._control.is_finished():
+                self.closed.set()  # the capture died; the app starts a new one
+                return
+            self._search_once()
+
+    def _search_once(self) -> None:
+        """Look once for the picture, or whether it is still there."""
+        candidate, self._candidate = self._candidate, None
+        if candidate is not None:
+            self._locate_safely(candidate)
+            return
+        frame = self._wait_for_frame()
+        if frame is None:
+            return
+        self._locate_safely(frame)
+        time.sleep(SEARCH_EVERY if self.picture is None else CHECK_EVERY)
+
+    def _wait_for_frame(self) -> Image | None:
+        """Return the next frame, None if there is none for a second."""
+        self._frame_ready.clear()
+        self._frame_wanted.set()
+        # A still window sends no frames.
+        if not self._frame_ready.wait(timeout=1):
+            return None
+        return self._frame
+
+    def _locate_safely(self, frame: Image) -> None:
+        try:
+            if not self.paused:
+                self.find_and_read(frame)
+        except Exception as error:
+            self._report_error(error)

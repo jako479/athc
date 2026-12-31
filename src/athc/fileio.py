@@ -23,13 +23,16 @@ _REPLACE_TRIES = 5
 _REPLACE_WAIT = 0.25
 
 
-def atomic_write(path: StrPath, data: bytes | str, *, encoding: str = "utf-8") -> None:
+def atomic_write(
+    path: StrPath, data: bytes | str, *, encoding: str = "utf-8", retry: bool = True
+) -> None:
     """Write `data` to `path` by way of a temp file in the same folder.
 
     `bytes` is written as is; `str` is written as `Path.write_text` would,
     UTF-8 with the platform newline. The folder must exist: nothing is
     created but the file. Any OSError is re-raised naming `path`, never the
     temp file, which is removed; the target then still holds what it held.
+    `retry=False` tries the swap once, for a caller that must never wait.
     """
     target = Path(path)
     temp = target.with_name(f"{target.name}.{secrets.token_hex(4)}.tmp")
@@ -48,7 +51,7 @@ def atomic_write(path: StrPath, data: bytes | str, *, encoding: str = "utf-8") -
                 text.write(data)
                 text.flush()
                 os.fsync(text.fileno())
-        _replace(temp, target)
+        _replace(temp, target, _REPLACE_TRIES if retry else 1)
     except BaseException as error:
         # Never written, or already gone: the real error is being raised.
         with contextlib.suppress(OSError):
@@ -59,12 +62,12 @@ def atomic_write(path: StrPath, data: bytes | str, *, encoding: str = "utf-8") -
         raise
 
 
-def _replace(temp: Path, target: Path) -> None:
-    for attempt in range(1, _REPLACE_TRIES + 1):
+def _replace(temp: Path, target: Path, tries: int) -> None:
+    for attempt in range(1, tries + 1):
         try:
             temp.replace(target)
             return
         except PermissionError:
-            if attempt == _REPLACE_TRIES:
+            if attempt == tries:
                 raise
             time.sleep(_REPLACE_WAIT)

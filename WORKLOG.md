@@ -4,6 +4,25 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-31 — **scorebug**: the scorebug was a program of its own, with its
+  own installer, settings file, log and console lines. It is now the command
+  `athc scorebug`, so coaches get it with athc and it behaves like the other
+  tools. Everything was copied first, unchanged, and then converted a part at
+  a time: the package name and the dependencies; its lines through athc's
+  console and run log, which meant a small module that hands the lines of its
+  threads to the command's callbacks; and its settings file, `scorebug.toml`,
+  into athc's settings folder. The shortcuts were first made a section of
+  `athc.toml`, with the look used last in a second file. That was undone the
+  same day: the scorebug makes and rewrites its settings itself, which
+  `athc.toml` never is, so all of them stay in its own file, as they were. The
+  copied tests kept their expected values; only the tests of the replaced
+  parts were written anew. The picture tools
+  were run once each, and every picture came out as the same file. athc's
+  installer now carries it. The specs and plans that came along name athc's
+  paths, package and command, so that what they point to can be found here. The game's
+  own window is read by its picture, as a video is, at the place that the
+  window itself tells: what athc-experiments has for a running game beyond
+  that stayed behind.
 - 2026-12-22 — **convert-pdb**: coaches had no way to learn that the
   double-click sorts stack, so the Options sheet now has an example under its
   notes: team, then category, then yards, one numbered step per row. No older

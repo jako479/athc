@@ -1,0 +1,302 @@
+athc scorebug
+=============
+
+Shows a network-style score bug over a Front Page Sports Football Pro '98
+game: the score, quarter, time, timeouts, down and distance, while you
+watch the game on YouTube or in Discord, or play it.
+
+
+USAGE
+-----
+
+   athc scorebug [OPTIONS]
+
+
+DESCRIPTION
+-----------
+
+1. Play the game on YouTube in Chrome or Edge, open the stream in
+   Discord's own program, or start the game itself.
+2. In a Command Prompt or PowerShell window, run:
+
+      athc scorebug
+
+3. Press Ctrl+C in that window to stop.
+
+It has no options but the help: everything has a shortcut. It lists them
+when it starts.
+
+Every window with a game has a score bug of its own, all at the same time:
+a video, a stream and the game itself. Start it only once.
+
+The score bug appears after the first score screen in the video, and
+keeps up with every new one. Dots or stripes are the timeouts each team
+has left. It stays up over the scoreboard, and Ctrl+Alt+T sets how
+transparent it is there. It hides at halftime, until the kickoff, at the
+end of the game, and on the game's main menu, where it forgets the game
+you left.
+
+
+OPTIONS
+-------
+
+   -h, --help   show the help
+
+
+EXAMPLES
+--------
+
+   athc scorebug   put a score bug on every window with a game
+
+
+PICK A LOOK
+-----------
+
+The styles are plain text, CBS, FOX, NBC, Prime, ESPN, Netflix and world.
+Prime and world come twice, one right after the other: as the NFL has
+them, and in the PNFL's own version. Change the look while you watch. The
+keys change only the score bug of the active window, the one you used
+last. If that window has none, they do nothing:
+
+   Keys                            What they do
+
+   Ctrl+Alt+S                      Cycle through styles; after the last one
+                                   it hides
+   Ctrl+Alt+L                      Cycle through logos: the game's helmets,
+                                   1998 logos or modern ones
+   Ctrl+Alt+Plus, Ctrl+Alt+Minus   Increase or decrease size in steps of
+                                   2, from 0, which still shows, to 200,
+                                   which is as wide as the game; it
+                                   starts at 100
+   Ctrl+Alt+V                      Cycle through vertical positions: on
+                                   the picture, right under it, right
+                                   above it
+   Ctrl+Alt+0                      Reset size and position
+   Ctrl+Alt+H                      Show or hide during gameplay,
+                                   from the snap until the play results
+                                   come up
+   Ctrl+Alt+T                      Set transparency over the scoreboard in
+                                   steps of 1%, from 0%, which is solid,
+                                   to 100%, which is gone, and back down;
+                                   hold it down to go on
+
+All of it comes back the next time. The size and position are the same for
+every style. To use other keys, see SETTINGS.
+
+Above and under the picture the score bug covers nothing. So there it is
+always solid, whatever Ctrl+Alt+T and Ctrl+Alt+H are set to, and only hides
+at halftime, at the end of the game and during the coin toss. It needs room
+there: all of it has to be on the screen, on any of your screens. Without
+enough room it shows on the picture instead, until there is room. The game
+itself in full screen has it on the picture only. On the picture, an injury
+message cuts off its end.
+
+Each window keeps its own look while the scorebug runs. A new one starts
+with the look that was changed last, in any window, and that is also the
+one that comes back.
+
+- The score bug grows and shrinks with the video, and no bar gets wider
+  than the game.
+- "world" starts at half the game's width, or it would be too small to
+  read.
+- The PNFL version of Prime says FNL and FRIDAY NIGHT LIGHTS, where Prime
+  has TNF and THURSDAY NIGHT FOOTBALL. The PNFL version of world has the
+  league's logo, where the feed has the NFL's shield.
+- Where a city can have two teams, such as New York, the video's title
+  decides: 49W16 Jets@Dolphins.
+- A team without one kind of picture gets its other one.
+
+Every look shows the score, quarter, time, timeouts, down and distance.
+The bars add the play clock.
+
+
+THE FIELD CLOCKS
+----------------
+
+These are the two clocks that the game shows on the field. To switch them
+on or off:
+
+1. During the game, press F7.
+2. Under Game Settings, check or uncheck "Field Clocks".
+
+The game remembers it for future games.
+
+Keep them on, for the game itself and for a video of it:
+   The scorebug takes its time from the score screens and from the field
+   clocks. Its own clocks fill in while neither shows, as during a play. It
+   also knows the field by the field clocks. Without them, its clocks stand
+   still until the next score screen, and hiding during gameplay does
+   nothing.
+
+
+WHAT THE SCORE BUG SAYS
+-----------------------
+
+You may not see right away what Ctrl+Alt+H and Ctrl+Alt+T change. So they
+say it, in the top left corner of the field, for a second:
+
+   Hidden during gameplay           the score bug goes away at the snap
+   Visible during gameplay          the score bug stays during plays
+   Transparency: 80%                how transparent the score bug is over
+                                    a scoreboard that stays; while the
+                                    message is up it is like that
+                                    everywhere, so you see it
+
+Ctrl+Alt+V only says something if there is no room on the screen where you
+want the score bug. It is on the picture then:
+
+   No room above the picture        move the window down, or make it or the
+                                    score bug smaller
+   No room under the picture        move the window up, or make it or the
+                                    score bug smaller
+
+The other shortcuts say nothing: you see what they change.
+
+
+WHAT IT PRINTS
+--------------
+
+The window you started it from shows what happens, and the run log,
+athc.log, has the same lines: the shortcuts, the games you watched, their
+scores, when and why a score bug hid, other than for gameplay, and clocks
+that were hard to read. Pages and videos without a game are not in it.
+
+A line about a window starts with the window's number and its process ID,
+as Task Manager shows it. The number counts up from 1 with each new
+window:
+
+   [1, process 35988] Score: Chicago 14, Miami 13
+
+WARN is something the scorebug goes on without, and FAIL is something that
+does not work.
+
+
+GOOD TO KNOW
+------------
+
+- Set the YouTube quality to 480p or higher. At 360p many scores are too
+  blurry.
+- The clocks follow the speed of the video. It was checked from 0.5x to 3x.
+  A new speed is learned from two ticks of the field clocks.
+- During a play the play clock does what it does on that network: on CBS,
+  NBC, Prime, ESPN and Netflix it goes to 40 a second after the snap, and
+  on FOX and World it is gone until the play ends.
+- Both clocks stop while the game is paused: with P, while it asks whether
+  to quit or to view the statistics, or while its window is not in front.
+  They also stop on the game's camera screen, Game Settings, Detail
+  Settings and the statistics, and a score bug on the picture hides there.
+  In a video on YouTube the scorebug does not look for any of this.
+- In Chrome the clocks also stop while you pause a YouTube video, however
+  you pause it.
+- After you skip forward or back, an old score or down can show until the
+  next score screen.
+- In Firefox, Edge and Discord the scorebug does not notice that a video is
+  paused.
+- With hiding during gameplay on, the score bug can also hide while
+  YouTube's buttons lie over the game's clock.
+- Quitting an exhibition game hides the score bug once the game asks
+  whether to save.
+- In Chrome the score bug stays on a YouTube video when you resize the
+  window, scroll, or go to theater mode or full screen. In other programs
+  it may stay away until after the next play-calling screen.
+- In Chrome the score bug hides on YouTube's miniplayer, during
+  picture-in-picture, while the video is scrolled out of sight, and while
+  YouTube's precise seeking is open.
+- A score bug hides while its window is minimized or on another tab, or
+  while another window lies on one of its four corners or its middle. The
+  others stay.
+- Going back to a game brings its score bug back.
+- The scorebug looks for a game in at most four windows at a time, the
+  frontmost ones. Windows in which it found one do not count.
+- In Discord, share the whole screen. Sharing only the browser leaves the
+  score bug out.
+
+
+SETTINGS
+--------
+
+All of the scorebug's settings are in a file of its own, scorebug.toml,
+beside athc.toml ("athc config reveal" opens the folder). The scorebug
+makes the file the first time it runs, and says where it is at every
+start. It is no part of athc.toml, and "athc config" does not show it.
+
+Under [shortcuts]:
+
+   next_style     Ctrl+Alt+S       cycle through styles
+   next_logo      Ctrl+Alt+L       cycle through logos
+   bigger         Ctrl+Alt+Plus    increase size
+   smaller        Ctrl+Alt+Minus   decrease size
+   position       Ctrl+Alt+V       cycle through vertical positions
+   normal         Ctrl+Alt+0       reset size and position
+   hide_at_snap   Ctrl+Alt+H       show or hide during gameplay
+   transparency   Ctrl+Alt+T       set transparency over the scoreboard
+
+To use other keys, change them there and start the scorebug again. A
+shortcut is Ctrl, Alt, Shift or Win, joined with + to one key: a letter, a
+digit, F1 to F24, Plus, Minus, Left, Right, Up, Down, PageUp, PageDown,
+Home, End, Insert or Delete. Only F1 to F24 work without Ctrl, Alt or Win.
+A shortcut that is missing from the file is added to it at the next
+start. One of an earlier version is ignored.
+
+Under [last_used] is the look you used last. The scorebug writes that
+part itself, and leaves the rest of the file as you wrote it.
+
+Delete the file to get a fresh copy at the next start, with the usual
+shortcuts and the usual look.
+
+
+EXIT CODES
+----------
+
+   0     stopped with Ctrl+C
+   2     could not run (see IF SOMETHING GOES WRONG)
+   130   stopped with Ctrl+C before it was running
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+
+No score bug shows
+   It waits for the first score screen in the video or the game. If it
+   stays away, see GOOD TO KNOW. After the last style the score bug hides:
+   click into that window and press Ctrl+Alt+S once more.
+
+"Failed to start: athc scorebug is already running."
+   One is enough for every window. To start it anew, press Ctrl+C in the
+   window of the first one.
+
+"...scorebug.toml: ..."
+   Fix what the line says in scorebug.toml, or delete the file to get a
+   fresh copy at the next start. There is one line for each mistake. A
+   shortcut takes keys as SETTINGS has them.
+
+"Failed to register shortcut ...: It is already in use."
+   Another program has that shortcut, or two shortcuts in scorebug.toml
+   have the same keys. Give it other keys there and start the scorebug
+   again.
+
+"Failed to save ...: ..."
+   The line names what you were changing, such as the style or the size,
+   and says what is wrong with scorebug.toml. Once that is fixed, the
+   next change is saved again.
+
+"Failed to listen for window changes of process ..."
+   The scorebug still follows that program's windows, once a second.
+
+"Failed to retrieve screenshot: ..."
+   Windows does not hand over the picture of that window, so it gets no
+   score bug. The line ends with Windows' reason. Start the scorebug
+   again.
+
+"Unexpected ... See ... for details."
+   A mistake in the scorebug itself, which goes on. See GETTING HELP in
+   README.txt.
+
+"Missing ... Reinstall athc."
+   Run the athc setup again.
+
+
+SEE ALSO
+--------
+
+README.txt: setup, settings, and the exit codes every command shares.

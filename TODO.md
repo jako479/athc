@@ -1,7 +1,27 @@
 # TODO
 
+## Upcoming release
+
+- [ ] athc: refactor the TODO list
+- [ ] athc: refactor the CHANGELOG
+- [ ] scorebug: simplify AI-driven test: use installed game, reduce steps
+
 ## 1.0.0
 
+- [ ] scorebug: highlight penalties in video processing
+- [ ] scorebug: record the score bug with OBS, as a source of its own beside the game; see [docs/design/TODO/scorebug-obs-support.md](docs/design/TODO/scorebug-obs-support.md)
+- [ ] scorebug: on Prime, write the down in a team's alternate color when its own reads as black or the two teams look alike
+- [ ] scorebug: show a player's stats for the game in a pop-up, as the networks do; see [docs/design/TODO/scorebug-player-stat-pop-ups.md](docs/design/TODO/scorebug-player-stat-pop-ups.md#to-start)
+- [ ] scorebug: player stat pop-ups beyond the game's own stats, such as season averages and stats by half, drive or third down; see [docs/design/TODO/scorebug-player-stat-pop-ups.md](docs/design/TODO/scorebug-player-stat-pop-ups.md#for-later)
+- [ ] scorebug: completely rewrite game detection for YouTube and the game; see [docs/design/TODO/scorebug-rewrite-game-detection.md](docs/design/TODO/scorebug-rewrite-game-detection.md)
+- [ ] scorebug: count on with our own clock over the scoreboard while its game clock or play clock cannot be read; see [docs/design/TODO/scorebug-own-clock-over-the-scoreboard.md](docs/design/TODO/scorebug-own-clock-over-the-scoreboard.md)
+- [ ] scorebug: style images in a folder per season, starting with 2026
+- [ ] scorebug: modern icons for each team, by broadcaster and season
+- [ ] scorebug: shortcut to cycle each team's icons
+- [ ] scorebug: standings and playoff seed from the league files
+- [ ] scorebug: down and distance from the play results text
+- [ ] scorebug: try it on a Discord stream; its window may not have "Discord" in the title
+- [ ] scorebug: swap the modern logos for ones cut from real broadcasts
 - [ ] athc: File Explorer context menu integration
 - [ ] standings, fpi: league setting for the PCFL's league-wide wild cards
 - [ ] autocontinue: add a static image test with the game full screen

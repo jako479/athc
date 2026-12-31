@@ -101,3 +101,18 @@ def test_swap_held_five_times_fails_naming_the_target(
     assert calls[0] == 5
     assert exc.value.filename == str(target)
     assert _entries(folder) == []
+
+
+def test_swap_held_once_fails_at_once_when_not_retried(
+    folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = folder / "plan.pln"
+    calls = _refusing_swaps(monkeypatch, failures=1)
+    waits: list[float] = []
+    monkeypatch.setattr(fileio.time, "sleep", waits.append)
+    with pytest.raises(PermissionError) as exc:
+        atomic_write(target, b"new", retry=False)
+    assert calls[0] == 1
+    assert waits == []
+    assert exc.value.filename == str(target)
+    assert _entries(folder) == []

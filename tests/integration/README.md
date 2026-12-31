@@ -912,6 +912,41 @@ Its cases are in [test-matrix-autocontinue.md](test-matrix-autocontinue.md).
 
 ---
 
+# `athc scorebug`
+
+The command alone, in `test_scorebug.py`, with the tool's entry `athc.scorebug.app.run` stubbed: no window is watched and nothing is drawn. An autouse fixture makes the scorebug's name count as taken, so the real `run` can never start one on the PC that runs the tests. What the scorebug itself does: [tests/unit/scorebug/README.md](../unit/scorebug/README.md).
+
+## command (CliRunner)
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| Help | `--help`, `-h`, 78 wide as an 80-column console | exit 0; stdout: the whole screen, the summary, the description and `Examples:` last | `test_help_has_the_summary_the_description_and_the_examples` `[P]` | ☑ |
+| Help starts nothing | `--help` | `run` not called | `test_help_does_not_start_the_scorebug` | ☑ |
+| No options, no arguments | `--style fox`, `-x`, `fox` | exit 2; stderr: Click's usage error; `run` not called | `test_it_has_no_options_and_no_arguments` `[P]` | ☑ |
+| The run ends (Ctrl+C while it runs) | `run` returns | exit 0; stdout: `Stopped.\n`; stderr empty | `test_a_run_that_ends_says_stopped` | ☑ |
+| The callbacks reach the console | `run` says a progress, a warning, a failure and a warning with its error | stderr: each line, `WARN` / `FAIL` labeled; stdout: `Stopped.\n`; the run log has each line with its level, and one traceback | `test_what_it_says_goes_through_the_console` | ☑ |
+| A title an old console cannot show | a progress line with `★`; standard output and standard error opened as cp1252, the way Python opens them | exit 0; stderr: the line with `\u2605` in the star's place; stdout: `Stopped.\n`; the title in the run log | `test_a_title_an_old_console_cannot_show_does_not_end_the_run` | ☑ |
+
+## what ends the start
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| A second scorebug | `run` raises the already-running error | exit 2; stderr: `FAIL Failed to start: athc scorebug is already running.\n`; in the run log, no traceback | `test_a_second_scorebug_fails` | ☑ |
+| The same, `run` not stubbed | the name is taken | exit 2; the same line; it claimed `scorebug`; no `App` made | `test_the_tool_itself_refuses_a_second_scorebug` | ☑ |
+| Two problems in the settings file | `run` raises a `ConfigFileError` with two lines | exit 2; stderr: two `FAIL <scorebug.toml>: ...` lines | `test_every_problem_in_the_settings_file_is_a_fail_line` | ☑ |
+| The same, `run` not stubbed | a `scorebug.toml` with `shortcuts = 5`; with a shortcut that is no text beside an unknown one; that is no TOML | exit 2; stderr: its `FAIL` lines, unknown names first; never a traceback | `test_the_tool_itself_refuses_a_wrong_settings_file` `[P]` | ☑ |
+| Ctrl+C before it runs | `run` raises `KeyboardInterrupt` | exit 130; stderr ends `FAIL Interrupted.\n` | `test_ctrl_c_before_it_runs_is_interrupted` | ☑ |
+| A bug | `run` raises `RuntimeError` | exit 2; stderr: `FAIL Unexpected error. See <log> for details.\n`; the traceback in the run log | `test_a_bug_is_unexpected_with_its_traceback_in_the_log` | ☑ |
+| A missing module | `cv2` or `tkinter` cannot be imported | exit 2; stderr: `FAIL Missing <module>. Reinstall athc.\n` | `test_a_missing_module_exits_2` `[P]` | ☑ |
+| A module the scorebug only imports later | `comtypes`, `windows_capture` or one of the three parts of `winrt` that read text is not there | exit 2; the same line; `run` not called | `test_a_module_that_is_only_imported_later_is_missed_at_the_start` `[P]` | ☑ |
+| All of `winrt` is gone | nothing of `winrt` can be imported | exit 2; one `FAIL Missing winrt... Reinstall athc.` line; `run` not called | `test_a_package_that_is_gone_as_a_whole_is_missed_too` | ☑ |
+| Looking for those imports none of them | none of the five imported yet | exit 0; still none imported | `test_looking_for_the_later_modules_imports_none_of_them` | ☑ |
+
+## Packaging check (real subprocess)
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| Installed entry point | the `athc` script, `scorebug --help` | exit 0; the usage line, the summary and the example | `test_entry_point_subprocess` | ☑ |
+
+---
+
 # `athc convert-pdb`
 
 In [test_convert_pdb.py](test_convert_pdb.py). Input: a real week's `.pdb` (`48W17.pdb`); the Tendencies count uses a three-season one (`2045-2047.pdb`). Most cases use a selected league with the PNFL labels and order (`league_toml()`, and `CONVERT_PDB_TOML` in athc.toml), whose `play_path` is an empty `tmp_path` folder, so the workbook builds with populated Tendencies and empty play sheets. **A real week's workbook**: `48W17.pdb` converted against its own play pool, which holds every play in it, the PNFL labels and order, both game plans (`-o`/`-d`) and the category worksheets on; the sheet names, headers, row counts and four full rows are worked out by hand from the record bytes, the play files and the game plans, and every sheet's cells (read back with openpyxl, floats rounded to 6 places) must equal the golden file, one row per line. Regenerate the golden with `python -m tests.integration.test_convert_pdb --snapshot-update`. Per-row behavior on constructed data is in `tests/unit/pdbtoexcel/test_workbook_creation.py`. Slot-column cases use `lg2_league` (a built `.lg2` and `.lge` with `offense.pln` and `defense.pln` as Denver's four game plans) or `pnfl_league` (the real 2049 league file, with the test set of plans). Exit 0 done (warnings keep 0) / 2 usage or error.

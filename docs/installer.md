@@ -2,8 +2,7 @@
 
 How the athc setup.exe is built, what it puts on disk, and how it is tested.
 
-The build follows the Tamarack Habilitations `pdf-converter` tool
-(`C:\Users\Brian\Projects\Customer Projects\Tamarack Habilitations\pdf-converter`).
+The build follows the `pdf-converter` tool.
 
 ## End-user flow
 
@@ -50,8 +49,9 @@ What the freeze needs beyond PyInstaller's defaults:
 | Concern | Why | What the build does |
 |---|---|---|
 | Subcommands | athc finds its subcommands through `importlib.metadata` entry points, which load the modules by name from dist-info metadata. | Copies athc's metadata and every athc module into the bundle. |
-| Package data | The autocontinue PNGs and the pdbtoexcel `.bin` resources are not found by import scanning. | Collects athc's data files. |
+| Package data | The autocontinue PNGs, the pdbtoexcel `.bin` resources and the scorebug's images and fonts are not found by import scanning. | Collects athc's data files. |
 | ortools | ortools keeps its native DLLs in `ortools\.libs`, which PyInstaller cannot resolve and has no hook for. | Collects ortools' binaries. |
+| winrt | The scorebug reads team names with Windows' text reader, which loads `winrt` modules that no import names. | Collects winrt's submodules; winrt's own PyInstaller hook brings the data file each of them reads. |
 
 Build tooling, one time:
 
@@ -92,7 +92,11 @@ The build makes `dist\athc-<ver>-setup.exe`, with the version from
   and each league's `league.toml` and rule TOMLs. The one exception is under
   the table below.
 - Uninstall removes the program, its PATH entry, the Start-menu folder and
-  the whole `%LOCALAPPDATA%\athc` folder, user edits included.
+  the whole `%LOCALAPPDATA%\athc` folder, user edits included. The
+  scorebug's settings file, `scorebug.toml`, is in that folder too: the
+  scorebug makes it itself the first time it runs, so it is never seeded.
+- Does nothing special while `athc scorebug` or `athc autocontinue` is
+  running: Inno Setup's standard handling of files in use applies.
 
 The seeded `athc.toml` selects PNFL, and `leagues\PNFL\league.toml` points
 `path` at `C:\SIERRA\FBPRO98` and `play_path` at `C:\SIERRA\FBPRO98\PNFL`. A
@@ -148,7 +152,10 @@ network, which also proves it installs offline:
 1. Silent install: program, docs, seeded config, shortcuts and PATH entry.
 2. Every command and subcommand runs on the integration-test fixtures; reports,
    lists, diffs and schedules match the goldens; `config get league` prints the
-   league `config set league` wrote.
+   league `config set league` wrote. `autocontinue` and `scorebug`, which run
+   until they are stopped, are started and must still run after 10 seconds;
+   the scorebug must have listed its shortcuts, and its pictures, fonts and
+   the modules it loads later must be in the bundle.
 3. Upgrade over the install: a stale `_internal` file is gone, the docs are
    refreshed, an edited `athc.toml` and rule TOML are kept, a deleted seeded
    file comes back.

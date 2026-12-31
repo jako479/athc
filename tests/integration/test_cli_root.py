@@ -82,6 +82,7 @@ def test_root_help_lists_every_command_but_generate_schedule(runner) -> None:
         "injuries",
         "playpool",
         "profile",
+        "scorebug",
         "standings",
     ]
 
@@ -296,6 +297,7 @@ USAGE_CASES = [
     (("profile", "diff"), "athc profile diff [OPTIONS] PROFILE1 PROFILE2"),
     (("generate-schedule",), "athc generate-schedule [OPTIONS] [OUTPUT_FOLDER]"),
     (("autocontinue",), "athc autocontinue [OPTIONS]"),
+    (("scorebug",), "athc scorebug [OPTIONS]"),
     (("playpool",), "athc playpool [OPTIONS] COMMAND [ARGS]..."),
     (("playpool", "check"), "athc playpool check [OPTIONS] [FOLDER]"),
     (("check-ppp",), "athc check-ppp [OPTIONS] [FOLDER | FILE FILE]"),

@@ -4,7 +4,8 @@ athc - Assistant to the Head Coach
 Tools for Front Page Sports Football Pro '98 coaches and league managers:
 check and edit game plans and profiles, check the play pool, turn
 WinLogStats PDBs into Excel workbooks, show the standings, the power index
-and a team's injured players, and click the game's Continue button for you.
+and a team's injured players, click the game's Continue button for you, and
+show a score bug over the game.
 
 
 WHAT YOU NEED
@@ -15,7 +16,7 @@ needs no internet and no admin rights.
 
    Windows 8.1 or newer:   check-ppp, config, convert-pdb, fpi, gameplan,
                            injuries, playpool, profile, standings
-   Windows 10 or newer:    autocontinue, generate-schedule
+   Windows 10 or newer:    autocontinue, generate-schedule, scorebug
 
 
 INSTALLING
@@ -35,8 +36,8 @@ with these files beside it:
                             when something goes wrong
                             (autocontinue, check-ppp, config, convert-pdb,
                             fpi, gameplan, injuries, playpool, profile,
-                            standings, and generate-schedule for the league
-                            commissioner)
+                            scorebug, standings, and generate-schedule for
+                            the league commissioner)
    CHANGELOG.txt            what changed in each version
    LICENSE.txt              the license
 
@@ -101,6 +102,7 @@ Every command:
    athc fpi                     show the power index and playoff projections
    athc injuries                show a team's injured players
    athc autocontinue            click the game's Continue button for you
+   athc scorebug                show a score bug over the game or a video
 
    athc config get              show a setting
    athc config set              change a setting
@@ -144,7 +146,8 @@ Every command ends with the same codes, for scripts:
    1     a check found problems, profile diff found differences, find-play
          found nothing, or replace-play replaced nothing
    2     athc could not do it: a bad option, setting or file, or a bug
-   130   stopped with Ctrl+C (autocontinue stops that way on purpose: 0)
+   130   stopped with Ctrl+C (autocontinue and scorebug stop that way on
+         purpose: 0)
 
 A folder or list of files is done in full, then the code is the worst
 outcome: 2, then 1, then 0.
@@ -161,6 +164,9 @@ Your settings live in %LOCALAPPDATA%\athc ("athc config reveal" opens it):
 
    athc.toml              the league in use, and the autocontinue and
                           convert-pdb settings
+   scorebug.toml          the scorebug's shortcuts and the look it used
+                          last; the scorebug makes this file itself the
+                          first time it runs (see scorebug.txt)
    leagues\PNFL\          the PNFL:
       league.toml           path, play_path, rollout_margin, team,
                             ppp_path (where you keep your profiles and

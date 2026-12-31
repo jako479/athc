@@ -8,6 +8,8 @@ How athc's **system/integration** tests are structured — a command invoked end
 
 - **Integration / system** — run a command via `CliRunner` through the libraries to a real output file, then assert on the produced file. (functional / e2e / system are used interchangeably; we say *integration*.)
 - **Packaging check** — `CliRunner` tests the command object, not the installed script. A few tests `subprocess.run` the installed `athc` script to confirm it wires up and propagates exit codes. Keep it minimal.
+- **A command that runs until it is stopped** (`autocontinue`, `scorebug`) is tested with its loop stubbed or on a stand-in desktop, never for real: the test would click in, or draw over, whatever is on the PC that runs it. `test_scorebug.py` has an autouse fixture that makes the scorebug's name count as taken, so a test that forgets a stub cannot start one.
+- **By hand** — the scorebug on real games and real videos is `tests/ai_driven`, outside pytest: [testing-unit.md](testing-unit.md#by-hand).
 
 ## Framework
 

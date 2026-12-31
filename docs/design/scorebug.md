@@ -1,0 +1,1215 @@
+# scorebug
+
+`athc scorebug` shows a score bug over a window that has one of our games in it: the game
+itself, or a video of it.
+
+It tells the score from the picture of the window, in the same way for the game itself as
+for a video of it. Only where the picture is in the window is found in another way for
+each: the game's own window tells it by itself.
+
+Usage, shortcuts, settings, lines and exit codes: [usage/scorebug.txt](../usage/scorebug.txt).
+What to do for a new season and for a new color:
+[scorebug-new-season.md](scorebug-new-season.md) and
+[scorebug-team-colors.md](scorebug-team-colors.md).
+
+![Every look](../images/scorebug/score-styles.png)
+
+## Contents
+
+1. [What is supported](#what-is-supported)
+2. [Words](#words)
+3. [Game detection and tracking](#game-detection-and-tracking)
+4. [How a video is read and shown](#how-a-video-is-read-and-shown)
+5. [Following a window](#following-a-window)
+6. [A video in Chrome](#a-video-in-chrome)
+7. [How a new down comes in](#how-a-new-down-comes-in)
+8. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
+9. [Layout](#layout)
+10. [Boundaries](#boundaries)
+11. [Tests](#tests)
+12. [What it costs](#what-it-costs)
+13. [Limits](#limits)
+
+## What is supported
+
+| What | Where |
+| :--- | :--- |
+| The game itself | Its own window, on this PC |
+| A video of one of our games | YouTube in Chrome |
+| A video of one of our games | A stream in Discord |
+
+All three are read from the picture of the window.
+
+Nothing else is supported:
+
+- **YouTube in another browser,** such as Firefox or Edge, is taken all the same, by its
+  title, and goes the way of Discord. It is not supported.
+- **A video file in a media player** is not taken at all, and gets no score bug.
+- **Another look of the game** may not be read. The reading was built from recordings of
+  the league's games, 616 x 480.
+
+## Words
+
+| Word | Meaning |
+| :--- | :--- |
+| Watched window | A window that the scorebug has taken, as it can have a game in it |
+| Picture | The game's picture as our videos show it: 616 x 480, with the title bar of the game's window at its top |
+| Place | Where the picture's top left corner is in the watched window, and its scale: how much larger or smaller than 616 x 480 it is there |
+| Our window | The see-through window `ATHC Scorebug`, which lies over the picture and the room above it and under it, and in which the score bug is drawn |
+
+## Game detection and tracking
+
+How the scorebug finds a window with a game, finds the game's picture in it, and stays on
+that picture when the window or the picture moves or changes size. There are three kinds
+of window, and each has its own way.
+
+### What every way does
+
+1. **Find the windows.** Once a second the scorebug goes through the windows on the desktop
+   that are visible and not minimized, and takes those of the three kinds below. Each one
+   gets a score bug of its own.
+2. **Read the game** from pictures of the window.
+3. **Find the place** of the picture in the window.
+4. **Follow the window.** Windows reports when it is moved, resized, minimized, restored or
+   closed, and our window moves along at once. A look once a second catches what comes
+   without a report.
+5. **Follow the picture** inside the window, where it can move there.
+6. **Draw the score bug** in our window, at its place against the picture.
+
+Steps 1, 2, 4 and 6 are the same for every window. Steps 3 and 5 are what the ways differ
+in.
+
+Of the windows that have no game yet, at most four are looked at for one at a time, the
+frontmost ones. The others wait. The game itself is never searched, so it does not count.
+
+### The three kinds of window side by side
+
+| | The game itself | YouTube in Chrome | A stream in Discord |
+| :--- | :--- | :--- | :--- |
+| Known by | Its title, exactly `Front Page Sports Football Pro '98`, and its program, `Hike.exe` | ` - YouTube` in its title, and its program, `chrome.exe` | Its program, whose name starts with `Discord` |
+| Read from | Pictures of the window | Pictures of the window | Pictures of the window |
+| Place found by | Worked out from the window and the area it draws in | Chrome tells where the video is, and the first scoreboard where the game is in the video | A search of the window's picture for the first scoreboard |
+| Scale from | The height of the area the window draws in | The video's size and the game's share of it | The scoreboard that was found |
+| The window moves or is resized | Windows reports it | Windows reports it | Windows reports it |
+| The picture moves or is resized in the window | Only with the window; the scorebug asks again then, and once a second | Chrome reports it | Nobody reports it; the scorebug looks every half second |
+| Right again after that | At once | Mostly within half a second | At the next scoreboard |
+
+### The game itself
+
+1. **The window** is known by its title and by its program, `Hike.exe`. A window with
+   that title of another program goes the way of a stream in Discord.
+2. **The place is worked out,** from where the window is and where the area that it draws
+   in is. Nothing is searched for, so the place is there before the first scoreboard.
+   - The picture is never smaller than its real size: a drawing area that is lower than
+     480 pixels is one that the screen cuts off, not a small one.
+   - The picture ends where the window's drawing area does.
+3. **It is asked again** when the window is somewhere else or has another size, when a
+   picture of the window has another size, and once a second: the game's change to full
+   screen comes without a report.
+4. **The score, the clocks and everything else** are read from the pictures of the
+   window, as in a video.
+
+Only for the game:
+
+- **Its clocks stand still while its window is not in front,** as the game does then.
+- **No speed is measured.** Beside the game a second of its clocks always takes the same.
+- **In full screen, or on a screen of 640 x 480,** the score bug is on the picture only.
+  Full screen means that the drawing area fills its screen. A second screen beside it
+  could have room, but that is not where the game is.
+- **Its message boxes count as the game.** They are windows of their own, of the same
+  program. The shortcuts go to the game while one of them is in front, and the log does
+  not name one as a window in front.
+- **It does not count** toward the four windows that are searched at a time.
+
+More: [How a video is read and shown](#how-a-video-is-read-and-shown).
+
+### YouTube in Chrome
+
+1. **The window** is known by its title and its program.
+2. **Pictures.** Windows hands the scorebug every new picture of the window, and of that
+   window only, so the score bug is never in them. A window is read all the time, also
+   behind others. It rests while it is minimized, while another tab is in front, and while
+   other windows cover it completely.
+3. **The video in the window.** The scorebug asks Chrome through UI Automation, the
+   interface of Windows for screen readers. It knows the video by YouTube's own names: the
+   player is `movie_player`, and the video in it is `html5-main-video`.
+4. **The game in the video.** The first scoreboard is known by its words QTR: and TOTAL,
+   and the stadium screen before it by RECORD, which it shows twice. Either gives where
+   the game is in the video, which is kept as a share of the video. A video that was seen
+   before has its place already.
+5. **The place** is the two together:
+
+   ```text
+   the game in the window = the video in the window  x  the game in the video
+                            Chrome tells it             the first scoreboard tells it
+   ```
+
+6. **After that everything is arithmetic.** A move, a resize, theater mode and full screen
+   change where the video is, and never where the game is in it.
+
+How the scorebug learns that the video is somewhere else, and how soon the place is right
+again:
+
+| What changes | Told by | Right again in |
+| :--- | :--- | :--- |
+| The window is moved | Windows' report of the move | 1 to 20 ms |
+| The page is scrolled | Windows' report that scrolling ended | 5 to 640 ms |
+| The window is resized, theater mode, full screen | Windows' reports of a move and of a new order in the page | 90 to 440 ms |
+| Anything that no report tells | Chrome is asked once a second | 0.3 to 1.2 s |
+
+Only for YouTube:
+
+- **The score bug hides** on the miniplayer, beside picture-in-picture, when the picture
+  is scrolled out of the page, on a video of another shape such as an advertisement, and
+  on the picture while YouTube's precise seeking is open.
+- **A pause is known.** YouTube marks its player as paused, buffering or ended, and our
+  clocks then stand still.
+- **Another tab or another video:** what Chrome told before does not count, and the score
+  bug hides until Chrome answers again.
+- **Covered completely by other windows,** Chrome tells nothing. The video then counts as
+  being where it was.
+- **The first scoreboard** only counts if it is up when the search looks, about every one
+  and a half seconds. One that is gone sooner can be missed.
+- **Chrome tells up to about half a second late** what moves inside the page, by its own
+  design.
+- **YouTube does not document its names.** If it changes them, the score bug stays away,
+  and a line says that Chrome does not tell where the video is.
+
+More: [A video in Chrome](#a-video-in-chrome).
+
+### A stream in Discord
+
+1. **The window** is known by its program alone. Its title changes with every channel and
+   says nothing of the stream. Whether the streamer shows a YouTube video or the game
+   itself cannot be told and makes no difference.
+2. **Pictures** of the window, as for Chrome.
+3. **The place is searched for** in those pictures. Every picture gets a quick look for a
+   mostly gray play-calling screen. One that has it is searched for the first scoreboard,
+   which gives the place and the scale. The stadium screen before a game's first
+   scoreboard gives them too.
+4. **The place is checked** every half second: the scoreboard must be where it should be,
+   and between two scoreboards the strips beside the picture must be the same as before.
+   If not, the picture is searched again.
+5. **A search that finds nothing changes nothing.** The score bug stays at the old place,
+   as the player's own controls may only be covering what is looked for. After ten seconds
+   out of sight the picture counts as gone, and the score bug hides.
+
+Only for Discord:
+
+- **Nobody tells that the picture has moved.** If the streamer changes the size of the
+  video, the scorebug finds the game again only at the next scoreboard.
+- **A resized window loses its place at once,** and has it again at the next scoreboard.
+  A window that is only moved keeps it.
+- **A pause is not known.** A paused video looks like a field where all stand still, so
+  both clocks run on until the play clock is out.
+- **A Discord that hides its window,** such as in the tray, gets no score bug.
+
+More: [How a video is read and shown](#how-a-video-is-read-and-shown), steps 1 and 2.
+
+### Following the window
+
+This is the same for every window. Windows reports to the scorebug when a watched window
+is moved, resized, minimized, restored, shown, hidden or closed. At a report the scorebug
+asks Windows once where that window is, and moves our window along at once. Nothing asks
+for a window's place again and again. A look once a second catches what comes without a
+report.
+
+More: [Following a window](#following-a-window).
+
+### Our window
+
+Every watched window has one window of ours over it, called `ATHC Scorebug`. It covers the
+picture and the room above it and under it, stays on the screen, and is painted empty where
+nothing shows. The score bug is drawn in it above the picture, on it or under it, and the
+notices too. So its place against the picture is the same for every window, whatever the
+style.
+
+More: [How a video is read and shown](#how-a-video-is-read-and-shown), step 8.
+
+## How a video is read and shown
+
+These steps are for every window: a video, a stream and the game's own window.
+
+Every window with a game has a score bug of its own, and all of them show at the same time.
+The steps below are the same for each of them.
+
+1. **Capture.** Windows hands the scorebug every new picture of a window with YouTube, known
+   by its title, with Discord, known by its program, or with the game's own title. Only
+   that window is captured, so the score bug is never in it. Every window is read all the
+   time, also behind others. Only one that is minimized or has another tab in front rests,
+   and one of Chrome that others cover completely.
+   Of the windows without a game, at most four are searched for one at a time, the
+   frontmost ones; the rest wait. Every game's score is kept for when its video is back.
+2. **Find the game.** In Chrome and in the game's own window this goes another way: see
+   [A video in Chrome](#a-video-in-chrome) and [The game itself](#the-game-itself). In
+   every other window the first
+   scoreboard gives the place and size of the game picture, and the strips beside the
+   picture tell whether it has moved since. The stadium screen, which comes before a
+   game's first scoreboard, gives them too: by its word RECORD, which it shows twice, far
+   apart. Until the picture is found, every frame gets a quick look for a mostly gray,
+   play-calling screen to search. After that, such a screen elsewhere means that the
+   picture has moved. It then needs the scoreboard's green too, as a field in snow is just
+   as gray.
+3. **Read the score.** The play-calling screen has a green strip with each team's
+   points per quarter and total. The digits are compared with the game's own digits,
+   shrunk exactly as the recordings shrink them.
+4. **Be sure.** A score counts only if both totals are clear and the quarters add up to
+   them. Anything else, such as a half-drawn screen, is ignored.
+5. **Keep it.** The last good score stays. A likely next score counts from a single
+   frame; an unlikely one, such as after skipping, must be read twice in a row.
+6. **Quarter, time and timeouts.** They come from the same score screens. The quarter is
+   the one with a box around its number. In overtime none of the four has it: the box is
+   around the letters OT of the word TOTAL. With nothing read yet, a game is in the
+   1st quarter at 15:00.
+   Between two score screens the scorebug runs the game clock and the play clock by
+   itself while the clocks on the field do not show, as during a play. Whatever the
+   next score screen reads replaces both. While it is up, both follow its numbers; one
+   that cannot be read leaves the last one standing.
+   One second of the clocks takes 700 ms on the field and 833 ms on the score screen.
+   While a computer coach waits to call its play, both clocks race on the score screen,
+   seven times as fast: 119 ms, though that differs from PC to PC.
+   In a faster or slower video a second on the field takes shorter or longer. Only the
+   clocks on the field tell how long:
+   - Two ticks are enough: the first one tells where a second begins, the next one where it
+     ends. Until then a second is 700 ms.
+   - As long as the seconds agree, the last five count together. One that is off by more than
+     15% says that the speed is another one now, and the timing starts over with it.
+   - When the number jumps, as after a skip, or ticks while it cannot be read, the timing
+     starts over too, and that tells no speed.
+   - Beside the game's own window none of that is measured.
+
+   The score screen's game clock also tells whether the clock runs. A score screen
+   that is gone at once, within a third of a second, had a stopped clock. Otherwise
+   the clock runs if it was still ticking when the screen went away.
+   When the score screen goes away, the play clock follows the game's own rules:
+   - One above 40 is cut to 40. After a time-out the game starts it at 90, so 40 shows on
+     the field then.
+   - If it dropped by 5 or less since the offense picked its play, the rest of 6 seconds
+     comes off, but never below 12. If it dropped by more, nothing does. The offense has
+     picked when its READY - BREAK! button goes dark. If that was not seen, it counts as
+     picked right before: 40 becomes 34 after a quick score screen.
+   - A running game clock loses the same seconds. In the 2nd and the 4th quarter they never
+     take it below 2:12: at 2:14 both clocks lose 2, and from 2:12 on neither loses any.
+
+   A rundown goes on for a moment after the last picture of its score screen:
+   - If the last number was up for more than 0.7 of a racing second, one more tick came:
+     both clocks are one lower than what was read. The seconds that come off count from
+     there. After more than two racing seconds the rundown was over, and none came.
+   - It is a rundown if the last second took less than half of a normal one.
+
+   After every score screen the first second on the field takes 0.5 seconds instead of
+   0.7, for both clocks. A game clock that stands still starts at the snap, with 0.7.
+
+   The referee stops the clocks, whatever he is up for. After a time-out a second score
+   screen follows him, with 90 on the play clock, which is read like any other number.
+   A score screen that gives way to the referee takes nothing off either clock. Black
+   frames can come between a score screen and the referee or the field, and the game may
+   also draw the same score screen again after one. So a score screen counts as up through
+   black frames, and what comes off only shows with the field.
+   A scoreboard that did not render is known by its colors: its strip is mostly green,
+   and the lists of plays above and below it are mostly gray. Half of each is enough. On
+   two recordings it was 0.85 and up on every scoreboard, and 0.14 at most elsewhere.
+   Nothing is read on it, but it is a score screen: it counts for how long that is up.
+   The browser can also skip a scoreboard. None is coming any more once the field has
+   been up for longer than 0.35 seconds after a play.
+   After either one the play clock starts at 34 on the field. The game clock, the score
+   and the down stay as they are.
+   On the field, before the snap, a running game clock keeps counting, a stopped one
+   waits, and the play clock counts down. Both go by the time that passes, also while
+   nobody moves and the picture stands still. The game clock runs on no longer than
+   the play clock lasts. From the snap on, the game clock counts
+   while the picture moves, and there is no play clock. The count stops at the
+   referee, the report of the play or a break. The play clock is back then, and stands
+   still at 40 until the scoreboard. An extra point and a two-point play take no time.
+   At the snap the game clock loses 2 seconds at once, also one that stands still, but no
+   more than the play clock then has above 3. No picture shows how many the game takes.
+   A kickoff, an extra point and a two-point play lose none.
+   The play clock also shows with less time than that left on the game clock, as in the
+   game itself and on CBS, FOX, Prime and ESPN.
+   During a play the bars do what their networks do, watched on real games. On CBS, NBC,
+   Prime, ESPN and Netflix the play clock stops at the snap, goes to 40 a second later and
+   stands still, and nothing leaves the bar. On FOX and the world feed the number is gone
+   until the play ends.
+   **The clock on the field tells the snap:** the snap is the first frame of the field on
+   which the clock is gone. It has to be there right before, so none of these is a snap:
+   - The clock goes with the field, for another page or a black frame.
+   - A kickoff is expected. There the clock goes about two seconds before the kick.
+   - The game or the video is paused, or the window was out of sight.
+   - The clock is there but not clear, as behind YouTube's thin progress bar. Our clocks then
+     count on by themselves until its numbers can be read again.
+
+   If the clock comes back on the same field, it was no snap after all: something lay over
+   it. Our clocks then go on as if nothing was. On all eight snaps of the clips in
+   `tests/unit/scorebug/data/clips` the clock goes on the very frame of the snap. Until
+   then it matches at 0.97 and up, and from there on at 0.30 at most.
+   **The camera tells the kick.** The picture that comes back after another tab is not
+   compared with the one that went away. In the middle, YouTube shows a big icon for a
+   moment when a video is paused or played on, so what changes there does not count.
+   Both clocks stand still while the game is paused, and only the ones that
+   ran before go on, from where they stood. These things pause it:
+   - The game's own window is not in front. The game itself stops then.
+   - The game shows its message that it is paused, with the P key, or asks whether to
+     quit, with the Esc key, or whether to view the statistics. They are known by the
+     image of their words.
+   - One of four screens takes the place of the field: the camera screen, Game Settings,
+     Detail Settings or the statistics. The camera screen is known by its gray labels
+     Mode and What, and it needs both: yard lines alone can look like one. They are part of
+     the panel's picture, so they look the same whatever is clicked. The others are
+     known by the labels SIDELINE REPORT and STATS at the top right. The game's own mouse
+     pointer on top of them does not end a screen, and neither does a black frame. Nothing
+     is read on these screens.
+   - The video stands still on YouTube in Chrome, which says so itself: see
+     [A video in Chrome](#a-video-in-chrome).
+
+   In a video on YouTube the scorebug does not look for the messages and the four screens.
+   There only the question whether to save counts, which ends the game.
+   While the game is paused, nothing is the snap or the kick. The first picture after a pause
+   may well be the kick. After one of the four screens it is not, as the camera may have been
+   moved there.
+   When our clock reaches 0:00 it stays there. At the end of that play the quarter
+   goes up by one and the clock to 15:00, once. A try after a touchdown on the last
+   play has a score screen that says 0:00 and the old quarter again; its end leads to
+   the same next quarter. Halftime and overtime need no rule of their own.
+   The clocks on the field set our two clocks whenever they show. Their ticks tell the speed,
+   and the game clock among them tells the field and the snap. They never tell the kick or
+   the quarter: only 0:00 or a score screen changes the quarter.
+   Four rules come with it:
+   - While they are read, ours say what they say. Once they are gone, as at the snap, the
+     second that had begun goes on: from its tick, or from when the field came up. Where
+     neither was seen, it starts at the last read.
+   - No tick of the field clocks is timed during a pause.
+   - When they set the play clock, the game clock runs on no longer than that play
+     clock lasts.
+   - Before a score is known they are not used. Nothing shows then, and a game that was
+     just quit shows its field once more, which must not reach the next game.
+   On a kickoff the count starts at the kick. The camera stands still until then, so the
+   kick is the first frame in which much of the picture changes. In
+   the game's two-minute time, the last two minutes of a half or of overtime, the count
+   starts five seconds after the kick, about when the ball is caught. Without a kick
+   nothing is counted.
+   A kick is a scoreboard with no down at all: the down's place is plain green. A down
+   that is there but cannot be read, as in a bad stream, is an ordinary play.
+   One flag says that a kick is expected. The coin toss sets it, and so does a score
+   screen that shows a kickoff, an extra point or a two-point play. Any other score
+   screen clears it, and so does the kick. After a try the kick is looked for once the
+   try is over, so the kickoff that follows needs no score screen of its own.
+   The kick is looked for on the field only. A black frame, the stadium screen, the
+   coin toss, the referee, a play report and the four screens that pause the game are
+   skipped, and the comparing starts over after them. A frame that shows the clock on
+   the field can be the kick like any other.
+   The coin toss ends with a box that says who chose what, as "Philadelphia chooses to
+   receive". When it is read, the team that kicks has the ball, both teams have 3
+   timeouts and there is no down. The score, the quarter and the time stay. In a video
+   where nothing was read yet, the game starts at 0 to 0.
+   Before an extra point the score screen lists kicks, and each team has a button for
+   two-point plays. Once the team with the ball presses its own, that button is for the
+   kicks again: then a two-point play comes.
+   The down, the distance, the team with the ball and the play clock come from the
+   score screen too. The play clock is in a small box there, which is still empty on
+   the first frame of a score screen and stays empty before a kickoff. Until a number
+   is read, it is 40. A kickoff and a try have no play clock.
+7. **Team names.** Windows' built-in text reader reads the cities, checked against every
+   city an NFL team has had. Where a city can have two teams, the nicknames in the
+   video's title decide.
+   The stadium screen, before the coin toss, names both teams as well: the city in
+   small letters and the nickname in big ones, the visitors at the top. Its nicknames
+   are used where the title names none.
+   Before its first read the scorebug tells Windows to keep the text reader loaded.
+   Windows otherwise unloads it once no window or capture uses its components any
+   more, and the next read would crash the program.
+8. **Show it.** Every watched window has one see-through window of ours on top of it,
+   called `ATHC Scorebug`. The score bug, in any style, and the notices are drawn in it:
+   - **Its area** is the game's picture with the room above it and the room under it, so
+     it holds all three places and never moves or changes its size for one. Each room is
+     as high as the tallest style is there at the largest size, and one pixel more for the
+     rounding. That style is FOX's bar with its 2 pixels: 138 pixels beside the game at its
+     real size, above and under. The room above starts where the picture does below its
+     title bar, and also holds what a two-point play has above a bar. At each side the
+     window is 5 pixels of the game wider than the picture, for the plain text with the two
+     longest names at the largest size. Beside the game at its real size it is 656 x 758
+     pixels: it starts 113 pixels above the game's window and ends 138 under it.
+   - **It stays on the screen** from when the picture's place is first known until the
+     watched window closes, also while that one is minimized. Where the score bug hides,
+     the window is painted empty.
+   - **It follows its window** by what Windows reports: see
+     [Following a window](#following-a-window). When the watched window moves, ours is
+     moved and not painted again.
+   - **Each thing has its own see-through value,** so the score bug fades without the
+     notice. The window itself is always solid.
+   - **Windows gets only the part that changed:** for a clock that goes on by a second,
+     a few pixels.
+   - It has no border, is always on top, lets every click through and never takes the
+     focus, which also keeps it off the taskbar. It is not marked as a tool window, as Tk
+     would have it: a recorder such as OBS leaves those out of its list of windows.
+
+   So a recorder can take the one window as a source, at one place, whatever the style and
+   wherever the score bug is.
+   The plain text style is text only, usually at the bottom of the picture between the game
+   clock and the play clock. It and the notices are drawn as the bars' texts are, in
+   Windows' own fonts.
+   The other looks are the networks' score bars. Each starts from a real one with its
+   team logos and texts taken out. The team colors, helmets or logos, and texts are drawn on
+   it. The helmets and 1998 logos are from the game's `boa` files; the modern logos are
+   the teams' own.
+   Two bars come in two versions, one right after the other: Prime's and the world
+   feed's as the NFL has them, and each in the PNFL's own version. The two of a pair
+   are the same bar but for the league's marks. The world feed has the NFL's shield,
+   drawn from the NFL's own picture of it with only its white, as on the feed; the
+   PNFL version has the league's logo, the one at midfield in the videos. Prime has
+   its mark TNF; the PNFL version has FNL, made from Prime's own letters.
+   The timeouts are the network's own as well: the bar shows them used, and a second
+   picture lights up the ones that are left.
+   The modern logos are as big as on that network and cut off by the bar where theirs are.
+   Each network has one rule for all teams: one size, or on NBC, the same area for every
+   shape, and a little more for a logo that shows little, like a star.
+   The world feed has a team's record before its name. Ours has none, so the name and the
+   timeouts are closer together.
+   Every team has three pairs of colors, one for each kind of logo, and every bar uses the
+   same ones. A pair is a primary and an alternate color, and the bars draw with the
+   primary. The pairs are worked out from four lists in `teams.py`, one for each place the
+   colors come from. A team takes the first list that has it:
+   - **Helmets:** our league's file, with the dark jersey of each of its teams; then the
+     NFL league file that came with the game, the 1998 uniforms, and today's colors.
+   - **1998 logos:** the 1998 uniforms, with the dark jersey of that season as drawings of
+     the uniforms show it; then today's colors.
+   - **Modern logos:** the teams' official colors of today; then the 1998 uniforms.
+
+   The Commanders have the Redskins' colors in the lists that are older than they are.
+   Where the colors are, and what to do when one changes:
+   [Team colors](scorebug-team-colors.md).
+   Only CBS has a list of its own, chosen to look natural there, whatever the logos.
+   Helmets have a thin white edge, to stand out on a color like their own, and logos a soft
+   shadow.
+   Each bar has its network's own white, measured on real broadcasts, and the plain text
+   has their average: a pure white is too bright for the old game.
+   Who has the ball is shown as each network does it, checked against real broadcasts:
+   the down's box takes the team's color, moves to its side, or an arrow points at it.
+   Prime writes the down in that team's color, the one for the kind of logo shown.
+   A new down comes in as on each network: see
+   [How a new down comes in](#how-a-new-down-comes-in). A third down first stands there
+   alone, as in "3RD DOWN". On every bar its distance can be read 1.5 seconds after the
+   down changed. On the plain text a new down is there at once, and the distance of a
+   third down a second later.
+   In overtime every bar writes OT where the quarter is, as large as its network does,
+   measured on a real overtime of each. FOX then has two timeout marks for each team,
+   closer to the middle of the score, and no third one. The plain text says OT as well.
+   A kickoff, an extra point and a two-point play have no down, and the score screen
+   tells which of them comes. Each bar then shows what its network shows there.
+   On a kickoff and an extra point CBS, ESPN and Netflix have their own name, FOX and
+   NBC no box at all, and the world feed the week, in an off-white that is a little
+   dimmer than its down, as on the feed; where no title tells the week, it says PNFL,
+   and where one does, PNFL and the week take turns of four seconds.
+   Prime has a blue banner with the name of its show, THURSDAY NIGHT FOOTBALL, in
+   letters like Prime's; the PNFL version says FRIDAY NIGHT LIGHTS on it. Netflix then
+   has no arrow for the ball, and FOX no play clock, which is in its box.
+   On a two-point play CBS and NBC write 2-PT ATTEMPT where the down was, FOX 2PT
+   ATTEMPT and Prime 2-PT TRY. ESPN keeps its name, and the world feed the week or PNFL.
+   Both have a tab above the bar then, over the team with the ball, on its side:
+   ESPN's own, reading 2-POINT ATTEMPT, with the team's color along its edge, and the
+   world feed's, plain in the team's color, reading 2-PT CONVERSION. The bar itself
+   stays where it is when the tab comes and goes.
+   Words too wide for the down's place are written smaller: CBS's a little. FOX's fit,
+   as high as its play clock beside them. NBC's are as large as its down, and the two
+   arrows of its box stand further apart around them, as NBC's own do.
+   No real picture of Netflix on a two-point play was found, so ours writes 2-POINT TRY
+   until one is.
+   While no play clock shows, as on a kickoff, three bars do what their networks do: CBS
+   has no red square, NBC has its quarter in the middle of its circle, and Prime has its
+   mark where the play clock would be.
+   In the last minute FOX writes the time without the minutes, as :25.
+   FOX's play clock leans to the right, as FOX's own does. From 5 seconds down its
+   digits are red with a white edge.
+   Keyboard shortcuts, which Windows passes on whatever window is in front, change only
+   the scorebug of the active window. That is this very window, as another one of the same
+   browser can have another game. Of the game itself any window counts, for its message
+   boxes. Without a game in the active window they do nothing. A score bug hidden with
+   Ctrl+Alt+S still counts, or it could not be brought back. They change the
+   style, team pictures, size and place, when the score bug hides, and how well it
+   shows over the scoreboard. All styles
+   have one size and one place. The size goes from 0 to 200 in steps of 2 and starts at
+   100. At 200 a bar is as wide as the game. At 0 it has a quarter of its usual width,
+   the world feed's half of the game's. It is always in the middle of the game.
+   There are three places from the top down: right above the picture, on it at the bottom,
+   and right under it. Ctrl+Alt+V goes one further down, and from the last to the first.
+   The picture is the field and the score screens, without the game's title bar, so a score
+   bug above it lies over that bar. A place above that an earlier version saved is above
+   again.
+   Beside the picture, the straight edge of a bar lies on the picture's edge, and what is
+   not straight hangs over the picture: the top of NBC's circle, the curved foot of Prime
+   and Netflix, and the tab of a two-point play. Each bar knows the rows where its straight
+   edges are, measured on its picture, so that no gap is left. Above the picture NBC's box
+   for the down ends on that edge instead, as it would cover the results of a play.
+   A video shows the lower frame of the game's window as well, and the picture ends with it.
+   On the game itself it ends where the window's drawing area does.
+   FOX's bar has no ground of its own, so there it lies on one that is as large as the bar
+   and the same for every game: a plain color or a picture of a real field. No other style
+   has one. Several are kept, and the bar's `ground` names the one in use. FOX's bar also
+   stays 2 pixels of the screen away from the picture, above it and under it, so that a
+   green ground does not run into the field.
+   A place beside the picture needs room: the whole score bug, as it would be drawn there,
+   is on the screens without their taskbars. All four sides count, and all screens
+   together, so a game that lies across two screens keeps its place. The tab of a two-point
+   play does not count, or the bar would jump. The plain text counts as wide as it was
+   drawn last.
+   Without room the score bug is on the picture, and everything is as it always is there.
+   The choice stays, and counts again as soon as there is room. No place is skipped: a
+   press that picks one without room says so.
+   The game itself in full screen, or on a screen of 640 x 480, is on the picture only: see
+   [The game itself](#the-game-itself). A video in full screen can have room beside the
+   picture on its own screen, and keeps it.
+   The settings file, `scorebug.toml` in athc's settings folder, has the shortcuts and
+   the look changed last. It is the scorebug's own, no part of `athc.toml`: the scorebug
+   makes it with the usual shortcuts if it is missing, and adds a shortcut that is missing
+   from it. It rewrites the look at every change, and leaves the rest alone. A shortcut or
+   a setting of an earlier version that is gone does no harm in it.
+   Each window has a look of its own, also for another video in it. A new one starts with
+   the look that was changed last, in any window, but never hidden. A key that changes
+   nothing in its window, such as Ctrl+Alt+L on the plain text, leaves that look alone.
+   Ctrl+Alt+T sets how transparent the score bug is over the scoreboard: from 0%, which is
+   solid, to 100%, which is gone, in steps of 1%. It starts up and turns around only at
+   the ends. It is one percent for all styles, and 0% until somebody changes it.
+9. **Stay out of the way.** Above the picture and under it, the score bug covers nothing.
+   So there it is solid: over the scoreboard, during plays, and with a menu, the camera
+   screen or the statistics up. It comes and goes at once, and no injury message cuts it
+   off. It is only gone while it has nothing right to say: without a picture or a score, and
+   at halftime, on the results screen and during the coin toss.
+   Only a window in front of the game's hides it there. What is behind, such as the desktop
+   or a second game, may well lie there. What a two-point play has above the bar may lie on
+   the taskbar or on another screen. On another virtual desktop than the game's it is gone.
+   What follows about fading, hiding and being covered is for a score bug on the picture.
+   Whenever it hides, shows, or turns transparent or solid, it fades over 0.25 seconds; only
+   when its window closes is it gone at once.
+   Over the scoreboard it is as transparent as set with Ctrl+Alt+T, and on the field
+   it is solid.
+   It hides on the halftime and results screens, known by the same labels as
+   in `athc autocontinue`. It also hides on the camera screen, Game Settings, Detail
+   Settings and the statistics, which pause the game. In every other pause it stays.
+   If asked, it also hides at the snap, or at the kick, until the results of the play come
+   up, known by their buttons.
+   The field is known by the game clock on it:
+   - It becomes the field when that clock can be read. A page that the scorebug does not
+     know is no field.
+   - It stays the field until another page is known: the scoreboard, the referee, the results
+     of a play, halftime, the end of the game, the stadium, the coin toss, the main menu, or
+     one of the four that pause the game. Until then the scorebug does not need the clock,
+     which leaves the field at the snap. A question or a message over the field ends nothing.
+   - A black frame changes nothing. Neither does the part of the picture that is scrolled out
+     of the window, which reads as black.
+   - Between the scoreboard and the clock it is not the field yet. Once it is, our clocks
+     count from when the scoreboard went away.
+   - A kickoff shows the clock for a few seconds too, so it needs no rule of its own.
+
+   On still pictures of 26 of the league's videos all 53 clocks on the field were read. Of the
+   74 pictures that show no page the scorebug knows, 24 are the game's own menus and 50 are
+   plays.
+
+   The longer the results, the lower their buttons, so they are looked for from where
+   one line of text has them to where 21 lines have them. The two buttons of a penalty
+   to accept or decline look much like them, sit lower still, and are no results.
+   It is cut off where the box of an injury message starts, in the bottom right corner, and
+   is whole again as soon as the message is gone. The box always starts at the same column;
+   only its height changes.
+   The player's own controls can lie over the message, with a button on a corner of its
+   box. Then the black edge of the box is enough, while the results of the play are up.
+   At halftime and on the results screen it always hides, because a score on the last play
+   is missing. It comes back with the field, or with the next scoreboard, which flashes
+   up right before the kickoff. It also hides when
+   the video is out of sight, and ten seconds after the game picture is gone. What it
+   goes by in Chrome is under [A video in Chrome](#a-video-in-chrome).
+   Out of sight is a window that is minimized, on another tab, or covered: another window
+   lies on one of the four corners of the rectangle around the whole score bug, or on its
+   middle. The rectangle takes in a tab above the bar too. On NBC it is the one of the main
+   bar alone, above and under the picture as well: without the top and the bottom of the
+   circle and without the piece with the down. A corner that reaches out of the video's
+   window counts at the window's edge, and one off the screen is not covered.
+   It goes by where the score bug is drawn, not by our window, which is much larger.
+   A notice without a score bug goes by the middle alone. Another window that is active but
+   covers nothing hides nothing.
+   The game in full screen is always on top, as our window is, and a click puts it
+   first. So at every update with something to show, our window goes back above the game's.
+   When the game asks whether to save it, the game is over: that only comes after a Yes
+   to quitting. The score bug hides and the game is forgotten, so the next one starts clean.
+   Only an exhibition game asks that. A league game saves by itself and goes straight to
+   the main menu.
+   It stays away from the stadium screen on, and from the coin toss's first page on,
+   the one with the buttons Heads and Tails. That page is known by its two buttons; the
+   mouse pointer may lie on one of them. It is back with the field. A coin toss that
+   was read ends the halftime break, so the score bug shows for the kickoff. A single
+   black frame does not hide it.
+   On the game's main menu, known by its label, it hides and the game that was left is
+   forgotten: score, teams, quarter, clock and down. The next game starts clean, and a
+   game that is resumed shows its score from its first score screen.
+   Two shortcuts say what they changed, because that may not show by itself: the one for
+   when the score bug hides, and the one for the transparency over the scoreboard. The one
+   for the place only says something if there is no room at the new place: `No room above
+   the picture` or `No room under the picture`.
+   Each is a line of text in the top left corner of the field, below the game's title bar,
+   for a second. It looks like the messages of the mpv player, only smaller: white Arial
+   with a thin black edge. It is drawn in the same window as the score bug, on top of it and
+   always solid, so it shows even while the score bug is away or fades. While the
+   transparency's line is up, the score bug is as transparent on the field too,
+   and above and under the picture, to see what it looks like. It takes each new number at
+   once, without a fade, so it changes along while the key is held down.
+
+## Following a window
+
+Where a watched window is comes from Windows' events, for every watched window. Nothing asks
+for it again and again:
+
+| Events | When Windows sends them |
+| :--- | :--- |
+| `EVENT_OBJECT_DESTROY` to `EVENT_OBJECT_LOCATIONCHANGE` | A window is closed, shown, hidden, moved or resized |
+| `EVENT_SYSTEM_MINIMIZESTART`, `EVENT_SYSTEM_MINIMIZEEND` | A window is minimized or restored |
+
+- **Only the watched window itself counts,** not its mouse pointer or anything in it.
+- **At an event** the scorebug asks Windows once where that window is, and moves our window
+  along at once. Our window keeps its place against the watched one, and nothing else moves
+  it.
+- **One thread asks for every move,** the one that gets the events. Windows makes a move at
+  once for the thread that made the window and a moment later for any other, so two threads
+  could leave our window at the older of two places.
+- **A process that Windows reports nothing about** gets a `WARN` line, `Failed to
+  listen for window changes of process <ID>.` Its windows are then followed by the look
+  once a second alone.
+- **A look once a second** catches what comes without an event. The game's change to full
+  screen is one.
+- **A minimized window has no place.** Our window stays where it was, painted empty, and goes
+  to the right place when the watched one is back.
+- **A window that closes** is noticed at every update, and then loses its place and its
+  score bug.
+- **The timer of 15 ms** is for the rest: reading the game, the clocks, the fades and the
+  changes of a down. It does not ask for the window's place. What a window shows, by its
+  title, is asked as before.
+
+## A video in Chrome
+
+YouTube in Chrome is read like every other video. Only two things come from Chrome itself:
+where the video is, and what the user does with it. The scorebug only watches: it never
+starts, pauses, stops or skips a video.
+
+Chrome tells where the video is, and the first scoreboard tells where the game is in it:
+
+```text
+the game in the window = the video in the window  x  the game in the video
+                         Chrome tells it             the first scoreboard tells it
+```
+
+**The video in the window.** The scorebug asks Chrome through UI Automation, the interface
+of Windows for screen readers. It asks at four events of Windows, and once a second as well,
+for what no event tells:
+
+| Event | When Windows sends it |
+| :--- | :--- |
+| `EVENT_OBJECT_LOCATIONCHANGE` | The user moves or resizes the window, or goes to full screen |
+| `EVENT_SYSTEM_SCROLLINGEND` | The user scrolls the page |
+| `EVENT_OBJECT_REORDER` | YouTube puts the player into another part of the page, as for theater mode |
+| `EVENT_OBJECT_NAMECHANGE` | Something has another name, such as the button between Play and Pause |
+
+- Chrome sends one event for all that moved together, on whatever holds it. So any of them
+  counts that comes from the window.
+- Chrome does not say that something is a video. The scorebug knows it by YouTube's own
+  names: the player is `movie_player`, and the video in it is `html5-main-video`. So a preview
+  of another video does not count.
+- The scorebug does not ask about a minimized window, or about one without YouTube in its
+  title.
+- A tab that is hidden still answers. So once a second, and at every new title, the scorebug
+  looks for the video anew. Only at events does it ask the one it found.
+- What Chrome told before a new title, or before the user came back from another tab, does not
+  count. Until Chrome answers again the score bug hides, which takes a moment.
+- Chrome tells nothing while other windows cover it completely. The video then counts as being
+  where it was.
+
+**The game in the video.** The scorebug knows the first scoreboard by the words QTR: and
+TOTAL, and the stadium screen by RECORD, which it shows twice. Both words of a screen must be
+there, and as big as the distance between them says. The scorebug keeps the place as a share of
+the video. After that, a move, a resize, theater mode and full screen are only arithmetic, and
+a video it saw before has its place already. Every later scoreboard sets the place right by a
+pixel or so.
+
+- **The shape of a video does not tell the place.** Videos of 610 x 480 have the game's picture
+  up to 3 pixels apart, as their windows had different title bars, and those of 852 x 480 have
+  it at different sides.
+- **Two videos can have the same title.** If the second one has another shape, the scorebug
+  takes its place from its own first scoreboard.
+- **A scoreboard that the game does not draw** is all black, or only half there. It never tells
+  a wrong place, and the score bug stays up through it.
+- **A picture of the window can be ahead of what Chrome tells, or behind it.** So the scorebug
+  only keeps a place if the video has not moved for a second, and if Chrome still tells the
+  same when it is asked a second later.
+
+On still pictures of 55 of the league's videos, from seasons 28 to 49, it found all 33
+scoreboards and all 4 stadium screens, and nothing on the other 445. The words of every
+scoreboard were at most 0.8 pixels from where they should be.
+
+**What the user does with the video.** YouTube marks the player with it, in the same class as
+the miniplayer:
+
+| Mark | Our clocks |
+| :--- | :--- |
+| `paused-mode`, `buffering-mode`, `ended-mode`, `cued-mode` | Stand still |
+| Any other, or none | Run |
+
+- **The score bug stays where it is** while the video stands still, and the clocks go on from there.
+- **However the video was paused,** Chrome tells it: by the mouse, a key, or the button of a
+  headset. It stays paused through a move, a resize, full screen and another tab.
+- **Nothing looks for skips.** The clock on the field sets ours right at once, and the next
+  scoreboard the score and the down.
+- **When the video moves,** no two pictures are compared for a second, as they can show the game
+  at two places.
+- No line says anything about a pause, as about gameplay.
+
+**Where the score bug hides:**
+
+- **On the miniplayer, always.** YouTube then calls the player `ytp-player-minimized`, and
+  what is around it a miniplayer. The scorebug looks for both each time it asks. One of the
+  two is enough, and the player's size does not count. Back in the normal view the score bug
+  is there again at once, with the same game.
+- **Beside picture-in-picture.** Chrome lays an image over the video in the page then, which
+  that has at no other time.
+- **Scrolled away.** On the picture the score bug hides when a part of it would leave the
+  page, at any side. What reaches a bit over the edge of the video does not count. Above or
+  under the picture it hides when that edge of the picture leaves the page.
+- **On a video of another shape,** by more than 1%, as an advertisement can have.
+- **While precise seeking is open.** YouTube then lays a strip of small pictures over the bottom of
+  the video, and the score bug would cover it. YouTube marks the player with
+  `ytp-fine-scrubbing-enable`. Above or under the picture the score bug stays.
+
+Measured on 2026-12-28 with Chrome 159, on a widescreen video and on one as wide as the game:
+
+| | |
+| :--- | :--- |
+| How far off the video's place was | 1 pixel at most, also with the page at 125% |
+| The place is right after a move | 1 to 20 ms |
+| After a scroll | 5 to 640 ms |
+| After a resize, theater mode or full screen | 90 to 440 ms |
+| Without any event | 0.3 to 1.2 s |
+| Looking for the video, once a second | 9 ms |
+
+## How a new down comes in
+
+Every bar changes what stands in the down's place as its own network does, with the same
+motion, shading and timing:
+
+| Bar | A new down | Before a kick |
+| :--- | :--- | :--- |
+| CBS | A seam opens from the middle over the old text, and a bright ring runs after it | The same, to its logo |
+| FOX | The old text fades out to the left; after a moment the new one fades in from the right | The box closes |
+| NBC | The arrows move in and fade with the old text, and come back from the middle | The strip is pushed in like a drawer |
+| Prime | Two stripes in the team's color wipe over the box; a third down alone rolls in from the top | The words of its banner shrink into their place |
+| ESPN | The box gets lighter and goes back, and the text changes meanwhile | Its logo comes in under the old text |
+| Netflix | The old text rolls down behind a line, the new one fades in | Its logo is written stroke by stroke |
+| World feed | The old text slides out to the right, the new one in from the left | The same, to the week |
+
+- **The ball goes to the other team:** the new down has the new team's color from its
+  first moment, and the old one keeps that of its own team. FOX's and NBC's box closes on
+  one side and opens on the other, and an arrow fades over.
+- **From a logo or banner back to a down** it is the change of a new down. Only ESPN has
+  another one: its black box turns gray before it gets the team's color.
+- **FLAG** is there at once, also in the middle of a change. From FLAG to the next down it
+  is the network's change. The bars can draw it, but nothing sets it: a penalty is not read
+  from the picture.
+- **Another text in the middle of a change** still comes in the same one, as long as the
+  old text is there and the network would bring in both alike. Otherwise it waits for the
+  end.
+- **The clocks and scores go on.** While a change runs, a new one is drawn in the
+  background, so that nothing stops for it.
+- Nothing is animated when the bar was away, or got another size or style.
+
+Each change is a few tables in `changes.py`: seconds since the start, and where or how
+solid something is then. They were read off real 2026 games, picture by picture.
+
+To measure a new network, or one that changed its bar:
+
+1. Save every picture around some changes of the down, uncut and at 1080p, where a pixel is
+   one of the bar's plate.
+2. Start with the last picture that is still as before. Note in each one after it where the
+   edges and the texts are, and how light and how solid.
+3. Put the numbers into a table, and lay ours under the real pictures for the same times. It
+   is right within 2 pixels, one picture and 5% of the light.
+
+The pictures saved for this are the network's own and stay out of this repository. The
+cut-outs of real score bugs that the drawing tools read are in `tools/scorebug/inputs`, and
+what they draw from them is in `docs/images/scorebug`:
+[tools/scorebug/README.md](../../tools/scorebug/README.md).
+
+## What it says and what can go wrong
+
+The scorebug has no console and no log of its own. Every line goes through athc's console
+and so into the run log, `athc.log`, as [architecture.md](architecture.md#console-run-log-and-errors)
+has it: what happens is a progress line, on standard error, and what is wrong a `WARN` or
+`FAIL` line, `<path>: <Sentence.>`, without a path if no file is to blame.
+
+The package itself never prints and never logs. `run` in `app.py` takes what it says as
+callbacks, as `auto_continue` does, and hands them to `messages.py`, which every module and
+thread of the package speaks through. It also puts the window's tag on a line, and holds
+back a line that could come with every frame to one in 10 seconds. Before `run` and after
+it nobody listens, so a thread that still speaks at the end is not heard.
+
+| What is wrong | Line | Then |
+| :--- | :--- | :--- |
+| A shortcut or a name in `scorebug.toml` | One `FAIL` for each | It ends with exit code 2 |
+| The scorebug is already running | `FAIL Failed to start: athc scorebug is already running.` | The second one ends with exit code 2 |
+| A module is missing | `FAIL Missing <module>. Reinstall athc.` | It ends with exit code 2 |
+| Ctrl+C before it runs | `FAIL Interrupted.` | It ends with exit code 130 |
+| A mistake of its own, at the start | athc's `Unexpected error` line | It ends with exit code 2 |
+| A shortcut is already in use | `WARN Failed to register shortcut <shortcut>: It is already in use.` | It goes on without that one |
+| The look cannot be saved | `WARN Failed to save <what>: <path>: <reason>`, once for each problem | It goes on |
+| Windows does not let a window be captured | `WARN Failed to retrieve screenshot: <reason>. Restart athc scorebug.` | That window gets no score bug |
+| A mistake of its own, later | `WARN`, once for each | It tries again |
+
+- Ctrl+C while it runs is its usual end: it says `Ctrl+C pressed.`, the command says
+  `Stopped.`, and the exit code is 0.
+- `scorebug.toml` is made if it is missing, and a shortcut that is not in it is added with
+  its usual keys. A file that has to be put right first is left as it is. `athc.toml` is
+  never read or written for the scorebug.
+- A look in it that makes no sense is no reason to stop: it counts as the usual one. A look
+  that cannot be saved, as while the user is in the middle of changing the file, is a
+  `WARN`, and the next change saves again.
+- That `WARN` names what the shortcut was changing: `style`, `logos`, `size`,
+  `position`, `size and position` for the reset, `gameplay visibility` or
+  `transparency`. Shortcuts pressed in the same moment are joined, each thing once:
+  `style and size`, `style, size and position`.
+- A mistake of its own that it goes on from reads `Unexpected <kind>: <text>. See <the run
+  log> for details.`, then what it does next. Only the run log has its traceback.
+- The reason of a window that cannot be captured is the error's own text. An error
+  without one leaves it out: `Failed to retrieve screenshot. Restart athc scorebug.`
+  The line does not name the run log, which has the traceback.
+- Trouble in one window is told once for that window, and the others go on.
+- A line that cannot be written, as when the console is gone, is lost: the scorebug goes on,
+  and Ctrl+C still stops it.
+- The look is saved in one try, with no waiting: that runs on the loop that draws the score.
+- Some modules are only imported when a window is first captured, Chrome is first asked
+  or a name is first read: `windows_capture`, `comtypes` and the three parts of `winrt`
+  that read text, each a package of its own. The command looks for each at the start
+  without importing it, as `comtypes` sets up the thread that imports it.
+
+Every line about a window has the window's number and its process ID. The number counts up
+from 1 and is never used twice in one run. The process ID alone is not enough: two windows
+of one browser have the same one. In the run log:
+
+```text
+2026-12-26 20:01:09 INFO [1, process 35988] Watching: 49W16 Cardinals@Packers
+2026-12-26 20:01:09 INFO [1, process 35988] Score: Chicago 14, Green Bay 13
+2026-12-26 20:01:15 INFO [2, process 40112] Watching: Front Page Sports Football Pro '98
+```
+
+A window that closes gets the line `Closed.` Lines about the scorebug itself, such as
+`Ctrl+C pressed.`, have no number.
+
+It also says how it started, why a score bug went away, and when it is back:
+
+| Line | When |
+| :--- | :--- |
+| `Shortcuts (change them in <scorebug.toml>):` | At the start, then a line for each shortcut and `Press Ctrl+C in this window to stop.` |
+| `Its terminal was closed.` | That ends the scorebug |
+| `Hidden: chrome.exe is in front.` | A window lies over the score bug; without a name, `another window` |
+| `Hidden: its shortcut was pressed.` | The look is the hidden one |
+| `Hidden: its window is minimized.` | |
+| `Hidden: its window is on another desktop.` | A virtual desktop of Windows |
+| `Hidden: its window shows something else.` | Another tab, a closed tab or another video |
+| `Hidden: the game's picture is not found.` | In Chrome also while the video has another shape |
+| `Hidden: its video is scrolled out of sight.` | Only in Chrome |
+| `Hidden: its video plays in the miniplayer.` | Only in Chrome |
+| `Hidden: its video plays in picture-in-picture.` | Only in Chrome |
+| `Hidden: YouTube's precise seeking is open.` | Only in Chrome |
+| `Hidden: Chrome does not tell where the video is.` | Chrome has no such video in this window, or YouTube calls it something else by now |
+| `Hidden: its window cannot be captured.` | Its capture broke off and is not back yet. If Windows refuses it for good, a `WARN` that starts with `Failed to retrieve screenshot` is there instead |
+| `Shown again.` | The score bug is back after one of these |
+
+- Only a window that had a score gets the lines about hiding, one for each new reason.
+- **Gameplay gets none,** and neither do the game's own screens and message boxes,
+  halftime and menus: that would be thousands of lines in a season.
+- A window that its program hides, such as Discord in the tray, gets none either.
+- The app in front is named as it was when the score bug hid. Another one later is no news.
+
+## Layout
+
+```
+src/athc/scorebug/
+├── __init__.py
+├── app.py           # run(): the tool's entry; App finds the windows and runs the main loop
+├── scorebug.py      # one window's scorebug
+├── messages.py      # what it says, handed to run()'s callbacks
+├── settings.py      # scorebug.toml: the shortcuts, and the look used last
+├── keys.py          # the shortcuts, as Windows hotkeys
+├── look.py          # the look in use: style, size, place, logos
+├── display.py       # what the reading tells the display
+├── bars.py  changes.py  teams.py            # the networks' bars, their changes, the teams
+├── sheet.py  bar_overlay.py  overlay.py  notice.py  letters.py  picture.py   # drawing
+├── sources.py  windows.py  window_events.py # the windows of the desktop
+├── video/           # reading the picture of a window
+│   └── watcher.py  own_window.py  reader.py  locate.py  chrome.py  game_in_video.py
+│       scoreboard.py
+│       digits.py  names.py  situation.py  screens.py  toss.py  pause.py  clock.py
+├── images/          # package data: bars, helmets, logos, and what the game's screens are known by
+└── fonts/           # package data: the bars' two fonts, each with its license
+
+src/athc/cli/scorebug.py   # Click command; lazy-imports app so OpenCV and Tk load only on run
+
+tests/unit/scorebug/       # the tests, with their frames, clips and recordings in data/
+tests/integration/test_scorebug.py   # the command, with run() stubbed
+tests/ai_driven/           # the test on real windows, run by hand
+tools/scorebug/            # the tools that draw docs/images/scorebug
+```
+
+| File | What |
+| :--- | :--- |
+| `app.py` | `run`, which the command calls; `App` finds the windows, passes the shortcuts on to the active one, saves the look, runs the main loop |
+| `scorebug.py` | One window's scorebug: what tells the score, its look and its messages |
+| `messages.py` | Hands every line to the callbacks of `run`, with the window's tag |
+| `settings.py` | The settings file, `scorebug.toml`: makes it, reads the shortcuts, adds the missing ones, and keeps the look used last |
+| `keys.py`, `look.py` | The shortcuts and what they do; the look in use and how it changes |
+| `display.py` | What the reading tells the display |
+| `bars.py` | Draws a network's bar, whole or in layers |
+| `changes.py` | How each network brings in a new down |
+| `teams.py` | The teams: their cities, short names, colors and pictures |
+| `picture.py` | Where the game's picture is in a window, and how to cut from it |
+| `sources.py` | Which windows can show a game, and what plays in them |
+| `sheet.py` | The one see-through window of a watched window: keeps its picture, lays the score bug and the notice into it, and hands Windows what changed |
+| `bar_overlay.py` | Draws a bar at its place in that window, and runs its changes |
+| `overlay.py`, `notice.py` | Draw the plain text style and the notices in it |
+| `letters.py` | The letters of both, with their black edge |
+| `window_events.py` | Knows where the watched windows are, by Windows' events, and moves ours with them |
+| `windows.py` | Everything else that is asked of Windows: the windows, the screens, and a window's kept picture |
+
+What reads the picture of a window is in `video/`:
+
+| File | What |
+| :--- | :--- |
+| `watcher.py` | The driver: captures a window and reads the game in it, on threads of its own |
+| `reader.py` | Turns the pictures of one game into the score and the clocks |
+| `own_window.py` | Knows the game's own window, and works out where its picture is from the window. Its `OwnWindowWatcher` is the same driver, only that it does not search |
+| `locate.py` | Searches a window for the game, everywhere but in the game's own window and on YouTube in Chrome |
+| `chrome.py` | Asks Chrome where the video is and what it does, and listens to the events. Its `ChromeWatcher` is the same driver, only that it does not search |
+| `game_in_video.py` | Finds the game in a video at a scoreboard, and works out its place from then on |
+| `scoreboard.py`, `digits.py`, `names.py`, `situation.py` | Read the scoreboard: the points, the teams, the quarter, the time and the down |
+| `screens.py`, `toss.py`, `pause.py` | Know the game's other screens |
+| `clock.py` | Runs our two clocks |
+
+Two threads belong to all Chrome windows together. One only takes note of the events, as
+Windows asks for, and the other one asks Chrome. A third one listens for the place of
+every watched window.
+
+It is one process, started once. While it runs it holds a name in Windows, a mutex, which
+a second one finds taken. Windows frees the name when the process ends, even after a crash.
+
+## Boundaries
+
+- **Windows only,** 10 or newer: it captures windows, listens to Windows' events, asks
+  Chrome through UI Automation and reads names with Windows' text reader.
+- **No options.** Everything has a shortcut, and the shortcuts are settings.
+- **No `--config` flag.** All of its settings are in `config_dir()/scorebug.toml`
+  (`ATHC_CONFIG_DIR`), a file of its own that it makes itself. Tests isolate it by setting
+  that variable.
+- **Not an athc config file.** Nothing of the scorebug is in `athc.toml`, `athc.config`
+  knows none of its names, and `athc config` neither shows nor changes the file.
+- **The shortcuts are read once,** at the start. A change counts from the next start.
+- **One at a time.** A second `athc scorebug` ends at once. The standalone scorebug that
+  came before this command claims the same name, so the two never run together either.
+- **Ctrl+C is its normal end,** with exit code 0, as for `athc autocontinue`.
+- **The game is only looked at.** Nothing is read from the game's program or its files,
+  and nothing is ever written to them.
+- **OpenCV, Pillow, numpy, comtypes, windows-capture and winrt are required dependencies,**
+  but the command lazy-imports `app`, so discovery and `--help` work on a broken install;
+  running without one of them prints `FAIL Missing <module>. Reinstall athc.` and exits 2.
+- **Not a library.** Only `run` is meant to be called from outside the package.
+
+## Tests
+
+`uv run pytest tests/unit/scorebug` covers the package without a real game or video: the
+reading on real frames and clips in `tests/unit/scorebug/data`, the bars and their changes drawn and compared, the windows of
+the desktop through stand-ins, and a few on real windows that the tests open themselves.
+Every case: [tests/unit/scorebug/README.md](../../tests/unit/scorebug/README.md).
+`tests/integration/test_scorebug.py` covers the command with `run` stubbed: its help, its
+lines and its exit codes.
+
+The test on real windows, [tests/ai_driven](../../tests/ai_driven/README.md), is run by
+hand and is not part of `uv run pytest`: two games and two YouTube videos at once. Run
+it after a change to how the scorebug finds, follows or leaves windows.
+
+The tools in `tools/scorebug` have no tests: their pictures are compared with the committed
+ones.
+
+## What it costs
+
+Reading one picture takes about 7 ms of processor time. It was measured on 2026-12-26 with
+a clip of 48W7, on a PC with 20 logical processors, with each video at 30 pictures a second:
+
+| Videos at once | Of one processor |
+| ---: | ---: |
+| 1 | 21% |
+| 2 | 39% |
+| 4 | 93% |
+
+Nearly every picture was read before the next one came. But Python mostly uses one
+processor at a time, so with more than four videos the reading would fall behind. The
+capture itself and the drawing of the score bug are not in these numbers.
+
+That was before the scorebug asked Chrome. In a video in Chrome, looking for the first
+scoreboard takes 0.4 seconds of processor time every 1.4 seconds, until it is found.
+
+Asking also gives Chrome itself some work. For one video it took, of one processor:
+
+| Window | Before it was first asked | After |
+| :--- | ---: | ---: |
+| 1500 x 1000, asked at events only | 15% | 19% |
+| 640 x 515, asked once a second too | 13% | 9% |
+
+All of that was measured with three windows for each watched window, cut to what they
+showed. What the one window costs is not measured yet: it is several times as large as a
+bar, but Windows gets only the part that changed, and it is moved without being painted.
+
+## Limits
+
+- Built from two real recordings, 616 x 480, and checked on parts of two more on YouTube.
+  Another size or look may not be read.
+- Our window is on the screen also while nothing shows in it. It lets every click through,
+  but it is in the list of windows of a recorder or of a screenshot tool.
+- With several games on the screen each has a window of ours, all called `ATHC Scorebug`.
+- What Windows reports no event for is seen within about a second: the game's change to
+  full screen is one.
+- The letters of the plain text style and of the notices differ by a hair from those of
+  earlier versions, which Windows itself drew.
+- Reading the game's own window by its pictures, at the place that the window tells, has
+  not been tried on a real game in athc.
+- Not tried with the one window: full screen with cnc-ddraw, where it lies over the whole
+  game; a second screen with another scaling; and a recording with OBS.
+- The RESULTS screen after the game is not read, so a score on the last play is missed.
+  Overtime ends with its first score, so that one is never shown.
+- A player shorter than about 340 pixels is too small to read. The timeouts need about
+  480.
+- The scorebug finds a resized window again only at the next scoreboard. In Chrome it stays on
+  the video.
+- Chrome tells of what moves inside the page up to about half a second late, by its own
+  design, and the scorebug sees what no event tells within about a second. For that long it is
+  still at the old place.
+- YouTube does not document the names that the scorebug knows the video by. If YouTube changes
+  them, the score bug stays away, and a line says that Chrome does not tell where the video is.
+- In Chrome the first scoreboard only counts if it is up when the search looks, about
+  every one and a half seconds. One that is gone sooner can be missed. In a bad stream one
+  of overtime is not found.
+- A game window that is closed in the middle of a game never shows the main menu, so
+  that game's score is kept until the next score screen. The same goes for a window that
+  is resized and then quit before the next scoreboard, as the menu is not seen then.
+- Results of a play longer than 21 lines are not known. The longest in both recordings
+  have 13.
+- Where the field clocks do not show, the time and the play clock between
+  two score screens are counted, not read. As the score screen goes away they are right on
+  154 of the 155 rundowns of 48W1 Broncos @ Vikings and 48W7 Broncos @ Jaguars.
+- A video that is wound back into an earlier quarter keeps the later one until the next
+  score screen.
+- The scorebug does not notice that a video is paused in Firefox, in Edge or on Discord. It
+  looks just like a field where all stand still, so both clocks run on before the snap, until
+  the play clock is out. The clocks on the field set them right.
+- In Chrome a pause and a resume are each noticed up to about half a second late.
+- In a video on YouTube the game's own pauses are not noticed either: its messages, the camera
+  screen, both settings screens and the statistics. The score bug stays up over them. The clock
+  that goes with one of the screens passes for the snap until it is back.
+- The other player's pause in a network game is not known as a pause.
+- The camera screen, both settings screens, the statistics and the question whether to
+  view them were checked on one screenshot each of the game's own window, not in a video.
+  That nothing else looks like them was checked on the test frames and three clips, not
+  on a whole game.
+- After a skip an old score or down can show until the next scoreboard. The clock on the field
+  sets itself right. A skip from before a snap into a play looks like the snap.
+- YouTube's buttons over the clock can look like a snap until they are gone, but its thin progress
+  bar does not. A page that is scrolled or a window that is resized can look like one too, until
+  the clock is found again.
+- That bar can make a clock on the field read wrongly, on about 3 of 100 pictures, mostly by its
+  gray part. The next one that is read sets ours right.
+- No picture shows how many seconds the game takes off the game clock at the snap. Ours
+  takes 2, so until the next score screen it can be a second or two off the game's.
+- A snap while the window is out of sight is not told, and that play's time is not counted.
+- If something covers more than half of the scoreboard or of its plays for a moment, it
+  counts as two score screens, and the second may be gone at once.
+- No scoreboard that did not render was seen on a recording. Its colors were checked on
+  half-drawn and garbled ones. One whose green strip is not drawn at all would be taken
+  for the field, and the play clock would start as after a skipped one.
+- A quarter that ends while our clock is above 0:00 only turns at the next score screen.
+- Whether the game clock ran on a score screen that was gone at once, or was skipped, is
+  not known. So late in the 2nd and the 4th quarter our play clock can lose up to 6
+  seconds there that the game's keeps.
+- That the clock goes on the frame of the snap was checked on 51 plays and on the clips.
+- The play clock on the score screen is drawn in tiny dots. While the clocks race, about
+  1 of 4 frames with a 6 at the end was not read in 48W1, and 1 of 3 with a 5 in 48W7. In
+  a bad stream none is. The last number that was read stays then. Where none was, it is
+  40, which is too high after a score screen that stayed up while its clocks ran.
+- After a time-out the second score screen can go away before its 90 shows, or not be seen
+  at all. The play clock then starts at 34 on the field, where the game's says 40. If it
+  is not seen before a try, the try counts as over.
+- Of the play clocks from 46 to 89, only the 89 was seen on a recording. The others were
+  checked on drawn numbers.
+- Where no scoreboard comes at all, as before some punts, the play clock shows 40 for the
+  first 0.35 seconds of the field, where the game's says 34 at once.
+- Until two ticks of the field clocks are seen, the clocks count at the game's own speed.
+- If the video stutters for a second, our clocks go by a wrong speed until the next tick. After
+  the last second before a snap that lasts for the whole play.
+- The speed was checked on recordings from 0.5 to 3 times the game's own.
+- A video needs the clocks on the field. In one of a game that had them switched off, our clocks
+  stand still from one scoreboard to the next, and there is no snap until that is solved. All
+  the league's videos that were looked at have them.
+- After a skip into the middle of a play the scorebug does not know the field, if another page
+  was up before. It does again at the next clock on the field.
+- A page that pauses the game right before a kick ends the field, and no clock comes back before
+  the kick. So that kick is not told.
+- With hiding at the snap on, a score screen that the browser skips or that does not
+  render leaves the score bug away until the next one.
+- Overtime was read on one game only, 49W7 Redskins @ Packers on YouTube.
+- Netflix had no overtime in 2026, so its OT is not taken from a real picture: it is as
+  large as the digit of its quarter.
+- In a playoff game a team has three timeouts in overtime. FOX's bar has two marks
+  then, so the third does not show.
+- Some videos show no score screen before a kickoff. After the coin toss and after a
+  try the kickoff is expected anyway. After a field goal it is not: nothing sets the
+  flag there. The time then counts as on an ordinary play, from when the clock leaves the
+  field, about two seconds before the kick, and the old score and down show
+  until the next scoreboard. That was 1 of 73 kickoffs in seven games, in 48W7 Broncos
+  @ Jaguars. The play clock then runs too, though the game has none.
+- A video that is started after its stadium screen, in a window where no game was
+  found yet, is found at its first scoreboard, so its first kickoff has no score.
+- A video opened right at a coin toss, with nothing read before, is taken for the start
+  of a game. A game watched again in the same video keeps its old score at the coin
+  toss. The next score screen sets both right.
+- The coin toss's box can also say "chooses to defend" a goal, which does not tell who
+  kicks. None was seen. Two teams of one city cannot be told apart in the box.
+- The box's small letters are read in a player down to about 0.75 times the
+  recording's size, and not in a bad stream.
+- The kick was found on all 69 kickoffs measured in seven games, with 9 squib kicks, 6
+  onside kicks and one game in snow. Onside kicks change the picture least. On snow a
+  kick with no end zone in view may be missed.
+- In a bad stream the word GOAL is mostly too faint to see, so an extra point or a
+  two-point play is taken for a kickoff there. This is open.
+- A two-point play is known once the team with the ball has pressed its button, and was
+  checked on the nine tries of two recordings. Until then it looks like an extra point.
+- Netflix's two-point play is not from a real picture.
+- NBC's arrows move apart for a two-point play only. On TV they also do around a long
+  down, such as 3RD DOWN. A down too wide for the room between them, such as 4TH & GOAL,
+  is written smaller to stay between them.
+- ESPN's tab for a two-point play was seen above the visitors only, in one team's
+  color. Above the home team ours is as far from the other end of the bar, and turned
+  around but for its words.
+- After a play the networks count down from 40 at once, and FOX and the world feed show
+  the number from 39 on. Ours stands at 40 until the scoreboard, as in the game.
+- During the second after the snap the networks' play clock still runs. Ours stands still.
+- FOX's real play clock is never red. At 5 seconds its digits are outlined and let
+  the box show through, on two of three pictures, and they are white again below 5.
+  Ours are red from 5 seconds down, as the owner asked. FOX's also grow a little
+  then; ours do not.
+- The game has no play clock on a kickoff, an extra point or a two-point play, so the
+  scorebug shows none then. The networks mostly show one.
+- Not copied without a down: FOX's team color behind the timeouts on an extra point,
+  and the world feed's Crucial Catch logo in October.
+- How a new down comes in rests on one game for most networks. Three moments were not seen
+  and follow the same network's other changes: a new down on the world feed, which was only
+  seen going to the week; FOX's box opening for the other team; and Prime and the world feed
+  when the ball goes to the other team.
+- ESPN's real box is darker in its middle than ours. Ours only gets that shading while it
+  changes.
+- Prime runs its stripes even from one 1st & 10 to the next. Ours stands still, as nothing
+  tells the scorebug that a new down began.
+- If the browser skips a frame, as it does with sped-up video, a score shown for only
+  that frame is missed until the next scoreboard.
+- An injury message under the player's controls was checked on YouTube in a window, not
+  in full screen. A menu or tooltip of the player over the message may still hide it.
+- A dark end zone whose letters end where the message's box would is taken for a
+  message while the play results are up. No recording has that.

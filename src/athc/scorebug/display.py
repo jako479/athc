@@ -1,0 +1,93 @@
+"""What a driver tells the display, whether it reads a video or the game itself."""
+
+from dataclasses import dataclass
+from enum import Enum
+
+# The play clock is set to this at the snap and at the end of a play. After a time-out
+# it starts at 90, and is cut to this when the score screen goes away.
+FULL_PLAY_CLOCK = 40
+# In overtime none of the four has the box: the game draws it around the OT of the word
+# TOTAL, right of the 4. That counts as a fifth quarter here.
+OVERTIME = 5
+# Yards to go when it says GOAL, near the end zone.
+GOAL = 0
+# The column where the box of an injury message starts, in game coordinates. It is as
+# wide whatever the message says.
+INJURY_LEFT = 375
+
+
+class Play(Enum):
+    """What the score screen announces."""
+
+    NORMAL = "normal"
+    KICKOFF = "kickoff"
+    EXTRA_POINT = "extra point"
+    # Announced like an extra point. Only the button of the play-calling screen tells
+    # them apart, so the clock never hears of this one.
+    TWO_POINT = "two-point play"
+
+
+class Cover(Enum):
+    """What a score on top would lie on."""
+
+    # The field, and whatever else it may lie on.
+    NOTHING = "nothing"
+    SCOREBOARD = "scoreboard"
+    # Statistics, the coin toss or one of the game's own screens.
+    SCREEN = "screen"
+
+
+def ordinal(number: int) -> str:
+    """Return "1st", "2nd" and so on."""
+    ending = {1: "st", 2: "nd", 3: "rd"}.get(number, "th")
+    return f"{number}{ending}"
+
+
+@dataclass(frozen=True)
+class Display:
+    """What the overlay shows."""
+
+    away_name: str
+    away_points: int
+    home_name: str
+    home_points: int
+    quarter: int | None = None
+    seconds_left: int | None = None
+    away_timeouts: int | None = None
+    home_timeouts: int | None = None
+    down: int | None = None
+    # Yards to go; 0 stands for "goal".
+    to_go: int | None = None
+    play_clock: int | None = None
+    away_has_ball: bool | None = None
+    week: int | None = None
+    # From the video title, for cities with more than one team.
+    away_nickname: str = ""
+    home_nickname: str = ""
+    # What the last score screen announced. A kickoff, an extra point and a two-point
+    # play have no down.
+    play: Play = Play.NORMAL
+    # Whether the league's name has its turn where the week stands.
+    shows_league: bool = False
+    # What most networks show for the play clock during a play, when there is none.
+    play_clock_in_play: int | None = None
+    # Whether the down shows without the distance.
+    down_alone: bool = False
+    # Whether FLAG shows in place of the down: a penalty was called.
+    flag: bool = False
+
+    @property
+    def down_text(self) -> str:
+        """Return the down and distance, such as "1st & 10"; empty if not known."""
+        if self.flag:
+            return "FLAG"
+        if self.down is None or self.to_go is None:
+            return ""
+        if self.down_alone:
+            return f"{ordinal(self.down)} Down"
+        return f"{ordinal(self.down)} & {self.to_go or 'Goal'}"
+
+    def __str__(self) -> str:
+        return (
+            f"{self.away_name} {self.away_points}, {self.home_name} {self.home_points}"
+        )

@@ -118,6 +118,8 @@ Name: "{autoprograms}\Assistant to the Head Coach\playpool"; \
     Filename: "{app}\playpool.txt"
 Name: "{autoprograms}\Assistant to the Head Coach\profile"; \
     Filename: "{app}\profile.txt"
+Name: "{autoprograms}\Assistant to the Head Coach\scorebug"; \
+    Filename: "{app}\scorebug.txt"
 Name: "{autoprograms}\Assistant to the Head Coach\standings"; \
     Filename: "{app}\standings.txt"
 

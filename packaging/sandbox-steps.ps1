@@ -69,7 +69,7 @@ Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTA
 Check 'install: athc.exe present' (Test-Path $exe)
 foreach ($doc in 'README.txt', 'autocontinue.txt', 'check-ppp.txt', 'config.txt',
                  'convert-pdb.txt', 'fpi.txt', 'gameplan.txt', 'generate-schedule.txt',
-                 'injuries.txt', 'playpool.txt', 'profile.txt',
+                 'injuries.txt', 'playpool.txt', 'profile.txt', 'scorebug.txt',
                  'standings.txt', 'CHANGELOG.txt', 'LICENSE.txt') {
     Check "install: $doc in the install folder" (Test-Path (Join-Path $app $doc))
 }
@@ -79,7 +79,7 @@ foreach ($file in 'athc.toml', 'leagues\PNFL\league.toml', 'leagues\PNFL\gamepla
     Check "install: $file seeded" (Test-Path (Join-Path $cfgDir $file))
 }
 foreach ($doc in 'README', 'autocontinue', 'check-ppp', 'config', 'convert-pdb', 'fpi', 'gameplan',
-                 'generate-schedule', 'injuries', 'playpool', 'profile', 'standings') {
+                 'generate-schedule', 'injuries', 'playpool', 'profile', 'scorebug', 'standings') {
     Check "install: start-menu shortcut $doc present" (Test-Path (Join-Path $menu "$doc.lnk"))
 }
 $regPath = (Get-ItemProperty 'HKCU:\Environment' -ErrorAction SilentlyContinue).Path
@@ -158,7 +158,7 @@ Set-Content (Join-Path $leagues 'other_league\league.toml') "[league]`r`npath = 
 # --- every command and group answers -h ----------------------------------
 # generate-schedule is hidden from the list on purpose; it is called below.
 $r = Athc @('--help')
-$missing = @('autocontinue', 'check-ppp', 'config', 'convert-pdb', 'fpi', 'gameplan', 'injuries', 'playpool', 'profile', 'standings' |
+$missing = @('autocontinue', 'check-ppp', 'config', 'convert-pdb', 'fpi', 'gameplan', 'injuries', 'playpool', 'profile', 'scorebug', 'standings' |
     Where-Object { $r.Out -notmatch "(?m)^\s+$([regex]::Escape($_))\s" })
 Check "athc --help lists every command (missing: $($missing -join ', '))" (($r.Code -eq 0) -and ($missing.Count -eq 0))
 $commands = @(
@@ -167,7 +167,8 @@ $commands = @(
     'gameplan list-specials', 'gameplan replace-play', 'gameplan set-normals',
     'gameplan set-specials', 'playpool', 'playpool check',
     'profile', 'profile check', 'profile copy', 'profile diff',
-    'autocontinue', 'check-ppp', 'convert-pdb', 'fpi', 'generate-schedule', 'injuries', 'standings'
+    'autocontinue', 'check-ppp', 'convert-pdb', 'fpi', 'generate-schedule', 'injuries', 'scorebug',
+    'standings'
 )
 foreach ($command in $commands) {
     $r = Athc (($command -split ' ') + '-h')
@@ -331,6 +332,30 @@ Check 'autocontinue: still watching after 10 s' $alive
 # happens here, so check the image it would load is in the bundle.
 Check 'autocontinue: Continue button image bundled' (
     Test-Path (Join-Path $app '_internal\athc\autocontinue\images\continue_button.png'))
+
+# --- scorebug: watches the windows until stopped --------------------------------
+$bug = Join-Path $out 'scorebug'
+$p = Start-Process $exe -ArgumentList 'scorebug' -WorkingDirectory $work `
+    -RedirectStandardOutput "$bug.out.txt" -RedirectStandardError "$bug.err.txt" `
+    -NoNewWindow -PassThru
+Start-Sleep 10
+$alive = -not $p.HasExited
+# Wait for its end: until then it still holds the file that is read next.
+if ($alive) { Stop-Process -Id $p.Id -Force; $p.WaitForExit() }
+Check 'scorebug: still running after 10 s' $alive
+$said = [IO.File]::ReadAllText("$bug.err.txt")
+Check 'scorebug: lists its shortcuts, and no FAIL' (
+    ($said -match 'Press Ctrl\+C in this window to stop\.') -and ($said -notmatch '(?m)^FAIL '))
+# Its settings file is no seeded one: the scorebug makes it at its first start.
+Check 'scorebug: made its settings file' (Test-Path (Join-Path $cfgDir 'scorebug.toml'))
+# No window has a game here, so check that what it would draw with is in the
+# bundle: a bar, a font and its license, and the two compiled packages it only
+# loads at its first window. (Its start has looked for those and for comtypes,
+# which is in the bundle's archive, or it would have said FAIL Missing.)
+foreach ($file in 'athc\scorebug\images\bars\cbs.png', 'athc\scorebug\fonts\RobotoFlex.ttf',
+                  'athc\scorebug\fonts\RobotoFlex-OFL.txt', 'windows_capture', 'winrt') {
+    Check "scorebug: $file bundled" (Test-Path (Join-Path $app "_internal\$file"))
+}
 
 # Close what config edit, config reveal and the standings and fpi pages opened.
 Get-Process notepad, msedge -ErrorAction SilentlyContinue | Stop-Process -Force

@@ -23,6 +23,7 @@ tests/integration/data/autocontinue_game/SIERRA/** -text
 # Other binary assets
 *.png binary
 *.jpg binary
+*.mp4 binary
 *.ico binary
 *.pdf binary
 *.xlsx binary

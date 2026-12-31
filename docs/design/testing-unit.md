@@ -27,10 +27,18 @@ tests/
       test_model.py            # only where the model has logic
       test_labels.py
       README.md                # this library's test matrix
+    scorebug/
+      conftest.py              # real frames and clips; stand-ins for the window, Windows' events and the console
+      data/                    # frames/, clips/: real pictures and clips
+      test_<module>.py
+      README.md                # the scorebug's test matrix
   integration/                 # CLI end-to-end → output files — see testing-integration.md
+  ai_driven/                   # the scorebug on real windows, run by hand — not collected by pytest
 ```
 
 A unit test exercises one component alone — no IO, or only `tmp_path`. Reading a small committed fixture still counts as unit.
+
+The scorebug's tests came with it and go further than that where it has to be so: they read real frames and clips of games, a few open real windows on the desktop or ask Windows about them, and its `test_app.py` runs the whole tool on stand-ins for the windows. Its matrix has one row per file for the tests that came, and one per case for what athc added. Its styles for the PNFL (`prime_pnfl`, `world_pnfl`) and the league's game recordings are the tool's own data, not a league that a test names.
 
 A test checks athc's behavior, so none:
 
@@ -71,4 +79,10 @@ OSS treats the **test suite as the spec** (well-named tests + CI coverage), not 
 
 ## Parallel runs
 
-`pytest-xdist` runs the tests on one worker per CPU core: `-n auto --dist loadgroup` is in `addopts`. Tests that must not run at the same time share an `xdist_group`, which keeps them on one worker; the Windows Sandbox game tests do, since only one sandbox runs at a time.
+`pytest-xdist` runs the tests on one worker per CPU core: `-n auto --dist loadgroup` is in `addopts`. Tests that must not run at the same time share an `xdist_group`, which keeps them on one worker; the Windows Sandbox game tests do, since only one sandbox runs at a time. The scorebug's tests need none: each worker opens its own windows. A parametrize list must come out in the same order in every worker, so one built from a set is sorted.
+
+The scorebug's tests on real windows need an unlocked PC: behind the lock screen Windows does not change the order of windows, and `test_windows_tells_what_is_in_front` fails.
+
+## By hand
+
+`tests/ai_driven` is the scorebug on two games and two YouTube videos at once. It takes over the mouse and the screen, needs the game installed, and is run step by step from its [README](../../tests/ai_driven/README.md), after a change to how the scorebug finds, follows or leaves windows. Its scripts are no `test_*.py`, so pytest never collects them.

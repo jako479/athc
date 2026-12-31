@@ -10,3 +10,4 @@ A map of `docs/`: `release.md` and `installer.md`, then one folder per kind of d
 - `specs/` — the third-party rules athc follows, each restated in full from its source; how athc applies one is in its library's design doc
 - `formats/` — every game file's format, each beside its ImHex and Hex Workshop patterns; its README says what each game file holds
 - `research/` — research notes, and what was learned about the game and the league
+- `images/` — the pictures the docs show, a folder per tool; the scorebug's, in `images/scorebug/`, are drawn by the helper programs in [tools/scorebug](../tools/scorebug/README.md)

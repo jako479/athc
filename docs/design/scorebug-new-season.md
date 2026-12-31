@@ -1,0 +1,118 @@
+# scorebug: a new season
+
+The networks change their score bugs almost every year. These steps bring ours up to date.
+The pictures in [images/scorebug](../images/scorebug/) show what each step should end up
+with.
+
+## 1. Collect the real ones
+
+1. List which network showed which game, and pick the fewest games that show every team on
+   every network.
+2. Take the pictures from the highlights on the NFL's YouTube channel, and from NFL Brasil
+   for the world feed. Use 1080p, never a small or enlarged picture.
+3. For each network, also find one example of each, and nothing more:
+   - the left team with the ball
+   - the right team with the ball
+   - one used timeout
+   - the red play clock, if the network has one
+   - a goal to go
+   - overtime
+   - no down and distance: a kickoff, an extra point and a two-point play
+   - the play clock from the snap to the end of a play: whether it goes to 40 or away
+4. Put one of each network together in `nfl-score-styles.jpg`.
+5. For each network, find one example of each kind of player stat it shows, and put them in
+   `<season>/<network>-player-stats.jpg`: the stats of the game on top, season and drive
+   stats below. A full game shows far more of them than its highlights.
+
+## 2. Copy the score bugs
+
+1. Take out the logos and texts, and make the teams' areas plain gray, so they can take any
+   team's color.
+2. Keep the network's own timeouts, arrows and red play clock.
+3. Measure the rest on the real ones: whites, fonts and logo sizes. One rule counts for all
+   teams of a network, never one for a single team.
+4. Measure overtime as well: how high the letters OT are and where they stand, against the
+   network's own quarter text, and whether its timeout marks change.
+5. Copy what the network shows where the down is while there is none: its own name as a
+   picture, no box at all, or its words for a two-point play. Prime's banner keeps its
+   blue, and gets the name of its show; the PNFL version gets our own words.
+6. Copy what the network shows above its bar on a two-point play, what it shows where the
+   play clock is while there is none, and whether the play clock stays during a play.
+7. Measure the rows where the bar's straight upper and lower edges are. They lie on the edge
+   of the game's picture when the score bug is above or under it, so nothing may show through
+   along them. A bar without a ground of its own, such as FOX's, needs one: a plain color or
+   a picture of a field. `uv run python tools/scorebug/fox_ground.py` makes them: the
+   picture from a shot of an empty field, `tools/scorebug/inputs/fox-ground-shot.png`,
+   trimmed to the bar's shape whatever its own, and the plain colors of its list `PLAIN`.
+   For another field, put its shot there and run the tool again; for another color, add it
+   to that list. All are in `src/athc/scorebug/images/bars` as `fox_ground*.png`, and the
+   `ground` line of FOX's bar in `src/athc/scorebug/bars.py` names the one in use.
+   Above the picture a bar must not reach down to the results of a play, as NBC's would.
+8. Use a free font that looks the most like the network's. It comes with the program.
+9. Make the PNFL version's marks again if the network changed its own:
+   - Prime's mark FNL is a picture, `bars/prime_league_mark.png`, laid on Prime's bar.
+     It is made from Prime's own TNF: its F at the front, its N, and its F's stem with
+     the F's top arm as foot for the L. Move the letters by whole pixels only, so they
+     keep Prime's edges and slant, and give the L one shading all through, so that its
+     foot and its stem are one piece.
+   - The world feed's shield is `nfl_logo.png`, at its full size of 697 by 959 and made
+     smaller when it is drawn. It is drawn from the NFL's own picture of its shield,
+     `https://static.www.nfl.com/image/upload/v1554321393/league/nvfr7ogywskqrfaiu38m.svg`,
+     with only its white: where that is blue or red, the bar shows through, as on the
+     feed. Lay it over the shield in the real pictures before using it.
+   - The PNFL's own logo is `pnfl_logo.png`. It is a picture of `pnfl_logo_established.svg`,
+     which is beside it, cut to the logo's own edges. Make the picture again if the SVG
+     changes.
+
+## 3. Update the teams
+
+1. Replace the modern logos of teams that have a new one. The helmets and the 1998 logos
+   stay as they are.
+2. Leave the colors, unless a team changed its own: then follow
+   [Team colors](scorebug-team-colors.md). Do not copy the networks' colors: they change from game
+   to game.
+
+## 4. Compare and adjust
+
+1. Make one document for each network, `<season>/<network>.jpg`, with the real score bug on
+   top and ours right below, at the same size. It has every team that network showed, and
+   the examples from step 1.
+2. Adjust ours until they match.
+3. Only then choose how big each one is on the screen. That is its 100%, and it only gets
+   smaller from there.
+
+## 5. Redraw the pictures
+
+`uv run python tools/scorebug/redraw.py` draws every picture that shows our colors, and puts
+it into `docs/images/scorebug`. With a tool's name, as in the table, it draws that tool's
+alone. A picture that shows the same comes out as the same file, so git lists only the ones
+that changed. What each tool is: [tools/scorebug/README.md](../../tools/scorebug/README.md).
+
+- **What the tools read:** the pictures in `tools/scorebug/inputs`. Only `uniforms_1998.py`
+  needs more: the internet.
+- **The season:** the tools draw 2026. For a new season, first change the games in
+  `network_documents.py`, and the season there, in `redraw.py` and in `to_jpg.py`.
+- **A new picture:** `to_jpg.py` compares each picture with the one in
+  `docs/images/scorebug`, and stops where there is none yet.
+
+| Picture | What it shows | Drawn by |
+| --- | --- | --- |
+| `<season>/<network>.jpg` | The real one and ours, for every team on that network | `uv run python tools/scorebug/redraw.py network_documents` |
+| `<season>/<network>-player-stats.jpg` | The real player stats of that network, one example of each kind | No tool yet: put together from 1080p frames of the games, each cut to its graphic |
+| `nfl-score-styles.jpg` | The real ones, one game for each network | `uv run python tools/scorebug/nfl_score_styles.py`, which writes `nfl-score-styles.png`: save that as a JPG the way `tools/scorebug/to_jpg.py` does |
+| `nfl-vs-ours.jpg` | The real one and ours for each network: a play with a down, a kickoff and a two-point play | `uv run python tools/scorebug/redraw.py network_documents` |
+| `score-teams-<network>.jpg` | Every team with its helmet, 1998 logo and modern logo | `uv run python tools/scorebug/redraw.py score_teams` |
+| `team-colors.png` | Each team's primary and alternate color in the four places the colors come from, and the scorebug's three pairs, as the code works them out | `uv run python tools/scorebug/redraw.py team_colors` |
+| `uniforms-1998.png` | The 1998 uniforms, white and dark, front and back, from the Gridiron Uniform Database: our classic colors are those of the dark jerseys | `uv run python tools/scorebug/uniforms_1998.py docs/images/scorebug/uniforms-1998.png` |
+| `score-possession.jpg` | Who has the ball | `uv run python tools/scorebug/redraw.py score_possession` |
+| `score-play-clock.jpg` | The play clock before and after it turns red | `uv run python tools/scorebug/redraw.py score_play_clock` |
+| `score-styles.png` | Every look in the game, for [the design](scorebug.md) | `uv run python tools/scorebug/redraw.py score_styles` |
+
+The three that `redraw.py` leaves out have only real pictures in them, and none of our
+colors.
+
+## 6. Finish
+
+1. Update [the design](scorebug.md), [the user's document](../usage/scorebug.txt) and the
+   tests, and run the scorebug's: `uv run pytest --no-cov tests/unit/scorebug`.
+2. Watch a game with every style before you call it done.
