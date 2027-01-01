@@ -8,7 +8,7 @@ Each tool runs as its own process, with the arguments it was run with on 2026-12
 draws PNGs into a temporary folder. to_jpg.py then saves them the way the committed
 pictures were saved, so a picture that shows the same comes out as the same file, and git
 lists only the ones that really changed. team_colors.py is first, and writes the sheet
-into docs/images/scorebug itself.
+into docs/images/scorebug itself, as network_colors.py does.
 
 nfl_score_styles.py and uniforms_1998.py are not started here: their pictures have only
 real pictures in them, and none of our colors.
@@ -40,6 +40,8 @@ def runs(work: Path) -> dict[str, list[list[str | Path]]]:
     return {
         # It takes no argument, and writes docs/images/scorebug/team-colors.png itself.
         "team_colors": [[]],
+        # It writes docs/images/scorebug/network-colors.png itself.
+        "network_colors": [[*documents[:3], IMAGES]],
         "score_teams": [
             [network, work / f"score-teams-{network}.png", IN / "field.png"]
             for network in NETWORKS

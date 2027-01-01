@@ -6,7 +6,7 @@ not installed, not tested, and left out of ruff. Each draws ours with the scoreb
 code, so a picture never shows a color or a bar that the scorebug does not have.
 
 Run them from the repository's root. [redraw.py](redraw.py) is the one to run after a change
-to a bar or a color: it runs the six that draw ours, saves their pictures the way the
+to a bar or a color: it runs the seven below it, saves their pictures the way the
 committed ones were saved, and says how each differs from the committed one. A picture
 that shows the same comes out as the same file.
 
@@ -17,8 +17,9 @@ uv run python tools/scorebug/redraw.py score_teams
 
 | Tool | What it draws | How to run it | What it needs |
 | :--- | :--- | :--- | :--- |
-| [redraw.py](redraw.py) | Every picture of the next six, as the files in `docs/images/scorebug` | `uv run python tools/scorebug/redraw.py [TOOL...]` | What those six need |
+| [redraw.py](redraw.py) | Every picture of the next seven, as the files in `docs/images/scorebug` | `uv run python tools/scorebug/redraw.py [TOOL...]` | What those seven need |
 | [team_colors.py](team_colors.py) | `team-colors.png`: every team's colors, as the code has them | By `redraw.py`, or `uv run python tools/scorebug/team_colors.py` | Nothing |
+| [network_colors.py](network_colors.py) | `network-colors.png`: every team's color on each network's real score bug of 2026 | By `redraw.py` | `inputs/nets`, `inputs/overtime`, `inputs/nodown` |
 | [score_teams.py](score_teams.py) | `score-teams-<network>.jpg`: every team on one network's bar, with each kind of team picture | By `redraw.py` | `inputs/field.png` |
 | [network_documents.py](network_documents.py) | `2026/<network>.jpg`: every real score bug of 2026 with ours below it; and `nfl-vs-ours.jpg` | By `redraw.py` | `inputs/nets`, `inputs/overtime`, `inputs/nodown`, `inputs/nbc` |
 | [score_possession.py](score_possession.py) | `score-possession.jpg`: every style with each team having the ball | By `redraw.py` | Nothing |

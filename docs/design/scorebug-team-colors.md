@@ -39,3 +39,21 @@ colors, and the pair to type into `PNFL_COLORS`:
   the next part down the uniform that is neither: pants, pants stripe, sock, then helmet.
 
 CBS has its own list, `CBS_COLORS`, in the same file.
+
+## The networks' colors
+
+[network-colors.png](../images/scorebug/network-colors.png) has each team's color on each
+network's real score bug of 2026. The scorebug does not use them yet.
+
+- **Throwbacks:** games in which a team wore one are left out.
+- **Guess:** no normal game of the team was seen there. Its color is worked out from the official one
+  and the other networks, by how this network differs from them for teams of a similar color.
+- **More than one:** the networks go by the uniform of the day. The sheet has the color
+  that is most like the team's official one.
+- **How they are measured:** on the cut-outs of real score bugs in `tools/scorebug/inputs`,
+  as the color to type in for our bar to look like the real one. The world feed's is the
+  color in the middle of its upper half.
+
+To add a game: put its cut-out into `tools/scorebug/inputs/nets/real`, name it in `MORE` in
+`tools/scorebug/network_colors.py`, and in `THROWBACKS` if a team wore one. Then run
+`uv run python tools/scorebug/redraw.py network_colors`.
