@@ -48,12 +48,18 @@ network's real score bug of 2026. The scorebug does not use them yet.
 - **Throwbacks:** games in which a team wore one are left out.
 - **Guess:** no normal game of the team was seen there. Its color is worked out from the official one
   and the other networks, by how this network differs from them for teams of a similar color.
-- **More than one:** the networks go by the uniform of the day. The sheet has the color
+- **CBS has an alternate as well,** as it often changes a team's color from game to game. Its
+  color is the one it used most in its 90 games of weeks 1 to 16, and the alternate the next
+  one. Of two used as often, the one more like the team's official color comes first. A team
+  that had only one color has no alternate.
+- **More than one elsewhere:** the other networks rarely change one. The sheet has the color
   that is most like the team's official one.
 - **How they are measured:** on the cut-outs of real score bugs in `tools/scorebug/inputs`,
   as the color to type in for our bar to look like the real one. The world feed's is the
-  color in the middle of its upper half.
+  color in the middle of its upper half. CBS's games are counted on YouTube's small preview
+  pictures, and a color seen only there is corrected, as those are duller.
 
 To add a game: put its cut-out into `tools/scorebug/inputs/nets/real`, name it in `MORE` in
 `tools/scorebug/network_colors.py`, and in `THROWBACKS` if a team wore one. Then run
-`uv run python tools/scorebug/redraw.py network_colors`.
+`uv run python tools/scorebug/redraw.py network_colors`. A game on CBS also goes into
+`CBS_GAMES`, with both colors as a preview picture has them.

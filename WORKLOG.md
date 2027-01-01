@@ -4,6 +4,11 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2027-01-01 — **scorebug**: the chart of the networks' colors had one color
+  for each team on CBS, the one most like the official color, but CBS changes
+  them from game to game. So all 90 CBS games were counted: its color is now
+  the one it used most, which makes the Bears, Bengals and Browns orange, and
+  an alternate column has the next one. The scorebug does not use them yet.
 - 2027-01-01 — **scorebug**: three things stood out more than on the real
   score bugs: the dots of CBS and Prime, and the dark strip behind ESPN's
   record. All are softer now. Prime's dots are also smaller and uneven, as a

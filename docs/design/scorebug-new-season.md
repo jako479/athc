@@ -112,7 +112,7 @@ that changed. What each tool is: [tools/scorebug/README.md](../../tools/scorebug
 | `score-teams-<network>.jpg` | Every team with its helmet, 1998 logo and modern logo | `uv run python tools/scorebug/redraw.py score_teams` |
 | `modern-logos/modern-logos-<network>.jpg` | Every modern logo on the left and on the right, the network's own beside ours | `uv run python tools/scorebug/redraw.py modern_logos` |
 | `team-colors.png` | Each team's primary and alternate color in the four places the colors come from, and the scorebug's three pairs, as the code works them out | `uv run python tools/scorebug/redraw.py team_colors` |
-| `network-colors.png` | Each team's color on each network's real score bug | `uv run python tools/scorebug/redraw.py network_colors` |
+| `network-colors.png` | Each team's color on each network's real score bug, and its alternate on CBS | `uv run python tools/scorebug/redraw.py network_colors` |
 | `uniforms-1998.png` | The 1998 uniforms, white and dark, front and back, from the Gridiron Uniform Database: our classic colors are those of the dark jerseys | `uv run python tools/scorebug/uniforms_1998.py docs/images/scorebug/uniforms-1998.png` |
 | `score-possession.jpg` | Who has the ball | `uv run python tools/scorebug/redraw.py score_possession` |
 | `score-play-clock.jpg` | The play clock before and after it turns red | `uv run python tools/scorebug/redraw.py score_play_clock` |

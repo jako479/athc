@@ -12,6 +12,9 @@ pixel of the real bar is divided by the shade that our bar has there, and the co
 most of them agree on counts. So logos, points and texts do not matter. On the world feed
 it is the color as it is seen in the middle of the upper half, which is lighter than the
 lower one. A team that a network did not show gets a guess: see guess.
+
+CBS changes a team's color from game to game, so it has an alternate as well. Which of the
+two is which is counted over all its games: see find_cbs_colors.
 """
 
 from functools import cache
@@ -81,6 +84,101 @@ f 13 Giants
 e 2 Rams
 e 13 Seahawks
 e 14 Jaguars
+"""
+# Every game on CBS in weeks 1 to 16: the week, the visitors and the home team, each with
+# its color on the bar. They are read from the small preview pictures that YouTube has of
+# each video, in which the colors are duller: see sharpen.
+CBS_GAMES = """
+1 Jets 30,92,62 Titans 78,145,191
+1 Ravens 160,161,159 Colts 16,59,116
+1 Browns 208,47,16 Jaguars 17,177,175
+1 Bills 16,51,126 Texans 171,12,29
+1 Packers 28,79,50 Vikings 58,3,130
+1 Cardinals 112,3,19 Chargers 16,129,177
+2 Steelers 161,163,163 Patriots 18,30,50
+2 Browns 60,43,14 Buccaneers 144,3,31
+2 Saints 32,33,30 Ravens 61,28,128
+2 Bengals 208,48,16 Texans 13,34,46
+2 Jaguars 48,177,174 Broncos 208,49,17
+2 Raiders 172,174,175 Chargers 17,128,176
+3 Texans 161,3,18 Colts 17,59,126
+3 Chiefs 160,3,27 Dolphins 16,160,142
+3 Titans 79,145,191 Giants 13,44,128
+3 Bengals 208,50,17 Steelers 30,30,29
+3 Patriots 19,29,50 Jaguars 18,178,175
+3 Ravens 61,27,128 Cowboys 160,162,162
+3 Raiders 175,176,175 Saints 32,33,28
+4 Patriots 160,162,161 Bills 16,51,126
+4 Jaguars 32,190,176 Bengals 15,17,15
+4 Cardinals 112,4,27 Giants 13,45,128
+4 Titans 78,145,190 Ravens 61,29,127
+4 Chiefs 160,3,28 Raiders 31,32,32
+4 Broncos 12,28,49 49ers 142,3,13
+4 Chargers 17,128,176 Seahawks 13,29,51
+5 Texans 161,3,21 Titans 78,145,191
+5 Raiders 173,175,174 Patriots 177,3,15
+5 Browns 222,47,14 Jets 29,92,62
+5 Colts 18,59,124 Steelers 31,32,31
+5 Broncos 208,49,18 Chargers 46,127,175
+6 Jets 30,92,63 Patriots 19,29,51
+6 Panthers 47,129,174 Eagles 19,80,78
+6 Steelers 32,32,31 Buccaneers 144,3,31
+6 Chargers 30,127,176 Chiefs 158,12,29
+6 Bills 15,51,126 Raiders 31,32,32
+7 Browns 223,47,15 Titans 78,144,190
+7 Colts 190,192,191 Vikings 59,4,129
+7 Dolphins 17,158,140 Jets 29,84,61
+7 Bengals 208,47,16 Ravens 62,29,127
+7 Broncos 208,47,16 Cardinals 113,3,20
+8 Ravens 160,161,159 Bills 17,50,113
+8 Titans 79,145,190 Bengals 16,17,15
+8 Browns 222,46,15 Steelers 31,32,31
+8 Colts 29,64,126 Jaguars 31,191,188
+8 Chiefs 207,209,206 Broncos 208,46,15
+8 Patriots 17,31,50 Dolphins 28,160,140
+9 Jets 30,92,63 Chiefs 160,4,29
+9 Lions 29,111,159 Dolphins 30,146,130
+9 Browns 221,47,15 Saints 175,160,114
+9 Broncos 207,50,18 Panthers 15,18,17
+9 Texans 174,4,30 Chargers 14,37,63
+10 Chiefs 161,163,161 Falcons 156,3,35
+10 Dolphins 31,145,130 Colts 18,58,115
+10 Bills 15,51,127 Jets 30,83,62
+10 Seahawks 112,190,61 Raiders 30,31,30
+10 Rams 15,49,127 Cardinals 113,3,20
+11 Dolphins 30,145,131 Bills 17,50,113
+11 Cardinals 163,164,162 Chiefs 160,14,30
+11 Steelers 192,193,192 Eagles 18,80,78
+11 Raiders 132,141,141 Broncos 208,46,16
+11 Jaguars 31,176,175 Giants 16,44,129
+12 Bears 193,67,15 Lions 31,109,160
+12 Saints 176,160,126 Bengals 17,17,16
+12 Jets 30,83,61 Dolphins 28,158,141
+12 Ravens 160,161,160 Texans 14,34,48
+12 Patriots 175,3,16 Chargers 12,35,61
+13 Lions 18,111,160 Falcons 32,33,30
+13 Bengals 175,175,174 Browns 60,35,15
+13 Commanders 78,3,12 Titans 79,144,189
+13 Chargers 31,128,176 Buccaneers 192,61,15
+13 Panthers 31,161,191 Vikings 60,3,129
+13 Bills 16,52,126 Patriots 80,92,108
+14 Falcons 148,3,34 Browns 61,43,15
+14 Bears 14,35,64 Dolphins 29,157,142
+14 Broncos 208,50,28 Jets 32,83,61
+14 Texans 14,34,48 Commanders 81,4,13
+14 Saints 177,159,125 Panthers 31,129,173
+14 Chargers 16,144,209 Raiders 29,31,31
+15 Bears 221,66,14 Bills 16,51,127
+15 Colts 16,59,126 Titans 76,142,192
+15 Browns 237,62,14 Giants 15,46,141
+15 Ravens 60,35,128 Steelers 31,33,31
+15 Jaguars 17,174,178 Texans 13,34,49
+15 Broncos 222,62,16 Raiders 31,33,31
+15 Cowboys 14,32,66 Rams 160,163,161
+16 Buccaneers 162,163,160 Falcons 161,15,36
+16 Patriots 18,30,50 Jets 69,76,63
+16 Browns 236,66,17 Ravens 64,34,130
+16 49ers 174,148,98 Chiefs 176,17,30
 """
 # Where the visitors' points are on a bar that has them on a part of their own, in shares of
 # its width. The home team's are as far from the other end.
@@ -260,13 +358,85 @@ def find_colors() -> dict[tuple[str, str], list[Found]]:
 
 
 def pick(entries: list[Found], team: str) -> Color:
-    """Return the color to show: of several, the one most like the team's official color.
-
-    A network goes by the uniform of the day, so a team can have more than one.
-    """
+    """Return the color to show: of several, the one most like the team's official color."""
     official = to_lab(NFL_MODERN_COLORS[team].primary)
     colors = [color for color, _ in entries]
     return min(colors, key=lambda color: (is_white(color), far(to_lab(color), official)))
+
+
+# Two colors that are less far apart than this are one color, seen in two games.
+SAME = 22
+
+
+def sharpen(color: Color, pairs: list[tuple[np.ndarray, np.ndarray]]) -> Color:
+    """Return what a color of a small preview picture is on the real bar.
+
+    pairs has the colors that are known in both, the one in the preview first. What they
+    differ by is added, and those most like this color count most. Tried on each of the
+    known ones without itself, half of them are off by 3 or less, and none by over 12.
+    """
+    start, moves, weight = to_lab(color), np.zeros(3), 0.05
+    for preview, real in pairs:
+        near = np.exp(-(far(start, preview) ** 2) / (2 * 12**2))
+        moves, weight = moves + near * (real - preview), weight + near
+    return from_lab(start + moves / weight)
+
+
+def find_cbs_colors(
+    found: dict[tuple[str, str], list[Found]],
+) -> dict[str, list[tuple[Color, int]]]:
+    """Return every color of each team on CBS, and in how many games it had it.
+
+    The one used most is first: the team's color there. The next one is its alternate. Of
+    two that were used as often, the one more like the team's official color, or its
+    official alternate, is first. Games with a throwback do not count.
+    """
+    throwbacks = set(THROWBACKS.strip().splitlines())
+    previews: dict[str, list[Found]] = {}
+    for line in CBS_GAMES.strip().splitlines():
+        week, *teams = line.split()
+        for name, numbers in zip(teams[::2], teams[1::2], strict=True):
+            if f"c {week} {name}" not in throwbacks:
+                red, green, blue = map(int, numbers.split(","))
+                entry = (red, green, blue), int(week)
+                previews.setdefault(name.lower(), []).append(entry)
+    real = {
+        (team, week): color
+        for (net, team), entries in found.items()
+        if net == "c"
+        for color, week in entries
+    }
+    pairs = [
+        (to_lab(color), to_lab(real[team, week]))
+        for team, entries in previews.items()
+        for color, week in entries
+        if (team, week) in real
+    ]
+    result = {}
+    for team, entries in previews.items():
+        groups: list[list[Found]] = []
+        for color, week in entries:
+            for group in groups:
+                if far(to_lab(color), to_lab(group[0][0])) < SAME:
+                    group.append((color, week))
+                    break
+            else:
+                groups.append([(color, week)])
+        counted = []
+        for group in groups:
+            # One measured on a real cut-out is better than any preview.
+            exact = [(real[team, week], week) for _, week in group if (team, week) in real]
+            middle = sorted((color for color, _ in group), key=sum)[len(group) // 2]
+            color = pick(exact, team) if exact else sharpen(middle, pairs)
+            counted.append((color, len(group)))
+        official = NFL_MODERN_COLORS[team]
+        for place, like in enumerate((official.primary, official.alternate)):
+            counted[place:] = sorted(
+                counted[place:],
+                key=lambda entry: (-entry[1], far(to_lab(entry[0]), to_lab(like))),
+            )
+        result[team] = counted
+    return result
 
 
 # ESPN has its dark teams in their second color: the Bears, Raiders, Steelers and Texans.
@@ -309,11 +479,12 @@ def guess(known: dict[tuple[str, str], Color], net: str, team: str) -> Color:
     return from_lab(np.mean(guesses, axis=0))
 
 
-NAME, WIDE, HIGH, GAP, SPACE, TOP = 150, 118, 62, 8, 14, 230
+NAME, WIDE, HIGH, GAP, SPACE, TOP = 150, 118, 62, 8, 14, 252
 BACK, TITLE, NOTE = (44, 48, 58), (215, 220, 230), (200, 205, 215)
 KEY = (
     ("Modern", "the network's color for the team in 2026, measured on its real score bug; throwback games are left out"),
-    ("White", "the network only had the team in white"),
+    ("Alternate", "CBS only, as it often changes a team's color. Its Modern is the one it used most, the alternate the next one, each with its number of games"),
+    ("White", "the network had the team in white or light gray"),
     ("In the code", "our own list for CBS, CBS_COLORS, chosen by hand"),
     ("World", "the color in the middle of the upper half"),
     ("Guess", "no normal game seen there through week 16: worked out from the official color and the other networks"),
@@ -343,7 +514,8 @@ def draw_sheet(found: dict[tuple[str, str], list[Found]]) -> Image.Image:
     heads, x = [], 20 + NAME
     for net in NETWORKS:
         heads.append((x, nd.TITLES[nd.STYLES[net]]))
-        for words in ["In the code"] * (net == "c") + ["Modern"]:
+        names = ["In the code", "Modern", "Alternate"] if net == "c" else ["Modern"]
+        for words in names:
             columns.append((x, words, net))
             x += WIDE
         x += SPACE
@@ -360,6 +532,7 @@ def draw_sheet(found: dict[tuple[str, str], list[Found]]) -> Image.Image:
     for x, words, _ in columns:
         draw.text((x + 3, TOP - 27), words, font=font(16, True), fill=TITLE)
     known = {(net, team): pick(entries, team) for (net, team), entries in found.items()}
+    cbs = find_cbs_colors(found)
     for row, team in enumerate(teams):
         y = TOP + row * (HIGH + GAP)
         place = 20, y + HIGH / 2
@@ -367,6 +540,15 @@ def draw_sheet(found: dict[tuple[str, str], list[Found]]) -> Image.Image:
         for x, words, net in columns:
             if words == "In the code":
                 draw_cell(draw, x, y, CBS_COLORS[team])
+            elif net == "c":
+                place = int(words == "Alternate")
+                if place < len(cbs[team]):
+                    color, games = cbs[team][place]
+                    total = sum(count for _, count in cbs[team])
+                    white = "white, " * is_white(color)
+                    draw_cell(draw, x, y, color, f"{white}{games} of {total}")
+                else:
+                    draw.text((x + 6, y + 4), "none seen", font=font(13), fill=NOTE)
             elif color := known.get((net, team)):
                 draw_cell(draw, x, y, color, "white" * is_white(color))
             else:
@@ -379,6 +561,8 @@ def main() -> None:
     for (net, team), entries in sorted(found.items()):
         for color, week in sorted(entries, key=lambda entry: entry[1]):
             print(f"{nd.STYLES[net]:8}{team:12}week {week:<4}{color}")
+    for team, counted in sorted(find_cbs_colors(found).items()):
+        print(f"all of CBS {team:12}{counted}")
     nd.OUT.mkdir(parents=True, exist_ok=True)
     draw_sheet(found).save(nd.OUT / "network-colors.png")
 
