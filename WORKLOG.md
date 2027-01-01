@@ -4,6 +4,10 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2027-01-01 — **scorebug**: three things stood out more than on the real
+  score bugs: the dots of CBS and Prime, and the dark strip behind ESPN's
+  record. All are softer now. Prime's dots are also smaller and uneven, as a
+  perfectly even pattern looked drawn and not like leather.
 - 2026-12-31 — **scorebug**: the networks show each team's record, and the
   scorebug knew none. The stadium screen has it, but not in the playoffs, and
   not for a video that is started later. The league file has every game by

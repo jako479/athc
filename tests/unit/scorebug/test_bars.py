@@ -2414,7 +2414,8 @@ def strip_share(team: str, text: str) -> np.ndarray:
 @pytest.mark.parametrize("team", ["away", "home"])
 def test_espn_darkens_the_corner_under_a_record_and_fades_out(team):
     share = strip_share(team, "8-5")
-    assert share[10] == pytest.approx(0.25, abs=0.08)
+    # Lighter than on the network, so that it does not distract from a logo.
+    assert share[10] == pytest.approx(0.46, abs=0.08)
     assert share[20] < share[60] < share[95] < 1
     assert share[106] == pytest.approx(1, abs=0.02)
     # It starts a little inside the bar, and ends above its lower edge.

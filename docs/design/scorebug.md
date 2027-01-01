@@ -473,9 +473,11 @@ The steps below are the same for each of them.
    the teams' own.
    The backgrounds are those of the last weeks of 2026: CBS changed its own in week 12,
    from fine dots to large soft ones. The dots of CBS and Prime are drawn from their
-   measured size and place, not copied, so they have no noise of the video. In the lower
-   half of a team's part the world feed takes the same amount from every color, which keeps
-   it strong; a picture tells how much (`gets_darker`).
+   measured size and place, not copied, so they have no noise of the video. They are a
+   little weaker than measured, and Prime's get stronger and weaker from place to place,
+   like the leather of a football. In the lower half of a team's part the world feed takes
+   the same amount from every color, which keeps it strong; a picture tells how much
+   (`gets_darker`).
    Two bars come in two versions, one right after the other: Prime's and the world
    feed's as the NFL has them, and each in the PNFL's own version. The two of a pair
    are the same bar but for the league's marks. The world feed has the NFL's shield,
@@ -514,7 +516,8 @@ The steps below are the same for each of them.
    - **Prime:** in the team's color, on a slanted, almost white tag that lies on the logo
      beside the score. The tag has two widths, and a long record has the wide one.
    - **ESPN:** white, in the bottom outer corner, on a see-through dark strip that fades
-     out toward the middle. A line of light in the team's color runs along its top.
+     out toward the middle. A line of light in the team's color runs along its top. Both
+     are weaker than ESPN's own, so that they do not distract from a logo.
    - **Netflix:** between the logo and the score, a little lighter than the team's color.
      Where its contrast to the bar is below 2, by the rules for texts on the web, it gets
      lighter until that is 2.6, as on Netflix's own.
