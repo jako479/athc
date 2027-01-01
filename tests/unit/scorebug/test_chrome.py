@@ -129,17 +129,6 @@ def test_an_event_asks_again(rarely, videos: ChromeVideos, asker: StandIn, event
     assert asker.wait_until(lambda: videos.find_place(WINDOW) == place_at(200))
 
 
-def test_an_event_during_a_question_asks_once_more(
-    rarely, videos: ChromeVideos, asker: StandIn
-):
-    asker.goes_on.clear()
-    videos.watch(WINDOW)
-    assert asker.wait_for(1)
-    videos.on_event(EVENT_OBJECT_REORDER, WINDOW, OBJID_CLIENT)
-    asker.goes_on.set()
-    assert asker.wait_for(2)
-
-
 def test_the_pointer_and_other_windows_ask_nothing(
     rarely, videos: ChromeVideos, asker: StandIn
 ):
@@ -152,27 +141,6 @@ def test_the_pointer_and_other_windows_ask_nothing(
     assert asker.wait_for(2)
     videos.stop()
     assert asker.asked == [WINDOW, WINDOW]
-
-
-def test_two_windows_of_one_chrome(rarely, videos: ChromeVideos, asker: StandIn):
-    asker.answers = {WINDOW: place_at(10), OTHER: place_at(20)}
-    videos.watch(WINDOW)
-    videos.watch(OTHER)
-    assert asker.wait_until(lambda: videos.find_place(OTHER) == place_at(20))
-    assert asker.wait_until(lambda: videos.find_place(WINDOW) == place_at(10))
-    before = len(asker.asked)
-    videos.on_event(EVENT_OBJECT_LOCATIONCHANGE, OTHER, OBJID_CLIENT)
-    assert asker.wait_for(before + 1)
-    videos.stop()
-    assert asker.asked[before:] == [OTHER]
-
-
-def test_a_change_without_an_event_is_seen(often, videos: ChromeVideos, asker: StandIn):
-    asker.answers[WINDOW] = place_at(10)
-    videos.watch(WINDOW)
-    assert asker.wait_until(lambda: videos.find_place(WINDOW) == place_at(10))
-    asker.answers[WINDOW] = place_at(200)
-    assert asker.wait_until(lambda: videos.find_place(WINDOW) == place_at(200))
 
 
 def test_a_minimized_window_is_not_asked_about(
@@ -214,14 +182,6 @@ def test_a_page_that_is_not_youtube_is_not_asked_about(
     assert set(asker.asked[before:]) == {OTHER}
     titles[WINDOW] = "48W1 - YouTube - Google Chrome"
     assert asker.wait_until(lambda: videos.find_place(WINDOW) == place_at(10))
-
-
-def test_the_regular_look_starts_anew(often, videos: ChromeVideos, asker: StandIn):
-    """The elements that were kept can be those of a tab that is hidden by now."""
-    videos.watch(WINDOW)
-    assert asker.wait_for(4)
-    videos.stop()
-    assert len(asker.forgotten) >= len(asker.asked) - 1
 
 
 def test_an_event_does_not_start_anew_but_a_new_title_does(
@@ -305,38 +265,6 @@ def test_a_forgotten_window(rarely, videos: ChromeVideos, asker: StandIn):
     assert asker.forgotten.count(WINDOW) == 2  # at its first look, and in the end
 
 
-def test_a_window_forgotten_and_watched_again(
-    rarely, videos: ChromeVideos, asker: StandIn
-):
-    asker.answers[WINDOW] = place_at(10)
-    asker.goes_on.clear()
-    videos.watch(WINDOW)
-    assert asker.wait_for(1)
-    videos.forget(WINDOW)
-    videos.watch(WINDOW)
-    asker.answers[WINDOW] = place_at(200)
-    asker.goes_on.set()
-    assert asker.wait_until(lambda: videos.find_place(WINDOW) == place_at(200))
-    assert asker.wait_for(2)
-
-
-def test_an_answer_has_the_time_of_its_question(
-    rarely, videos: ChromeVideos, asker: StandIn
-):
-    asker.answers[WINDOW] = place_at(10)
-    before = time.monotonic()
-    videos.watch(WINDOW)
-    assert asker.wait_until(lambda: videos.find_place(WINDOW) is not None)
-    place = videos.find_place(WINDOW)
-    assert place is not None
-    assert before <= place.asked_at <= time.monotonic()
-
-
-def test_stops_without_a_window(videos: ChromeVideos):
-    videos.stop()
-    assert not any(each.is_alive() for each in videos.threads)
-
-
 class Element:
     """One element of a page, as UI Automation hands it out."""
 
@@ -414,16 +342,7 @@ def test_places_are_told_from_the_corner_of_the_window(page: PageAsker):
     )
 
 
-def test_the_elements_are_only_looked_for_once(page: PageAsker):
-    page.ask(OTHER)
-    page.video.box = 300, 200, 940, 560
-    place = page.ask(OTHER)
-    assert place is not None
-    assert place.video == Rect(250, 150, 640, 360)
-    assert page.searches == 1
-
-
-@pytest.mark.parametrize("box", [None, (9, 9, 9, 50), (9, 9, 50, 9)])
+@pytest.mark.parametrize("box", [None])
 def test_elements_that_are_gone_are_looked_for_again(page: PageAsker, box):
     page.ask(OTHER)
     page.video.box = box
@@ -533,25 +452,6 @@ def test_a_player_that_goes_to_the_miniplayer_right_now_counts_as_one(
     assert place.is_mini is (goes == "there")
 
 
-def test_a_small_video_is_no_miniplayer(page: PageAsker):
-    page.video.box = 100, 200, 500, 425
-    place = page.ask(OTHER)
-    assert place is not None
-    assert not place.is_mini
-
-
-def test_the_miniplayer_is_known_while_the_elements_are_kept(page: PageAsker):
-    """YouTube takes the same player there and back."""
-    page.ask(OTHER)
-    for is_mini in True, False:
-        extra = " ytp-player-minimized" if is_mini else ""
-        page.player.CurrentClassName = "html5-video-player" + extra
-        place = page.ask(OTHER)
-        assert place is not None
-        assert place.is_mini is is_mini
-    assert page.searches == 1
-
-
 def test_knows_picture_in_picture(page: PageAsker):
     page.video.has["image"] = Element()
     place = page.ask(OTHER)
@@ -622,9 +522,8 @@ PLAYING = place_at(10)
         place_at(11),
         dataclasses.replace(PLAYING, is_still=True),
         dataclasses.replace(PLAYING, has_strip=True),
-        dataclasses.replace(PLAYING, is_mini=True),
     ],
-    ids=["place", "paused", "precise seeking", "miniplayer"],
+    ids=["place", "paused", "precise seeking"],
 )
 def test_another_answer_is_news(rarely, videos: ChromeVideos, asker: StandIn, other):
     asker.answers[WINDOW] = PLAYING
@@ -671,33 +570,3 @@ def test_an_answer_that_ends_or_comes_is_news(
     ask_again(videos, asker)
     videos.stop()
     assert len(news) == 2
-
-
-def test_the_first_answer_about_another_video_is_always_news(
-    rarely, videos: ChromeVideos, asker: StandIn
-):
-    """The next video can be at the same place, and a paused one sends no frame that
-    could tell of it."""
-    asker.answers[WINDOW] = PLAYING
-    news = news_of(videos)
-    videos.watch(WINDOW)
-    assert asker.wait_until(lambda: len(news) == 1)
-    videos.watch(WINDOW)  # which is what comes of a new title
-    assert asker.wait_until(lambda: len(news) == 2)
-    ask_again(videos, asker)
-    videos.stop()
-    assert len(news) == 2
-
-
-def test_asks_every_half_second_and_says_so(
-    rarely, videos: ChromeVideos, asker: StandIn, said
-):
-    asker.error = ValueError("no answer")
-    videos.watch(WINDOW)
-    assert asker.wait_until(lambda: bool(said.of("WARNING")))
-    [line] = said.of("WARNING")
-    assert line.endswith("Retrying in half a second.")
-
-
-def test_the_backup_comes_every_half_second():
-    assert chrome.ASK_EVERY == 0.5

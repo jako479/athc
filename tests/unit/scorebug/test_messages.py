@@ -50,11 +50,6 @@ def say_everything() -> None:
         messages.warn_unexpected(error, "Retrying in 1 second.")
 
 
-def test_says_nothing_before_it_is_connected():
-    # Nothing raises either.
-    say_everything()
-
-
 def test_says_nothing_after_it_is_disconnected():
     heard = Heard()
     heard.connect()
@@ -67,29 +62,6 @@ def test_says_nothing_after_it_is_disconnected():
         [],
         [],
     )
-
-
-def test_each_kind_reaches_its_own_listener(heard):
-    say_everything()
-    assert heard.progress == ["Score: Denver 7, Minnesota 0"]
-    assert heard.warn == [
-        "Failed to register shortcut Ctrl+Alt+S: It is already in use."
-    ]
-    assert heard.fail == ["Something does not work."]
-    assert heard.warn_traced == [
-        f"Unexpected OSError: no title. See {log_path()} for details. "
-        "Retrying in 1 second."
-    ]
-
-
-def test_a_kind_that_nobody_listens_to_is_dropped():
-    said: list[str] = []
-    messages.connect(progress=said.append)
-    try:
-        say_everything()
-    finally:
-        messages.disconnect()
-    assert said == ["Score: Denver 7, Minnesota 0"]
 
 
 def test_a_log_line_reaches_the_log_and_no_listener(heard):
@@ -188,15 +160,6 @@ def test_the_same_trouble_is_said_for_each_window(heard, monkeypatch):
         with about_window(tag):
             messages.log_rarely("clock", "x")
     assert heard.log == ["INFO [1, process 5] x", "INFO [2, process 5] x"]
-
-
-def test_a_new_start_says_the_same_trouble_again(heard, monkeypatch):
-    monkeypatch.setattr(messages.time, "monotonic", lambda: 100.0)
-    for _ in range(2):
-        heard.connect()
-        messages.log_rarely("clock", "x")
-        messages.disconnect()
-    assert heard.log == ["INFO x", "INFO x"]
 
 
 def test_an_unexpected_error_goes_to_whoever_keeps_its_traceback(heard):

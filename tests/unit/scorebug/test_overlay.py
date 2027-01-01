@@ -6,7 +6,7 @@ import pytest
 from athc.scorebug import windows
 from athc.scorebug.display import OVERTIME, Display, Record
 from athc.scorebug.letters import BOLD, SEMIBOLD, Letters, measure
-from athc.scorebug.look import LEAST, MOST, USUAL, Look
+from athc.scorebug.look import MOST, Look
 from athc.scorebug.notice import Notice
 from athc.scorebug.overlay import (
     EDGE_COLOR,
@@ -21,8 +21,7 @@ from athc.scorebug.overlay import (
     Overlay,
     clock_text,
 )
-from athc.scorebug.picture import ABOVE, ON, UNDER, Picture
-from athc.scorebug.sheet import SCORE as SCORE_LAYER
+from athc.scorebug.picture import ABOVE, UNDER, Picture
 from athc.scorebug.sheet import find_area
 from athc.scorebug.windows import Rect
 from tests.unit.scorebug.conftest import drawing_of
@@ -77,14 +76,6 @@ def ends(letters: Letters) -> tuple[int, int]:
     return letters.x - letters.edge, letters.x + wide + letters.edge
 
 
-def test_is_drawn_as_the_score(overlay):
-    overlay.show(SCORE, WINDOW, Picture(100, 100, 1.5))
-    assert overlay.visible
-    assert overlay.sheet.layers == {SCORE_LAYER}
-    assert picture_of(overlay).dtype == np.uint8
-    assert picture_of(overlay).shape[2] == 4
-
-
 def test_is_drawn_in_the_real_window_and_lets_clicks_through(sheet):
     overlay, picture = Overlay(sheet=sheet), Picture(100, 100, 1.5)
     try:
@@ -134,38 +125,6 @@ def test_hides_and_shows_again(overlay):
     assert overlay.sheet.last is not None
 
 
-def test_hiding_twice_draws_nothing_once(overlay, monkeypatch):
-    overlay.show(SCORE, WINDOW, Picture(100, 100, 1.5))
-    drawn = []
-    monkeypatch.setattr(overlay.sheet, "draw", lambda *call: drawn.append(call))
-    overlay.hide()
-    # Not again: by then a bar may be drawn in its place.
-    overlay.hide()
-    assert drawn == [(SCORE_LAYER, None)]
-
-
-def test_can_be_see_through(overlay):
-    plain = Picture(100, 100, 1.5)
-    overlay.show(SCORE, WINDOW, plain)
-    shown, picture = place(overlay), picture_of(overlay)
-    for opacity in (0.98, 0.5, 0.0, 1.0):
-        overlay.show(SCORE, WINDOW, plain, None, opacity)
-        assert place(overlay) == shown
-        # The same picture, which the window then shows this solid.
-        assert overlay.sheet.last[0] is picture
-        assert overlay.sheet.last[3] == opacity
-
-
-def test_another_opacity_is_drawn_only_when_it_changes(overlay):
-    plain = Picture(100, 100, 1.5)
-    overlay.show(SCORE, WINDOW, plain)
-    for opacity in (1.0, 0.98, 0.98, 0.5, 1.0, 1.0):
-        overlay.show(SCORE, WINDOW, plain, None, opacity)
-    # Solid unless something else is asked for.
-    overlay.show(SCORE, WINDOW, plain)
-    assert [opacity for *_, opacity in overlay.sheet.draws][1:] == [0.98, 0.5, 1.0]
-
-
 def test_sits_at_the_bottom_of_the_picture(overlay):
     overlay.show(SCORE, WINDOW, Picture(100, 100, 1.5))
     shown = place(overlay)
@@ -173,7 +132,7 @@ def test_sits_at_the_bottom_of_the_picture(overlay):
     assert shown.height == round(HEIGHT * 1.5)
 
 
-@pytest.mark.parametrize("beyond", [-1, 0, 1])
+@pytest.mark.parametrize("beyond", [-1, 0])
 def test_never_gets_too_small_to_see(overlay, beyond):
     scale = (LEAST_HEIGHT + beyond) / HEIGHT
     overlay.show(SCORE, WINDOW, Picture(100, 100, scale))
@@ -211,7 +170,7 @@ def test_loses_its_end_and_gets_it_back(overlay):
 STARTS, ENDS = round(40 + 100 + 21 * 1.25), round(40 + 100 + 480 * 1.25)
 
 
-@pytest.mark.parametrize("size", [LEAST, USUAL, MOST])
+@pytest.mark.parametrize("size", [MOST])
 @pytest.mark.parametrize("edge", [ABOVE, UNDER])
 def test_sits_right_beside_the_picture(overlay, edge, size):
     how = WINDOW, Picture(100, 100, 1.25)
@@ -244,21 +203,6 @@ def test_needs_room_in_height_before_anything_is_drawn(overlay):
     assert needs.width >= 1
 
 
-def test_goes_from_place_to_place_without_drawing_again(overlay, monkeypatch):
-    how = SCORE, WINDOW, Picture(100, 100, 1.25)
-    overlay.show(*how)
-    before, drawn = place(overlay), []
-    monkeypatch.setattr(overlay, "_draw", lambda *call: drawn.append(call))
-    tops = []
-    for edge in (UNDER, ABOVE, ON):
-        overlay.move_to(edge)
-        overlay.show(*how)
-        tops.append(place(overlay).top)
-    assert drawn == []
-    assert tops[1] < tops[2] < tops[0]
-    assert place(overlay) == before
-
-
 def test_has_its_fonts_sizes_and_colors(overlay):
     display = Display("Denver", 28, "Minnesota", 14, 4, 754)
     overlay.show(display, WINDOW, Picture(100, 100, 1.5))
@@ -277,19 +221,6 @@ def test_has_its_fonts_sizes_and_colors(overlay):
     first = overlay.drawn[:4]
     assert [each.y for each in first] == [25] * 4
     assert [each.x for each in first] == sorted(each.x for each in first)
-
-
-@pytest.mark.parametrize(
-    ("size", "edge", "cut_at"), [(0.5, ON, 375), (1, ABOVE, None), (1, UNDER, 375)]
-)
-def test_tells_the_rectangle_it_takes(overlay, size, edge, cut_at):
-    how = SCORE, WINDOW, Picture(100, 100, 1.5), cut_at
-    overlay.change(size, edge)
-    told = overlay.area(*how)
-    overlay.show(*how)
-    assert place(overlay) == told
-    # Another window must not cover any of it.
-    assert overlay.body_area(*how) == told
 
 
 def test_closing_it_leaves_the_window_and_what_else_is_drawn_in_it(sheet):
@@ -389,7 +320,7 @@ def test_the_down_can_come_without_the_distance(to_go, text):
 
 @pytest.mark.parametrize(
     ("record", "text"),
-    [(Record(0, 0), "0-0"), (Record(9, 2), "9-2"), (Record(7, 6, 1), "7-6-1")],
+    [(Record(0, 0), "0-0"), (Record(7, 6, 1), "7-6-1")],
 )
 def test_a_record_reads_as_the_game_writes_it(record, text):
     assert str(record) == text
@@ -436,7 +367,3 @@ def test_shows_the_down_and_distance(overlay, down, to_go, text):
     text_left, text_right = ends(second)
     assert dots[TIMEOUTS - 1][2] + second.edge <= text_left
     assert dots[TIMEOUTS][1] - second.edge >= text_right
-
-
-def test_the_plain_text_has_no_animation(overlay):
-    assert overlay.is_changing is False

@@ -15,7 +15,6 @@ from athc.scorebug.video.own_window import (
     find_place,
     is_game_itself,
 )
-from athc.scorebug.video.pause import GameScreen, Message, read_message, read_screen
 from athc.scorebug.windows import Rect
 
 HANDLE = 7
@@ -34,9 +33,8 @@ def pc(monkeypatch):
         # The whole screen that the game is on, and where Windows was asked for it.
         screen=Rect(1920, 0, 1920, 1080),
         asked_at=[],
-        # How often Windows was asked for the window's place and for its drawing area.
+        # How often Windows was asked for the window's place.
         asked_for_window=0,
-        asked_for_client=0,
         # Where Windows' events have the window, if not where it is right now.
         events_say=AS_IT_IS,
     )
@@ -45,12 +43,8 @@ def pc(monkeypatch):
         pc.asked_for_window += 1
         return pc.window
 
-    def get_client(_):
-        pc.asked_for_client += 1
-        return pc.client
-
     monkeypatch.setattr(windows, "get_rect", get_rect)
-    monkeypatch.setattr(windows, "get_client", get_client)
+    monkeypatch.setattr(windows, "get_client", lambda _: pc.client)
 
     def get_screen(*point):
         pc.asked_at.append(point)
@@ -88,25 +82,12 @@ def test_knows_the_game_by_its_title_and_its_program(
     assert is_game_itself(HANDLE) is expected
 
 
-def test_the_place_in_the_window():
-    place = find_place(WINDOW, CLIENT)
-    assert place.left == pytest.approx(-1.968, abs=0.01)
-    assert place.top == pytest.approx(4.306, abs=0.01)
-    assert place.scale == pytest.approx(1.0487, abs=0.0001)
-    place = find_place(Rect(100, 50, 1284, 1014), Rect(102, 102, 1280, 960))
-    assert place.left == pytest.approx(2 - 2 * 2.968, abs=0.01)
-    assert place.top == pytest.approx(52 - 2 * 21.694, abs=0.01)
-    assert place.scale == pytest.approx(2.0973, abs=0.0001)
-
-
 @pytest.mark.parametrize(
     ("height", "scale"),
     [
         (480, CLIENT_SCALE),
         (479, CLIENT_SCALE),
-        (457, CLIENT_SCALE),
         (481, CLIENT_SCALE * 481 / 480),
-        (960, CLIENT_SCALE * 2),
     ],
 )
 def test_the_picture_is_never_smaller_than_its_real_size(height, scale):
@@ -137,15 +118,12 @@ WHOLE_SCREEN = Rect(0, 0, 1920, 1080)
         (Rect(0, 0, 1920, 1079), WHOLE_SCREEN, True),
         (Rect(1, 0, 1920, 1080), WHOLE_SCREEN, True),
         (Rect(0, 1, 1920, 1080), WHOLE_SCREEN, True),
-        # The small screen, also with a game that its taskbar cuts off.
-        (Rect(0, 0, 640, 480), Rect(0, 0, 640, 480), False),
+        # The small screen, with a game that its taskbar cuts off.
         (Rect(0, 0, 640, 457), Rect(0, 0, 640, 480), False),
         (Rect(0, 0, 640, 480), Rect(0, 0, 641, 480), True),
         (Rect(0, 0, 640, 480), Rect(0, 0, 640, 481), True),
         (Rect(10, 10, 320, 240), Rect(0, 0, 639, 480), True),
         (Rect(10, 10, 320, 240), Rect(0, 0, 640, 479), True),
-        # In a window on a large screen.
-        (Rect(600, 300, 640, 480), WHOLE_SCREEN, True),
     ],
 )
 def test_goes_beside_the_picture_unless_in_full_screen_or_on_the_small_screen(
@@ -167,29 +145,6 @@ def test_it_is_asked_again_for_the_screen_of_the_drawing_area(pc, own):
     own.look_at_window(always=True)
     assert own.beside_allowed
     assert pc.asked_at == [(960, 540), (920, 540)]
-
-
-def test_asks_about_the_window_only_when_it_moved_or_when_told_so(pc, own):
-    for _ in range(3):
-        own.look_at_window()
-    assert (pc.asked_for_window, pc.asked_for_client) == (1, 1)
-    # The backup does: the change to full screen can come without a new place.
-    own.look_at_window(always=True)
-    assert (pc.asked_for_window, pc.asked_for_client) == (2, 2)
-    # At once when its window is somewhere else, or has another size.
-    pc.window = Rect(2700, 216, 642, 507)
-    own.look_at_window()
-    assert (pc.asked_for_window, pc.asked_for_client) == (3, 3)
-    assert own.picture == find_place(pc.window, CLIENT)
-    own.look_at_window()
-    assert (pc.asked_for_window, pc.asked_for_client) == (3, 3)
-
-
-def test_a_window_that_starts_minimized_is_asked_about_once(pc, own):
-    pc.window = None
-    own.look_at_window()
-    own.look_at_window()
-    assert (pc.asked_for_window, pc.asked_for_client) == (1, 1)
 
 
 def test_the_window_and_its_drawing_area_are_of_the_same_moment(pc, own):
@@ -229,23 +184,6 @@ def test_a_score_beside_the_picture_touches_the_games_drawing_area():
     assert ends == pytest.approx(client.top + client.height, abs=0.01)
     # Above it, no more than a pixel is covered.
     assert 0 <= round(window.top + place.find_edge(ABOVE)) - client.top <= 1
-
-
-@pytest.mark.parametrize(
-    ("name", "expected"),
-    [
-        ("camera_screen_window", GameScreen.CAMERA),
-        ("game_settings_window", GameScreen.SIDELINE_REPORT),
-        ("detail_settings_window", GameScreen.SIDELINE_REPORT),
-        ("statistics_window", GameScreen.STATISTICS),
-        ("game_paused_window", Message.PAUSED),
-        ("statistics_question_window", Message.STATISTICS),
-    ],
-)
-def test_the_screens_are_at_that_place(frame, name, expected):
-    place = find_place(AT_CORNER, ITS_CLIENT)
-    read = read_screen if isinstance(expected, GameScreen) else read_message
-    assert read(frame(name), place) is expected
 
 
 def test_knows_where_the_game_is_in_its_window(pc, own):

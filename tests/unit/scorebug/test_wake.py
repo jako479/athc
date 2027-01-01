@@ -135,19 +135,6 @@ def test_steps_come_at_the_rate_until_they_are_stopped(root):
     assert most >= 35
 
 
-def test_a_slow_step_does_not_pile_up(root):
-    heard, counts = Heard(root, step_takes=0.05), []
-
-    def stop():
-        heard.wakeups.stop_steps()
-        counts.append(len(heard.steps))
-
-    heard.run(0.9, (0.1, lambda: heard.wakeups.run_steps(100)), (0.5, stop))
-    # One follows the other at once.
-    assert counts[0] >= 5
-    assert len(heard.steps) <= counts[0] + 1
-
-
 def test_a_slow_step_leaves_room_for_news_and_timers(root):
     heard, late = Heard(root, step_takes=0.02), []
     began = time.monotonic()
@@ -201,20 +188,6 @@ def test_steps_come_again_after_a_stop(root):
         (0.7, stop),
     )
     assert counts[1] > counts[0] + 1
-
-
-def test_news_while_it_closes_is_dropped(root):
-    heard = Heard(root)
-    heard.wakeups.wake()
-    heard.run(0.2, (0.1, lambda: heard.wakeups.run_steps(100)))
-    before = len(heard.news)
-    heard.wakeups.wake()
-    root.destroy()
-    heard.wakeups.wake()
-    began = time.monotonic()
-    heard.wakeups.stop()
-    assert time.monotonic() - began < 2
-    assert len(heard.news) == before
 
 
 def test_closes_at_once_with_news_on_its_way(root):

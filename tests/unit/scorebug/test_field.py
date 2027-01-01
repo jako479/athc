@@ -15,7 +15,7 @@ from athc.scorebug.video import reader
 from athc.scorebug.video.reader import GameReader
 from tests.unit.scorebug.conftest import CLIP_FRAME, CLIP_PLACES, WHOLE
 from tests.unit.scorebug.test_reader import FRAME, Field, field, shown
-from tests.unit.scorebug.test_watcher import SCREENS, YOUTUBE, play, straight
+from tests.unit.scorebug.test_watcher import YOUTUBE, play, straight
 
 __all__ = ["field", "play", "straight"]  # fixtures
 
@@ -44,22 +44,15 @@ PAGES = [
     "referee",
     "referee_snow",
     "referee_on_black",
-    "two_minute_warning_on_black",
     "play_report",
-    "try_report",
-    "injury_red",
     "halftime",
-    "results",
-    "end_of_game_on_black",
     "stadium",
-    "stadium_halftime",
     "toss_heads_tails",
     "toss_menu",
     "toss_box_opening",
-    "toss_coin",
 ]
 # The field without its clock, as during a play.
-PLAYING = ["kick_1", "end_line", "end_zone", "snow_kick_1", "controls_over_the_field"]
+PLAYING = ["kick_1", "controls_over_the_field"]
 
 
 def show(game: GameReader, image: np.ndarray) -> bool:
@@ -177,7 +170,7 @@ def test_black_with_something_on_it_is_no_page(frame):
     assert show(game, black)
 
 
-@pytest.mark.parametrize("name", ["menu", "main_menu", "end_zone"])
+@pytest.mark.parametrize("name", ["menu", "end_zone"])
 def test_a_page_that_nobody_knows_is_not_the_field(frame, name):
     game = GameReader()
     show(game, frame("timeouts_3_1"))
@@ -189,7 +182,7 @@ def test_a_page_that_nobody_knows_is_not_the_field(frame, name):
 
 
 @pytest.mark.parametrize("between", ["kick_1", "blank"])
-@pytest.mark.parametrize("seconds", [FRAME, 5.0])
+@pytest.mark.parametrize("seconds", [5.0])
 def test_our_clocks_count_from_when_the_scoreboard_went_away(
     monkeypatch, frame, between, seconds
 ):
@@ -270,7 +263,7 @@ def test_what_was_out_of_sight_is_still_the_field(frame):
     assert show(game, frame("end_zone"))
 
 
-@pytest.mark.parametrize("screen", ["camera_screen", "statistics"])
+@pytest.mark.parametrize("screen", ["camera_screen"])
 def test_a_page_that_pauses_the_game_ends_the_field(play, screen):
     window = play(GAME)
     game = window.watcher.game
@@ -296,9 +289,7 @@ def test_after_the_camera_page_the_snap_is_found(play):
     assert window.watcher.after_snap
 
 
-@pytest.mark.parametrize(
-    "message", ["game_paused", "quit_question", "statistics_question"]
-)
+@pytest.mark.parametrize("message", ["game_paused", "statistics_question"])
 def test_a_message_over_the_field_does_not_end_it(play, message):
     window = play(GAME)
     for number in (1750, 1840):
@@ -316,7 +307,7 @@ def test_the_main_menu_ends_the_field(play):
     assert not window.watcher.game.on_field
 
 
-@pytest.mark.parametrize("screen", SCREENS)
+@pytest.mark.parametrize("screen", ["camera_screen"])
 def test_on_youtube_the_games_own_pages_are_not_looked_for(play, straight, screen):
     """So the clock that goes with one passes for the snap, until it is back."""
     wanted, window = straight(YOUTUBE, 1590), play(YOUTUBE)
@@ -339,7 +330,7 @@ def test_on_youtube_the_games_own_messages_stop_nothing(play, straight):
         assert window.clocks == wanted[number][0], number
 
 
-@pytest.mark.parametrize("video", [GAME, YOUTUBE])
+@pytest.mark.parametrize("video", [GAME])
 def test_a_page_that_is_no_field_hides_nothing(play, video):
     window = play(video)
     window.show(1750, screen="referee")

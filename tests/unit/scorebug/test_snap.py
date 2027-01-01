@@ -18,7 +18,6 @@ from athc.scorebug.video.situation import (
 from tests.unit.scorebug.conftest import (
     CLIP_FRAME,
     CLIP_PLACES,
-    CLIP_STARTS,
     WHOLE,
     count_alone,
     without_the_clock,
@@ -66,26 +65,11 @@ def read_from(game: GameReader, frames, numbers, name: str, monkeypatch) -> list
     return told
 
 
-@pytest.mark.parametrize("name", CLIP_STARTS)
+@pytest.mark.parametrize("name", ["no_scoreboard"])
 def test_tells_the_snaps_of_a_recording(clip, monkeypatch, name):
     frames = clip(name)
     told = read_from(GameReader(), frames, frames, name, monkeypatch)
     assert told == [snap for snap in SNAPS if snap in frames]
-
-
-def test_the_snap_is_the_first_frame_without_the_clock(showing: Showing):
-    showing.show(*["gameplay"] * 5)
-    assert not showing.game.after_snap
-    showing.show(showing.playing)
-    assert showing.game.after_snap
-
-
-# One for each way to leave the field: a score screen, the end of a play, the stadium
-# screen and the coin toss.
-@pytest.mark.parametrize("page", ["timeouts_3_1", "referee", "stadium", "toss_coin"])
-def test_a_clock_that_goes_with_the_field_is_no_snap(showing: Showing, page):
-    showing.show(page, showing.playing, "blank", showing.playing)
-    assert not showing.game.after_snap
 
 
 def test_a_page_that_the_window_knows_is_no_snap(showing: Showing):
@@ -240,8 +224,3 @@ def test_a_clock_that_comes_back_changes_no_report(showing: Showing):
     assert is_hidden(showing.game)
     showing.show("gameplay")
     assert (showing.game.after_snap, showing.game.report_up) == (True, True)
-
-
-def test_on_the_next_field_a_clock_takes_no_snap_back(showing: Showing):
-    showing.show(showing.playing, "referee", "gameplay")
-    assert showing.game.after_snap

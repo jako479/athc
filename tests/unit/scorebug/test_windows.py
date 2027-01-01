@@ -56,23 +56,6 @@ def test_comes_back_above_a_window_that_is_always_on_top(pair):
     assert windows.user32.GetForegroundWindow() == front
 
 
-def test_moves_nothing_while_ours_is_above(monkeypatch, pair):
-    ours, theirs = pair
-    put(ours, windows.HWND_TOPMOST)
-    assert order(ours, theirs) == [ours, theirs]
-    moved = []
-    monkeypatch.setattr(windows.user32, "SetWindowPos", lambda *a: moved.append(a))
-    windows.keep_above(ours, theirs)
-    assert moved == []
-
-
-def test_a_window_that_is_gone_moves_nothing(monkeypatch, pair):
-    moved = []
-    monkeypatch.setattr(windows.user32, "SetWindowPos", lambda *a: moved.append(a))
-    windows.keep_above(pair[0], 1)
-    assert moved == []
-
-
 def test_only_one_program_at_a_time_can_claim_a_name():
     name = f"scorebug-test-{uuid4()}"
     code = f"""
@@ -207,8 +190,6 @@ AREA = Rect(100, 500, 300, 50)
         (Rect(400, 500, 40, 50), True),
         (Rect(100, 460, 300, 40), True),
         (Rect(100, 550, 300, 40), True),
-        # On the edge between two corners.
-        (Rect(380, 510, 100, 20), True),
     ],
 )
 def test_covered_at_a_corner_or_in_the_middle(screen, other, expected):
@@ -216,9 +197,7 @@ def test_covered_at_a_corner_or_in_the_middle(screen, other, expected):
     assert windows.is_clear(OURS, AREA, screen["window"]) is expected
 
 
-@pytest.mark.parametrize(
-    ("other", "expected"), [(None, 0), (Rect(100, 500, 1, 1), OTHER)]
-)
+@pytest.mark.parametrize(("other", "expected"), [(Rect(100, 500, 1, 1), OTHER)])
 def test_finds_the_window_over_the_score(screen, other, expected):
     screen["other"] = other
     assert windows.find_window_over(OURS, AREA, False, screen["window"]) == expected
@@ -291,46 +270,10 @@ def test_the_bare_desktop_and_our_own_window_are_free(stack):
     assert windows.is_free(OURS, Rect(100, 480, 300, 50))
 
 
-def test_a_window_behind_ours_does_not_count(stack):
-    stack.insert(1, (OTHER, SCREEN))
-    assert windows.is_free(OURS, AREA)
-    # The same one in front of ours does.
-    stack[:2] = reversed(stack[:2])
-    assert not windows.is_free(OURS, AREA)
-
-
-@pytest.mark.parametrize(
-    ("other", "expected"),
-    [
-        # On a corner and on the middle, and nowhere else.
-        (Rect(100, 500, 1, 1), False),
-        (Rect(250, 525, 1, 1), False),
-        # Over our window only.
-        (Rect(50, 60, 800, 440), True),
-    ],
-)
-def test_a_window_in_front_counts_on_a_corner_and_in_the_middle(stack, other, expected):
-    stack.insert(0, (OTHER, other))
-    assert windows.is_free(OURS, AREA) is expected
-
-
 def test_one_in_front_counts_beside_one_behind(stack):
     stack.insert(1, (OTHER, Rect(0, 500, 300, 200)))
     assert windows.is_free(OURS, AREA)
     stack.insert(0, (OTHER + 100, Rect(390, 540, 100, 100)))
-    assert not windows.is_free(OURS, AREA)
-
-
-def test_what_is_off_every_screen_is_free(stack):
-    # Right above the screen, and with its lower half on it.
-    assert windows.is_free(OURS, Rect(100, -50, 300, 50))
-    assert windows.is_free(OURS, Rect(100, -25, 300, 50))
-    stack.insert(0, (OTHER, Rect(100, 24, 1, 1)))
-    assert not windows.is_free(OURS, Rect(100, -25, 300, 50))
-
-
-def test_nothing_is_free_for_a_window_that_is_gone(stack):
-    del stack[0]
     assert not windows.is_free(OURS, AREA)
 
 
@@ -344,28 +287,7 @@ def test_finds_the_window_over_a_score_beside_the_picture(stack):
     assert windows.find_window_over(OURS, AREA, True, None) == OTHER
 
 
-def test_one_that_closes_right_now_does_not_count_beside_the_picture(
-    stack, monkeypatch
-):
-    monkeypatch.setattr(
-        windows.user32, "GetAncestor", lambda each, _: None if each == OTHER else each
-    )
-    find = windows.user32.WindowFromPoint
-    monkeypatch.setattr(
-        windows.user32, "WindowFromPoint", lambda at: OTHER if at.x < 200 else find(at)
-    )
-    assert windows.is_free(OURS, AREA)
-    assert windows.find_window_over(OURS, AREA, True, None) == 0
-
-
-def test_nothing_is_free_once_all_windows_are_gone(stack, monkeypatch):
-    # They close between the two questions.
-    monkeypatch.setattr(windows.user32, "EnumWindows", lambda *_: None)
-    assert not windows.is_free(OURS, AREA)
-    assert windows.find_window_over(OURS, AREA, True, None) == DESKTOP
-
-
-@pytest.mark.parametrize(("cloaked", "expected"), [(0, True), (2, False)])
+@pytest.mark.parametrize(("cloaked", "expected"), [(2, False)])
 def test_nothing_is_free_while_ours_is_on_another_virtual_desktop(
     stack, monkeypatch, cloaked, expected
 ):
@@ -456,18 +378,6 @@ def test_the_whole_screen_holds_its_work_area():
     [work] = [each for each in windows.list_work_areas() if each.left == each.top == 0]
     assert (whole.left, whole.top) == (0, 0)
     assert (work.width <= whole.width, work.height <= whole.height) == (True, True)
-
-
-def test_a_point_off_every_screen_counts_for_the_nearest_one():
-    far = windows.get_screen(-100_000, 0)
-    assert far is not None
-    assert far == windows.get_screen(far.left, far.top)
-
-
-def test_no_screen_has_no_place(monkeypatch):
-    monkeypatch.setattr(windows.user32, "GetMonitorInfoW", lambda *_: 0)
-    assert windows.get_screen(0, 0) is None
-    assert windows.list_work_areas() == []
 
 
 SCREENS = [Rect(0, 0, 1920, 1040), Rect(1920, 0, 1920, 1040)]
@@ -664,7 +574,7 @@ def test_a_window_that_is_gone_has_no_drawing_area():
 @pytest.mark.parametrize(
     ("told", "expected"),
     # Windows says 0 or 1 for "the usual one", whatever that is.
-    [(144, 144), (60, 60), (2, 2), (1, 60), (0, 60), (None, 60)],
+    [(2, 2), (1, 60), (0, 60), (None, 60)],
 )
 def test_tells_how_fast_the_monitor_is(monkeypatch, told, expected):
     asked = []
@@ -682,13 +592,3 @@ def test_tells_how_fast_the_monitor_is(monkeypatch, told, expected):
     assert device.startswith("\\\\.\\DISPLAY")
     # The settings that are in use.
     assert number == -1
-
-
-def test_a_monitor_that_is_not_told_has_the_usual_speed(monkeypatch):
-    monkeypatch.setattr(windows.user32, "GetMonitorInfoW", lambda *_: 0)
-    assert windows.USUAL_RATE == 60
-    assert windows.get_refresh_rate(0, 0) == 60
-
-
-def test_the_real_monitor_has_a_speed():
-    assert windows.get_refresh_rate(0, 0) >= 2

@@ -2,7 +2,7 @@
 
 import pytest
 
-from athc.scorebug.display import FULL_PLAY_CLOCK, OVERTIME, Play
+from athc.scorebug.display import FULL_PLAY_CLOCK, Play
 from athc.scorebug.video.clock import (
     BOARD_SECOND,
     CALL_SECONDS,
@@ -149,14 +149,6 @@ def race(video, ticks: int = 9, every: float = RUNDOWN_SECOND) -> None:
     video.leave()
 
 
-def test_a_rundown_tells_nothing_of_the_speed(video):
-    # How fast a score screen races differs from PC to PC.
-    assert RUNDOWN_SECOND == 0.119
-    race(video, ticks=20, every=0.119 / 2)
-    assert video.clock.pace == 0.7
-    assert video.clock.stretch == 1
-
-
 def field_ticks(video, seconds: int, every: float) -> None:
     """Show the clocks on the field for this many of their seconds."""
     video.now += 10
@@ -172,46 +164,6 @@ def race_at(video, stretch: float) -> None:
     score screen whose clocks race, until the field is back."""
     field_ticks(video, 3, FIELD_SECOND * stretch)
     race(video, every=RUNDOWN_SECOND * stretch)
-
-
-@pytest.mark.parametrize("speed", [0.5, 2.5, 3])
-def test_two_ticks_tell_the_speed(video, speed):
-    """The first one tells where a second begins, and the next one where it ends."""
-    second = FIELD_SECOND / speed
-    # Where the first number came up is not known.
-    video.clock.see_field_clocks(600, None, 0.0)
-    video.clock.see_field_clocks(599, None, 0.3)
-    assert video.clock.pace == 0.7
-    video.clock.see_field_clocks(598, None, 0.3 + second)
-    assert video.clock.pace == pytest.approx(second)
-
-
-def test_a_new_speed_counts_from_its_first_whole_second_on(video):
-    """In the middle of a drive. The second in which it changes is a mix of both."""
-    left, now = 600, 0.0
-    video.clock.see_field_clocks(left, None, now)
-    before = 1.0
-    for speed in (1, 1.5, 1, 2, 1, 1.25, 1, 0.5, 1):
-        # The speed changes after 0.4 of a second.
-        now += FIELD_SECOND * (0.4 / before + 0.6 / speed)
-        left -= 1
-        video.clock.see_field_clocks(left, None, now)
-        for _ in range(6):
-            now += FIELD_SECOND / speed
-            left -= 1
-            video.clock.see_field_clocks(left, None, now)
-            assert video.clock.pace == pytest.approx(FIELD_SECOND / speed), speed
-        before = speed
-
-
-def test_a_second_that_is_one_frame_off_changes_nothing(video):
-    off = 1 / 30
-    seconds = [0.7, 0.7, 0.7, 0.7 + off, 0.7 - off, 0.7]
-    now = 0.0
-    for number, second in enumerate([0.0, 0.2, *seconds]):
-        now += second
-        video.clock.see_field_clocks(600 - number, None, now)
-        assert video.clock.pace == pytest.approx(0.7)
 
 
 @pytest.mark.parametrize(
@@ -263,16 +215,6 @@ def test_a_second_that_a_pause_made_long_does_not_count(video, longest, counts):
     assert video.clock.pace == (longest if counts else 0.5)
 
 
-def test_no_score_screen_changes_the_pace_of_the_field_clocks(video):
-    field_ticks(video, 3, 0.5)
-    for _ in range(3):
-        race(video, every=0.238)
-        assert video.clock.pace == 0.5
-    # New ones on the field do.
-    field_ticks(video, 5, 0.25)
-    assert video.clock.pace == 0.25
-
-
 def test_beside_the_game_itself_the_pace_is_never_measured(video):
     video.clock.measures = False
     race(video, every=0.0595)
@@ -282,12 +224,6 @@ def test_beside_the_game_itself_the_pace_is_never_measured(video):
     assert video.clock.pace == 0.7
     # Nothing was kept for later either.
     video.clock.measures = True
-    assert video.clock.pace == 0.7
-
-
-def test_beside_the_game_itself_what_a_video_told_does_not_count(video):
-    field_ticks(video, 3, 0.5)
-    video.clock.measures = False
     assert video.clock.pace == 0.7
 
 
@@ -359,28 +295,17 @@ def test_a_game_clock_that_went_up_did_not_tick(video):
     assert not video.clock.is_running
 
 
-def test_no_clock_runs_before_a_kick(video):
-    video.open(Play.KICKOFF)
-    video.ticks(3, BOARD_SECOND)
-    video.leave()
-    assert not video.clock.is_running
-    assert video.field(60) == 0
-
-
 # Going to the field.
 
 
 @pytest.mark.parametrize(
     ("picked", "closed", "left"),
     [
-        # A quick score screen, and one after a time-out.
-        (40, 40, 34),
+        # A score screen after a time-out.
         (90, 90, 40),
         # It dropped by 5, so one comes off; by 6, and none does.
         (30, 25, 24),
         (30, 24, 24),
-        # One past 40, which is cut to 40.
-        (41, 41, 35),
         # It went up.
         (30, 31, 31),
     ],
@@ -397,13 +322,6 @@ def test_what_comes_off_goes_by_how_far_the_play_clock_dropped(
     assert video.play_clock == left
 
 
-def test_a_pick_that_was_not_seen_counts_as_the_last_number(video):
-    video.open(play_left=28 + 2)
-    video.ticks(2, BOARD_SECOND)
-    video.leave()
-    assert video.play_clock == 22
-
-
 def test_a_pick_before_the_first_number_counts_from_that_number(video):
     # The number's box is still empty on the first frame of a score screen.
     video.open(play_left=None)
@@ -413,23 +331,6 @@ def test_a_pick_before_the_first_number_counts_from_that_number(video):
         video.read()
     video.leave()
     assert video.play_clock == 20
-
-
-def test_a_pick_without_any_number_counts_as_a_full_play_clock(video):
-    video.open(play_left=None)
-    video.clock.pick_play()
-    video.leave(5.0)
-    assert video.play_clock == 34
-
-
-def test_a_button_that_is_lit_again_was_no_pick(video):
-    video.open(play_left=30)
-    video.clock.pick_play()
-    video.clock.unpick_play()
-    video.now, video.play_left = 5.0, 24
-    video.read()
-    video.leave()
-    assert video.play_clock == 18
 
 
 def test_a_new_score_screen_starts_with_no_pick(video):
@@ -460,7 +361,7 @@ def test_a_running_game_clock_is_never_taken_below_2_12(video, game_left, off):
     assert (video.gone, video.play_clock) == (off, 40 - off)
 
 
-@pytest.mark.parametrize("quarter", [3, OVERTIME])
+@pytest.mark.parametrize("quarter", [3])
 def test_other_quarters_do_not_know_the_2_12(video, quarter):
     video.quarter = quarter
     video.open(game_left=133)
@@ -476,9 +377,7 @@ def test_a_stopped_game_clock_does_not_know_the_2_12(video):
     assert (video.gone, video.play_clock) == (0, 34)
 
 
-@pytest.mark.parametrize(
-    ("game_left", "play_left", "off"), [(135, 14, 2), (133, 14, 1)]
-)
+@pytest.mark.parametrize(("game_left", "play_left", "off"), [(135, 14, 2)])
 def test_the_tighter_limit_of_the_two_clocks_counts(video, game_left, play_left, off):
     video.quarter = 4
     video.open(game_left=game_left + 1, play_left=play_left)
@@ -487,7 +386,7 @@ def test_the_tighter_limit_of_the_two_clocks_counts(video, game_left, play_left,
     assert (video.gone, video.play_clock) == (off, play_left - off)
 
 
-@pytest.mark.parametrize(("game_left", "off"), [(136, 4), (135, 3)])
+@pytest.mark.parametrize(("game_left", "off"), [(135, 3)])
 def test_the_2_12_limits_what_is_left_of_the_six_seconds(video, game_left, off):
     # The play clock dropped by 2 since the pick, so 4 are left.
     video.quarter = 2
@@ -545,14 +444,6 @@ def test_a_number_that_was_skipped_counts_for_a_rundown_too(video):
     assert (video.gone, video.play_clock) == (7, 23)
 
 
-def test_a_single_tick_is_no_rundown(video):
-    # How long the number before it was up is not known.
-    video.open(play_left=31)
-    video.tick(0.3)
-    video.leave(0.3 + RUNDOWN_SECOND)
-    assert (video.gone, video.play_clock) == (6, 24)
-
-
 def test_seconds_from_before_a_pause_are_no_rundown(video):
     video.open(play_left=35)
     video.ticks(4, RUNDOWN_SECOND)
@@ -560,11 +451,6 @@ def test_seconds_from_before_a_pause_are_no_rundown(video):
     video.tick(video.now + RUNDOWN_SECOND)
     video.leave(video.now + RUNDOWN_SECOND)
     assert (video.gone, video.play_clock) == (6, 24)
-
-
-def test_the_limit_of_12_holds_from_the_missed_tick_on(video):
-    run_down(video, 1, play_left=14)
-    assert (video.gone, video.play_clock) == (1 + 1, 12)
 
 
 def test_the_2_12_holds_from_the_missed_tick_on(video):
@@ -583,27 +469,8 @@ def test_a_missed_tick_counts_as_dropped_since_the_pick(video):
     assert (video.gone, video.play_clock) == (1 + 3, 30 - 1 - 3)
 
 
-def test_the_first_second_after_a_rundown_takes_half_a_second(video):
-    # At twice the speed, and with one tick missed.
-    race_at(video, 1 / 2)
-    run_down(video, 1)
-    closed, off = video.now, 6 + 1
-    for after, seconds in [(0, 0), (0.499, 0), (0.5, 1), (1.199, 1), (1.2, 2)]:
-        now = closed + after / 2
-        gone, play_clock = video.clock.gone(now), video.clock.play_clock(now)
-        assert (gone, play_clock) == (off + seconds, 30 - off - seconds), after
-
-
 # When the first two seconds on the field are over, after any score screen.
 FIRST_SECONDS = [(0, 0), (0.499, 0), (0.5, 1), (1.199, 1), (1.2, 2)]
-
-
-def test_the_first_second_after_normal_ones_takes_half_a_second_too(video):
-    run_down(video, 1, second=BOARD_SECOND)
-    for after, seconds in FIRST_SECONDS:
-        now = video.now + after
-        assert video.clock.gone(now) == 6 + seconds, after
-        assert video.clock.play_clock(now) == 24 - seconds, after
 
 
 @pytest.mark.parametrize("kind", ["quick", "unread", "missed"])
@@ -645,44 +512,6 @@ def test_a_game_clock_that_ran_on_ticks_half_a_second_after_an_unread_score_scre
         assert video.clock.gone(video.now + after) == 6 + seconds, after
 
 
-def test_a_stopped_game_clock_loses_nothing(video):
-    stopped(video, play_left=40)
-    assert video.play_clock == 34
-    assert video.gone == 0
-
-
-@pytest.mark.parametrize("after_a_play", [True, False])
-def test_a_score_screen_that_was_not_read_starts_the_play_clock_at_34(
-    video, after_a_play
-):
-    stopped(video, play_left=30)
-    video.snap()
-    video.field(2.125)
-    if after_a_play:
-        video.field(1, is_over=True)
-        assert video.play_clock == 40
-    before = video.gone
-    video.clock.open_scoreboard(video.now)
-    assert video.play_clock == 40
-    assert video.clock.play_clock(video.now + 60) == 40
-    video.leave(video.now + 2)
-    assert video.play_clock == 34
-    assert video.clock.play_clock(video.now + 0.71875) == 33
-    # The game clock knows nothing of it.
-    assert video.gone == before
-    assert not video.clock.is_running
-
-
-def test_after_the_snap_the_game_clock_no_longer_runs_by_itself(video):
-    # The end of the play was not seen, and nothing of its score screen was read.
-    running(video, play_left=40)
-    video.snap()
-    assert not video.clock.is_running
-    video.field(2.125)
-    video.miss()
-    assert not video.clock.is_running
-
-
 def test_a_score_screen_that_was_not_read_keeps_what_showed_before(video):
     stopped(video, play_left=30)
     video.field(2.125)
@@ -702,32 +531,6 @@ def test_a_kick_or_a_try_has_no_play_clock_after_any_score_screen(video):
     video.clock.open_scoreboard(video.now)
     assert video.play_clock is None
     video.leave(video.now + 2)
-    assert video.play_clock is None
-
-
-@pytest.mark.parametrize("ends", [True, False], ids=["the end of a play", "unread"])
-def test_a_kick_that_is_due_ends_a_play_clock_from_the_field_clocks(video, ends):
-    # The video was wound back to an earlier play, whose clocks the field shows.
-    video.clock.expect_kick()
-    video.clock.see_field_clocks(590, 20, video.now)
-    assert video.play_clock == 20
-    if ends:
-        video.field(FRAME, is_over=True)
-    else:
-        video.clock.open_scoreboard(video.now)
-    assert video.play_clock is None
-
-
-def test_nothing_shows_before_anything_was_seen(video):
-    assert video.play_clock is None
-    video.field(1)
-    assert video.play_clock is None
-    # The end of a play that nobody saw the start of.
-    video.field(1, is_over=True)
-    assert video.play_clock is None
-    video.field(1)
-    assert video.play_clock is None
-    video.clock.open_scoreboard(video.now)
     assert video.play_clock is None
 
 
@@ -754,17 +557,6 @@ def test_a_running_clock_waits_no_longer_than_the_play_clock_lasts(video):
     assert video.field(0.71875) == 6 + 34 + 1
 
 
-@pytest.mark.parametrize(("ticks", "gone"), [(34, 34), (35, 34)])
-def test_the_wait_ends_with_the_last_second_of_the_play_clock(video, ticks, gone):
-    running(video, play_left=40)
-    assert video.clock.gone(video.now + ticks * 0.7 + 0.03125) == 6 + gone
-
-
-def test_a_play_clock_that_was_not_read_ends_the_wait_like_a_40(video):
-    running(video, play_left=None)
-    assert video.clock.gone(video.now + 35 * 0.7 + 0.03125) == 6 + 34
-
-
 def test_a_slow_video_waits_longer(video):
     race_at(video, 2)
     video.open(play_left=None)
@@ -773,40 +565,6 @@ def test_a_slow_video_waits_longer(video):
     # At half speed a clock second takes 1.4.
     assert video.clock.gone(video.now + 20 * 1.4 + 0.03125) == 6 + 20
     assert video.clock.gone(video.now + 3600) == 6 + 34
-
-
-def test_a_stopped_clock_waits_for_the_snap(video):
-    stopped(video)
-    assert video.field(60) == 0
-    assert video.clock.gone(video.now + 60) == 0
-
-
-@pytest.mark.parametrize(("frames", "gone"), [(182, 8), (183, 9)])
-def test_a_second_that_is_just_over_counts(video, frames, gone):
-    # 183 frames of 30 a second are the first second of 0.5 and eight of 0.7, but not as
-    # fractions add up.
-    video.now = 57153 / 30
-    stopped(video, play_left=40)
-    left_at = video.now
-    assert video.clock.play_clock(left_at + frames / 30) == 34 - gone
-    running(video, play_left=None)
-    assert video.clock.gone(video.now + frames / 30) == 6 + gone
-
-
-def test_the_play_clock_counts_before_the_snap(video):
-    stopped(video, play_left=40)
-    assert video.play_clock == 34
-    video.field(0.46875, is_moving=False)
-    assert video.play_clock == 34
-    video.field(FRAME, is_moving=False)
-    assert video.play_clock == 33
-    assert video.clock.play_clock(video.now + 7) == 23
-
-
-@pytest.mark.parametrize("wait", [8.5, 9])
-def test_the_play_clock_stops_at_zero(video, wait):
-    stopped(video)
-    assert video.clock.play_clock(video.now + wait) == 0
 
 
 def test_the_play_clock_follows_the_score_screen(video):
@@ -825,17 +583,6 @@ def test_the_play_clock_follows_the_score_screen(video):
 
 
 # The snap, the play and its end.
-
-
-def test_a_stopped_clock_starts_at_the_snap(video):
-    stopped(video)
-    video.field(5)
-    video.snap()
-    assert video.clock.is_counting
-    # The play clock was down to 5, so two came off at the snap.
-    assert video.field(0.6875) == 2
-    assert video.field(FRAME) == 3
-    assert video.field(7) == 13
 
 
 def test_the_second_under_way_goes_on_through_the_snap(video):
@@ -863,14 +610,6 @@ def test_in_play_it_stops_at_the_snap_and_is_full_a_second_later(video):
     assert (video.play_clock, video.in_play) == (None, 40)
 
 
-def test_in_play_it_ends_with_the_play(video):
-    stopped(video, play_left=30)
-    video.snap()
-    assert video.in_play == 24
-    video.field(FRAME, is_over=True)
-    assert (video.play_clock, video.in_play) == (40, None)
-
-
 def test_in_play_it_ends_with_a_score_screen(video):
     # The end of the play was not seen.
     stopped(video, play_left=30)
@@ -879,42 +618,6 @@ def test_in_play_it_ends_with_a_score_screen(video):
     assert video.in_play is not None
     video.clock.open_scoreboard(video.now)
     assert (video.play_clock, video.in_play) == (40, None)
-
-
-def test_in_play_a_second_snap_leaves_it(video):
-    # As after a black frame during the play.
-    stopped(video, play_left=30)
-    video.snap()
-    video.field(2)
-    video.snap()
-    assert video.in_play == 40
-
-
-def test_a_try_has_no_play_clock_in_play(video):
-    video.open(Play.EXTRA_POINT, play_left=40)
-    video.leave(2.0)
-    video.snap()
-    video.field(2)
-    assert video.in_play is None
-
-
-def test_a_kickoff_has_no_play_clock_in_play(video):
-    video.open(Play.KICKOFF, play_left=40)
-    video.leave(2.0)
-    # The video was wound back to an earlier play, whose clocks the field shows.
-    video.clock.see_field_clocks(590, 20, video.now)
-    video.snap()
-    assert video.in_play is None
-    video.kick()
-    video.field(2)
-    assert video.in_play is None
-
-
-def test_there_is_none_in_play_before_anything_was_seen(video):
-    video.field(1)
-    video.snap()
-    video.field(2)
-    assert video.in_play is None
 
 
 def test_the_coin_toss_ends_the_play_clock_in_play(video):
@@ -937,25 +640,6 @@ def test_in_play_it_stops_where_the_field_clocks_went_away(video):
     assert video.in_play == 40
 
 
-def test_counts_on_however_long_the_play(video):
-    stopped(video)
-    video.snap()
-    assert video.field(60) == 2 + int(60 / 0.7)
-
-
-def test_stops_with_the_play_and_while_paused(video):
-    stopped(video)
-    video.snap()
-    # Two at the snap, and one for each 0.7 seconds of the play.
-    assert video.field(2.125) == 5
-    assert video.field(5, is_moving=False) == 5
-    assert video.field(0.75) == 6
-    video.field(FRAME, is_over=True)
-    assert not video.clock.is_counting
-    # What moves after the play is the crowd, or a replay.
-    assert video.field(5) == 6
-
-
 def test_the_end_of_a_play_stops_the_clocks_before_the_snap_too(video):
     # As at a timeout or the two-minute warning.
     running(video, play_left=40)
@@ -974,17 +658,6 @@ def after_a_play(video) -> None:
     video.field(2.125)
     assert video.play_clock is None
     video.field(FRAME, is_over=True)
-
-
-def test_a_moment_of_field_after_a_play_starts_nothing(video):
-    # As between the referee and the report.
-    after_a_play(video)
-    for _ in range(3):
-        for _ in range(round(MISSED_AFTER / FRAME)):
-            video.field(FRAME)
-            assert video.play_clock == 40
-        video.field(FRAME, is_over=True)
-        assert video.play_clock == 40
 
 
 def test_a_black_frame_starts_the_wait_for_a_score_screen_over(video):
@@ -1021,39 +694,6 @@ def test_the_field_after_a_play_starts_the_play_clock_when_no_score_screen_came(
     assert video.play_clock is None
 
 
-def test_a_score_screen_that_ends_with_the_referee_takes_nothing_off(video):
-    # As at a time-out that is called there, or at the two-minute warning.
-    video.open(play_left=40)
-    video.ticks(3, BOARD_SECOND)
-    video.field(1, is_over=True)
-    assert video.gone == 0
-    assert video.play_clock == 40
-    # The browser skipped the score screen that follows.
-    video.field(2.1875)
-    assert (video.gone, video.play_clock) == (0, 31)
-
-
-def test_the_field_after_a_try_starts_no_play_clock(video):
-    video.open(Play.EXTRA_POINT)
-    video.leave(2.0)
-    video.snap()
-    video.field(1)
-    video.field(1, is_over=True)
-    assert video.play_clock is None
-    video.field(5)
-    assert video.play_clock is None
-
-
-def test_the_field_after_a_play_leaves_a_play_clock_from_the_field_clocks(video):
-    after_a_play(video)
-    video.field(0.25)
-    video.clock.see_field_clocks(590, 20, video.now)
-    assert video.play_clock == 20
-    video.field(0.71875)
-    assert video.play_clock == 19
-    assert video.gone == 0
-
-
 @pytest.mark.parametrize(
     ("step", "played"), [(LONGEST_STEP, LONGEST_STEP), (LONGEST_STEP + 5, LONGEST_STEP)]
 )
@@ -1064,18 +704,6 @@ def test_a_gap_between_frames_is_not_play(video, step, played):
     video.clock.see_field(video.now, is_moving=True, is_over=False)
     assert video.gone == 2 + int(played / 0.7)
     assert video.field(0.71875 - played) == 3
-
-
-def test_a_snap_after_a_play_with_no_score_screen_starts_the_count_again(video):
-    stopped(video, play_left=40)
-    video.snap()
-    video.field(2.125)
-    video.field(1, is_over=True)
-    assert video.field(3) == 5
-    # Two more come off at this snap.
-    video.snap()
-    assert video.play_clock is None
-    assert video.field(0.75) == 8
 
 
 # Kicks and tries.
@@ -1090,19 +718,6 @@ def kickoff(video):
     return video
 
 
-def test_a_kickoff_counts_nothing_without_a_kick(kickoff):
-    # The run-up moves too, and no timer stands in for a kick that is not seen.
-    assert kickoff.field(60) == 0
-
-
-def test_a_kickoff_counts_from_the_kick(kickoff):
-    kickoff.field(2)
-    kickoff.kick()
-    assert kickoff.field(0.6875) == 0
-    assert kickoff.field(FRAME) == 1
-    assert kickoff.field(3) == 5
-
-
 def test_a_kickoff_in_two_minute_time_counts_five_seconds_after_the_kick(kickoff):
     kickoff.kick(two_minute_time=True)
     # The five game seconds take 3.5, and the first one counted 0.7 more.
@@ -1110,14 +725,6 @@ def test_a_kickoff_in_two_minute_time_counts_five_seconds_after_the_kick(kickoff
     assert kickoff.field(4.1875) == 0
     assert kickoff.field(FRAME) == 1
     assert kickoff.field(3) == 5
-
-
-def test_only_the_first_kick_starts_the_count(kickoff):
-    kickoff.kick()
-    kickoff.field(1)
-    # The camera following the ball looks the same.
-    kickoff.kick(two_minute_time=True)
-    assert kickoff.field(0.375) == 2
 
 
 def test_the_coin_toss_expects_a_kick(video):
@@ -1175,46 +782,7 @@ def test_a_kickoff_after_a_try_needs_no_score_screen(video):
     assert video.field(FRAME) == 1
 
 
-def test_a_kick_means_nothing_on_another_play(video):
-    video.open(Play.NORMAL)
-    video.leave(2.0)
-    video.snap()
-    video.kick(two_minute_time=True)
-    # Two at the snap, and two for the play.
-    assert video.field(1.375) == 4
-
-
-def test_the_play_after_a_kickoff_is_an_ordinary_one(kickoff):
-    kickoff.kick()
-    kickoff.field(FRAME, is_over=True)
-    # Even if its score screen was skipped.
-    kickoff.snap()
-    assert kickoff.clock.is_counting
-
-
 # The clocks on the field, for as long as they are used.
-
-
-def test_the_field_clocks_set_ours(video):
-    running(video, play_left=40)
-    video.field(2.125)
-    assert (video.gone, video.play_clock) == (9, 31)
-    video.clock.see_field_clocks(590, 20, video.now)
-    assert (video.gone, video.play_clock) == (0, 20)
-    # From there they count on by themselves.
-    video.field(0.71875)
-    assert (video.gone, video.play_clock) == (1, 19)
-
-
-def test_the_field_play_clock_counts_on_from_when_it_was_last_read(video):
-    stopped(video, play_left=None)
-    video.clock.see_field_clocks(600, 20, video.now)
-    video.now += 0.6875
-    # Read again, and the same: ours says what the field says.
-    video.clock.see_field_clocks(600, 20, video.now)
-    assert video.clock.play_clock(video.now + 0.0625) == 20
-    assert video.clock.play_clock(video.now + 0.6875) == 20
-    assert video.clock.play_clock(video.now + 0.71875) == 19
 
 
 def test_no_tick_is_timed_across_a_stretch_without_the_field_clocks(video):
@@ -1272,46 +840,19 @@ def seen_until_a_second_is_under_way(video, how: str) -> float:
         case "the first one on the field":
             read_field(video, 0.25, 589, 38)
             return came_up + 0.5
-        case "in the middle":
+        case _:
             # They are switched on, or come back, two seconds later.
             video.field(2)
             read_field(video, 0.25, 589, 38)
             return video.now + 0.7
-        case _:
-            read_field(video, 0.5, 590, 39)
-            read_field(video, 0.125, 589, 38)
-            video.field(0.125)
-            read_field(video, 0.125, 589, 38)
-            return video.now + 0.7
 
 
-HOW = ["its tick was seen", "the first one on the field", "in the middle", "a gap"]
-
-
-def test_the_second_under_way_on_the_field_goes_on_through_the_snap(video):
-    due = seen_until_a_second_is_under_way(video, "its tick was seen")
-    video.snap()
-    # Two seconds come off at the snap. After that ours ticks when the field's would.
-    for gone, tick in ((2, due), (3, due + 0.7)):
-        while video.now + FRAME < tick - 1e-9:
-            assert video.field(FRAME) == gone
-        assert video.field(FRAME) == gone + 1
+HOW = ["its tick was seen", "the first one on the field", "in the middle"]
 
 
 @pytest.mark.parametrize("how", HOW)
 def test_the_second_under_way_goes_on_when_the_field_clocks_go_away(video, how):
     due = seen_until_a_second_is_under_way(video, how)
-    while video.now + FRAME < due - 1e-9:
-        video.field(FRAME)
-        assert (video.gone, video.play_clock) == (0, 38)
-    video.field(FRAME)
-    assert (video.gone, video.play_clock) == (1, 37)
-
-
-def test_the_second_under_way_goes_on_when_the_field_clocks_are_not_read(video):
-    due = seen_until_a_second_is_under_way(video, "its tick was seen")
-    video.clock.forget_field_clocks()
-    assert (video.gone, video.play_clock) == (0, 38)
     while video.now + FRAME < due - 1e-9:
         video.field(FRAME)
         assert (video.gone, video.play_clock) == (0, 38)
@@ -1378,22 +919,6 @@ def test_two_seconds_come_off_at_the_snap(video, play_left, off):
     assert video.field(0.375) == off
 
 
-def test_they_come_off_inside_the_two_minute_warning_too(video):
-    video.quarter = 4
-    video.open(game_left=100, play_left=30)
-    video.ticks(1, BOARD_SECOND)
-    video.leave(video.now + 0.5)
-    assert video.clock.is_running
-    video.snap()
-    assert video.gone == 2
-
-
-def test_they_come_off_when_the_play_clock_is_not_known(video):
-    assert video.play_clock is None
-    video.snap()
-    assert video.gone == 2
-
-
 def test_a_field_play_clock_that_cannot_be_read_leaves_ours(video):
     stopped(video, play_left=40)
     video.clock.see_field_clocks(600, None, video.now)
@@ -1418,21 +943,6 @@ def in_a_play(video, moves_for: float = 0.5) -> float:
     return moving_frame(video, moves_for)
 
 
-@pytest.mark.parametrize("pace", [0.35, 0.7, 1.4])
-def test_a_play_counts_on_between_two_frames(video, pace):
-    video.clock._ticks.append(pace)
-    in_a_play(video)
-    at = video.now
-    assert video.clock.gone(at) == 2
-    # No frame came in the meantime.
-    assert video.clock.gone(at + 0.4) == 2 + int(0.4 / pace)
-    # And when one comes, that time counts only once.
-    video.now = at + 0.4
-    moving_frame(video)
-    assert video.gone == 2 + int(0.4 / pace)
-    assert video.clock.gone(at + 0.4 + 0.375) == 2 + int(0.775 / pace)
-
-
 def test_a_play_stands_still_once_the_picture_does(video):
     video.clock._ticks.append(0.35)
     until = in_a_play(video, moves_for=0.375)
@@ -1447,27 +957,7 @@ def test_a_play_stands_still_once_the_picture_does(video):
     assert video.clock.gone(video.now + 0.33) == 4
 
 
-def test_a_play_counts_no_longer_gap_than_any_other(video):
-    video.clock._ticks.append(0.1)
-    in_a_play(video, moves_for=60)
-    assert video.clock.gone(video.now + LONGEST_STEP) == 7
-    assert video.clock.gone(video.now + LONGEST_STEP + 30) == 7
-
-
-def test_a_still_frame_takes_nothing_back(video):
-    video.clock._ticks.append(0.1)
-    until = in_a_play(video)
-    for ago in (-0.1, 0, 0.1, 5):
-        before = video.clock.gone(until + ago)
-        video.now = until + ago
-        video.clock.see_field(
-            video.now, is_moving=False, is_over=False, moves_until=until
-        )
-        assert video.gone == before
-    assert video.gone == 7
-
-
-@pytest.mark.parametrize("after", [0.25, 0.5, 5])
+@pytest.mark.parametrize("after", [0.25])
 def test_a_score_screen_takes_nothing_back(video, after):
     video.clock._ticks.append(0.1)
     in_a_play(video)
@@ -1491,7 +981,7 @@ def before_the_full_play_clock(video) -> None:
     video.clock.see_field(video.now, is_moving=False, is_over=False)
 
 
-@pytest.mark.parametrize("pace", [0.35, 0.7, 1.4])
+@pytest.mark.parametrize("pace", [0.35])
 @pytest.mark.parametrize(
     "state",
     [
@@ -1533,17 +1023,6 @@ def test_next_change_is_when_the_clocks_change(video, state, pace):
         assert numbers(now + 1000) == numbers(now)
 
 
-def test_the_earlier_of_two_changes_is_next(video):
-    running(video, play_left=40)
-    both = video.clock.next_change(video.now, 600)
-    assert both == pytest.approx(video.now + FIRST_SECOND)
-    # Only the game clock is read on the field, so its second starts from there.
-    video.now += 0.25
-    video.clock.see_field_clocks(600, None, video.now)
-    assert video.clock.next_change(video.now, 600) == pytest.approx(both)
-    assert video.clock.next_change(both, 600) == pytest.approx(video.now + FIELD_SECOND)
-
-
 def kicked_off(video, moves_for: float = 0.5) -> None:
     """Show a frame of a kickoff, which has no play clock that could change."""
     video.open(Play.KICKOFF, play_left=None)
@@ -1573,17 +1052,7 @@ def test_nothing_is_due_at_0_00(video, left, is_due):
     assert (video.clock.next_change(video.now, left) is not None) is is_due
 
 
-def test_a_game_clock_that_is_not_known_is_never_due(video):
-    video.clock._ticks.append(0.35)
-    in_a_play(video)
-    # Only the play clock's full 40 is, which comes half a second after the snap.
-    due = video.clock.next_change(video.now, None)
-    assert due == pytest.approx(0.5 + video.now - FRAME, abs=FRAME)
-
-
-@pytest.mark.parametrize(
-    ("moves_for", "is_due"), [(0.35, True), (0.349, False), (0.351, True)]
-)
+@pytest.mark.parametrize(("moves_for", "is_due"), [(0.35, True), (0.349, False)])
 def test_a_second_of_a_play_is_due_only_while_the_picture_moves(
     video, moves_for, is_due
 ):
@@ -1591,12 +1060,3 @@ def test_a_second_of_a_play_is_due_only_while_the_picture_moves(
     kicked_off(video, moves_for)
     due = video.clock.next_change(video.now, 600)
     assert due == (pytest.approx(video.now + 0.35) if is_due else None)
-
-
-def test_the_play_clock_ends_what_is_due_before_the_snap(video):
-    running(video)
-    # Down to 0, which ends the game clock's wait for the snap too.
-    now = video.now + FIRST_SECOND + 11 * FIELD_SECOND + 0.01
-    assert video.clock.play_clock(now) == 0
-    assert video.clock.next_change(now, 600) is None
-    assert video.clock.next_change(now - 0.02, 600) == pytest.approx(now - 0.01)

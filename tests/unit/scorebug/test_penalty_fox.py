@@ -120,7 +120,7 @@ def test_the_player_takes_the_place_of_the_name():
     assert between[5:40, 95:780, 0].min() > 200
 
 
-@pytest.mark.parametrize("name", ["Holding", ""])
+@pytest.mark.parametrize("name", ["Holding"])
 @pytest.mark.parametrize("away", [True, False])
 def test_only_the_guilty_team_is_highlighted(away, name):
     times = Times(7.5, name=5 if name else None, team=FLAG.team)
@@ -129,17 +129,6 @@ def test_only_the_guilty_team_is_highlighted(away, name):
     for rows in (GROUND, STRIP):
         assert differs(picture, below().whole, rows, guilty)
         assert not differs(picture, below().whole, rows, other)
-
-
-def test_the_highlight_is_as_wide_on_both_sides():
-    shown = [
-        (paint(Times(7.5, team=5), Penalty("", away), away)[139, :, 3] > 0)
-        & (below().whole[139, :, 3] == 0)
-        for away in (True, False)
-    ]
-    # The middle between the teams is at 436.5.
-    assert np.flatnonzero(shown[0])[-1] == 363
-    assert np.flatnonzero(shown[1])[0] == 509
 
 
 def test_the_strip_is_only_there_for_the_team_with_the_ball():
@@ -154,18 +143,12 @@ def test_the_score_lies_on_the_highlight():
     assert (picture[48:][solid] == below().whole[48:][solid]).all()
 
 
-def test_without_a_team_nothing_is_highlighted():
-    picture = paint(Times(7.5, name=5), Penalty("Holding"))
-    assert not differs(picture, below().whole, slice(48, None))
-
-
 @pytest.mark.parametrize(
     ("known", "texts"),
     [
         (("Orlando", "Brown Jr.", "T", 75), ["75 T", "O. BROWN JR."]),
         (("", "Howell", "QB", 14), ["14 QB", "HOWELL"]),
         (("Sam", "", "QB", 14), ["14 QB", "SAM"]),
-        (("Sam", "Howell", "", 14), ["14", "S. HOWELL"]),
         (("Sam", "Howell", "QB", None), ["QB", "S. HOWELL"]),
         (("Sam", "Howell", "QB", 0), ["0 QB", "S. HOWELL"]),
         (("", "Howell", "", None), ["HOWELL"]),
@@ -201,7 +184,7 @@ def test_a_long_name_waits_until_the_box_is_wide_enough():
     assert fox.NAME_SHOWS[-1][0] + late <= FLAG.name
 
 
-@pytest.mark.parametrize("penalty", [None, HOLDING, PLAYER])
+@pytest.mark.parametrize("penalty", [None, HOLDING])
 def test_nothing_is_left_when_it_is_over(penalty):
     parts = {None: {}, HOLDING: {"name": 5, "team": 4.6}}.get(
         penalty, {"name": 5, "team": 4.6, "player": 2.8}

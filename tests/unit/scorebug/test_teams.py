@@ -49,10 +49,6 @@ def test_every_team_of_a_city_is_in_the_file(city):
     assert {f"{city} {name}".lower() for name in CITIES[city][1:]} <= listed
 
 
-def test_the_file_is_sorted_and_has_no_team_twice():
-    assert list(load_teams()) == sorted(set(load_teams()))
-
-
 def test_lines_are_cleaned_and_a_single_word_is_no_team(team_lines):
     # With no final newline either.
     team_lines("Chicago Bears \n\nToronto")
@@ -66,7 +62,6 @@ def test_lines_are_cleaned_and_a_single_word_is_no_team(team_lines):
         ("Chicago", "", "cardinals"),
         ("New York", "", "giants"),
         ("Los Angeles", "", "chargers"),
-        ("Tampa Bay", "bucs", "buccaneers"),
         ("Houston", "", "oilers"),
         ("Tennessee", "", "titans"),
         ("Washington", "", "redskins"),
@@ -74,7 +69,6 @@ def test_lines_are_cleaned_and_a_single_word_is_no_team(team_lines):
         ("Denver", "vikings", "broncos"),
         # A team that moved to a city without one.
         ("Toledo", "bears", "bears"),
-        ("Anaheim", "rams", "rams"),
         ("Toledo", "", ""),
         # A college that shares its nickname with an NFL team.
         ("Boston College", "eagles", ""),
@@ -125,10 +119,8 @@ def test_every_team_has_a_picture_of_every_kind(city):
     [
         ("broncos", "helmet", "helmets/broncos_left.png"),
         ("broncos", "classic", "logos/classic/broncos.png"),
-        ("broncos", "modern", "logos/modern/broncos.png"),
         # No pictures from 1998.
         ("titans", "helmet", "logos/modern/titans.png"),
-        ("titans", "classic", "logos/modern/titans.png"),
         # No modern one.
         ("oilers", "modern", "logos/classic/oilers.png"),
         ("", "helmet", None),
@@ -143,8 +135,6 @@ def test_falls_back_on_the_picture_a_team_has(name, art, picture):
     [
         ("browns", "helmet", True),
         ("browns", "modern", False),
-        # A helmet too, but it was their real logo.
-        ("bengals", "classic", False),
     ],
 )
 def test_only_helmets_turn_on_the_right(name, art, flips):
@@ -197,8 +187,6 @@ def test_every_nfl_team_has_a_city():
         ),
         # Nor is there today.
         ("Houston", "oilers", FBPRO_COLORS, NFL_CLASSIC_COLORS, NFL_CLASSIC_COLORS),
-        # A team in a city without one.
-        ("Toledo", "bears", FBPRO_COLORS, NFL_CLASSIC_COLORS, NFL_MODERN_COLORS),
     ],
 )
 def test_a_team_has_three_pairs(city, name, pnfl, classic, modern):

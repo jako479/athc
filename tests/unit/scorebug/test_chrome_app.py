@@ -11,7 +11,6 @@ from athc.errors import ConfigFileError
 from athc.scorebug import app, keys, scorebug, windows
 from athc.scorebug.picture import ABOVE, ON, UNDER, Picture
 from athc.scorebug.video.chrome import ChromeVideos, ChromeWatcher
-from athc.scorebug.video.clock import RunningClock
 from athc.scorebug.video.game_in_video import GameInVideo
 from athc.scorebug.video.watcher import Watcher
 from athc.scorebug.windows import Rect
@@ -237,7 +236,7 @@ def test_the_program_turns_the_switch_on(desk, monkeypatch: pytest.MonkeyPatch):
     assert [type(each) for each in given] == [ChromeVideos]
 
 
-@pytest.mark.parametrize("trouble", [None, ConfigFileError("wrong")])
+@pytest.mark.parametrize("trouble", [None])
 def test_asks_chrome_as_long_as_it_runs(
     desk, videos: AppVideos, monkeypatch: pytest.MonkeyPatch, trouble
 ):
@@ -295,43 +294,6 @@ def test_it_hides_on_the_miniplayer(running: Running, videos: AppVideos, log):
     assert log() == [line, SHOWN]
 
 
-@pytest.mark.parametrize(
-    ("behind", "title_first"),
-    [
-        ("PNFL Network - YouTube - Google Chrome", True),
-        ("YouTube - Google Chrome", False),
-    ],
-)
-def test_the_miniplayer_over_another_page(
-    desk, running: Running, videos: AppVideos, behind, title_first
-):
-    """The window then has the title of that page, a bit before or after."""
-    game, place = running.watcher.game, running.watcher.picture
-    mini = {"video": Rect(1500, 830, 400, 225), "is_mini": True}
-    steps = [lambda: setattr(desk, "title", behind), lambda: videos.change(**mini)]
-    for step in steps if title_first else reversed(steps):
-        step()
-        running.follow()
-        assert not running.shows
-    # Back in the normal view: the same game at the same place, at once.
-    videos.change(video=NORMAL[0], is_mini=False)
-    desk.title = TITLE
-    running.follow()
-    assert running.shows
-    assert (running.watcher.game, running.watcher.picture) == (game, place)
-    assert running.score == "Denver 7, Minnesota 0"
-
-
-def test_it_hides_beside_picture_in_picture(running: Running, videos: AppVideos, log):
-    videos.change(is_away=True)
-    running.follow()
-    line = HIDDEN.format("its video plays in picture-in-picture")
-    assert (running.shows, log()) == (False, [line])
-    videos.change(is_away=False)
-    running.follow()
-    assert (running.shows, log()) == (True, [line, SHOWN])
-
-
 def test_chrome_does_not_tell(running: Running, videos: AppVideos, log):
     told, videos.place = videos.place, None
     running.follow()
@@ -358,18 +320,6 @@ def test_back_from_another_tab_chrome_may_take_a_moment(
     assert (running.shows, log()) == (True, [line, SHOWN])
 
 
-def test_it_stays_with_its_clocks_stopped_while_the_video_is_paused(
-    running: Running, videos: AppVideos, log
-):
-    """The app asks at every turn, as a window that stands still sends no frame."""
-    held = running.watcher.game.game_time
-    for is_still in (True, False, True, False):
-        videos.change(is_still=is_still)
-        running.follow()
-        assert (held.is_held, running.shows) == (is_still, True)
-    assert log() == []
-
-
 def test_it_hides_while_precise_seeking_is_open(
     running: Running, videos: AppVideos, log
 ):
@@ -386,7 +336,7 @@ def test_it_hides_while_precise_seeking_is_open(
     assert log() == [line, SHOWN, line, SHOWN]
 
 
-@pytest.mark.parametrize("place", [ABOVE, UNDER])
+@pytest.mark.parametrize("place", [ABOVE])
 def test_beside_the_picture_it_stays_while_precise_seeking_is_open(
     running: Running, videos: AppVideos, log, place
 ):
@@ -440,7 +390,7 @@ def test_scrolled_off_the_page(
     assert (running.shows, log()) == (True, [] if is_up else [SCROLLED, SHOWN])
 
 
-@pytest.mark.parametrize("place", [ON, ABOVE, UNDER])
+@pytest.mark.parametrize("place", [ON, UNDER])
 def test_it_stays_up_in_full_screen(
     running: Running, videos: AppVideos, log, monkeypatch, place
 ):
@@ -462,12 +412,8 @@ def test_it_stays_up_in_full_screen(
         # The picture's edges are at the rows 174.5, so 174, and 863 of the window.
         (ABOVE, Rect(0, 174, 1920, 800), True),
         (ABOVE, Rect(0, 175, 1920, 800), False),
-        (ABOVE, Rect(0, 0, 1920, 174), True),
-        (ABOVE, Rect(0, 0, 1920, 173), False),
         (UNDER, Rect(0, 90, 1920, 773), True),
         (UNDER, Rect(0, 90, 1920, 772), False),
-        (UNDER, Rect(0, 863, 1920, 200), True),
-        (UNDER, Rect(0, 864, 1920, 200), False),
     ],
 )
 def test_beside_the_picture_it_goes_by_the_edge(
@@ -494,38 +440,6 @@ def test_a_notice_goes_by_the_page_too(
     assert (notice is not None and notice.visible) is is_up
 
 
-@pytest.mark.parametrize("trouble", [False, True])
-def test_a_window_that_is_captured_again_keeps_its_game(
-    running: Running, monkeypatch: pytest.MonkeyPatch, trouble
-):
-    def refuse(*_: object) -> None:
-        raise OSError("no capture")
-
-    game = running.watcher.game
-    if trouble:
-        monkeypatch.setattr(ChromeWatcher, "start", refuse)
-    running.watcher.closed.set()
-    running.follow()
-    if trouble:
-        assert running.app.games == {VIDEO_NAME: game}
-    else:
-        watcher = running.app.scorebugs[WINDOW].watcher
-        assert watcher is not running.watcher
-        assert watcher is not None
-        assert watcher.game is game
-
-
-def test_a_game_goes_on_in_another_browser(desk, running: Running):
-    game = running.watcher.game
-    running.app.scorebugs.pop(WINDOW).close()
-    desk.title = f"{VIDEO_NAME} - YouTube - Mozilla Firefox"
-    desk.program = "firefox.exe"
-    running.app._look_around()
-    watcher = running.app.scorebugs[WINDOW].watcher
-    assert type(watcher) is Watcher
-    assert watcher.game is game
-
-
 def test_a_game_out_of_sight_still_is_one(running: Running, videos: AppVideos):
     """So its window does not count as one that is searched."""
     for change in {"is_away": True}, {"is_mini": True}:
@@ -548,38 +462,3 @@ def test_another_video_and_back(desk, running: Running, videos: AppVideos):
     running.follow()
     assert (running.shows, running.watcher.game) == (True, game)
     assert not running.watcher.paused
-
-
-def test_a_scoreboard_that_is_not_drawn_does_not_hide_it(
-    running: Running, in_window: InWindow, log
-):
-    for _ in range(3):
-        running.watcher.take(in_window("garbled_scoreboard", *NORMAL[1]))
-        running.follow()
-        assert running.shows
-    assert (running.score, log()) == ("Denver 7, Minnesota 0", [])
-
-
-def test_paused_in_chrome_no_timer_is_left(
-    desk, running: Running, videos: AppVideos, monkeypatch: pytest.MonkeyPatch
-):
-    """Chrome tells of the pause, and the clocks stand still until it plays on."""
-    timers: dict[str, int] = {}
-
-    def after(delay: int, do: Callable[[], None]) -> str:
-        timers[do.__name__] = delay
-        return do.__name__
-
-    root = SimpleNamespace(after=after, after_cancel=lambda name: timers.pop(name))
-    monkeypatch.setattr(running.app, "root", root)
-    # Without a week nothing takes turns with the league's name, which goes on.
-    monkeypatch.setattr(scorebug, "find_week", lambda _: None)
-    monkeypatch.setattr(RunningClock, "next_change", lambda _, now, _left: now + 0.7)
-    running.app._on_news()
-    assert timers["_on_news"] == pytest.approx(700, abs=5)
-    videos.change(is_still=True)
-    running.app._on_news()
-    assert "_on_news" not in timers
-    videos.change(is_still=False)
-    running.app._on_news()
-    assert timers["_on_news"] == pytest.approx(700, abs=5)

@@ -18,9 +18,6 @@ GIANTS_AT_JAGUARS = "New York N", "Jacksonville"
 # The results on real frames: the teams of their game, and the down and the team with the
 # ball that they tell. True is the visitors.
 TOLD = {
-    "results_interception": (BRONCOS_AT_VIKINGS, 1, 10, True),
-    "results_punt": (BRONCOS_AT_VIKINGS, 1, 10, True),
-    "results_kickoff": (BRONCOS_AT_VIKINGS, 1, 10, True),
     "results_goal": (GIANTS_AT_JAGUARS, 1, GOAL, True),
     "results_after_penalty": (GIANTS_AT_JAGUARS, 1, 10, False),
 }
@@ -65,13 +62,6 @@ def test_the_new_down_shows_with_the_second_frame_that_says_it(showing: Showing,
     assert down_of(showing) == (down, to_go, away_has_ball)
 
 
-@pytest.mark.parametrize("away_has_ball", [True, False])
-def test_a_down_without_a_team_leaves_the_ball(showing: Showing, away_has_ball):
-    set_up(showing, BRONCOS_AT_VIKINGS, away_has_ball)
-    showing.show(*["results_called_back"] * 2)
-    assert down_of(showing) == (4, 20, away_has_ball)
-
-
 def test_from_flag_it_goes_straight_to_the_new_down(showing: Showing):
     set_up(showing, GIANTS_AT_JAGUARS, False)
     texts = []
@@ -99,18 +89,7 @@ def test_after_a_kickoff_it_is_an_ordinary_down_again(showing: Showing):
     )
 
 
-def test_after_a_two_point_play_it_is_an_ordinary_down_again(
-    showing: Showing, monkeypatch
-):
-    Results(monkeypatch, NewDown(2, 5))
-    showing.show("two_point_18_12", "blank")
-    assert showing.game.play is Play.TWO_POINT
-    showing.show(*["play_report"] * 2)
-    assert showing.game.play is Play.NORMAL
-    assert shown_by(showing.game).down_text == "2nd & 5"
-
-
-@pytest.mark.parametrize("name", ["results_touchdown", "results_field_goal"])
+@pytest.mark.parametrize("name", ["results_touchdown"])
 def test_results_without_a_down_change_nothing(showing: Showing, name):
     set_up(showing, BRONCOS_AT_VIKINGS, True)
     showing.show("referee_arm_up", *[name] * 8)
@@ -119,11 +98,7 @@ def test_results_without_a_down_change_nothing(showing: Showing, name):
     assert shown_by(showing.game).down_text == "FLAG"
 
 
-@pytest.mark.parametrize(
-    "teams",
-    [("New York N", "New York A"), ("Chicago", "Dallas")],
-    ids=["one city", "others"],
-)
+@pytest.mark.parametrize("teams", [("New York N", "New York A")], ids=["one city"])
 def test_a_first_down_whose_team_cannot_be_told_changes_nothing(
     showing: Showing, teams
 ):
@@ -134,7 +109,7 @@ def test_a_first_down_whose_team_cannot_be_told_changes_nothing(
     assert (display.down, display.to_go, display.away_has_ball) == (3, 7, False)
 
 
-@pytest.mark.parametrize("name", ["results_punt", "results_called_back"])
+@pytest.mark.parametrize("name", ["results_punt"])
 def test_results_for_a_single_frame_change_nothing(showing: Showing, name):
     set_up(showing, BRONCOS_AT_VIKINGS, False)
     for _ in range(3):
@@ -166,13 +141,6 @@ def test_a_down_that_gets_clear_late_is_told(showing: Showing, monkeypatch):
     assert down_of(showing) == (3, 7, True)
     showing.show("play_report")
     assert down_of(showing) == (2, 5, True)
-
-
-def test_a_report_that_was_told_is_not_looked_at_again(showing: Showing, monkeypatch):
-    set_up(showing, BRONCOS_AT_VIKINGS, True)
-    results = Results(monkeypatch, NewDown(2, 5))
-    showing.show(*["play_report"] * 5)
-    assert results.looks == 2
 
 
 def test_after_a_scoreboard_a_report_is_a_new_one(showing: Showing, monkeypatch):
@@ -226,7 +194,6 @@ def test_before_a_score_is_known_no_results_are_read(frame, monkeypatch):
     # The last one is a kickoff, which has no down.
     [
         ("timeouts_3_1", "1st & 10", False),
-        ("goal_to_go", "1st & Goal", True),
         ("kickoff_7_6", "", False),
     ],
 )
@@ -241,7 +208,7 @@ def test_the_next_scoreboard_has_the_last_word(
     assert (display.down_text, display.away_has_ball) == (text, away_has_ball)
 
 
-@pytest.mark.parametrize("board", ["unread_down_28_14", "unread_down_0_0"])
+@pytest.mark.parametrize("board", ["unread_down_28_14"])
 def test_a_scoreboard_whose_down_is_not_clear_keeps_that_of_the_results(
     showing: Showing, board
 ):

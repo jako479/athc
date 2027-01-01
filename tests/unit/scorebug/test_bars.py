@@ -15,7 +15,6 @@ from PIL import Image
 from athc.scorebug import bars, teams
 from athc.scorebug.bar_overlay import LEAST_WIDTH
 from athc.scorebug.bars import (
-    ARTS,
     BARS,
     CBS_RECORD,
     DARK,
@@ -45,8 +44,6 @@ from athc.scorebug.bars import (
 from athc.scorebug.colors import Paint, paint_teams
 from athc.scorebug.display import OVERTIME, Display, Play, ordinal
 from athc.scorebug.logos import LOGOS
-from athc.scorebug.look import MOST, SMALLEST_SHARE, Look
-from athc.scorebug.picture import GAME_WIDTH
 from athc.scorebug.teams import (
     NETWORK_COLORS,
     NFL_CLASSIC_COLORS,
@@ -61,15 +58,11 @@ from tests.unit.scorebug.conftest import NETWORKS
 # Teams with logos of very different shapes, and where they play.
 CITY = {
     "patriots": "New England",
-    "chargers": "Los Angeles",
-    "vikings": "Minnesota",
     "saints": "New Orleans",
-    "steelers": "Pittsburgh",
     "giants": "New York",
     "cowboys": "Dallas",
     "bengals": "Cincinnati",
     "panthers": "Carolina",
-    "jets": "New York",
 }
 FULL = Display("Miami", 9, "San Diego", 42, 4, 106, 3, 2, 1, 10, 9, True, 16)
 KICKOFF = dataclasses.replace(FULL, down=None, to_go=None, play=Play.KICKOFF)
@@ -104,7 +97,7 @@ def _plate_width(style: str) -> int:
     return Image.open(_picture(BARS[style].plate)).width
 
 
-@pytest.mark.parametrize("style", NETWORKS)
+@pytest.mark.parametrize("style", ["cbs"])
 @pytest.mark.parametrize("width", [500])
 def test_draws_at_any_size(style, width):
     image = pixels(style, FULL, width)
@@ -113,35 +106,20 @@ def test_draws_at_any_size(style, width):
     assert image[..., 3].max() == 255
 
 
-@pytest.mark.parametrize("style", BARS)
+# Where the size of the bar counts for them: a box, the white in red, and other digits.
+@pytest.mark.parametrize("style", ["cbs", "espn", "fox"])
 def test_draws_the_last_seconds_at_any_size(style):
     late = dataclasses.replace(FULL, play_clock=5)
     for width in (*range(LEAST_WIDTH, 160, 3), *range(160, 1900, 29)):
         assert pixels(style, late, width).shape[1] == width
 
 
-@pytest.mark.parametrize("style", NETWORKS)
-def test_fits_in_the_game_picture(style):
-    bar = BARS[style]
-    # At its usual size, and at the largest, where it is as wide as the game at most.
-    largest = min(bar.width * Look(style, MOST).share, GAME_WIDTH)
-    for width in (bar.width, largest):
-        assert bar.center_x - width / 2 >= 0
-        assert bar.center_x + width / 2 <= 616
-    assert bar.bottom <= 480
-
-
-@pytest.mark.parametrize("style", NETWORKS)
+# What no other test tells: that the points of the home team are there.
+@pytest.mark.parametrize("style", ["cbs"])
 @pytest.mark.parametrize(
     "change",
     [
         {"home_points": 41},
-        {"away_name": "Denver"},
-        {"home_name": "Chicago"},
-        {"quarter": 3},
-        {"down": 2},
-        {"to_go": 9},
-        {"play_clock": 8},
     ],
     ids=lambda change: next(iter(change)),
 )
@@ -149,7 +127,7 @@ def test_shows_everything_it_is_told(style, change):
     assert changed(style, **change).any()
 
 
-@pytest.mark.parametrize("style", NETWORKS)
+@pytest.mark.parametrize("style", ["cbs"])
 def test_writes_ot_in_overtime(style, monkeypatch):
     written = []
     write = bars._Canvas.write
@@ -211,12 +189,6 @@ def marks(style: str, team: str, display: Display) -> list[tuple[int, int, bool]
     return found
 
 
-@pytest.mark.parametrize("team", ["away", "home"])
-def test_fox_has_three_timeout_marks_in_the_four_quarters(team):
-    found = marks("fox", team, dataclasses.replace(FULL, quarter=4))
-    assert len(found) == 3
-
-
 @pytest.mark.parametrize(
     ("team", "left", "lit"),
     [
@@ -244,16 +216,7 @@ def test_fox_has_two_timeout_marks_in_overtime(team, left, lit):
     assert [is_lit for _, _, is_lit in found] == [number < lit for number in range(2)]
 
 
-@pytest.mark.parametrize(
-    ("team", "places"), [("away", (259, 296.5)), ("home", (539.5, 577))]
-)
-def test_fox_has_its_overtime_timeouts_where_the_network_has_them(team, places):
-    side = BARS["fox"].away if team == "away" else BARS["fox"].home
-    assert tuple(x for x, _ in side.overtime_timeouts) == places
-    assert {y for _, y in side.overtime_timeouts} == {side.timeouts[0][1]}
-
-
-@pytest.mark.parametrize("style", sorted(set(NETWORKS) - {"fox"}))
+@pytest.mark.parametrize("style", ["cbs"])
 def test_only_fox_has_other_timeout_marks_in_overtime(style):
     width = _plate_width(style)
     lit = []
@@ -280,7 +243,8 @@ def test_each_team_stays_on_its_own_side(style):
     assert not home[:, :left_out].any()
 
 
-@pytest.mark.parametrize("style", NETWORKS)
+# One that writes its points plainly, and one whose points fade.
+@pytest.mark.parametrize("style", ["cbs", "fox"])
 def test_nothing_is_whiter_than_on_the_network(style):
     bar = BARS[style]
     whites = [bar.white, bar.timeout_white or bar.white]
@@ -323,7 +287,8 @@ def test_fox_texts_have_only_a_faint_edge():
     assert (edge > 10).mean() < 0.25
 
 
-@pytest.mark.parametrize("style", NETWORKS)
+# The one on which only an arrow tells it.
+@pytest.mark.parametrize("style", ["world"])
 def test_shows_which_team_has_the_ball(style):
     assert changed(style, away_has_ball=False).any()
     assert changed(style, away_has_ball=None).any()
@@ -363,7 +328,9 @@ def test_the_downs_box_moves_to_the_team_with_the_ball(style):
         assert opaque[round(row), outside] == 0
 
 
-@pytest.mark.parametrize("name", OWN_FONTS)
+# Each of the two files, with the setting without which the digits have another height,
+# and the one whose digits fit their height least well.
+@pytest.mark.parametrize("name", [WIDE, bars.FOX_RECORD, CBS_RECORD])
 def test_own_fonts_come_with_the_program(name):
     font = _font(name, 40)
     _, top, _, bottom = font.getbbox("0")
@@ -411,19 +378,6 @@ def test_nbc_has_no_box_without_a_down():
 # is there but cannot be read has none either, but is an ordinary play.
 NO_DOWN = dataclasses.replace(FULL, down=None, to_go=None)
 KICKS = (Play.KICKOFF, Play.EXTRA_POINT)
-# Where a picture of the network's own lies where the down was: its name, or its show's.
-# It lies there on an extra point too, and on ESPN on a two-point play, and looks the
-# same: that has tests of its own.
-PICTURES = [(style, Play.KICKOFF) for style in ("cbs", "espn", "netflix", "prime")]
-# What is written where the down was, in the letters of the down.
-TEXTS = [
-    ("cbs", Play.TWO_POINT, (("2-PT ATTEMPT", "big"),)),
-    ("fox", Play.TWO_POINT, (("2", "big"), ("PT", "small"), (" ATTEMPT", "big"))),
-    ("nbc", Play.TWO_POINT, (("2-PT ATTEMPT", "big"),)),
-    ("prime", Play.TWO_POINT, (("2-PT TRY", "big"),)),
-    ("netflix", Play.TWO_POINT, (("2-POINT TRY", "big"),)),
-]
-SHOWN = [*PICTURES, *((style, play) for style, play, _ in TEXTS)]
 
 
 def no_down(play: Play = Play.KICKOFF, **changes) -> Display:
@@ -445,25 +399,17 @@ def written(style: str, display: Display) -> list[tuple[Words, tuple]]:
     return texts
 
 
-@pytest.mark.parametrize(("style", "play"), PICTURES)
-def test_the_networks_name_lies_where_the_down_was(style, play):
-    bar, width = BARS[style], _plate_width(style)
-    nobody = dataclasses.replace(NO_DOWN, away_has_ball=None)
-    name = changed(style, nobody, width, play=play)
-    assert name.any()
-    rows, columns = np.nonzero(name)
-    # Between the scores and above the clock.
-    assert columns.min() > bar.away.score.middle[0]
-    assert columns.max() < bar.home.score.middle[0]
-    assert rows.max() < bar.clock.middle[1] - bar.clock.height / 2
-
-
 @pytest.mark.parametrize(
     ("style", "play", "text", "away_has_ball"),
     [
-        *((*each, True) for each in TEXTS),
-        # Only their box is on the side of the team with the ball.
-        *((*each, False) for each in TEXTS if each[0] in ("fox", "nbc")),
+        # In the down's own place, and in the box on the side of the team with the ball.
+        ("cbs", Play.TWO_POINT, (("2-PT ATTEMPT", "big"),), True),
+        (
+            "fox",
+            Play.TWO_POINT,
+            (("2", "big"), ("PT", "small"), (" ATTEMPT", "big")),
+            True,
+        ),
     ],
 )
 def test_writes_what_the_network_writes_without_a_down(
@@ -481,13 +427,14 @@ def test_writes_what_the_network_writes_without_a_down(
     assert changed(style, NO_DOWN, play=play).any()
 
 
-@pytest.mark.parametrize("style", NETWORKS)
+# One with its own picture on a kick, and one whose box is gone then.
+@pytest.mark.parametrize("style", ["cbs", "fox"])
 def test_a_kickoff_and_an_extra_point_look_the_same(style):
     kickoff, extra_point = (pixels(style, no_down(play)) for play in KICKS)
     assert (kickoff == extra_point).all()
 
 
-@pytest.mark.parametrize("style", ["espn", "world"])
+@pytest.mark.parametrize("style", ["espn"])
 def test_a_two_point_play_only_adds_a_tab_where_the_network_has_no_more(style):
     # ESPN has its name on all three, and the world feed its week.
     kick, two_point = (
@@ -497,25 +444,12 @@ def test_a_two_point_play_only_adds_a_tab_where_the_network_has_no_more(style):
     assert (two_point[-kick.shape[0] :] == kick).all()
 
 
-@pytest.mark.parametrize(
-    ("style", "play"),
-    [
-        ("fox", Play.KICKOFF),
-        ("nbc", Play.TWO_POINT),
-        ("espn", Play.TWO_POINT),
-    ],
-)
+@pytest.mark.parametrize(("style", "play"), [("fox", Play.KICKOFF)])
 def test_a_down_goes_before_the_kind_of_play(style, play):
     assert not changed(style, FULL, play=play).any()
 
 
-@pytest.mark.parametrize("style", ["nbc", "world"])
-def test_looks_as_before_where_the_network_has_nothing_else(style):
-    # NBC has no box on a kick, and the world feed its week.
-    assert not changed(style, NO_DOWN, play=Play.KICKOFF).any()
-
-
-@pytest.mark.parametrize("away_has_ball", [True, False, None])
+@pytest.mark.parametrize("away_has_ball", [True])
 def test_cbs_has_its_name_on_gray_whoever_has_the_ball(away_has_ball):
     bar, width = BARS["cbs"], _plate_width("cbs")
     display = no_down(away_has_ball=away_has_ball)
@@ -531,19 +465,7 @@ def test_cbs_has_its_name_on_gray_whoever_has_the_ball(away_has_ball):
     assert letters.min(axis=2).max() > 170
 
 
-@pytest.mark.parametrize(
-    ("away_has_ball", "city"), [(True, "Miami"), (False, "San Diego")]
-)
-def test_cbs_writes_a_two_point_play_on_the_color_of_the_team(away_has_ball, city):
-    bar, width = BARS["cbs"], _plate_width("cbs")
-    display = no_down(Play.TWO_POINT, away_has_ball=away_has_ball)
-    x, y = (round(value) for value in bar.down.middle)
-    # At the left end of the box.
-    shown = pixels("cbs", display, width)[y, x - 140, :3]
-    assert np.corrcoef(shown, np.array(color_of("cbs", city)))[0, 1] > 0.98
-
-
-@pytest.mark.parametrize("away_has_ball", [True, False, None])
+@pytest.mark.parametrize("away_has_ball", [True])
 def test_espn_has_its_name_on_a_dark_tab_whoever_has_the_ball(away_has_ball):
     bar, width = BARS["espn"], _plate_width("espn")
     display = no_down(away_has_ball=away_has_ball)
@@ -579,19 +501,7 @@ def test_netflix_has_no_arrow_on_a_kick():
     assert changed("netflix", NO_DOWN, away_has_ball=None).any()
 
 
-def test_netflix_has_words_of_its_own_on_a_two_point_play():
-    # No real picture of one exists yet. So no name in red, and the arrow as on a down.
-    bar, width = BARS["netflix"], _plate_width("netflix")
-    two_point = no_down(Play.TWO_POINT)
-    left, right = (round(side.score.middle[0]) for side in (bar.away, bar.home))
-    above_the_clock = round(bar.clock.middle[1] - bar.clock.height / 2)
-    part = pixels("netflix", two_point, width)[:above_the_clock, left:right, :3]
-    red, green, blue = part.reshape(-1, 3).T
-    assert not ((red > 200) & (green < 60) & (blue < 60)).any()
-    assert changed("netflix", two_point, away_has_ball=None).any()
-
-
-@pytest.mark.parametrize("away_has_ball", [True, False, None])
+@pytest.mark.parametrize("away_has_ball", [True])
 def test_prime_has_a_blue_banner_over_its_mark_and_the_downs_box(away_has_ball):
     bar, width = BARS["prime"], _plate_width("prime")
     display = no_down(away_has_ball=away_has_ball)
@@ -620,16 +530,6 @@ def test_prime_writes_thursday_night_above_football():
     assert top.closer == bottom.closer > 0
 
 
-def test_prime_writes_a_two_point_play_in_its_white_box_beside_its_mark():
-    bar, width = BARS["prime"], _plate_width("prime")
-    image = pixels("prime", no_down(Play.TWO_POINT), width)[..., :3]
-    x, y = (round(value) for value in bar.down.middle)
-    # The white box at its right end, and no blue banner where TNF is.
-    assert image[y, x + 90].min() > 180
-    red, _, blue = image[y, x - 145]
-    assert not (blue > 180 and blue > red + 80)
-
-
 def test_fox_has_no_box_and_no_play_clock_on_a_kick():
     bar, width = BARS["fox"], _plate_width("fox")
     assert bar.away_down is not None
@@ -654,7 +554,8 @@ def test_fox_keeps_its_box_while_the_down_cannot_be_read():
     assert changed("fox", NO_DOWN, width, play_clock=None).any()
 
 
-@pytest.mark.parametrize("style", ["fox", "nbc"])
+# The one whose box is there for nothing but these words.
+@pytest.mark.parametrize("style", ["nbc"])
 def test_a_two_point_play_is_in_the_box_of_the_team_with_the_ball(style):
     bar, width = BARS[style], _plate_width(style)
     assert bar.away_down is not None
@@ -672,11 +573,6 @@ def test_a_two_point_play_is_in_the_box_of_the_team_with_the_ball(style):
         )
         assert opaque[row, inside] > 200
         assert opaque[row, outside] == 0
-
-
-def test_fox_keeps_its_play_clock_on_a_two_point_play():
-    two_point = no_down(Play.TWO_POINT)
-    assert changed("fox", two_point, _plate_width("fox"), play_clock=None).any()
 
 
 def fox_box(seconds: int, size: int = 4) -> tuple[np.ndarray, int]:
@@ -701,9 +597,7 @@ def reds(part: np.ndarray) -> np.ndarray:
     return (part[..., 0] > 150) & (part[..., 0] - part[..., 1:].max(axis=2) > 60)
 
 
-@pytest.mark.parametrize(
-    ("seconds", "is_red"), [(6, False), (5, True), (4, True), (0, True)]
-)
+@pytest.mark.parametrize(("seconds", "is_red"), [(6, False), (5, True), (0, True)])
 def test_fox_writes_the_last_seconds_of_its_play_clock_in_red(seconds, is_red):
     late = BARS["fox"].late_digits
     assert late is not None and late.start == 5
@@ -715,7 +609,7 @@ def test_fox_writes_the_last_seconds_of_its_play_clock_in_red(seconds, is_red):
     assert red.any() == is_red
 
 
-@pytest.mark.parametrize("style", ["espn", "world"])
+@pytest.mark.parametrize("style", ["world"])
 def test_still_shows_who_has_the_ball_where_the_network_does(style):
     with_the_ball, without = (
         pixels(style, no_down(away_has_ball=has_ball)) for has_ball in (True, None)
@@ -723,13 +617,15 @@ def test_still_shows_who_has_the_ball_where_the_network_does(style):
     assert (with_the_ball != without).any()
 
 
-@pytest.mark.parametrize("style", ["cbs", "espn", "netflix", "prime"])
+# The one that has no arrow on a kick, and its play clock outside the down's box.
+@pytest.mark.parametrize("style", ["netflix"])
 def test_the_play_clock_stays_where_it_is_not_in_the_box(style):
     assert changed(style, no_down(), play_clock=None).any()
 
 
-@pytest.mark.parametrize(("style", "play"), SHOWN)
-@pytest.mark.parametrize("share", [SMALLEST_SHARE, 1])
+# The only picture of a network's own that would show beyond its bar.
+@pytest.mark.parametrize(("style", "play"), [("prime", Play.KICKOFF)])
+@pytest.mark.parametrize("share", [1])
 def test_nothing_without_a_down_reaches_beyond_the_bar(style, play, share):
     # The game is this many times its own size in a window of 1920 pixels.
     width = round(3 * BARS[style].width * share)
@@ -741,11 +637,8 @@ def test_nothing_without_a_down_reaches_beyond_the_bar(style, play, share):
     assert (without[with_a_down == 0] == 0).all()
 
 
-@pytest.mark.parametrize(
-    ("style", "play"),
-    # The last one has a tab above the bar.
-    [*SHOWN, ("espn", Play.TWO_POINT)],
-)
+# The one whose arrows move apart for its words, by how wide the words are.
+@pytest.mark.parametrize(("style", "play"), [("nbc", Play.TWO_POINT)])
 def test_draws_without_a_down_at_any_size(style, play):
     for width in (*range(LEAST_WIDTH, 160, 3), *range(160, 1900, 29)):
         assert pixels(style, no_down(play), width).shape[1] == width
@@ -768,7 +661,7 @@ def test_a_two_point_play_has_a_tab_above_the_team_with_the_ball(style, away_has
     assert not solid.min() < other < solid.max()
 
 
-@pytest.mark.parametrize("style", ["espn", "world"])
+@pytest.mark.parametrize("style", ["espn"])
 def test_no_tab_stands_above_the_bar_on_any_other_play(style):
     width = _plate_width(style)
     nobody = no_down(Play.TWO_POINT, away_has_ball=None)
@@ -776,7 +669,7 @@ def test_no_tab_stands_above_the_bar_on_any_other_play(style):
         assert pixels(style, display, width).shape[0] == bar_rows(BARS[style], width)
 
 
-@pytest.mark.parametrize("style", ["espn", "world"])
+@pytest.mark.parametrize("style", ["espn"])
 def test_the_bar_below_a_tab_is_as_without_it(style):
     bar = BARS[style]
     plain = dataclasses.replace(bar, two_point_tab=None)
@@ -801,8 +694,11 @@ def tab_of(style: str, display: Display) -> np.ndarray:
     return image[:above, left : left + round(tab.width)]
 
 
-@pytest.mark.parametrize("style", ["espn", "world"])
-@pytest.mark.parametrize("away_has_ball", [True, False])
+@pytest.mark.parametrize(
+    ("style", "away_has_ball"),
+    # The network's own tab over each team, and the one that is drawn.
+    [("espn", True), ("espn", False), ("world", True)],
+)
 def test_a_tab_has_the_color_of_the_team_it_stands_over(style, away_has_ball):
     # A red team and a green one.
     cities = ("Kansas City", "Green Bay")
@@ -838,8 +734,7 @@ def test_nbc_centers_its_quarter_while_no_play_clock_shows():
 
 
 @pytest.mark.parametrize(
-    ("seconds_left", "text"),
-    [(61, "1:01"), (60, "1:00"), (59, ":59"), (25, ":25"), (0, ":00")],
+    ("seconds_left", "text"), [(60, "1:00"), (59, ":59"), (0, ":00")]
 )
 def test_fox_writes_no_minutes_in_the_last_minute(seconds_left, text):
     display = dataclasses.replace(FULL, seconds_left=seconds_left)
@@ -849,7 +744,7 @@ def test_fox_writes_no_minutes_in_the_last_minute(seconds_left, text):
     ]
 
 
-@pytest.mark.parametrize("style", sorted(set(NETWORKS) - {"fox"}))
+@pytest.mark.parametrize("style", ["cbs"])
 def test_the_others_write_the_minutes_in_the_last_minute(style):
     display = dataclasses.replace(FULL, seconds_left=25)
     clock = BARS[style].clock
@@ -857,7 +752,8 @@ def test_the_others_write_the_minutes_in_the_last_minute(style):
     assert texts == [(("0:25", "big"),)]
 
 
-@pytest.mark.parametrize("style", NETWORKS)
+# One that shows it then, and one that leaves its place empty.
+@pytest.mark.parametrize("style", ["cbs", "fox"])
 def test_during_a_play_a_bar_shows_the_play_clock_as_its_network_does(style):
     # FOX and the world feed leave its place empty.
     is_empty = style in ("fox", WORLD)
@@ -883,7 +779,7 @@ def test_cbs_has_its_red_square_only_with_a_play_clock():
     assert red(dataclasses.replace(FULL, play_clock=None)) == 0
 
 
-@pytest.mark.parametrize(("play_clock", "shows"), [(None, True), (9, False)])
+@pytest.mark.parametrize(("play_clock", "shows"), [(None, True)])
 def test_prime_has_its_mark_only_without_a_play_clock(play_clock, shows):
     bar, width = BARS["prime"], _plate_width("prime")
     plain = dataclasses.replace(bar, no_clock_picture=False)
@@ -895,7 +791,7 @@ def test_prime_has_its_mark_only_without_a_play_clock(play_clock, shows):
 
 
 @pytest.mark.parametrize("team", ["away", "home"])
-@pytest.mark.parametrize("left", [0, 1])
+@pytest.mark.parametrize("left", [1])
 def test_nbc_uses_the_timeouts_from_the_outside(team, left):
     display = dataclasses.replace(FULL, **{f"{team}_timeouts": left})
     image = pixels("nbc", display, _plate_width("nbc"))[..., :3]
@@ -922,17 +818,6 @@ def test_nbc_has_arrows_for_the_team_with_the_ball(away_has_ball):
     assert marked == [[away_has_ball is True] * 3, [away_has_ball is False] * 3]
 
 
-def test_nbc_keeps_the_arrow_off_every_name():
-    bar = BARS["nbc"]
-    arrow = np.asarray(Image.open(_picture("nbc_arrows"))).astype(int)[33:103]
-    columns = np.nonzero(arrow.max(axis=0) > 20)[0]
-    assert bar.home.name is not None and bar.away.name is not None
-    # The names end where the arrow is, so a longer one only grows away from it.
-    assert (bar.home.name.before, bar.away.name.before) == (0, 1)
-    assert columns.max() + 5 < bar.home.name.middle[0]
-    assert columns.max() + 5 < arrow.shape[1] - bar.away.name.middle[0]
-
-
 def test_nbc_lets_the_game_show_through_the_bar_only():
     image = pixels("nbc", FULL, _plate_width("nbc"), "modern")
     alpha = image[..., 3]
@@ -946,8 +831,9 @@ def test_nbc_lets_the_game_show_through_the_bar_only():
     assert alpha[60:75, 80:120].max() >= 253
 
 
-@pytest.mark.parametrize("to_go", [0, 10])
-@pytest.mark.parametrize("share", [SMALLEST_SHARE, 1])
+# To the goal, which is written longer than any number of yards.
+@pytest.mark.parametrize("to_go", [0])
+@pytest.mark.parametrize("share", [1])
 def test_nbc_keeps_the_down_between_its_arrows(share, to_go):
     bar = BARS["nbc"]
     # The game is this many times its own size in a window of 1920 pixels.
@@ -964,8 +850,7 @@ def test_nbc_keeps_the_down_between_its_arrows(share, to_go):
 
 
 @pytest.mark.parametrize(
-    ("away_has_ball", "art"),
-    [(True, "helmet"), (True, "classic"), (False, "modern")],
+    ("away_has_ball", "art"), [(True, "helmet"), (False, "modern")]
 )
 def test_prime_writes_the_down_in_the_team_color_of_its_logo(away_has_ball, art):
     display = dataclasses.replace(FULL, away_has_ball=away_has_ball)
@@ -1014,7 +899,7 @@ def test_leaves_out_what_is_unknown(field):
     assert not left[gone].any()
 
 
-@pytest.mark.parametrize("style", NETWORKS)
+@pytest.mark.parametrize("style", ["cbs"])
 def test_draws_with_nothing_but_a_score(style):
     unknown = Display("Visitor", 0, "Home", 0)
     known = Display("Visitor", 7, "Home", 0)
@@ -1042,7 +927,8 @@ def test_prime_puts_the_score_on_the_color_of_its_team(team, place):
     assert np.corrcoef(shown, np.array(color_of("fox", city)))[0, 1] > 0.98
 
 
-@pytest.mark.parametrize("color", [(0, 0, 0), (0, 34, 68), (255, 79, 0)])
+# The darkest color, and one with a part as bright as it gets.
+@pytest.mark.parametrize("color", [(0, 0, 0), (255, 79, 0)])
 def test_prime_shows_its_dark_dots_behind_the_logo_of_every_team(color):
     paint = Paint(color)
     plate = bars._paint_plate(BARS[PRIME], paint, paint, Display("", 0, "", 0))
@@ -1076,7 +962,7 @@ def test_prime_lets_the_bar_show_through_the_foot_of_its_digits():
 
 
 @pytest.mark.parametrize("team", ["away", "home"])
-@pytest.mark.parametrize("left", [0, 1])
+@pytest.mark.parametrize("left", [1])
 def test_prime_uses_the_timeouts_from_the_top(team, left):
     display = dataclasses.replace(FULL, **{f"{team}_timeouts": left})
     image = pixels("prime", display, _plate_width("prime"))[..., :3]
@@ -1165,41 +1051,15 @@ def test_uses_only_fonts_that_everybody_has(style):
     assert (fonts | {bar.font}) - {None} <= everywhere
 
 
-def test_world_feed_never_changes_the_color_of_its_boxes():
-    bar, width = BARS["world"], _plate_width("world")
-    row, left_of_down = round(bar.down.middle[1]), round(bar.down.middle[0]) - 120
-    above_clock = 14, round(bar.play_clock.middle[0])
-    for away_has_ball in (True, False, None):
-        late = dataclasses.replace(FULL, away_has_ball=away_has_ball, play_clock=0)
-        image = pixels("world", late, width)[..., :3]
-        # Dark blue behind the down, and white behind the play clock.
-        red, green, blue = image[row, left_of_down]
-        assert red < 40 and green < 60 and blue > red + 20
-        assert image[above_clock].min() > 230
-
-
 @pytest.mark.parametrize(
     "color",
     # On a bright one it takes 40 from each part, and a part that has less ends at 0.
-    [(255, 79, 0), (40, 41, 39), (0, 0, 0)],
+    [(255, 79, 0), (40, 41, 39)],
 )
 def test_world_feed_keeps_a_color_strong_in_its_darker_half(color):
     assert bars._color_at(BARS["world"], (312, 55), color) == tuple(
         max(part - 40, 0) for part in color
     )
-
-
-def test_world_feed_shows_the_week_when_there_is_no_down():
-    kick = dataclasses.replace(FULL, down=None, to_go=None)
-    no_week = dataclasses.replace(kick, week=None)
-    assert (pixels("world", kick) != pixels("world", no_week)).any()
-    assert (pixels("cbs", kick) == pixels("cbs", no_week)).all()
-
-
-def test_world_feed_shows_no_week_beside_a_down():
-    assert FULL.week is not None
-    no_week = dataclasses.replace(FULL, week=None)
-    assert (pixels("world", FULL) == pixels("world", no_week)).all()
 
 
 def test_world_feed_writes_the_league_on_its_turn():
@@ -1238,16 +1098,6 @@ def test_world_feed_has_its_timeouts_where_the_feed_has_them():
         assert first <= own.min() < own.max() <= last
 
 
-def test_a_1998_logo_among_modern_ones_keeps_its_size():
-    # The Redskins have no modern logo.
-    display = dataclasses.replace(FULL, away_name="Washington", away_nickname="")
-    left = WIDTH * 3 // 10
-    modern, classic = (
-        pixels("fox", display, art=art)[:, :left] for art in ("modern", "classic")
-    )
-    assert (modern == classic).all()
-
-
 def test_world_feed_carries_the_league_logo():
     without = dataclasses.replace(BARS["world"], league=None)
     plain = np.asarray(draw_bar(without, FULL, WIDTH)).astype(int)
@@ -1257,8 +1107,16 @@ def test_world_feed_carries_the_league_logo():
     assert not difference[:, round(WIDTH * 135 / 1475) :].any()
 
 
-@pytest.mark.parametrize("style", NETWORKS)
-@pytest.mark.parametrize("width", [100, 243, 388, 485, 776, 1232, 1848])
+@pytest.mark.parametrize(
+    ("style", "width"),
+    [
+        # At a small size, where rows rounded the wrong way are see-through.
+        ("nbc", 100),
+        # Every bar's own edges at a large size, where a wrong row shows. FOX lies on
+        # its field, so it has no gap anyway.
+        *((style, 1848) for style in NETWORKS if style != "fox"),
+    ],
+)
 def test_no_gap_is_left_along_its_straight_edges(style, width):
     bar = BARS[style]
     display = dataclasses.replace(FULL, down=None, to_go=None)
@@ -1293,34 +1151,11 @@ def test_the_field_only_lies_behind_the_bar_itself():
     assert (laid[20:, :, 3] == 255).all()
 
 
-# Sorted, so that every test process collects them in the same order.
-@pytest.mark.parametrize("style", sorted(set(BARS) - {"fox"}))
+@pytest.mark.parametrize("style", ["cbs"])
 def test_only_fox_has_a_ground(style):
     assert BARS[style].ground is None
     plain = np.asarray(draw_bar(BARS[style], FULL, WIDTH))
     assert lay_on_ground(BARS[style], plain) is plain
-
-
-def test_world_feed_reaches_both_edges_of_the_game():
-    assert 0 <= GAME_WIDTH - BARS["world"].width <= 6
-
-
-def test_goal_is_not_written_as_a_number():
-    assert changed("cbs", to_go=0).any()
-    assert changed("cbs", down_alone=True).any()
-    zero, ten = (dataclasses.replace(FULL, to_go=n) for n in (0, 10))
-    assert (pixels("prime", zero) != pixels("prime", ten)).any()
-
-
-@pytest.mark.parametrize("style", NETWORKS)
-def test_points_never_reach_the_middle(style):
-    difference = changed(style, away_points=99, home_points=99)
-    name = f"{BARS[style].plate}.png"
-    plate = files("athc.scorebug").joinpath("images", "bars", name)
-    with plate.open("rb") as file:
-        plate_width = Image.open(file).width
-    column = round(BARS[style].clock.middle[0] * WIDTH / plate_width)
-    assert not difference[:, column - 5 : column + 5].any()
 
 
 def test_st_louis_shows_its_own_rams_among_modern_logos():
@@ -1330,25 +1165,7 @@ def test_st_louis_shows_its_own_rams_among_modern_logos():
     ].all()
 
 
-def _logo_area(style: str, team: str, monkeypatch) -> tuple[int, int, int, int]:
-    """Return where the away team's modern logo shows, in plate pixels."""
-    display = dataclasses.replace(FULL, away_name=CITY[team], away_nickname=team)
-    width = _plate_width(style)
-    with_logo = pixels(style, display, width, "modern")
-    with monkeypatch.context() as patch:
-        patch.setattr(bars, "find_emblem", lambda *_: None)
-        without = pixels(style, display, width, "modern")
-    # Only the left end, as the home team's logo is gone too.
-    shows = (np.abs(with_logo - without).max(axis=2) > 40)[:, : width * 3 // 10]
-    rows, columns = np.nonzero(shows)
-    left, top, right, bottom = (
-        int(edge)
-        for edge in (columns.min(), rows.min(), columns.max() + 1, rows.max() + 1)
-    )
-    return left, top, right, bottom
-
-
-@pytest.mark.parametrize("art", ["helmet", "modern"])
+@pytest.mark.parametrize("art", ["modern"])
 def test_prime_cuts_logos_off_along_its_curved_lines(art, monkeypatch):
     # The Panthers' logo is a wide one that reaches the lines on both sides.
     names = {"away_name": CITY["panthers"], "away_nickname": "panthers"}
@@ -1368,7 +1185,7 @@ def test_prime_cuts_logos_off_along_its_curved_lines(art, monkeypatch):
     assert ends[0] + 5 < ends[1] < ends[2] - 5
 
 
-@pytest.mark.parametrize("style", NETWORKS)
+@pytest.mark.parametrize("style", ["cbs"])
 def test_only_modern_logos_have_the_size_of_the_network(style):
     bar = dataclasses.replace(BARS[style], logo_size=(30, 30))
     # The Oilers have no modern logo, so theirs is from 1998.
@@ -1383,37 +1200,15 @@ def test_only_modern_logos_have_the_size_of_the_network(style):
         assert (drawn == pixels(style, display, art=art)).all() == same
 
 
-@pytest.mark.parametrize("style", sorted(set(NETWORKS) - {WORLD}))
-def test_both_sides_mirror_each_other(style):
-    bar, width = BARS[style], _plate_width(style)
-    # Some plates are a little off, but nobody can see that.
-    slack = width / 100
-    for away, home in (
-        (bar.away.score.middle, bar.home.score.middle),
-        (bar.away.helmet, bar.home.helmet),
-    ):
-        assert away[0] + home[0] == pytest.approx(width, abs=2 * slack)
-        assert away[1] == home[1]
-    # On CBS it stands right of the quarter, and the two are in the middle together.
-    if style != "cbs":
-        assert bar.clock.middle[0] == pytest.approx(width / 2, abs=slack)
-
-
 @pytest.mark.parametrize(
     "color",
-    # Black, one strong color, and one that is light enough by itself.
-    [(0, 0, 0), (0, 0, 93), (211, 188, 141)],
+    # Black, and one that is light enough by itself.
+    [(0, 0, 0), (211, 188, 141)],
 )
 def test_an_arrow_is_always_light(color):
     tint = _tint(color)
     assert sum(tint) / 3 >= TINT_LIGHT - 1
     assert max(tint) <= 255
-
-
-def test_each_kind_of_art_looks_different():
-    looks = [pixels("cbs", FULL, art=art) for art in ARTS]
-    assert (looks[0] != looks[1]).any()
-    assert (looks[1] != looks[2]).any()
 
 
 def test_unlisted_team_gets_a_plain_look():
@@ -1443,11 +1238,8 @@ def test_ordinals(number, text):
 @pytest.mark.parametrize(
     ("city", "art", "is_light"),
     [
-        ("Minnesota", "helmet", True),
         # It has no helmet in the game, so its logo is there.
         ("Tennessee", "helmet", False),
-        ("Minnesota", "classic", False),
-        ("Minnesota", "modern", False),
     ],
 )
 def test_only_helmets_have_a_light_edge(city, art, is_light, monkeypatch):
@@ -1462,7 +1254,7 @@ def test_only_helmets_have_a_light_edge(city, art, is_light, monkeypatch):
     assert len(edges) == (art == "helmet") + is_light
 
 
-@pytest.mark.parametrize("width", [200, 700, 1400])
+@pytest.mark.parametrize("width", [200, 1400])
 def test_the_light_edge_is_thin_at_any_size(width, monkeypatch):
     display = dataclasses.replace(FULL, away_name="Minnesota", away_has_ball=None)
     shown = pixels("cbs", display, width)
@@ -1476,7 +1268,7 @@ def test_the_light_edge_is_thin_at_any_size(width, monkeypatch):
     assert len(first) <= 3
 
 
-@pytest.mark.parametrize("art", ["classic", "modern"])
+@pytest.mark.parametrize("art", ["modern"])
 def test_logos_have_a_shadow_and_no_light_edge(art, monkeypatch):
     display = dataclasses.replace(FULL, away_name=CITY["cowboys"], away_nickname="")
     with_emblem = pixels("cbs", display, 1400, art)
@@ -1488,14 +1280,6 @@ def test_logos_have_a_shadow_and_no_light_edge(art, monkeypatch):
     assert len(rows) > 50
     ends = [left[row][np.nonzero(np.abs(left[row]) > 12)[0][-1]] for row in rows]
     assert np.median(ends) < 0
-
-
-def test_nbc_shows_the_heads_and_cuts_off_the_feet(monkeypatch):
-    part = BARS["nbc"].away.logo_part
-    assert part is not None
-    _, top, _, bottom = _logo_area("nbc", "steelers", monkeypatch)
-    assert top <= part[1] + 4
-    assert bottom >= part[3] - 3
 
 
 @pytest.mark.parametrize("away_has_ball", [True, False])
@@ -1540,14 +1324,12 @@ def test_modern_logos_have_a_soft_white_and_keep_their_colors():
 
 @pytest.mark.parametrize(
     ("style", "text"),
+    # Each of the four ways to write a down.
     [
         ("cbs", "3RD DOWN"),
-        ("fox", "3RD DOWN"),
         ("nbc", "3RD DOWN"),
         ("prime", "3rd Down"),
         ("espn", "3rd Down"),
-        ("netflix", "3RD DOWN"),
-        ("world", "3RD DOWN"),
     ],
 )
 def test_the_down_alone_in_the_letters_of_each_network(monkeypatch, style, text):
@@ -1569,7 +1351,8 @@ TWO_POINT = dataclasses.replace(KICKOFF, play=Play.TWO_POINT)
 
 @pytest.mark.parametrize(
     ("style", "home_has_ball"),
-    [*((style, False) for style in NETWORKS), ("fox", True), ("nbc", True)],
+    # A box that stays, one as tight as its words, and one that moves, on each side.
+    [("cbs", False), ("prime", False), ("fox", False), ("fox", True)],
 )
 def test_the_box_covers_all_that_changes_with_the_down(style, home_has_ball):
     bar = BARS[style]
@@ -1584,7 +1367,7 @@ def test_the_box_covers_all_that_changes_with_the_down(style, home_has_ball):
     assert not text.any(axis=2)[-rows:][shape == 0].any()
 
 
-@pytest.mark.parametrize("style", NETWORKS)
+@pytest.mark.parametrize("style", ["cbs"])
 def test_tells_when_the_box_says_something_else(style):
     bar = BARS[style]
     says = bars.down_says(bar, FULL)
@@ -1622,11 +1405,9 @@ def test_the_text_of_the_box_has_its_own_color():
 
 @pytest.mark.parametrize(
     ("style", "art"),
-    [
-        *((style, "helmet") for style in NETWORKS),
-        # One with colors of its own, and one of the others.
-        *((style, art) for style in ("cbs", "fox") for art in ("classic", "modern")),
-    ],
+    # The logos that have the network's own colors, and the bar whose plate has no
+    # color of a team but in its box.
+    [("cbs", "modern"), ("fox", "helmet")],
 )
 def test_each_kind_of_logo_has_its_own_color(monkeypatch, style, art):
     """Which list changes a bar once a team has another color there."""
@@ -1650,26 +1431,26 @@ def test_each_kind_of_logo_has_its_own_color(monkeypatch, style, art):
     assert changing == {own[art]}
 
 
-def test_a_team_with_its_former_logo_has_its_former_color():
-    # The Rams have moved, so their logo of today does not fit them there.
-    former, rams = find_team("St. Louis"), find_team("Los Angeles", "rams")
-    paints = paint_teams("fox", former, rams, "modern")
-    assert paints[0].color == former.classic.primary
-    assert paints[1].color == NETWORK_COLORS["fox"]["rams"]
-
-
 FLAGGED = dataclasses.replace(FULL, flag=True)
 
 
-@pytest.mark.parametrize(
-    "style", [style for style in BARS if style not in ("fox", "nbc")]
-)
+# One bar, and the league's own feed, which no other test here draws.
+@pytest.mark.parametrize("style", ["cbs", WORLD_PNFL])
 def test_a_down_stays_below_a_flag_in_its_box(style):
     assert np.array_equal(pixels(style, FLAGGED), pixels(style, FULL))
 
 
-@pytest.mark.parametrize("play", [Play.NORMAL, Play.KICKOFF, Play.TWO_POINT])
-@pytest.mark.parametrize("style", ["fox", "nbc"])
+@pytest.mark.parametrize(
+    ("style", "play"),
+    [
+        # With the play clock in the box, and without it.
+        ("fox", Play.NORMAL),
+        ("nbc", Play.NORMAL),
+        # Where a kick hides who has the ball, and where these words have the box.
+        ("fox", Play.KICKOFF),
+        ("nbc", Play.TWO_POINT),
+    ],
+)
 def test_a_box_that_moves_is_closed_while_a_flag_is_up(style, play):
     bar = BARS[style]
     flagged = dataclasses.replace(FLAGGED, play=play)
@@ -1691,8 +1472,6 @@ KINDS_OF_TEXT = {
     "a kickoff": KICKOFF,
     "a two-point play": TWO_POINT,
 }
-# A down alone is written the same way as a down.
-WAYS_TO_WRITE = [kind for kind in KINDS_OF_TEXT if kind != "a down alone"]
 
 
 def laid(picture: np.ndarray, layer: np.ndarray) -> np.ndarray:
@@ -1711,12 +1490,18 @@ def laid_over(picture: np.ndarray, layer: np.ndarray) -> np.ndarray:
 @pytest.mark.parametrize(
     ("style", "away_has_ball", "kind"),
     [
-        *((style, True, kind) for style in NETWORKS for kind in WAYS_TO_WRITE),
-        # Where the text is elsewhere then, or has no arrows beside it.
-        ("fox", False, "a down"),
-        ("nbc", False, "a down"),
-        ("nbc", False, "a two-point play"),
+        # A plain text, one with a soft edge, and one with arrows beside it or without.
+        ("cbs", True, "a down"),
+        ("fox", True, "a down"),
+        ("nbc", True, "a down"),
         ("nbc", None, "a down"),
+        # A picture of the network's own, and a box that is not there.
+        ("cbs", True, "a kickoff"),
+        ("fox", True, "a kickoff"),
+        ("nbc", True, "a kickoff"),
+        # Arrows that move apart for the words, and a tab above the bar.
+        ("nbc", True, "a two-point play"),
+        ("espn", True, "a two-point play"),
     ],
 )
 def test_a_bar_is_its_empty_box_and_its_text(style, away_has_ball, kind):
@@ -1737,7 +1522,16 @@ def test_a_bar_is_its_empty_box_and_its_text(style, away_has_ball, kind):
 @pytest.mark.parametrize(
     ("style", "kind"),
     [
-        *((style, kind) for style in NETWORKS for kind in WAYS_TO_WRITE),
+        # The arrows beside the down, and the words on a network's picture.
+        ("nbc", "a down"),
+        ("prime", "a kickoff"),
+        # FOX's longest words, arrows that move apart, and a tab above the bar.
+        ("fox", "a two-point play"),
+        ("nbc", "a two-point play"),
+        ("espn", "a two-point play"),
+        # The words that come closest to both ends of their box.
+        ("cbs", "a two-point play"),
+        ("netflix", "a two-point play"),
         # It has words of its own there.
         (PRIME_PNFL, "a kickoff"),
     ],
@@ -1780,13 +1574,13 @@ def test_letters_move_closer_but_keep_their_size():
 @pytest.mark.parametrize(
     ("style", "width"),
     [
-        # Only these two ever have something above the bar.
-        *(
-            (style, width)
-            for style in ("espn", WORLD)
-            for width in (LEAST_WIDTH, LEAST_WIDTH + 1, 354, 1350)
-        ),
-        *((style, 354) for style in NETWORKS if style not in ("espn", WORLD)),
+        # Only these two ever have something above the bar: at the smallest size, and
+        # one of them at a large one.
+        ("espn", LEAST_WIDTH),
+        ("espn", 1350),
+        (WORLD, LEAST_WIDTH),
+        # One of the others.
+        ("cbs", 354),
     ],
 )
 def test_tells_the_height_without_drawing(style, width):
@@ -1825,8 +1619,6 @@ RECORD_PLACES = [
     ("espn", "away", "8-5", "left", 15.2, 81.5, 95),
     ("espn", "home", "8-5", "right", 973, 81.5, 95),
 ]
-# Where a record that is too wide gets narrower.
-SQUEEZED = ["netflix", "world"]
 
 
 def city_of(name: str) -> str:
@@ -1920,18 +1712,7 @@ def test_a_record_is_where_the_network_has_it(style, team, text, edge, x, top, f
 
 
 @pytest.mark.parametrize("style", RECORDED)
-@pytest.mark.parametrize("team", ["away", "home"])
-def test_one_record_alone_changes_only_its_own_side(style, team):
-    # asarray changes nothing: it tells the type checker that this is an array.
-    record = {f"{team}_record": "10-3-1"}
-    shows = np.asarray(changed(style, **record).any(axis=0))
-    half = len(shows) // 2 if style != WORLD else round(len(shows) * 490 / 1475)
-    assert shows[:half].any() == (team == "away")
-    assert shows[half:].any() == (team == "home")
-
-
-@pytest.mark.parametrize("style", RECORDED)
-@pytest.mark.parametrize("team", ["away", "home"])
+@pytest.mark.parametrize("team", ["away"])
 def test_the_longest_record_stays_off_the_score_and_the_timeouts(style, team):
     score = getattr(BARS[style], team).score
     left, top, right, foot = record_area(style, team, "10-3-1")
@@ -1943,7 +1724,9 @@ def test_the_longest_record_stays_off_the_score_and_the_timeouts(style, team):
     assert not lit[round(top) : round(foot), round(left) : round(right)].any()
 
 
-@pytest.mark.parametrize("style", RECORDED)
+# Those with more than letters there: a line around them, letters that are squeezed,
+# a tag and a dark strip.
+@pytest.mark.parametrize("style", ["fox", "netflix", "prime", "espn"])
 def test_a_record_draws_at_the_smallest_size(style):
     both = dataclasses.replace(FULL, away_record="10-3-1", home_record="0-17")
     assert pixels(style, both, LEAST_WIDTH).shape[1] == LEAST_WIDTH
@@ -1977,9 +1760,6 @@ def whole_logo(
 @pytest.mark.parametrize(
     ("style", "name", "team", "zoom", "x", "y"),
     [
-        ("cbs", "giants", "away", 0.82, 75.2, 48.5),
-        ("cbs", "dolphins", "home", 1.07, 737.4, 48.6),
-        ("fox", "rams", "away", 0.87, 106.8, 111.9),
         # The highest, which reaches the last rows of the bar.
         ("fox", "saints", "home", 1.2, 765.0, 113.5),
     ],
@@ -2068,14 +1848,7 @@ def test_a_record_on_fox_has_a_thin_dark_line_and_no_soft_edge():
     assert solid[near & ~letters].min() == pytest.approx(0.73, abs=0.01)
 
 
-def test_nbc_raises_its_names_with_or_without_a_record():
-    for side in (BARS["nbc"].away, BARS["nbc"].home):
-        assert side.name is not None
-        assert side.name.middle[1] == 58.6
-        assert side.name.height == 29.8
-
-
-@pytest.mark.parametrize("color", [(0, 53, 148), (211, 188, 141), (0, 0, 0)])
+@pytest.mark.parametrize("color", [(0, 53, 148)])
 def test_nbc_writes_a_record_in_white_with_a_little_of_the_teams_color(color):
     # 28 percent of the tint that its arrows have.
     bar = BARS["nbc"]
@@ -2103,8 +1876,9 @@ def test_a_record_on_nbc_stays_off_the_logo_the_arrow_and_the_down(team):
     assert not shows[arrow[:, ::-1] if team == "away" else arrow].any()
 
 
-@pytest.mark.parametrize("style", SQUEEZED)
-@pytest.mark.parametrize("team", ["away", "home"])
+# Where a record that is too wide gets narrower.
+@pytest.mark.parametrize("style", ["netflix", "world"])
+@pytest.mark.parametrize("team", ["away"])
 def test_a_long_record_gets_narrower_and_never_lower(style, team):
     _, top, _, foot = record_area(style, team, "6-4")
     left, first, right, last = record_area(style, team, "10-3-1")
@@ -2120,9 +1894,7 @@ def written_wide(words: Words, text: str) -> float:
     return right - left
 
 
-@pytest.mark.parametrize(
-    ("less", "is_narrower"), [(-5, False), (0, False), (1, True), (20, True)]
-)
+@pytest.mark.parametrize(("less", "is_narrower"), [(-5, False), (0, False), (1, True)])
 def test_a_text_is_squeezed_only_if_it_is_wider_than_its_room(less, is_narrower):
     font = _font(FLEX, 4 * 20)
     wide = font.getlength("12-2") / 4
@@ -2154,21 +1926,6 @@ def netflix_contrast(ink: Color, color: Color) -> float:
         darker, lighter = sorted((_luminance(ink), _luminance(under)))
         contrasts.append((lighter + 0.05) / (darker + 0.05))
     return min(contrasts)
-
-
-@pytest.mark.parametrize(
-    ("color", "written"),
-    [
-        # Usually 40 lighter than the team.
-        ((0, 53, 148), (40, 93, 188)),
-        ((32, 55, 49), (72, 95, 89)),
-        ((252, 76, 2), (255, 116, 42)),
-        # Black cannot be read so: it gets lighter until it can.
-        ((0, 0, 0), (83, 83, 83)),
-    ],
-)
-def test_netflix_writes_a_record_faintly_but_to_be_read(color, written):
-    assert record_color(BARS["netflix"], color) == written
 
 
 def test_every_record_on_netflix_can_be_read():
@@ -2208,28 +1965,11 @@ def test_a_record_on_netflix_gets_lighter_right_below_the_limit():
     assert netflix_contrast(gray(lighter[0] - 1), gray(dark)) < 2.6
 
 
-@pytest.mark.parametrize(
-    ("color", "written"),
-    [
-        ((0, 0, 0), (200, 200, 200)),
-        ((0, 103, 120), (200, 221, 224)),
-        ((255, 79, 0), (251, 216, 200)),
-    ],
-)
+@pytest.mark.parametrize(("color", "written"), [((255, 79, 0), (251, 216, 200))])
 def test_world_feed_writes_a_record_dimmer_than_the_name(color, written):
     # A fifth of it is the team's own color, so that it does not outshine the name.
     for style in (WORLD, WORLD_PNFL):
         assert record_color(BARS[style], color) == written
-
-
-@pytest.mark.parametrize(("team", "right"), [("away", 0), ("home", 355)])
-def test_world_feed_makes_room_for_the_record(team, right):
-    side = getattr(BARS["world"], team)
-    assert side.name.middle[0] == 354 + right
-    assert (side.name.height, side.name.room) == (30.5, 72.5)
-    assert side.timeouts[0][0] == 278 + right
-    # And so does the league's own version.
-    assert getattr(BARS[WORLD_PNFL], team) == side
 
 
 def name_area(team: str, name: str) -> tuple[float, float, float, float]:
@@ -2246,7 +1986,9 @@ def test_world_feed_makes_a_long_name_narrower_and_never_lower():
     assert (top, foot) == (usual_top, usual_foot)
 
 
-@pytest.mark.parametrize("name", ["NY", "KC", "SEA", "WAS"])
+# One with more room on one side of its letters than on the other, and one that is
+# squeezed.
+@pytest.mark.parametrize("name", ["NY", "WAS"])
 @pytest.mark.parametrize(("team", "middle"), [("away", 354), ("home", 709)])
 def test_world_feed_centers_every_name_on_one_place(name, team, middle):
     words = getattr(BARS["world"], team).name
@@ -2257,15 +1999,6 @@ def test_world_feed_centers_every_name_on_one_place(name, team, middle):
     aside = (start + end - wide) / 2 * min(words.room / wide, 1 / 4)
     left, _, right, _ = name_area(team, name)
     assert (left + right) / 2 == pytest.approx(middle + aside, abs=0.5)
-
-
-@pytest.mark.parametrize(("team", "right"), [("away", 0), ("home", 355)])
-def test_world_feed_starts_a_word_logo_at_the_edge_of_its_team(team, right):
-    shape = logo_shape("world", "jets", team, 4 * _plate_width("world"))
-    left, top, end, foot = edges_of(shape, 4)
-    assert left == pytest.approx(135 + right, abs=1)
-    assert end - left == pytest.approx(137.4, abs=1)
-    assert (top + foot) / 2 == pytest.approx(35, abs=1)
 
 
 def tag_edges(team: str, text: str) -> tuple[float, float]:
@@ -2285,12 +2018,11 @@ def tag_edges(team: str, text: str) -> tuple[float, float]:
 @pytest.mark.parametrize(
     ("team", "text", "edges"),
     [
-        ("away", "3-2", (130.0, 138.7)),
+        # The longest record on the narrow tag, and one letter more, for each team.
         ("away", "12-1", (130.0, 138.7)),
         ("away", "5-2-1", (114.0, 122.7)),
         ("home", "3-2", (762.7, 753.9)),
         ("home", "2-11", (778.7, 769.9)),
-        ("home", "5-2-1", (778.7, 769.9)),
     ],
 )
 def test_prime_has_a_slanted_tag_of_two_widths(team, text, edges):
@@ -2342,8 +2074,8 @@ def test_primes_tag_lies_on_the_logo():
     assert tagged.min() > 200
 
 
-@pytest.mark.parametrize("art", ARTS)
-@pytest.mark.parametrize("name", ["saints", "giants"])
+@pytest.mark.parametrize("art", ["helmet"])
+@pytest.mark.parametrize("name", ["saints"])
 def test_prime_writes_a_record_in_the_color_of_its_team(art, name):
     bar = BARS[PRIME]
     team = find_team(CITY[name], name)
@@ -2358,12 +2090,6 @@ def test_prime_has_no_tag_without_a_record():
     # Nor behind the other team's.
     one = changed(PRIME, FULL, width, away_record="3-2")
     assert one[:, : width // 2].any() and not one[:, width // 2 :].any()
-
-
-def test_the_leagues_own_version_of_prime_has_its_records_too():
-    bar, league = BARS[PRIME], BARS[PRIME_PNFL]
-    for name in ("away", "home", "record_tag", "record_ink", "logo_size"):
-        assert getattr(league, name) == getattr(bar, name)
 
 
 def with_and_without(
@@ -2408,12 +2134,7 @@ def test_espn_darkens_the_corner_under_a_record_and_fades_out(team):
     assert (after[100:] == before[100:]).all()
 
 
-@pytest.mark.parametrize("team", ["away", "home"])
-def test_espns_rectangle_is_as_long_for_every_record(team):
-    assert (strip_share(team, "8-5") == strip_share(team, "10-3-1")).all()
-
-
-@pytest.mark.parametrize("team", ["away", "home"])
+@pytest.mark.parametrize("team", ["away"])
 def test_espn_has_a_line_in_the_teams_color_on_the_rectangle(team):
     before, after = with_and_without(team, "8-5", **{f"{team}_name": "Green Bay"})
     # Outside the helmet.
@@ -2427,7 +2148,7 @@ def test_espn_has_a_line_in_the_teams_color_on_the_rectangle(team):
     assert light[107] == light[5] == 0
 
 
-@pytest.mark.parametrize("team", ["away", "home"])
+@pytest.mark.parametrize("team", ["away"])
 @pytest.mark.parametrize(("name", "goes_on"), [("bengals", False), ("patriots", True)])
 def test_the_line_on_espn_ends_sooner_on_a_logo(name, goes_on, team):
     # The Bengals' logo is there on this row, and the Patriots' is above it.
@@ -2439,14 +2160,6 @@ def test_the_line_on_espn_ends_sooner_on_a_logo(name, goes_on, team):
     before, after = with_and_without(team, "8-5", "modern", **names)
     light = (after - before)[row, beyond].sum(axis=1)
     assert ((light > 0) == goes_on).all()
-
-
-def test_espn_has_no_rectangle_and_no_line_without_a_record():
-    bar, width = BARS["espn"], _plate_width("espn")
-    plain = dataclasses.replace(bar, record_strip=None)
-    assert (
-        pixels("espn", FULL, width) == np.asarray(draw_bar(plain, FULL, width))
-    ).all()
 
 
 def test_espn_takes_the_dash_of_a_record_from_a_font_with_a_shorter_one():

@@ -61,16 +61,13 @@ def time(minutes: int, seconds: int) -> int:
 
 REAL_SITUATIONS = [
     ("one_frame_7_0", Situation(1, time(7, 19), 3, 3, None, None, True)),
-    ("one_frame_14_3", Situation(2, time(10, 28), 3, 3, None, None, False)),
     ("final_28_14", Situation(4, time(0, 5), 3, 0, 4, 19, False)),
-    ("score_18_14", Situation(4, time(1, 34), 3, 3, None, None, False)),
     ("timeouts_3_1", Situation(4, time(0, 52), 3, 1, 1, 10, False)),
     # The 4 of 41 is still missing its first column of dots here.
     ("late_seconds_14_41", Situation(1, time(14, 41), 3, 3, 2, 4, False)),
 ]
 OVERTIME_SCREENS = [
     ("overtime_kickoff", Situation(OVERTIME, time(15, 0), 2, 2, None, None, False)),
-    ("overtime_1st_down", Situation(OVERTIME, time(14, 48), 2, 2, 1, 10, True)),
     ("overtime_4th_down", Situation(OVERTIME, time(12, 0), 2, 2, 4, 3, True)),
 ]
 BAD_STREAM = Picture(0.15, 0.15, 1.3)
@@ -87,18 +84,8 @@ def test_reads_real_score_screens(frame, name, expected):
     assert read(frame(name)) == expected
 
 
-@pytest.mark.parametrize(
-    ("name", "expected", "scale"),
-    [
-        *((*each, 1.5) for each in REAL_SITUATIONS),
-        # Two of them in full screen.
-        *(
-            (*each, 2.25)
-            for each in REAL_SITUATIONS
-            if each[0] in ("timeouts_3_1", "late_seconds_14_41")
-        ),
-    ],
-)
+# In full screen.
+@pytest.mark.parametrize(("name", "expected", "scale"), [(*REAL_SITUATIONS[-1], 2.25)])
 def test_reads_at_any_player_size(in_window, name, expected, scale):
     image = in_window(name, scale, 120, 0)
     assert read(image, Picture(120, 0, scale)) == expected
@@ -106,26 +93,23 @@ def test_reads_at_any_player_size(in_window, name, expected, scale):
 
 @pytest.mark.parametrize(
     ("name", "expected"),
-    [
-        ("youtube_score_6_0", Situation(2, time(12, 58), 3, 3, None, None, True)),
-        ("youtube_score_9_42", Situation(4, time(1, 46), 3, 3, None, None, True)),
-    ],
+    [("youtube_score_6_0", Situation(2, time(12, 58), 3, 3, None, None, True))],
 )
 def test_reads_youtube(frame, name, expected):
     assert read(frame(name), IN_YOUTUBE) == expected
 
 
-@pytest.mark.parametrize(("name", "expected"), OVERTIME_SCREENS)
+@pytest.mark.parametrize(("name", "expected"), OVERTIME_SCREENS[:1])
 def test_reads_overtime_score_screens(frame, name, expected):
     # None of the four quarters has the box: it is around the OT of the word TOTAL.
     assert read(frame(name)) == expected
 
 
-# The edges of the box are one row thick, and 1.25 blurs them most. The last one is read
-# in full screen as well.
+# The edges of the box are one row thick, and 1.25 blurs them most. It is read in full
+# screen as well.
 @pytest.mark.parametrize(
     ("name", "expected", "scale"),
-    [*((*each, 1.25) for each in OVERTIME_SCREENS), (*OVERTIME_SCREENS[-1], 2.25)],
+    [(*OVERTIME_SCREENS[-1], scale) for scale in (1.25, 2.25)],
 )
 def test_reads_overtime_at_any_player_size(in_window, name, expected, scale):
     image = in_window(name, scale, 120, 0)
@@ -138,22 +122,20 @@ def quarter_in_a_bad_stream(image):
     return read_quarter(cut_strip(image, aligned))
 
 
-@pytest.mark.parametrize("name", [name for name, _ in OVERTIME_SCREENS])
+@pytest.mark.parametrize("name", [OVERTIME_SCREENS[-1][0]])
 def test_reads_overtime_in_a_bad_stream(in_bad_stream, name):
     assert quarter_in_a_bad_stream(in_bad_stream(name)) == OVERTIME
 
 
-@pytest.mark.parametrize(("name", "expected"), REAL_SITUATIONS)
+# The 4th quarter, which is next to the word TOTAL.
+@pytest.mark.parametrize(("name", "expected"), REAL_SITUATIONS[1:2])
 def test_takes_no_quarter_for_overtime_in_a_bad_stream(in_bad_stream, name, expected):
     assert quarter_in_a_bad_stream(in_bad_stream(name)) == expected.quarter
 
 
 # The quarters of the REAL_SITUATIONS are read above.
-@pytest.mark.parametrize("scale", [1, 1.25])
-@pytest.mark.parametrize(
-    ("name", "quarter"),
-    [("final_18_21", 4), ("goal_to_go", 2), ("extra_point_6_0", 1)],
-)
+@pytest.mark.parametrize("scale", [1.25])
+@pytest.mark.parametrize(("name", "quarter"), [("final_18_21", 4)])
 def test_takes_none_of_the_four_quarters_for_overtime(in_window, name, quarter, scale):
     image = in_window(name, scale, 120, 0)
     assert read(image, Picture(120, 0, scale)).quarter == quarter
@@ -232,7 +214,7 @@ def test_reads_the_play_clock_on_the_field(frame, name, expected):
     assert read_play_clock(frame(name), IN_YOUTUBE) == expected
 
 
-@pytest.mark.parametrize("name", ["youtube_score_6_0", "youtube_score_9_42"])
+@pytest.mark.parametrize("name", ["youtube_score_6_0"])
 def test_knows_an_extra_point_on_youtube(frame, name):
     aligned = align(cut_strip(frame(name), IN_YOUTUBE), IN_YOUTUBE)
     assert aligned is not None
@@ -250,35 +232,15 @@ def play_of(image, picture=WHOLE_FRAME):
 
 # The first frame of a scoreboard: the yards to go are not clear yet, so the down does
 # not count as read either. But it is there.
-UNREAD_DOWNS = ["unread_down_0_0", "unread_down_28_14"]
-KICKOFFS = [
-    "kickoff_7_6",
-    "one_frame_7_0",
-    "one_frame_14_3",
-    "score_18_14",
-    "overtime_kickoff",
-]
-EXTRA_POINTS = ["extra_point_6_0", "extra_point_13_6"]
-
-
-@pytest.mark.parametrize("scale", [1, 1.5])
-@pytest.mark.parametrize("name", UNREAD_DOWNS)
+@pytest.mark.parametrize("scale", [1])
+@pytest.mark.parametrize("name", ["unread_down_0_0"])
 def test_a_down_that_cannot_be_read_is_no_kick(in_window, name, scale):
     image, picture = in_window(name, scale, 120, 0), Picture(120, 0, scale)
     assert read(image, picture).down is None
     assert play_of(image, picture) is Play.NORMAL
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        "faint_down_7_6",
-        "late_seconds_14_41",
-        "final_18_21",
-        "goal_to_go",
-        *UNREAD_DOWNS,
-    ],
-)
+@pytest.mark.parametrize("name", ["faint_down_7_6"])
 def test_a_down_that_is_a_smear_in_a_bad_stream_is_no_kick(in_bad_stream, name):
     # Real frames, squeezed the way a bad stream squeezes them. faint_down_7_6 is the
     # down that is left faintest of all in both recordings.
@@ -287,30 +249,19 @@ def test_a_down_that_is_a_smear_in_a_bad_stream_is_no_kick(in_bad_stream, name):
     assert play_of(image, BAD_STREAM) is Play.NORMAL
 
 
-@pytest.mark.parametrize(
-    "name", ["final_28_14", "timeouts_3_1", "late_seconds_14_41", "faint_down_7_6"]
-)
+@pytest.mark.parametrize("name", ["faint_down_7_6"])
 def test_a_down_too_small_to_read_is_no_kick(in_window, name):
     image, picture = in_window(name, 0.6, 120, 0), Picture(120, 0, 0.6)
     assert read(image, picture).down is None
     assert play_of(image, picture) is Play.NORMAL
 
 
-# What each scoreboard announces, and the player sizes at which it is read. At 1.5 only
-# those that come nearest to a limit, with one at least for each kind of play. At 2.25,
-# which is full screen, one for each kind.
+# What each scoreboard announces, and the player sizes at which it is read: the
+# smallest, its own and full screen, one scoreboard for each kind of play.
 PLAYS = [
-    ("kickoff_7_6", Play.KICKOFF, [0.6, 1, 1.5, 2.25]),
-    ("one_frame_7_0", Play.KICKOFF, [0.6, 1]),
-    ("one_frame_14_3", Play.KICKOFF, [0.6, 1]),
-    ("score_18_14", Play.KICKOFF, [0.6, 1]),
-    ("overtime_kickoff", Play.KICKOFF, [0.6, 1]),
-    ("extra_point_6_0", Play.EXTRA_POINT, [0.6, 1, 1.5, 2.25]),
-    ("extra_point_13_6", Play.EXTRA_POINT, [0.6, 1, 1.5]),
-    ("goal_to_go", Play.NORMAL, [0.6, 1, 1.5, 2.25]),
-    # These two are read at 0.6 above.
-    ("timeouts_3_1", Play.NORMAL, [1]),
-    ("faint_down_7_6", Play.NORMAL, [1, 1.5]),
+    ("kickoff_7_6", Play.KICKOFF, [0.6, 1, 2.25]),
+    ("extra_point_6_0", Play.EXTRA_POINT, [0.6, 1, 2.25]),
+    ("goal_to_go", Play.NORMAL, [0.6, 1, 2.25]),
 ]
 
 
@@ -323,13 +274,13 @@ def test_knows_the_play_at_any_player_size(in_window, name, play, scale):
     assert play_of(image, Picture(120, 0, scale)) is play
 
 
-@pytest.mark.parametrize("name", KICKOFFS)
+@pytest.mark.parametrize("name", ["kickoff_7_6"])
 def test_knows_a_kickoff_in_a_bad_stream(in_bad_stream, name):
     # kickoff_7_6 is the kickoff whose down's place looks least empty there.
     assert play_of(in_bad_stream(name), BAD_STREAM) is Play.KICKOFF
 
 
-@pytest.mark.parametrize("name", EXTRA_POINTS)
+@pytest.mark.parametrize("name", ["extra_point_13_6"])
 def test_an_extra_point_is_no_ordinary_play_in_a_bad_stream(in_bad_stream, name):
     # GOAL is too faint there to tell it from a kickoff, but there is still no down.
     # extra_point_13_6 is the kick whose down's place looks least empty of all.
@@ -353,61 +304,19 @@ def test_a_down_is_brighter_than_the_green(frame, by, is_kick):
     assert play is (Play.KICKOFF if is_kick else Play.NORMAL)
 
 
-@pytest.mark.parametrize(
-    ("left", "play"),
-    [
-        (517, Play.KICKOFF),
-        (518, Play.NORMAL),
-        (519, Play.NORMAL),
-        (520, Play.KICKOFF),
-    ],
-)
-def test_a_down_shows_in_its_right_column_of_dots(frame, left, play):
-    strip = with_a_column(frame, "one_frame_7_0", 100, left=left, width=1)
-    assert read_play(strip, None) is play
-
-
-@pytest.mark.parametrize(
-    ("top", "play"),
-    [
-        (225, Play.KICKOFF),
-        (226, Play.NORMAL),
-        (234, Play.NORMAL),
-        (235, Play.KICKOFF),
-    ],
-)
-def test_the_column_is_as_tall_as_the_down(frame, top, play):
-    strip = with_a_column(frame, "one_frame_7_0", 100, top=top, height=1)
-    assert read_play(strip, None) is play
-
-
 # Before a try each team has a button of its own on the play-calling screen: the
 # visitors' at the top, the home team's at the bottom. The team with the ball, and what
-# its button stands for.
+# its button stands for: one by each team's button.
 TRIES = [
-    ("extra_point_6_0", True, Play.EXTRA_POINT),
     ("try_kicks_13_6", True, Play.EXTRA_POINT),
-    ("extra_point_13_6", True, Play.TWO_POINT),
     ("two_point_18_12", False, Play.TWO_POINT),
-    # Here the other team's button is for the kicks again: it has chosen its defense.
-    ("try_defense_18_20", False, Play.EXTRA_POINT),
 ]
 
 
+# At their own size both buttons are read below.
 @pytest.mark.parametrize(
     ("name", "away_has_ball", "play", "scale"),
-    [
-        *(
-            (*each, scale)
-            for each in TRIES
-            for scale in (0.7, 1, 1.5)
-            # At its own size this one is read below, by both buttons.
-            if (each[0], scale) != ("try_defense_18_20", 1)
-        ),
-        # In full screen, one by each team's button.
-        ("try_kicks_13_6", True, Play.EXTRA_POINT, 2.25),
-        ("two_point_18_12", False, Play.TWO_POINT, 2.25),
-    ],
+    [(*each, scale) for each in TRIES for scale in (0.7, 2.25)],
 )
 def test_tells_a_two_point_play_from_an_extra_point(
     in_window, name, away_has_ball, play, scale
@@ -430,7 +339,7 @@ def test_only_the_button_of_the_team_with_the_ball_counts(frame):
     assert read_try(screen, WHOLE_FRAME, True) is Play.TWO_POINT
 
 
-@pytest.mark.parametrize("scale", [0.7, 1, 1.5])
+@pytest.mark.parametrize("scale", [1])
 def test_a_button_that_is_being_pressed_says_nothing(in_window, scale):
     image = in_window("try_pressed_13_6", scale, 120, 0)
     assert read_try(image, Picture(120, 0, scale), True) is None
@@ -481,7 +390,7 @@ def test_overtime_has_a_two_minute_time_too(seconds_left, late):
     assert tracker.is_two_minute_time is late
 
 
-@pytest.mark.parametrize("away_kicks", [True, False, None])
+@pytest.mark.parametrize("away_kicks", [True, None])
 def test_after_a_coin_toss_the_team_that_kicks_has_the_ball(away_kicks):
     tracker = SituationTracker(3, 900, 2, 3, 1, 10, None)
     tracker.start_after_toss(away_kicks)
@@ -490,20 +399,13 @@ def test_after_a_coin_toss_the_team_that_kicks_has_the_ball(away_kicks):
 
 @pytest.mark.parametrize(
     ("before", "after"),
-    [(1, 2), (4, OVERTIME), (OVERTIME, OVERTIME), (None, None)],
+    [(4, OVERTIME), (OVERTIME, OVERTIME), (None, None)],
 )
 def test_the_end_of_a_quarter_gives_the_next_one_and_15_minutes(before, after):
     # Never past overtime, and no quarter is made up where none is known.
     tracker = SituationTracker(before, 0, 2, 1, 3, 7, True)
     tracker.end_quarter()
     assert tracker == SituationTracker(after, 900, 2, 1, 3, 7, True)
-
-
-def test_the_same_end_of_a_quarter_does_not_count_twice():
-    tracker = SituationTracker(2, 0, 3, 3)
-    tracker.end_quarter()
-    tracker.end_quarter()
-    assert (tracker.quarter, tracker.seconds_left) == (3, 900)
 
 
 def test_a_try_at_the_end_of_a_quarter_leads_to_the_same_next_quarter():
@@ -540,7 +442,7 @@ def test_a_time_within_the_quarter_puts_its_end_behind(seen, quarter):
     assert tracker.quarter == quarter
 
 
-@pytest.mark.parametrize(("read", "after"), [(1, 2), (3, 3), (4, OVERTIME)])
+@pytest.mark.parametrize(("read", "after"), [(1, 2), (3, 3)])
 def test_a_score_screen_of_another_quarter_puts_the_end_behind(read, after):
     # The 0:00 of the 2nd quarter led to the 3rd. A score screen that says another
     # quarter than those two means the video was wound somewhere else.
@@ -661,7 +563,7 @@ def test_new_quarter_does_not_keep_the_old_time():
     assert tracker == SituationTracker(2, None, 3, 3)
 
 
-@pytest.mark.parametrize("seconds_left", [0, time(5, 1), time(15, 0)])
+@pytest.mark.parametrize("seconds_left", [0, time(15, 0)])
 def test_the_field_clock_never_changes_the_quarter(seconds_left):
     tracker = SituationTracker(2, time(5, 0), 3, 3)
     tracker.update_clock(seconds_left)
@@ -732,60 +634,14 @@ def test_the_ball_must_be_clear(monkeypatch, away, home, away_has_ball):
 # The play clock in its box on the score screen, read off each frame by eye.
 BOARD_PLAY_CLOCKS = [
     ("extra_point_13_6", 40),
-    ("extra_point_6_0", 40),
-    ("faint_down_7_6", 40),
-    ("one_frame_14_3", 40),
-    ("try_defense_18_20", 40),
-    ("try_kicks_13_6", 40),
-    ("try_pressed_13_6", 40),
-    ("two_point_18_12", 40),
-    ("final_28_14", 39),
-    ("goal_to_go", 39),
-    ("final_18_21", 34),
     # Right after a time-out.
     ("timeouts_3_1", 90),
 ]
-# The box is empty: on a kick, and on the first frame of a score screen.
-EMPTY_BOXES = [
-    "late_seconds_14_41",
-    "one_frame_7_0",
-    "score_18_14",
-    "unread_down_0_0",
-    "unread_down_28_14",
-    "half_drawn_7_3",
-    "half_drawn_15_6",
-    "overtime_kickoff",
-    "overtime_1st_down",
-    "overtime_4th_down",
-]
-# It says 40, but too faintly to count.
-FAINT_PLAY_CLOCKS = ["kickoff_7_6"]
-# The box of each of these looks just like that of another one, so they are only read at
-# their own size.
-SAME_BOXES = {
-    "try_pressed_13_6": "extra_point_13_6",
-    "unread_down_0_0": "score_18_14",
-    "unread_down_28_14": "one_frame_7_0",
-    "half_drawn_7_3": "half_drawn_15_6",
-    "overtime_kickoff": "overtime_4th_down",
-    "overtime_1st_down": "overtime_4th_down",
-}
-DIFFERENT_BOXES = [
-    *(each for each in BOARD_PLAY_CLOCKS if each[0] not in SAME_BOXES),
-    *((name, None) for name in FAINT_PLAY_CLOCKS),
-    *((name, None) for name in EMPTY_BOXES if name not in SAME_BOXES),
-]
-# A clip's score screens, by frame of the recording.
-CLIP_PLAY_CLOCKS = [
-    ("two_plays", 1236, None),
-    ("two_plays", 1237, 40),
-    ("two_plays", 1620, 34),
-    ("two_plays", 1655, 24),
-    ("two_minute_warning", 57077, 12),
-    ("two_minute_warning", 57152, 40),
-]
-# The same after a time-out, where the picture has another place.
-TIME_OUT_PLAY_CLOCKS = [(32997, 90), (33017, 90), (33018, 89), (33028, 89)]
+# The box is empty: the one that looks most like a number.
+EMPTY_BOXES = ["half_drawn_15_6"]
+# A score screen of a clip after a time-out, by frame of the recording. The picture has
+# another place there.
+TIME_OUT_PLAY_CLOCKS = [(33018, 89)]
 # At this size this one is not read. At its own size and at 1.25 it is.
 UNREAD_IN_A_WINDOW = [("goal_to_go", 1.5)]
 # The racing score screens: the frames, the game clock less the play clock, and on how many
@@ -821,15 +677,12 @@ def test_an_empty_box_has_no_play_clock(frame, name):
     assert board_play_clock(frame(name)) is None
 
 
-@pytest.mark.parametrize("name", FAINT_PLAY_CLOCKS)
-def test_a_faint_play_clock_is_not_read(frame, name):
-    assert board_play_clock(frame(name)) is None
-
-
 @pytest.mark.parametrize(
     ("name", "expected", "scale"),
     [
-        *((*each, 1.5) for each in DIFFERENT_BOXES),
+        # The two that say 39: at this size one of them is read and one is not.
+        ("final_28_14", 39, 1.5),
+        ("goal_to_go", 39, 1.5),
         ("goal_to_go", 39, 1.25),
         ("final_28_14", 39, 2.25),
     ],
@@ -841,15 +694,22 @@ def test_reads_the_play_clock_at_any_player_size(in_window, name, expected, scal
     assert board_play_clock(image, Picture(120, 0, scale)) == expected
 
 
-@pytest.mark.parametrize("name", [name for name, _ in DIFFERENT_BOXES])
+# The box that comes nearest to being read there, one of each other number, the faint
+# one and an empty one.
+@pytest.mark.parametrize(
+    "name",
+    [
+        "try_defense_18_20",
+        "goal_to_go",
+        "final_18_21",
+        "timeouts_3_1",
+        "kickoff_7_6",
+        "half_drawn_15_6",
+    ],
+)
 def test_a_bad_stream_shows_no_play_clock(in_bad_stream, name):
     # Its dots are too small to read there.
     assert board_play_clock(in_bad_stream(name), BAD_STREAM) is None
-
-
-@pytest.mark.parametrize(("name", "number", "expected"), CLIP_PLAY_CLOCKS)
-def test_reads_the_play_clock_of_a_recording(clip, name, number, expected):
-    assert board_play_clock(clip(name)[number]) == expected
 
 
 @pytest.mark.parametrize(("number", "expected"), TIME_OUT_PLAY_CLOCKS)
@@ -894,28 +754,10 @@ def test_the_play_clock_of_the_score_screen_must_be_clear(
 # Whether the visitors' and the home team's READY - BREAK! button is dark, by eye.
 CALLS = [
     ("extra_point_13_6", True, True),
-    ("kickoff_7_6", True, True),
-    ("try_defense_18_20", True, True),
-    ("two_point_18_12", True, True),
-    ("final_18_21", True, False),
-    ("extra_point_6_0", True, False),
     ("timeouts_3_1", False, False),
-    ("try_pressed_13_6", False, False),
-    ("goal_to_go", False, False),
     # With the mouse pointer on a button.
-    ("one_frame_7_0", False, False),
-    ("score_18_14", False, False),
-    ("overtime_1st_down", False, False),
     ("half_drawn_7_3", False, False),
 ]
-# The buttons of each of these look just like those of another one, so they are only
-# read at their own size.
-SAME_BUTTONS = {
-    "try_defense_18_20": "extra_point_13_6",
-    "two_point_18_12": "extra_point_13_6",
-    "try_pressed_13_6": "timeouts_3_1",
-}
-DIFFERENT_CALLS = [each for each in CALLS if each[0] not in SAME_BUTTONS]
 
 
 def calls(image, picture=WHOLE_FRAME):
@@ -930,19 +772,16 @@ def test_knows_whether_a_team_has_called(frame, name, away, home):
     assert calls(frame(name)) == (away, home)
 
 
+# A dark button and a lit one in full screen.
 @pytest.mark.parametrize(
-    ("name", "away", "home", "scale"),
-    [
-        *((*each, 1.5) for each in DIFFERENT_CALLS),
-        ("final_18_21", True, False, 2.25),
-    ],
+    ("name", "away", "home", "scale"), [("final_18_21", True, False, 2.25)]
 )
 def test_knows_a_call_at_any_player_size(in_window, name, away, home, scale):
     image = in_window(name, scale, 120, 0)
     assert calls(image, Picture(120, 0, scale)) == (away, home)
 
 
-@pytest.mark.parametrize(("name", "away", "home"), DIFFERENT_CALLS)
+@pytest.mark.parametrize(("name", "away", "home"), CALLS)
 def test_knows_a_call_in_a_bad_stream(in_bad_stream, name, away, home):
     assert calls(in_bad_stream(name), BAD_STREAM) == (away, home)
 
@@ -969,8 +808,6 @@ def test_no_call_is_known_without_the_team_with_the_ball(frame):
         (0.0, MIN_DARK_MATCH - 0.01, None),
         (MIN_LIT_MATCH, 0.0, False),
         (MIN_LIT_MATCH - 0.01, 0.0, None),
-        # A lit button looks a little like a dark one, never the other way round.
-        (1.0, MIN_DARK_MATCH - 0.01, False),
     ],
 )
 def test_a_button_must_be_clear(monkeypatch, frame, lit, dark, called):

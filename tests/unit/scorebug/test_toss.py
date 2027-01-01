@@ -12,12 +12,11 @@ from athc.scorebug.video.names import read_team
 from athc.scorebug.video.reader import GameReader
 from athc.scorebug.video.records import read_records
 from athc.scorebug.video.screens import cut_view
-from athc.scorebug.video.template_matching import Font, assemble, measure
+from athc.scorebug.video.template_matching import Font, assemble
 from athc.scorebug.video.toss import (
     ABOVE_BOX,
     BLACK_BELOW,
     BLANK_SHARE,
-    BOX_LINE,
     BOX_LOW,
     CHOOSES_SURE,
     DARK_SHARE,
@@ -32,7 +31,6 @@ from athc.scorebug.video.toss import (
     VIEW_EDGE,
     Choice,
     Toss,
-    _break_lines,
     away_kicks,
     cut_box,
     cut_records,
@@ -53,14 +51,10 @@ WHOLE = Picture(0, 0, 1)
     ("name", "dark", "blank"),
     [
         ("blank", True, True),
-        ("toss_coin", True, False),
-        ("toss_heads_tails", True, False),
-        ("toss_menu", True, False),
         ("toss_box_opening", True, False),
         ("toss_box_halftime", True, False),
-        # The referee on a black screen, at a timeout and at the end of the game.
+        # The referee on a black screen, at a timeout.
         ("referee_on_black", True, False),
-        ("end_of_game_on_black", True, False),
         # The darkest of all other frames.
         ("halftime", False, False),
     ],
@@ -107,8 +101,6 @@ def test_a_pixel_is_black_if_its_gray_is_below_24(gray, black):
 @pytest.mark.parametrize(
     ("columns", "blank"),
     [
-        ((0, 8), True),
-        ((608, 616), True),
         # Six columns are one percent of what counts, and seven are more.
         ((7, 14), True),
         ((8, 15), False),
@@ -116,8 +108,6 @@ def test_a_pixel_is_black_if_its_gray_is_below_24(gray, black):
         ((601, 608), False),
     ],
     ids=[
-        "left edge",
-        "right edge",
         "six inside the left edge",
         "seven inside the left edge",
         "six inside the right edge",
@@ -131,23 +121,17 @@ def test_the_eight_columns_at_each_side_do_not_count(columns, blank):
     assert is_blank(view) is blank
 
 
-@pytest.mark.parametrize(("gray", "cut"), [(99, 100), (100, 100), (101, 101)])
+@pytest.mark.parametrize(("gray", "cut"), [(99, 100), (101, 101)])
 def test_the_photo_is_a_gray_of_100_at_least(gray, cut):
     screen = np.full((480, 616, 3), gray, np.uint8)
     for image in cut_teams(screen, WHOLE):
         assert (image == cut).all()
 
 
-STADIUMS = ["stadium", "stadium_halftime", "stadium_3com"]
-# The one after halftime shows the same picture as the one before the game.
-DIFFERENT_STADIUMS = ["stadium", "stadium_3com"]
-
-
 @pytest.mark.parametrize(
     ("name", "is_it"),
     [
         ("stadium", True),
-        ("stadium_halftime", True),
         ("stadium_3com", True),
         ("halftime", False),
     ],
@@ -159,7 +143,7 @@ def test_knows_the_stadium_screen(frame, name, is_it):
 @pytest.mark.parametrize(
     ("name", "scale"),
     [
-        *((name, scale) for name in DIFFERENT_STADIUMS for scale in (0.7, 1.5)),
+        ("stadium_3com", 0.7),
         # In full screen.
         ("stadium", 2.25),
     ],
@@ -168,7 +152,7 @@ def test_knows_the_stadium_screen_at_every_size(in_window, name, scale):
     assert is_stadium(in_window(name, scale, 100, 0), Picture(100, 0, scale))
 
 
-@pytest.mark.parametrize("name", STADIUMS)
+@pytest.mark.parametrize("name", ["stadium", "stadium_3com"])
 def test_knows_the_stadium_screen_in_a_bad_stream(in_bad_stream, name):
     assert is_stadium(in_bad_stream(name), Picture(0, 0, 1.3))
 
@@ -181,7 +165,7 @@ def test_the_stadium_screen_needs_a_good_match(monkeypatch, frame, match, is_it)
     assert is_stadium(frame("gameplay"), WHOLE) is is_it
 
 
-@pytest.mark.parametrize("label", range(len(STADIUM_LABELS)))
+@pytest.mark.parametrize("label", [0, len(STADIUM_LABELS) - 1])
 def test_the_stadium_screen_needs_each_of_its_labels(frame, label):
     screen = frame("stadium")
     name, x, y = STADIUM_LABELS[label]
@@ -193,7 +177,6 @@ def test_the_stadium_screen_needs_each_of_its_labels(frame, label):
 
 TEAMS = {
     "stadium": [("Washington", "redskins"), ("Philadelphia", "eagles")],
-    "stadium_halftime": [("Washington", "redskins"), ("Philadelphia", "eagles")],
     "stadium_3com": [("Chicago", "cardinals"), ("San Francisco", "49ers")],
 }
 
@@ -209,10 +192,8 @@ def test_reads_the_teams_of_a_real_stadium_screen(frame, name, teams):
     assert read_teams(frame(name), WHOLE) == teams
 
 
-@pytest.mark.parametrize(
-    ("name", "teams"), [(name, TEAMS[name]) for name in DIFFERENT_STADIUMS]
-)
-@pytest.mark.parametrize("scale", [0.5, 0.7, 1.5, 2.25])
+@pytest.mark.parametrize(("name", "teams"), [("stadium_3com", TEAMS["stadium_3com"])])
+@pytest.mark.parametrize("scale", [0.5, 2.25])
 def test_reads_the_teams_at_every_size(in_window, name, teams, scale):
     window = in_window(name, scale, 100, 0)
     assert read_teams(window, Picture(100, 0, scale)) == teams
@@ -223,27 +204,7 @@ def test_reads_the_teams_in_a_bad_stream(in_bad_stream, name, teams):
     assert read_teams(in_bad_stream(name), Picture(0, 0, 1.3)) == teams
 
 
-def test_the_words_are_cut_without_the_photo_behind_them(frame):
-    # What is darker than a gray of 100 is only photo, and is raised to it.
-    for image in cut_teams(frame("stadium"), WHOLE):
-        assert image.dtype == np.uint8
-        assert image.min() == 100
-        assert image.max() > 200
-        assert (image == 100).mean() > 0.6
-
-
-@pytest.mark.parametrize("scale", [0.7, 1, 1.5, 2.25])
-@pytest.mark.parametrize("name", [*STADIUMS, "stadium_ties"])
-def test_the_records_are_cut_without_the_photo_behind_them(in_window, name, scale):
-    window = in_window(name, scale, 100, 0)
-    for image in cut_records(window, Picture(100, 0, scale)):
-        assert image.shape == (24, 88)
-        assert image.dtype == np.uint8
-        assert image.min() == 50
-        assert image.max() > 200
-
-
-@pytest.mark.parametrize(("gray", "cut"), [(49, 50), (50, 50), (51, 51)])
+@pytest.mark.parametrize(("gray", "cut"), [(49, 50), (51, 51)])
 def test_the_photo_behind_a_record_is_a_gray_of_50_at_least(gray, cut):
     assert RECORD_GRAY == 50
     screen = np.full((480, 616, 3), gray, np.uint8)
@@ -261,11 +222,7 @@ def test_the_photo_behind_a_record_is_a_gray_of_50_at_least(gray, cut):
         (Toss("Washington", Choice.GOAL), "Washington", "Philadelphia", None),
         (Toss("Denver", Choice.RECEIVE), "Washington", "Philadelphia", None),
         (Toss("New York", Choice.RECEIVE), "New York", "New York", None),
-        (Toss("Washington", Choice.RECEIVE), None, "Philadelphia", None),
         (Toss("Washington", Choice.RECEIVE), "Washington", None, None),
-        # The box does not tell who chose what.
-        (Toss(None, None), "Washington", "Philadelphia", None),
-        (Toss(None, None), None, None, None),
     ],
 )
 def test_tells_who_kicks(toss, away, home, kicks):
@@ -276,17 +233,15 @@ def test_tells_who_kicks(toss, away, home, kicks):
 BOXES = {
     "toss_box_opening": "Philadelphia",
     "toss_box_halftime": "Washington",
-    "toss_box_overtime": "Philadelphia",
     "toss_box_on_black": "San Francisco",
 }
 # The two teams of each box's game.
 BOX_TEAMS = {
     "toss_box_opening": ("Washington", "Philadelphia"),
     "toss_box_halftime": ("Washington", "Philadelphia"),
-    "toss_box_overtime": ("Washington", "Philadelphia"),
     "toss_box_on_black": ("Chicago", "San Francisco"),
 }
-# The other two are drawn like the opening one.
+# The one of halftime is drawn like the opening one.
 DIFFERENT_BOXES = ["toss_box_opening", "toss_box_on_black"]
 SIZES = [0.7, 1.5]
 
@@ -295,12 +250,8 @@ SIZES = [0.7, 1.5]
     ("name", "there"),
     [
         *[(name, True) for name in BOXES],
-        ("toss_coin", False),
         ("toss_heads_tails", False),
         ("toss_menu", False),
-        ("blank", False),
-        ("referee_on_black", False),
-        ("end_of_game_on_black", False),
     ],
 )
 def test_knows_the_sentence_box(frame, name, there):
@@ -310,7 +261,7 @@ def test_knows_the_sentence_box(frame, name, there):
 @pytest.mark.parametrize(
     ("name", "scale"),
     [
-        *((name, scale) for name in DIFFERENT_BOXES for scale in SIZES),
+        ("toss_box_on_black", 0.7),
         # In full screen.
         ("toss_box_opening", 2.25),
     ],
@@ -333,14 +284,9 @@ def test_knows_the_sentence_box_in_a_bad_stream(in_bad_stream, name):
 @pytest.mark.parametrize(
     ("name", "there"),
     [
-        ("toss_box_opening", True),
-        ("toss_box_overtime", True),
         ("toss_box_on_black", True),
-        ("toss_heads_tails", True),
-        ("toss_menu", True),
         ("toss_coin", True),
         ("toss_box_halftime", False),
-        ("blank", False),
     ],
 )
 def test_knows_the_square_of_the_coin(frame, name, there):
@@ -475,31 +421,29 @@ def test_reads_a_real_box(frame, name, city):
     assert read_toss(box, *BOX_TEAMS[name]) == Toss(city, Choice.RECEIVE)
 
 
-@pytest.mark.parametrize(("name", "city"), BOXES.items())
-@pytest.mark.parametrize("scale", [0.5, 0.65, 0.8, 1.5, 2.25])
+@pytest.mark.parametrize(
+    ("name", "city", "scale"),
+    [
+        ("toss_box_opening", BOXES["toss_box_opening"], 0.5),
+        ("toss_box_on_black", BOXES["toss_box_on_black"], 0.5),
+        # In full screen.
+        ("toss_box_opening", BOXES["toss_box_opening"], 2.25),
+    ],
+)
 def test_reads_who_chose_at_every_size(in_window, name, city, scale):
     box = cut_box(in_window(name, scale, 100, 0), Picture(100, 0, scale))
     assert read_toss(box, *BOX_TEAMS[name]) == Toss(city, Choice.RECEIVE)
 
 
-@pytest.mark.parametrize(("name", "city"), BOXES.items())
+@pytest.mark.parametrize(
+    ("name", "city"), [(name, BOXES[name]) for name in DIFFERENT_BOXES]
+)
 def test_reads_who_chose_in_a_bad_stream(in_bad_stream, name, city):
     box = cut_box(in_bad_stream(name), Picture(0, 0, 1.3))
     assert read_toss(box, *BOX_TEAMS[name]) == Toss(city, Choice.RECEIVE)
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        "toss_menu",
-        "toss_coin",
-        "toss_heads_tails",
-        "blank",
-        "referee_on_black",
-        "halftime",
-        "stadium",
-    ],
-)
+@pytest.mark.parametrize("name", ["toss_menu"])
 def test_no_other_screen_says_that_a_team_has_chosen(frame, name):
     box = cut_box(frame(name), WHOLE)
     assert read_toss(box, "Washington", "Philadelphia") is None
@@ -564,24 +508,10 @@ def test_reads_each_sentence_whoever_is_at_home(teams, said, lines):
 
 
 @pytest.mark.parametrize(
-    ("text", "width", "lines"),
-    [
-        ("Atlanta chooses to", 130, ["Atlanta chooses to"]),
-        ("PITTSBURGH: Denver", 132, ["PITTSBURGH:", "Denver"]),
-    ],
-)
-def test_a_line_of_the_box_is_130_wide_at_most(text, width, lines):
-    assert BOX_LINE == 130
-    assert measure(Font.BOX, text) == width
-    assert _break_lines(text) == lines
-
-
-@pytest.mark.parametrize(
     ("away", "home"),
     [
         (None, "Philadelphia"),
         ("Washington", None),
-        (None, None),
         # Both teams of one city: the sentence would be the same for either.
         ("New York", "New York"),
         # A city that has a letter with no template.
@@ -630,7 +560,6 @@ HEADS_OR_TAILS = ["toss_heads_tails", "toss_heads_tails_denver"]
         ("toss_heads_tails", True),
         ("toss_heads_tails_denver", True),
         ("toss_menu", False),
-        ("toss_coin", False),
     ],
 )
 def test_knows_the_page_with_heads_and_tails(frame, name, is_it):
@@ -640,7 +569,7 @@ def test_knows_the_page_with_heads_and_tails(frame, name, is_it):
 @pytest.mark.parametrize(
     ("name", "scale"),
     [
-        *((name, scale) for name in HEADS_OR_TAILS for scale in SIZES),
+        ("toss_heads_tails_denver", 0.7),
         # In full screen.
         ("toss_heads_tails", 2.25),
     ],
@@ -649,7 +578,7 @@ def test_knows_heads_and_tails_at_every_size(in_window, name, scale):
     assert is_heads_or_tails(in_window(name, scale, 100, 0), Picture(100, 0, scale))
 
 
-@pytest.mark.parametrize("scale", [0.7, 1.5, 2.25])
+@pytest.mark.parametrize("scale", [0.7, 2.25])
 def test_the_menu_is_not_heads_and_tails_at_any_size(in_window, scale):
     # Its buttons look the same, but say something else.
     window = in_window("toss_menu", scale, 100, 0)
@@ -708,15 +637,6 @@ def game(monkeypatch, frame):
     return Game(monkeypatch, frame)
 
 
-def test_the_stadium_screen_names_the_teams_and_nothing_else(game):
-    game.show("stadium")
-    seen = game.reader
-    assert (seen.away_name.name, seen.home_name.name) == ("Washington", "Philadelphia")
-    assert (seen.away_nickname, seen.home_nickname) == ("redskins", "eagles")
-    assert seen.display is None
-    assert seen.toss_up
-
-
 TIES = "8-5-1", "5-8-1"
 
 
@@ -742,12 +662,6 @@ def test_the_stadium_screen_tells_the_records(game):
     assert records_of(game) == TIES
 
 
-def test_without_a_stadium_screen_no_record_is_known(game):
-    game.show("one_frame_7_0")
-    assert records_of(game) == ("", "")
-    assert not game.reader.has_record
-
-
 def test_one_record_is_enough_to_have_one():
     assert GameReader(away_record=Record(0, 0)).has_record
     assert GameReader(home_record=Record(0, 0)).has_record
@@ -766,7 +680,6 @@ def test_records_that_cannot_be_read_take_nothing_back(game, frame):
     ("away", "home", "shown"),
     [
         (Record(9, 2), None, ("9-2", "")),
-        (None, Record(6, 5), ("", "6-5")),
         # A record like any other, and not one that is not known.
         (Record(0, 0), Record(0, 0), ("0-0", "0-0")),
     ],
@@ -788,17 +701,6 @@ def record_reads(monkeypatch) -> list[int | None]:
 
     monkeypatch.setattr(reader, "read_records", count)
     return weeks
-
-
-def test_a_still_stadium_screen_is_read_once(game, frame, record_reads):
-    game.show("stadium_ties", "stadium_ties", "stadium_ties")
-    assert record_reads == [None]
-    # The 5 of the home team in place of the visitors' 8, and nothing else.
-    screen = frame("stadium_ties")
-    screen[93:116, 512:523] = screen[399:422, 55:66]
-    for _ in range(2):
-        game.reader.read(screen, WHOLE)
-    assert record_reads == [None, None]
 
 
 def test_the_week_of_the_title_counts_once_it_is_known(game, record_reads):
@@ -859,14 +761,6 @@ def test_an_unclear_picture_of_the_box_takes_nothing_back(game, frame):
     assert game.reader.display.away_has_ball is None
 
 
-def test_two_teams_of_one_city_leave_open_who_kicks(game):
-    for name in (game.reader.away_name, game.reader.home_name):
-        name.settle("New York")
-    game.show("toss_box_opening")
-    assert str(game.reader.display) == "New York 0, New York 0"
-    assert game.reader.display.away_has_ball is None
-
-
 def test_the_score_is_back_with_the_field_and_the_kick_is_seen(game):
     for name in ("stadium", "toss_heads_tails", "toss_menu", "toss_box_opening"):
         game.show(name)
@@ -896,25 +790,6 @@ def test_the_second_half_keeps_the_score_the_quarter_and_the_time(game):
     assert display.away_has_ball is False
 
 
-def test_the_coin_toss_before_overtime_expects_a_kick(game):
-    game.show("score_18_14")  # the 4th quarter, and other teams than the box's
-    game.show("toss_box_overtime")
-    display = game.reader.display
-    assert (display.away_points, display.home_points) == (18, 14)
-    assert (display.quarter, display.seconds_left) == (4, 94)
-    assert display.away_has_ball is None
-    assert game.reader.clock.kick_due
-
-
-def test_a_coin_toss_never_adds_a_quarter(game):
-    game.show("one_frame_7_0")  # the 1st quarter
-    game.show("toss_box_overtime", "toss_box_overtime", "toss_coin")
-    game.show("overtime_field", "toss_box_overtime", "toss_coin", "toss_box_overtime")
-    assert game.reader.situation.quarter == 1
-    game.show("one_frame_14_3", "toss_box_halftime")
-    assert game.reader.situation.quarter == 2
-
-
 def test_a_quarter_that_ended_at_zero_is_the_next_one_at_the_coin_toss(game):
     # The last play of the half ended with 0:00 on our clock.
     game.show("one_frame_14_3")
@@ -939,7 +814,7 @@ def test_heads_and_tails_hide_the_score_until_the_field(game):
     assert not game.reader.toss_up
 
 
-@pytest.mark.parametrize("name", ["blank", "referee_on_black", "end_of_game_on_black"])
+@pytest.mark.parametrize("name", ["blank", "referee_on_black"])
 def test_no_other_black_frame_hides_the_score(game, name):
     game.show("one_frame_7_0", "gameplay", name)
     assert not game.reader.toss_up

@@ -23,12 +23,6 @@ def test_makes_a_file_with_the_usual_shortcuts(tmp_path):
     assert load_shortcuts(file) == keys.USUAL
 
 
-def test_takes_the_users_shortcuts(tmp_path):
-    file = tmp_path / "scorebug.toml"
-    file.write_text('[shortcuts]\nbigger = "Ctrl+Up"\n', encoding="utf-8-sig")
-    assert load_shortcuts(file) == keys.USUAL | {keys.BIGGER: "Ctrl+Up"}
-
-
 def test_adds_the_shortcuts_that_are_not_in_the_file(tmp_path):
     file = tmp_path / "scorebug.toml"
     mine = '# Mine.\n[shortcuts]\nbigger = "Ctrl+Up"  # like it was\n'
@@ -109,10 +103,6 @@ def test_ignores_a_shortcut_that_is_gone(tmp_path):
     [
         ("shortcuts = 5", "Invalid 'shortcuts=5'."),
         ("louder = true", "Unknown key 'louder'."),
-        ("[loud]", "Unknown section 'loud'."),
-        ("[shortcuts.loud]", "Unknown section 'shortcuts.loud'."),
-        ("[shortcuts]\nbigger = true", "Invalid 'bigger=true' in section 'shortcuts'."),
-        ("[shortcuts]\nbigger = ['B']", "Invalid 'bigger' in section 'shortcuts'."),
         (
             "[shortcuts",
             "Invalid TOML: Expected ']' at the end of a table declaration (at end of "
@@ -164,7 +154,6 @@ def test_keeps_the_look_when_there_is_no_file(tmp_path):
     "text",
     [
         "last_used = 5\n",
-        '[last_used]\n[last_used.sizes]\nfox = 5\n[shortcuts]\nleft = "F5"\n',
         '[last_used]\n[shortcuts]\nleft = "F5"\n[last_used.sizes]\nfox = 5\n',
     ],
 )

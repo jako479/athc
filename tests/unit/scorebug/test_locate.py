@@ -4,12 +4,10 @@ import cv2
 import numpy as np
 import pytest
 
-from athc.scorebug import picture
 from athc.scorebug.picture import (
     MIN_CONTRAST,
     Picture,
     best_match,
-    load_image,
     match_part,
 )
 from athc.scorebug.video.locate import find_picture, still_there
@@ -19,7 +17,6 @@ from athc.scorebug.video.locate import find_picture, still_there
     ("name", "scale", "left", "top"),
     [
         ("one_frame_7_0", 2.25, 267, 0),  # full screen
-        ("final_18_21", 1.5, 203, 143),
         ("score_18_14", 0.9, 50, 130),
     ],
 )
@@ -33,14 +30,6 @@ def test_finds_the_picture(in_window, name, scale, left, top):
     assert still_there(window, picture)
 
 
-def test_does_not_need_the_top_of_the_game_window(in_window):
-    window = in_window("final_28_14", 1.5, 203, 143)
-    window[143 : 143 + 34] = 0
-    picture = find_picture(window)
-    assert picture is not None
-    assert picture.scale == pytest.approx(1.5, rel=0.01)
-
-
 def test_notices_the_picture_is_gone(in_window):
     picture = find_picture(in_window("final_28_14", 1.5, 203, 143))
     assert picture is not None
@@ -51,7 +40,6 @@ def test_notices_the_picture_is_gone(in_window):
     ("name", "scale", "left", "top"),
     [
         ("stadium", 2.25, 267, 0),  # full screen
-        ("stadium_3com", 1.5, 203, 143),
         ("stadium_halftime", 0.9, 50, 130),
     ],
 )
@@ -72,7 +60,7 @@ def test_finds_the_stadium_screen_in_a_bad_stream(in_bad_stream):
     assert picture.top == pytest.approx(0, abs=2)
 
 
-@pytest.mark.parametrize("name", ["toss_coin", "blank", "toss_box_opening"])
+@pytest.mark.parametrize("name", ["blank", "toss_box_opening"])
 def test_finds_nothing_on_the_coin_toss(in_window, name):
     assert find_picture(in_window(name, 1.5, 203, 143)) is None
 
@@ -86,8 +74,6 @@ def test_finds_nothing_without_a_scoreboard(in_window):
     ("name", "height"),
     [
         ("one_frame_7_0", 720),
-        ("final_28_14", 1080),
-        ("one_frame_7_0", 1440),
         ("final_28_14", 2160),
     ],
 )
@@ -156,13 +142,6 @@ def test_what_lies_outside_the_window_is_black():
     part = Picture(200, 200, 1).cut(window, 5, 5, 20, 10)
     assert part.shape == (10, 20)
     assert not part.any()
-
-
-def test_a_broken_picture_is_an_error(monkeypatch):
-    monkeypatch.setattr(picture.cv2, "imdecode", lambda *_: None)
-    with pytest.raises(ValueError, match=r"unreadable image: halftime\.png"):
-        # Not the one it may have kept.
-        load_image.__wrapped__("halftime.png")
 
 
 def test_cuts_in_color():

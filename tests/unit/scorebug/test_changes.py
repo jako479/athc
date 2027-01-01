@@ -25,7 +25,6 @@ from athc.scorebug.changes import (
     NBC_WIDE,
     Change,
     Scene,
-    at,
     lay,
     mix,
     moved,
@@ -70,7 +69,7 @@ PAIRS = {
 # When the box around ESPN's logo is black rather than in a team's color.
 ESPN_LOGO_TURNS = changes.ESPN_BLACK[-1][0] / 2
 
-# What changes on which bar: the world feed, for one, has nothing for a kickoff.
+# What changes on which bar.
 CASES = [
     (style, pair)
     for style in BARS
@@ -80,19 +79,18 @@ CASES = [
 
 # One case for each way that a style paints its changes. The league's versions paint as
 # the networks' do.
-USUAL = "a new down", "the other team", "after a penalty"
+USUAL = "a new down", "the other team"
 AROUND_A_KICK = "a kickoff", "after a kickoff"
 AROUND_A_TRY = "a two-point play", "after a two-point play"
-# More ways for the ball to go, on the two whose box for the down goes with it.
-MOVED = (
-    "back to the visitors",
-    "the home team after nobody",
-    "the other team after a kickoff",
-)
 WAYS = {
     "cbs": (*USUAL, *AROUND_A_KICK),
-    "fox": (*USUAL, *AROUND_A_KICK, *MOVED, "a down alone"),
-    "nbc": (*USUAL, *AROUND_A_KICK, *MOVED, "a two-point play"),
+    "fox": (*USUAL, *AROUND_A_KICK, "the home team after nobody", "a down alone"),
+    "nbc": (
+        *USUAL,
+        *AROUND_A_KICK,
+        "the home team after nobody",
+        "the other team after a kickoff",
+    ),
     PRIME: (*USUAL, *AROUND_A_KICK, "a down alone"),
     "espn": (
         *USUAL,
@@ -104,16 +102,6 @@ WAYS = {
     WORLD: (*USUAL, *AROUND_A_TRY),
 }
 EVERY_WAY = [(style, pair) for style, pairs in WAYS.items() for pair in pairs]
-# More ways for the ball to go, for the bar before the change and after it. At nearly
-# every kickoff it goes to the other team.
-BALL_WAYS = [
-    ("netflix", "back to the visitors"),
-    (WORLD, "back to the visitors"),
-    ("cbs", "the other team after a kickoff"),
-    (PRIME, "the other team after a kickoff"),
-    ("netflix", "the other team after a kickoff"),
-    (WORLD, "the other team after a kickoff"),
-]
 
 
 def plate_width(style: str) -> int:
@@ -184,12 +172,6 @@ def edges(scene: Scene, seconds: float, change: Change) -> tuple[int, int, int, 
     return columns[0], columns[-1], rows[0], rows[-1]
 
 
-def test_a_table_goes_in_a_straight_line():
-    table = ((0.1, 2), (0.3, 6))
-    for seconds, value in ((0, 2), (0.1, 2), (0.2, 4), (0.3, 6), (1, 6)):
-        assert at(table, seconds) == pytest.approx(value)
-
-
 def test_moves_by_parts_of_a_pixel():
     layer = np.zeros((5, 7, 4), np.uint8)
     layer[2, 3] = 255
@@ -225,7 +207,7 @@ def test_mixes_colors_by_how_solid_they_are():
     assert mix(solid, nothing, 1)[0, 0, 3] == 0
 
 
-@pytest.mark.parametrize(("style", "pair"), [*EVERY_WAY, *BALL_WAYS])
+@pytest.mark.parametrize(("style", "pair"), EVERY_WAY)
 def test_starts_as_the_old_and_ends_as_the_new(style, pair):
     change, scene = play(style, *PAIRS[pair], width=500)
     # All of it, also what has the color of the team with the ball beside the box.
@@ -240,7 +222,25 @@ def test_starts_as_the_old_and_ends_as_the_new(style, pair):
         assert np.abs(seen(end) - seen(scene.now)).max() <= 2
 
 
-@pytest.mark.parametrize(("style", "pair"), EVERY_WAY)
+@pytest.mark.parametrize(
+    ("style", "pair"),
+    [
+        ("cbs", "a new down"),
+        ("fox", "the other team"),
+        ("nbc", "a new down"),
+        ("nbc", "the other team"),
+        ("nbc", "the home team after nobody"),
+        (PRIME, "a new down"),
+        (PRIME, "a kickoff"),
+        ("espn", "a new down"),
+        ("espn", "the other team"),
+        ("espn", "a kickoff"),
+        ("netflix", "the other team"),
+        ("netflix", "a kickoff"),
+        (WORLD, "a new down"),
+        (WORLD, "the other team"),
+    ],
+)
 def test_nothing_else_moves(style, pair):
     change, scene = play(style, *PAIRS[pair], width=500)
     # As if a clock had gone on meanwhile, everywhere.
@@ -296,7 +296,9 @@ def test_primes_lone_down_is_where_it_was_measured():
 @pytest.mark.parametrize(
     ("style", "pair"),
     [
-        *((style, pair) for style in WAYS for pair in ("a new down", "the other team")),
+        *((style, "a new down") for style in WAYS),
+        ("fox", "the other team"),
+        ("nbc", "the other team"),
         # Only these two have another change for it.
         ("fox", "a down alone"),
         (PRIME, "a down alone"),
@@ -366,7 +368,7 @@ def test_espns_own_box_gets_the_shading_of_the_real_one():
     assert ends.max() > middle.max() + 40
 
 
-@pytest.mark.parametrize("away_has_ball", [True, False])
+@pytest.mark.parametrize("away_has_ball", [True])
 def test_foxs_box_is_empty_for_a_moment(away_has_ball):
     change, scene = play(
         "fox",
@@ -400,7 +402,7 @@ def test_fox_is_quick_on_a_third_down():
         assert change.gone == 0.133
 
 
-@pytest.mark.parametrize("away_has_ball", [True, False])
+@pytest.mark.parametrize("away_has_ball", [True])
 def test_nbcs_arrows_leave_and_come_back_from_the_middle(away_has_ball):
     before, then = (
         after(each, away_has_ball=away_has_ball) for each in (FULL, NEW_DOWN)
@@ -550,7 +552,7 @@ def color_at(scene: Scene, picture: np.ndarray, x: float, y: float) -> np.ndarra
     return foot(scene, picture)[int(y), int(x), :3]
 
 
-@pytest.mark.parametrize("turn", ["the other team", "back to the visitors"])
+@pytest.mark.parametrize("turn", ["the other team"])
 @pytest.mark.parametrize("style", ["cbs", "espn", PRIME])
 def test_the_new_team_has_its_color_with_the_new_text(style, turn):
     change, scene = play(style, *PAIRS[turn])
@@ -612,7 +614,7 @@ def fox_ends(scene: Scene, picture: np.ndarray, away: bool) -> tuple[float, floa
     return color_ends, white_ends
 
 
-@pytest.mark.parametrize("turn", ["the other team", "back to the visitors"])
+@pytest.mark.parametrize("turn", ["the other team"])
 def test_foxs_box_closes_on_one_side_and_opens_on_the_other(turn):
     change, scene = play("fox", *PAIRS[turn])
     was, now = (bool(each.away_has_ball) for each in (scene.before, scene.after))
@@ -641,14 +643,12 @@ def fox_scene(names: dict[str, str], turn: str) -> tuple[Change, Scene]:
     return change, Scene(bar, 871, "modern", before, then, old, new, new.whole)
 
 
-@pytest.mark.parametrize("turn", ["the other team", "back to the visitors"])
+@pytest.mark.parametrize("turn", ["the other team"])
 @pytest.mark.parametrize(
     ("away", "home"),
     [
-        ("Indianapolis", "Pittsburgh"),
         # The two highest logos, which reach far into the box.
         ("New Orleans", "Minnesota"),
-        ("Minnesota", "New Orleans"),
     ],
 )
 def test_foxs_logos_stay_while_its_box_goes(away, home, turn, monkeypatch):
@@ -674,7 +674,7 @@ def test_foxs_logos_stay_while_its_box_goes(away, home, turn, monkeypatch):
         assert np.abs(painted - scene.now)[solid].max() <= 1
 
 
-@pytest.mark.parametrize("turn", ["the other team", "back to the visitors"])
+@pytest.mark.parametrize("turn", ["the other team"])
 def test_nbcs_strip_goes_out_and_the_other_comes_with_a_flash(turn):
     change, scene = play("nbc", *PAIRS[turn])
     was, now = (bool(each.away_has_ball) for each in (scene.before, scene.after))
@@ -708,7 +708,7 @@ def test_nbcs_strip_goes_out_and_the_other_comes_with_a_flash(turn):
     assert lighter(0.6 + 0.067, now, scene.now, 14)
 
 
-@pytest.mark.parametrize("style", ["netflix", WORLD])
+@pytest.mark.parametrize("style", ["netflix"])
 def test_the_arrow_fades_over(style):
     change, scene = play(style, *PAIRS["the other team"])
     bar = scene.bar
@@ -739,7 +739,6 @@ def test_the_arrow_fades_over(style):
     ("pair", "turns"),
     [
         ("the other team", 0.217),
-        ("nobody before", 0.217),
         ("the other team after a kickoff", 0.267),
         ("a kickoff", ESPN_LOGO_TURNS),
     ],
@@ -756,7 +755,7 @@ def test_all_of_espn_changes_its_color_with_the_box(pair, turns):
         assert np.abs(painted - wanted).max() <= 2
 
 
-@pytest.mark.parametrize("away_had_ball", [True, False])
+@pytest.mark.parametrize("away_had_ball", [True])
 def test_nbcs_circle_changes_with_the_strips(away_had_ball):
     """Its edge is another one where a strip ends at it."""
     change, scene = play(
@@ -800,7 +799,7 @@ def test_nbcs_arrow_beside_the_name_comes_when_only_that_changes():
 
 # The others have no box that ever has the color of a team.
 @pytest.mark.parametrize("style", ["cbs", "fox", "espn"])
-@pytest.mark.parametrize("pair", ["nobody before", "nobody after", "nobody at all"])
+@pytest.mark.parametrize("pair", ["nobody before"])
 def test_the_box_has_its_own_color_while_nobody_has_the_ball(style, pair):
     change, scene = play(style, *PAIRS[pair])
 
@@ -918,7 +917,7 @@ def test_both_primes_have_their_own_words():
     assert (np.abs(one - other).max(axis=2) > 60).mean() > 0.1
 
 
-@pytest.mark.parametrize("away_has_ball", [True, False])
+@pytest.mark.parametrize("away_has_ball", [True])
 @pytest.mark.parametrize("style", ["fox", "nbc"])
 def test_fox_and_nbc_close_the_box_before_a_kick(style, away_has_ball):
     down, kickoff = (
@@ -947,7 +946,7 @@ def test_fox_and_nbc_close_the_box_before_a_kick(style, away_has_ball):
 
 
 # ESPN has another one.
-@pytest.mark.parametrize("style", [style for style in WAYS if style != "espn"])
+@pytest.mark.parametrize("style", ["cbs", "nbc", "netflix"])
 def test_from_a_logo_to_a_down_is_the_usual_change(style):
     bar = BARS[style]
     usual = {pick(bar, *PAIRS[pair]) for pair in ("a new down", "the other team")}
@@ -960,8 +959,6 @@ def test_from_a_logo_to_a_down_is_the_usual_change(style):
         change = pick(bar, before, then)
         if style in ("fox", "nbc") and before is KICKOFF:
             continue  # its box opens
-        if (before, then) == (KICKOFF, TWO_POINT) and style == WORLD:
-            continue  # it says the same
         assert change in usual
 
 

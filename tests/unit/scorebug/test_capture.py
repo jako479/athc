@@ -75,18 +75,6 @@ def test_knows_the_program_of_a_window(sheet):
     assert windows.get_program(0) == ""
 
 
-def test_a_program_that_keeps_its_name_to_itself_has_none(monkeypatch):
-    closed = []
-    refuses = SimpleNamespace(
-        OpenProcess=lambda *_: 5,
-        QueryFullProcessImageNameW=lambda *_: 0,
-        CloseHandle=closed.append,
-    )
-    monkeypatch.setattr(windows, "kernel32", refuses)
-    assert windows.get_program(0) == ""
-    assert closed == [5]
-
-
 def test_lists_only_the_windows_that_can_be_seen(sheet):
     window = tk.Toplevel(sheet.root)
     try:

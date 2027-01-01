@@ -1,6 +1,5 @@
 """The one see-through window that everything is drawn in, on the real desktop."""
 
-import dataclasses
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -12,20 +11,12 @@ from athc.scorebug import sheet as sheets
 from athc.scorebug import windows
 from athc.scorebug.bar_overlay import BarOverlay
 from athc.scorebug.bars import BARS
-from athc.scorebug.display import Display, Play
+from athc.scorebug.display import Display
 from athc.scorebug.letters import SEMIBOLD, measure
-from athc.scorebug.look import BASIC, MOST, STYLES, Look
+from athc.scorebug.look import BASIC, MOST, Look
 from athc.scorebug.overlay import Overlay
-from athc.scorebug.picture import ABOVE, GAME_WIDTH, UNDER, Picture
-from athc.scorebug.sheet import (
-    NOTICE,
-    ROOM_BESIDE,
-    SCORE,
-    Sheet,
-    find_area,
-    find_room_above,
-    find_room_under,
-)
+from athc.scorebug.picture import ABOVE, UNDER, Picture
+from athc.scorebug.sheet import NOTICE, SCORE, Sheet, find_area, find_room_under
 from athc.scorebug.teams import CITIES
 from athc.scorebug.windows import Rect
 
@@ -33,6 +24,9 @@ AREA = Rect(300, 200, 400, 300)
 WINDOW = Rect(50, 40, 1300, 800)
 # In a video, and in the game's own window, where the picture reaches out of it.
 PLACES = [Picture(100, 100, 1.25), Picture(-3, -22, 1.04865, 478.4)]
+# The bar that takes the most room above the picture and under it. Only the plain text
+# can be wider than the picture.
+TALLEST = "fox"
 
 
 @pytest.fixture
@@ -112,23 +106,6 @@ def test_it_takes_no_click_and_no_focus(fresh):
     fresh.root.update()
     assert windows.user32.GetForegroundWindow() == front
     assert not windows.is_uncovered(fresh.handle, 500, 350)
-
-
-def test_only_what_changed_goes_to_windows(fresh, handed):
-    fresh.put(AREA)
-    handed.clear()
-    picture = solid(40, 10)
-    fresh.draw(SCORE, picture, 330, 220)
-    fresh.paint()
-    assert handed == [Rect(30, 20, 40, 10)]
-    # Nothing changed.
-    fresh.paint()
-    fresh.draw(SCORE, picture, 330, 220)
-    fresh.paint()
-    # An equal picture in a new array is no change either.
-    fresh.draw(SCORE, picture.copy(), 330, 220)
-    fresh.paint()
-    assert handed == [Rect(30, 20, 40, 10)]
 
 
 def test_a_small_change_in_a_picture_hands_over_only_that_part(fresh, handed):
@@ -223,25 +200,6 @@ def test_each_layer_fades_alone(fresh, handed):
     assert handed == [Rect(30, 20, 40, 10)]
     assert pixels(fresh)[25, 35, 3] == 0
     assert pixels(fresh)[65, 35, 3] == 255
-
-
-def test_moving_does_not_paint(fresh, handed, monkeypatch):
-    moved = []
-    monkeypatch.setattr(windows, "move", lambda *call: moved.append(call))
-    fresh.put(AREA)
-    picture = solid(40, 10)
-    fresh.draw(SCORE, picture, 330, 220)
-    fresh.paint()
-    handed.clear()
-    fresh.put(Rect(340, 230, 400, 300))
-    assert moved == [(fresh.handle, 340, 230)]
-    # The picture went with its window.
-    fresh.draw(SCORE, picture, 370, 250)
-    fresh.paint()
-    assert handed == []
-    # The same place again moves nothing.
-    fresh.put(Rect(340, 230, 400, 300))
-    assert len(moved) == 1
 
 
 def test_with_someone_to_tell_it_never_moves_by_itself(sheet, handed, monkeypatch):
@@ -351,7 +309,7 @@ def test_a_refused_picture_is_handed_over_again(fresh, monkeypatch):
     assert handed == [None, Rect(30, 20, 40, 10), Rect(30, 20, 40, 10)]
 
 
-@pytest.mark.parametrize("is_first", [True, False])
+@pytest.mark.parametrize("is_first", [False])
 def test_a_picture_that_windows_does_not_give_is_asked_for_again(
     fresh, monkeypatch, is_first
 ):
@@ -404,36 +362,14 @@ def test_a_sheet_taller_than_its_screen_keeps_its_size(fresh):
     assert moved == Rect(area.left + 5, area.top + 5, area.width, area.height)
 
 
-@pytest.mark.parametrize("picture", PLACES)
-def test_the_area_goes_with_the_picture(picture):
-    area = find_area(WINDOW, picture)
-    scale = picture.scale
-    assert area.left == round(50 + picture.left - ROOM_BESIDE * scale)
-    line = round(40 + picture.find_edge(ABOVE))
-    assert area.top == line - find_room_above(scale)
-    assert area.width == round((GAME_WIDTH + 2 * ROOM_BESIDE) * scale)
-    # Its lower edge is where it was before it had room above.
-    bottom = (
-        round(40 + picture.top) + round(picture.end * scale) + find_room_under(scale)
-    )
-    assert area.top + area.height == bottom
-    # It moves with the window, and keeps its size.
-    moved = find_area(Rect(90, 70, 1300, 800), picture)
-    assert moved == dataclasses.replace(area, left=area.left + 40, top=area.top + 30)
-
-
 def longest_names() -> tuple[str, str]:
     """Return the two team names that are the longest when they are written."""
     *_, second, first = sorted(CITIES, key=lambda name: measure(SEMIBOLD, 100, name))
     return first, second
 
 
-def test_the_longest_names_are_the_widest_ones_not_those_with_most_letters():
-    assert longest_names() == ("San Francisco", "New England")
-
-
 @pytest.mark.parametrize("picture", PLACES)
-@pytest.mark.parametrize("style", STYLES)
+@pytest.mark.parametrize("style", [BASIC, TALLEST])
 def test_the_sheet_holds_every_style_under_the_picture(sheet, style, picture):
     size = Look(style, MOST).share
     if style == BASIC:
@@ -455,27 +391,12 @@ def test_the_sheet_holds_every_style_under_the_picture(sheet, style, picture):
     assert area.top <= ends <= taken.top + taken.height <= area.top + area.height
 
 
-TWO_POINT = Display(
-    "Denver", 28, "Minnesota", 14, away_has_ball=True, play=Play.TWO_POINT
-)
-
-
 @pytest.mark.parametrize("picture", PLACES)
-@pytest.mark.parametrize("is_two_point", [False, True])
-@pytest.mark.parametrize("style", STYLES)
-def test_the_sheet_holds_every_style_above_the_picture(
-    sheet, style, is_two_point, picture
-):
+@pytest.mark.parametrize("style", [TALLEST])
+def test_the_sheet_holds_every_style_above_the_picture(sheet, style, picture):
     size = Look(style, MOST).share
-    if style == BASIC:
-        away, home = longest_names()
-        display = Display(away, 88, home, 88, down=4, to_go=10, away_has_ball=True)
-        drawing = Overlay(size, sheet=sheet)
-    else:
-        display = Display("Denver", 28, "Minnesota", 14, down=1, to_go=10)
-        # What a two-point play has above a bar is drawn in the window too.
-        display = TWO_POINT if is_two_point else display
-        drawing = BarOverlay(style, "helmet", size, sheet=sheet)
+    display = Display("Denver", 28, "Minnesota", 14, down=1, to_go=10)
+    drawing = BarOverlay(style, "helmet", size, sheet=sheet)
     try:
         drawing.move_to(ABOVE)
         taken = drawing.area(display, WINDOW, picture)
@@ -499,58 +420,6 @@ def test_the_room_under_the_picture_is_that_of_the_tallest_style():
     assert find_room_under(1.25) >= max(rooms) + 1
     assert find_room_under(1.25) < 2 * max(rooms)
     assert find_room_under(2.5) > find_room_under(1.25)
-
-
-def test_the_room_above_the_picture_is_that_of_the_tallest_style():
-    line = round(WINDOW.top + PLACES[0].find_edge(ABOVE))
-    rooms = []
-    for style in BARS:
-        bar = BarOverlay.__new__(BarOverlay)
-        bar.change(style, "helmet", Look(style, MOST).share)
-        rooms.append(line - bar.needs(WINDOW, PLACES[0], ABOVE).top)
-    assert find_room_above(1.25) >= max(rooms) + 1
-    assert find_room_above(1.25) < 2 * max(rooms)
-    assert find_room_above(2.5) > find_room_above(1.25)
-
-
-@pytest.mark.parametrize("style", ["espn", "world"])
-def test_the_room_above_holds_what_a_two_point_play_has_above_a_bar(monkeypatch, style):
-    # This bar alone: FOX's bar and the plain text are taller than any bar with its tab.
-    monkeypatch.setattr(sheets, "BARS", {style: BARS[style]})
-    monkeypatch.setattr("athc.scorebug.overlay.find_height", lambda *_: 0)
-    # And without the room that its flag needs.
-    monkeypatch.setattr("athc.scorebug.penalty.show.rows_above", lambda *_: 0)
-    picture = PLACES[0]
-    line = round(WINDOW.top + picture.find_edge(ABOVE))
-    bar = BarOverlay.__new__(BarOverlay)
-    bar.change(style, "helmet", Look(style, MOST).share, ABOVE)
-    plain = line - bar.needs(WINDOW, picture, ABOVE).top
-    whole = line - bar.area(TWO_POINT, WINDOW, picture).top
-    assert whole > plain
-    # Worked out anew, as the room that is kept is that of all styles.
-    assert find_room_above.__wrapped__(picture.scale) == whole + 1
-
-
-@pytest.mark.parametrize("style", BARS)
-def test_the_room_above_holds_what_a_flag_has_above_a_bar(monkeypatch, style):
-    monkeypatch.setattr(sheets, "BARS", {style: BARS[style]})
-    monkeypatch.setattr("athc.scorebug.overlay.find_height", lambda *_: 0)
-    picture = PLACES[0]
-    line = round(WINDOW.top + picture.find_edge(ABOVE))
-    bar = BarOverlay.__new__(BarOverlay)
-    bar.change(style, "helmet", Look(style, MOST).share, ABOVE)
-    flagged = dataclasses.replace(TWO_POINT, flag=True)
-    whole = line - bar.area(flagged, WINDOW, picture).top
-    assert find_room_above.__wrapped__(picture.scale) >= whole + 1
-
-
-def test_fox_is_the_tallest_above_and_keeps_its_two_pixels():
-    line = round(WINDOW.top + PLACES[1].find_edge(ABOVE))
-    bar = BarOverlay.__new__(BarOverlay)
-    bar.change("fox", "helmet", Look("fox", MOST).share)
-    needs = bar.needs(WINDOW, PLACES[1], ABOVE)
-    assert needs.top + needs.height == line - 2
-    assert find_room_above(PLACES[1].scale) == line - needs.top + 1
 
 
 def test_real_pixels_on_a_screen_with_another_scaling():

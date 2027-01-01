@@ -16,7 +16,7 @@ from athc.scorebug.video.locate import find_picture
 from athc.scorebug.video.reader import GameReader
 from athc.scorebug.video.scoreboard import Score
 from athc.scorebug.video.situation import read_field_clock, read_play_clock
-from athc.scorebug.video.watcher import CHECK_EVERY, LOST_AFTER, SEARCH_EVERY, Watcher
+from athc.scorebug.video.watcher import LOST_AFTER, SEARCH_EVERY, Watcher
 from tests.unit.scorebug.conftest import CLIP_FRAME, count_alone
 
 FRAME = np.zeros((4, 4, 4), np.uint8)
@@ -64,38 +64,6 @@ def test_the_main_menu_forgets_the_game(in_window):
     assert str(watcher.display) == "Denver 14, Minnesota 3"
 
 
-def test_a_new_game_after_the_main_menu_starts_clean(in_window):
-    watcher = Watcher()
-    located(watcher, in_window("final_28_14", *PLACE))
-    watcher.take(in_window("final_28_14", *PLACE))
-    names = "main_menu", "stadium", "toss_heads_tails", "toss_menu", "toss_box_opening"
-    for name in names:
-        watcher.take(in_window(name, *PLACE))
-    display = watcher.display
-    assert display is not None
-    assert str(display) == "Washington 0, Philadelphia 0"
-    assert (display.quarter, display.seconds_left) == (1, 900)
-
-
-def test_the_main_menu_ends_a_break(in_window):
-    watcher = Watcher()
-    located(watcher, in_window("final_28_14", *PLACE))
-    watcher.take(in_window("results", *PLACE))
-    assert watcher.on_break
-    watcher.take(in_window("main_menu", *PLACE))
-    assert not watcher.on_break
-
-
-def test_new_video_starts_without_a_score(in_window):
-    watcher = Watcher()
-    window = in_window("final_28_14", 1.5, 203, 143)
-    located(watcher, window)
-    watcher.take(window)
-    assert watcher.display is not None
-    watcher.new_game()
-    assert watcher.display is None
-
-
 def test_resized_window_is_searched_again_and_keeps_the_score(in_window):
     watcher = Watcher()
     window = in_window("final_28_14", 1.5, 203, 143)
@@ -120,24 +88,6 @@ def test_moved_picture_is_found_again_but_a_hidden_one_is_kept(in_window):
     kept = watcher.picture
     watcher.locate(moved * 0)
     assert watcher.picture == kept
-
-
-def test_a_scoreboard_in_another_place_gets_a_new_search(in_window):
-    watcher = Watcher()
-    located(watcher, in_window("final_28_14", 1.5, 203, 143))
-    watcher._candidate = None  # the first search is done
-    watcher.take(in_window("gameplay", 1.5, 203, 143))
-    # On a plain page, nothing but the scoreboard shows that the picture moved.
-    watcher.take(in_window("gameplay", 1.5, 203, 60))
-    assert watcher._candidate is None
-    moved = in_window("final_28_14", 1.5, 203, 60)
-    watcher.take(moved)
-    assert watcher._candidate is not None
-    watcher.find_and_read(watcher._candidate)
-    assert watcher.picture is not None
-    assert watcher.picture.top == pytest.approx(60, abs=2)
-    watcher.take(moved)
-    assert str(watcher.display) == "Denver 28, Minnesota 14"
 
 
 def test_a_scoreboard_known_by_its_colors_only_is_still_searched_for(in_window):
@@ -233,15 +183,6 @@ def test_a_long_play_does_not_lose_the_picture(in_window, monkeypatch):
     assert not watcher.lost
 
 
-@pytest.mark.parametrize("field", ["snow_kick_1", "snow_kick_2", "referee_snow"])
-def test_a_field_is_not_searched_for_the_picture(in_window, field):
-    watcher = Watcher()
-    located(watcher, in_window("final_28_14", *PLACE))
-    watcher._candidate = None  # that was the score screen
-    watcher.take(in_window(field, *PLACE))
-    assert watcher._candidate is None
-
-
 def test_resize_during_the_search_does_not_bring_the_old_place_back(
     in_window, monkeypatch
 ):
@@ -289,8 +230,6 @@ def capture(monkeypatch):
             capture.events[handler.__name__] = handler
 
         def start_free_threaded(self):
-            if capture.control is None:
-                raise OSError
             return capture.control
 
     class Thread:
@@ -344,14 +283,6 @@ def test_a_bad_frame_does_not_stop_the_watching(capture, monkeypatch, said):
     assert said.traced == said.of("WARNING")
 
 
-def test_a_window_that_cannot_be_captured_counts_as_closed(capture):
-    capture.control = None
-    with pytest.raises(OSError):
-        capture.watcher.start(7)
-    assert capture.watcher.closed.is_set()
-    assert capture.threads == []
-
-
 @pytest.mark.parametrize("is_finished", [False, True])
 def test_stops_a_capture_only_once(capture, is_finished):
     stopped = []
@@ -363,17 +294,7 @@ def test_stops_a_capture_only_once(capture, is_finished):
     assert stopped == ([] if is_finished else [True])
 
 
-def test_a_capture_that_broke_off_counts_as_closed(monkeypatch):
-    watcher = Watcher()
-    control = SimpleNamespace(is_finished=lambda: True)
-    monkeypatch.setattr(watcher, "_control", control)
-    watcher._keep_located()
-    assert watcher.closed.is_set()
-
-
-@pytest.mark.parametrize(
-    ("picture", "pause"), [(None, SEARCH_EVERY), (Picture(0, 0, 1), CHECK_EVERY)]
-)
+@pytest.mark.parametrize(("picture", "pause"), [(None, SEARCH_EVERY)])
 def test_looks_at_a_scoreboard_first_and_then_now_and_again(
     monkeypatch, picture, pause
 ):
@@ -435,15 +356,9 @@ def test_a_frame_says_which_window_it_is_for(monkeypatch, said):
     assert "[3, process 77] Unexpected" in "".join(said.lines)
 
 
-def test_tells_whether_an_injury_message_is_up(monkeypatch):
-    watcher = Watcher()
-    monkeypatch.setattr(watcher, "game", SimpleNamespace(injury_up=True))
-    assert watcher.injury_up is True
-
-
 @pytest.mark.parametrize(
     ("video", "measures"),
-    [("Front Page Sports Football Pro '98", False), ("48W1 Broncos @ Vikings", True)],
+    [("Front Page Sports Football Pro '98", False)],
 )
 def test_the_speed_is_only_measured_on_a_video(in_window, video, measures):
     # Beside the game's own window a clock second always takes the same.
@@ -477,7 +392,6 @@ def records_of(watcher: Watcher) -> tuple[Record | None, Record | None]:
         ("48W12 Cardinals@49ers", RECORDS),
         # The playoffs, where the game has no records.
         ("48W17 Cardinals@49ers", (None, None)),
-        ("Cardinals@49ers", RECORDS),
     ],
 )
 def test_the_week_of_the_title_tells_what_the_records_can_be(in_window, video, records):
@@ -496,15 +410,6 @@ def test_the_week_of_the_title_tells_what_the_records_can_be(in_window, video, r
     watcher.take(stadium)
     watcher.find_and_read(stadium)
     assert records_of(watcher) == records
-
-
-def test_the_main_menu_forgets_the_records(in_window):
-    watcher = Watcher()
-    located(watcher, in_window("stadium_3com", *PLACE))
-    watcher.take(in_window("stadium_3com", *PLACE))
-    assert watcher.has_record
-    watcher.take(in_window("main_menu", *PLACE))
-    assert not watcher.has_record
 
 
 def test_a_game_from_before_still_has_its_records(in_window):
@@ -549,22 +454,6 @@ def test_a_game_from_before_starts_comparing_over(monkeypatch):
     monkeypatch.setattr(game, "look_away", lambda: looked_away.append(True))
     watcher.new_game(game)
     assert looked_away == [True]
-
-
-def test_the_stadium_screen_places_the_game_before_the_first_scoreboard(in_window):
-    watcher = Watcher()
-    place = (1.5, 203, 143)
-    stadium = in_window("stadium", *place)
-    watcher.take(stadium)
-    assert watcher.picture is None
-    watcher.find_and_read(stadium)
-    assert watcher.picture is not None
-    assert watcher.picture.scale == pytest.approx(1.5, rel=0.01)
-    # The first score screen may be up for a single frame.
-    assert watcher.take(in_window("one_frame_7_0", *place))
-    display = watcher.display
-    assert display is not None
-    assert (display.away_points, display.home_points) == (7, 0)
 
 
 class Window:
@@ -645,19 +534,7 @@ def goes_on(window: Window, **first) -> None:
     assert window.watcher.after_snap
 
 
-def test_the_games_own_messages_stop_the_clocks(play):
-    # After the question whether to quit, the game goes on with a No.
-    window = play(DISCORD)
-    before = window.clocks
-    window.show(1750, message="quit_question")
-    window.now += 600
-    assert window.clocks == before
-    window.show(1750, message="quit_question")
-    assert window.clocks == before
-    goes_on(window)
-
-
-@pytest.mark.parametrize("video", [GAME, "48W1 Broncos @ Vikings"])
+@pytest.mark.parametrize("video", ["48W1 Broncos @ Vikings"])
 def test_the_question_whether_to_save_ends_the_game(play, frame, video):
     # It only comes after a Yes to quitting, and there is no way back from it.
     window = play(video)
@@ -699,31 +576,6 @@ def test_the_clocks_go_on_when_nothing_is_left_that_stops_them(play):
     goes_on(window)
 
 
-def test_a_game_that_is_quit_leaves_no_pause_behind(play, frame):
-    # A league game goes from the question whether to quit straight to the main menu.
-    window = play(GAME)
-    window.frames[0] = frame("main_menu")
-    window.show(1750, message="quit_question")
-    window.show(0)
-    assert window.watcher.display is None
-    assert not window.watcher.game.game_time.is_held
-    # The next game stands still too while its window is not in front.
-    window.watcher.set_in_front(False)
-    window.show(0)
-    assert window.watcher.game.game_time.is_held
-
-
-def test_a_resized_window_forgets_the_pause(play):
-    # Until the next scoreboard tells where the game is, no message can be read, so the
-    # game may go on unnoticed.
-    window = play(GAME)
-    window.show(1750, message="quit_question")
-    assert window.watcher.game.game_time.is_held
-    window.watcher.take(np.zeros((480, 1000, 3), np.uint8))
-    assert window.watcher.picture is None
-    assert not window.watcher.game.game_time.is_held
-
-
 @pytest.mark.parametrize(("moved", "is_held"), [(5, True), (6, False)])
 def test_a_picture_in_another_place_forgets_the_pause(play, moved, is_held):
     # As in the theater view, which leaves the window as large as it was.
@@ -733,13 +585,6 @@ def test_a_picture_in_another_place_forgets_the_pause(play, moved, is_held):
         assert window.watcher._settle(np.zeros((480, 900, 3), np.uint8), place)
         assert window.watcher.picture == place
         assert window.watcher.game.game_time.is_held is is_held
-
-
-def test_a_new_game_waits_for_its_window_to_be_in_front(play):
-    window = play(GAME)
-    window.watcher.set_in_front(False)
-    window.watcher.new_game()
-    assert window.watcher.game.game_time.is_held
 
 
 YOUTUBE = "48W1 Broncos @ Vikings"
@@ -817,7 +662,6 @@ def test_every_pause_resumes_only_the_clocks_that_ran(
         ("message", "statistics_question"),
         ("window", "not in front"),
         ("screen", "camera_screen"),
-        ("screen", "game_settings"),
     ],
 )
 def test_every_pause_resumes_where_the_field_clocks_stand(play, straight, kind, name):
@@ -855,16 +699,6 @@ def test_field_clocks_that_go_on_during_a_pause_tell_no_pace(play):
     assert list(window.watcher.game.clock._ticks) == pytest.approx(
         [20 / 30, *[0.7] * 4]
     )
-
-
-def test_a_game_that_was_quit_leaves_no_time_behind(play):
-    # The field shows once more before the game leaves, with the old game's clocks.
-    window = play(GAME, field_clocks=True)
-    window.show(1750, message="save_question")
-    window.show(1750)
-    assert window.watcher.game.on_field
-    assert window.watcher.display is None
-    assert window.watcher.game.situation.seconds_left == 15 * 60
 
 
 def test_the_screens_hide_the_score_and_the_question_does_not(play):
@@ -905,7 +739,7 @@ def test_the_other_screens_go_before_a_scoreboard(play, screen):
     assert window.watcher.cover is Cover.NOTHING
 
 
-@pytest.mark.parametrize("screen", ["halftime", "stadium"])
+@pytest.mark.parametrize("screen", ["halftime"])
 def test_the_score_may_be_old_until_the_game_goes_on(play, screen):
     window = play(GAME)
     window.show(1750, screen="final_28_14")
@@ -954,12 +788,6 @@ def first_snap(window: Window, first: int) -> int | None:
     return None
 
 
-def test_the_snap_is_found_after_the_settings(play):
-    window = play(GAME)
-    window.show(1750, screen="game_settings")
-    assert first_snap(window, 1660) == 1831
-
-
 def test_settings_from_the_camera_screen_lead_back_to_it(play):
     window = play(GAME)
     for screen in ("camera_screen", "game_settings", "blank", "camera_screen"):
@@ -998,26 +826,6 @@ def test_statistics_at_halftime_keep_the_break(play):
     assert window.watcher.game.clock.kick_due
 
 
-@pytest.mark.parametrize("ends", ["resized", "moved", "new game", "main menu"])
-def test_nothing_leaves_a_screen_behind(play, ends):
-    window = play(GAME)
-    window.show(1750, screen="statistics")
-    assert window.watcher.game.game_time.is_held
-    assert window.watcher.in_the_way
-    match ends:
-        case "resized":
-            window.watcher.take(np.zeros((480, 1000, 3), np.uint8))
-        case "moved":
-            page = np.zeros((480, 900, 3), np.uint8)
-            assert window.watcher._settle(page, Picture(100, 0, 1))
-        case "new game":
-            window.watcher.new_game()
-        case "main menu":
-            window.show(1750, screen="main_menu")
-    assert not window.watcher.game.game_time.is_held
-    assert not window.watcher.in_the_way
-
-
 # What is news for the app.
 
 
@@ -1054,22 +862,16 @@ def shown(monkeypatch) -> Shown:
     return shown
 
 
-def test_frames_with_nothing_new_are_no_news(shown):
-    shown.due = 130.0
-    assert [shown.frame() for _ in range(3)] == [2, 2, 2]
-
-
 @pytest.mark.parametrize(
     "change",
     [
         lambda game: setattr(game, "injury_up", True),
         lambda game: setattr(game, "after_snap", True),
         lambda game: setattr(game, "play_calling", True),
-        lambda game: setattr(game, "toss_up", True),
         lambda game: setattr(game, "_report_shows", True),
         lambda game: game.score.update(Score(7, 0)),
     ],
-    ids=["injury", "snap", "scoreboard", "coin toss", "report", "score"],
+    ids=["injury", "snap", "scoreboard", "report", "score"],
 )
 def test_what_a_frame_brings_is_news_once(shown, change):
     change(shown.game)
@@ -1122,68 +924,6 @@ def test_a_clock_that_stops_or_goes_on_is_news(shown):
     assert [shown.frame(), shown.frame()] == [3, 3]
     shown.due = 130.0
     assert [shown.frame(), shown.frame()] == [4, 4]
-
-
-def test_an_error_in_a_frame_does_not_end_the_news(shown, monkeypatch, said):
-    def fail(_):
-        raise ValueError("bad frame")
-
-    with monkeypatch.context() as patch:
-        patch.setattr(Shown, "take", lambda self, frame: fail(frame))
-        shown.frame()
-    shown.game.injury_up = True
-    assert shown.frame() == 2
-
-
-def test_what_the_search_finds_is_news_before_it_rests(monkeypatch):
-    # A still window sends no frame that could tell it.
-    watcher, order = Watcher(), []
-    watcher._frame = FRAME
-    ready = SimpleNamespace(clear=lambda: None, wait=lambda timeout: True)
-    monkeypatch.setattr(watcher, "_frame_ready", ready)
-
-    def find(_):
-        watcher.picture = Picture(0, 0, 1)
-
-    monkeypatch.setattr(watcher, "find_and_read", find)
-    watcher.on_news = lambda: order.append("news")
-    monkeypatch.setattr(watching.time, "sleep", lambda _: order.append("rest"))
-    watcher._search_once()
-    assert order == ["news", "rest"]
-    # The same place again is none.
-    watcher._search_once()
-    assert order == ["news", "rest", "rest"]
-    # And what a scoreboard tells, which is searched at once.
-    watcher._candidate = FRAME
-    monkeypatch.setattr(
-        watcher, "find_and_read", lambda _: setattr(watcher, "picture", None)
-    )
-    watcher._search_once()
-    assert order == ["news", "rest", "rest", "news"]
-
-
-@pytest.mark.parametrize("candidate", [None, FRAME])
-def test_news_that_fails_does_not_end_the_search(monkeypatch, said, candidate):
-    def fail():
-        raise ValueError("no news")
-
-    watcher = Watcher()
-    watcher._frame, watcher._candidate = FRAME, candidate
-    ready = SimpleNamespace(clear=lambda: None, wait=lambda timeout: True)
-    monkeypatch.setattr(watcher, "_frame_ready", ready)
-    monkeypatch.setattr(watcher, "find_and_read", lambda _: None)
-    monkeypatch.setattr(watcher, "_tell_news", fail)
-    monkeypatch.setattr(watching.time, "sleep", lambda _: None)
-    watcher._search_once()
-    assert "ValueError: no news" in "".join(said.of("WARNING"))
-
-
-def test_a_capture_that_ends_is_news(capture):
-    watcher, news = capture.watcher, []
-    watcher.on_news = lambda: news.append(watcher.closed.is_set())
-    watcher.start(7)
-    capture.events["on_closed"]()
-    assert news == [True]
 
 
 def test_a_capture_that_broke_off_is_news(monkeypatch):

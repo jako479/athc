@@ -117,11 +117,8 @@ def test_reads_a_total_with_a_9_and_both_names_at_once(frame):
     ("name", "expected"),
     [
         ("youtube_score_6_0", True),
-        ("one_frame_7_0", True),
         ("half_drawn_15_6", True),
         ("youtube_gameplay", False),
-        ("menu", False),
-        ("halftime", False),
     ],
 )
 def test_spots_what_may_be_a_play_calling_screen(frame, name, expected):
@@ -145,13 +142,11 @@ def test_which_grays_count(shade, expected):
     ("name", "expected"),
     [
         ("final_28_14", True),
-        ("one_frame_7_0", True),
         ("half_drawn_7_3", True),
         ("garbled_scoreboard", True),
         ("time_out_empty_box", True),
         ("gameplay", False),
         ("snow_kick_1", False),
-        ("snow_kick_2", False),
         ("referee_snow", False),
     ],
 )

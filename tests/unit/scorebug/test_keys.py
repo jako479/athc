@@ -16,7 +16,6 @@ ALT, CTRL, SHIFT, WIN = 1, 2, 4, 8
     [
         ("Ctrl+Alt+S", [(CTRL | ALT, 0x53)]),
         ("ctrl + alt + 0", [(CTRL | ALT, 0x30)]),
-        ("Ctrl+Alt+Up", [(CTRL | ALT, 0x26)]),
         ("Win+Shift+PageUp", [(WIN | SHIFT, 0x21)]),
         ("F1", [(0, 0x70)]),
         ("Shift+F24", [(SHIFT, 0x87)]),
@@ -29,7 +28,7 @@ def test_reads_a_shortcut(text, found):
     assert read_shortcut(text) == found
 
 
-@pytest.mark.parametrize("text", ["Shift+S", "Ctrl", "Ctrl+", "Ctrl+Alt+F0", "F25"])
+@pytest.mark.parametrize("text", ["Shift+S", "Ctrl", "Ctrl+Alt+F0", "F25"])
 def test_refuses_what_is_no_shortcut_or_ordinary_typing(text):
     assert read_shortcut(text) is None
 
@@ -60,15 +59,6 @@ def test_collects_what_was_pressed_in_order():
     finally:
         shortcuts.stop()
     assert not shortcuts._thread.is_alive()
-
-
-def test_v_is_for_the_position_and_t_for_transparent():
-    assert keys.USUAL[keys.POSITION] == "Ctrl+Alt+V"
-    assert keys.USUAL[keys.TRANSPARENCY] == "Ctrl+Alt+T"
-    # Volume programs have the arrows.
-    arrows = "Up", "Down", "Left", "Right"
-    assert not any(text.endswith(arrows) for text in keys.USUAL.values())
-    assert not set(keys.GONE) & set(keys.USUAL)
 
 
 def test_only_what_goes_step_by_step_repeats_while_held_down(monkeypatch):

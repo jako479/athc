@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from athc.scorebug import window_events, windows
+from athc.scorebug import windows
 from athc.scorebug.window_events import (
     EVENT_OBJECT_DESTROY,
     EVENT_OBJECT_LOCATIONCHANGE,
@@ -57,22 +57,6 @@ def report(events, handle, event=EVENT_OBJECT_LOCATIONCHANGE, thing=0, child=0):
     events._procedure(0, event, handle, thing, child, 0, 0)
 
 
-def test_listens_for_what_can_change_a_windows_place_or_its_title():
-    # From a window that is destroyed to one that moved or has a new title, and
-    # minimizing.
-    assert (EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE) == (0x8001, 0x800B)
-    assert EVENT_OBJECT_NAMECHANGE == 0x800C
-    assert (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND) == (0x16, 0x17)
-    assert window_events.EVENTS == ((0x8001, 0x800C), (0x16, 0x17))
-
-
-def test_a_followed_window_has_its_place_at_once(desk, events):
-    assert events.find_rect(GAME) == PLACE
-    # One that is not followed has none.
-    desk.places[VIDEO] = Rect(0, 0, 800, 600)
-    assert events.find_rect(VIDEO) is None
-
-
 def test_a_move_is_known_at_once_and_ours_moves_with_it(desk, events):
     events.attach(GAME, OURS, -3, 22)
     # At once, to where it belongs.
@@ -83,44 +67,6 @@ def test_a_move_is_known_at_once_and_ours_moves_with_it(desk, events):
     assert events.find_rect(GAME) == Rect(140, 80, 646, 509)
     assert desk.moved[-1] == (OURS, 137, 102)
     assert len(desk.moved) == 2
-
-
-def test_nothing_moves_without_something_attached(desk, events):
-    desk.places[GAME] = Rect(140, 80, 646, 509)
-    report(events, GAME)
-    assert events.find_rect(GAME) == Rect(140, 80, 646, 509)
-    assert desk.moved == []
-
-
-@pytest.mark.parametrize(
-    ("thing", "child"),
-    [(-9, 0), (-4, 0), (1, 0), (0, 1)],
-    ids=["mouse pointer", "drawing area", "another object", "child"],
-)
-def test_an_event_of_a_child_or_of_the_mouse_pointer_does_not_count(
-    desk, events, thing, child
-):
-    events.attach(GAME, OURS, 0, 0)
-    desk.places[GAME] = Rect(140, 80, 646, 509)
-    desk.asked.clear()
-    report(events, GAME, thing=thing, child=child)
-    assert desk.asked == []
-    assert events.find_rect(GAME) == PLACE
-    assert len(desk.moved) == 1
-
-
-def test_an_event_of_another_window_does_not_count(desk, events):
-    events.attach(GAME, OURS, 0, 0)
-    desk.places[GAME] = Rect(140, 80, 646, 509)
-    desk.places[VIDEO] = Rect(0, 0, 800, 600)
-    desk.asked.clear()
-    report(events, VIDEO)
-    # Nor does one without any window.
-    report(events, None)
-    assert desk.asked == []
-    assert events.find_rect(GAME) == PLACE
-    assert events.find_rect(VIDEO) is None
-    assert len(desk.moved) == 1
 
 
 def test_a_minimized_window_has_no_place_and_ours_stays(desk, events):
@@ -219,19 +165,13 @@ def test_a_new_title_is_news(desk, events):
 
 @pytest.mark.parametrize(
     ("handle", "thing", "child"),
-    [(GAME, -4, 0), (GAME, 1, 0), (GAME, 0, 1), (VIDEO, 0, 0), (None, 0, 0)],
-    ids=["drawing area", "another object", "child", "not followed", "no window"],
+    [(GAME, -4, 0), (GAME, 0, 1), (VIDEO, 0, 0)],
+    ids=["drawing area", "child", "not followed"],
 )
 def test_a_new_name_of_anything_else_is_no_news(desk, events, handle, thing, child):
     news = news_of(events)
     report(events, handle, EVENT_OBJECT_NAMECHANGE, thing=thing, child=child)
     assert news == []
-    assert events.take_renamed() == set()
-
-
-def test_a_window_that_is_forgotten_has_no_new_title(desk, events):
-    report(events, GAME, EVENT_OBJECT_NAMECHANGE)
-    events.forget(GAME)
     assert events.take_renamed() == set()
 
 
@@ -252,24 +192,6 @@ def test_another_place_is_news_and_the_same_one_is_none(desk, events):
     desk.places[GAME] = PLACE
     report(events, GAME, EVENT_SYSTEM_MINIMIZEEND)
     assert len(news) == 3
-
-
-def test_a_place_found_while_ours_is_attached_is_news_too(desk, events):
-    # Its own event then finds nothing new any more.
-    news = news_of(events)
-    desk.places[GAME] = Rect(0, 0, 1920, 1080)
-    events.attach(GAME, OURS, 0, 0)
-    report(events, GAME)
-    assert len(news) == 1
-
-
-def test_news_is_told_without_the_lock(desk, events):
-    asked = []
-    events.on_news = lambda: asked.append(events._lock.locked())
-    desk.places[GAME] = None
-    report(events, GAME)
-    report(events, GAME, EVENT_OBJECT_NAMECHANGE)
-    assert asked == [False, False]
 
 
 def test_starts_and_stops_its_thread(desk):

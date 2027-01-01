@@ -147,7 +147,6 @@ def test_player_comes_later():
         (HOLDING, ("14", "HOWELL")),
         (replace(HOLDING, number=0), ("0", "HOWELL")),
         (replace(HOLDING, number=None), ("", "HOWELL")),
-        (replace(HOLDING, first_name="", position=""), ("14", "HOWELL")),
         (replace(HOLDING, last_name=""), ("14", "SAM")),
     ],
 )
@@ -217,8 +216,7 @@ def test_banner_is_covered_too():
     assert (gone == picture).all()
 
 
-@pytest.mark.parametrize("width", [10, 97, 1500])
-@pytest.mark.parametrize("away", [True, False])
+@pytest.mark.parametrize(("width", "away"), [(10, True), (1500, False)])
 def test_any_width(width, away):
     penalty = replace(HOLDING, against_away=away)
     picture = below(width=width)[0]

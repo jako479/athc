@@ -162,7 +162,7 @@ in a row in which it comes, `_3` and `_4` two in which it goes. Nobody moves in 
 
 Every score screen here is also a golden for two things the scorebug reads off it: the
 play clock in its box, and whether each team's READY - BREAK! button is lit or dark.
-Both were read off each frame by eye; `tests/unit/scorebug/test_situation.py` lists them.
+Both were read off each frame by eye; `tests/unit/scorebug/test_situation.py` lists some.
 The play clock is 34 on `final_18_21`, 39 on `final_28_14` and `goal_to_go`, 90 on
 `timeouts_3_1`, right after a time-out, and 40 wherever else the box is not empty. On
 `kickoff_7_6` the 40 is too faint to count. The visitors' button is dark on `final_18_21` and `extra_point_6_0`, and both

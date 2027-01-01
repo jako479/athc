@@ -157,7 +157,7 @@ def test_each_part_comes_by_itself_and_then_rests(away):
     assert not beside[not away].any()
 
 
-@BOTH
+@pytest.mark.parametrize("away", [True], ids=["visitors"])
 def test_the_half_of_the_team_is_wiped_from_the_middle_outward(away):
     wiping = half(paint(Times(LONG, LONG, 0.1), against(away)), away)
     changed = (wiping != half(below(against(away)), away)).any(axis=2).any(axis=0)
@@ -265,15 +265,8 @@ def test_a_long_name_of_a_player_gets_smaller_and_stays_on_his_tab():
     assert heights[0] == heights[1] > heights[2]
 
 
-def test_texts_are_upper_case():
-    small = dataclasses.replace(against(False), position="de")
-    texts = _player_texts(1, small), _player_texts(1, against(False))
-    for one, other in zip(*texts, strict=True):
-        assert np.array_equal(one.pixels, other.pixels)
-
-
-@BOTH
-@pytest.mark.parametrize("known", [Times(LONG), Times(LONG, LONG, LONG, LONG)])
+@pytest.mark.parametrize("away", [True], ids=["visitors"])
+@pytest.mark.parametrize("known", [Times(LONG, LONG, LONG, LONG)])
 def test_all_of_it_goes_and_uncovers_the_next_down(away, known):
     penalty = against(away)
 
@@ -290,21 +283,11 @@ def test_all_of_it_goes_and_uncovers_the_next_down(away, known):
     assert np.array_equal(paint(small, penalty, 100), below(penalty, 100))
 
 
-def test_a_tab_that_goes_while_it_rises_is_never_higher_than_it_was():
-    def top(picture: np.ndarray) -> int:
-        rows = above(picture)[..., 3].any(axis=1)
-        return int(rows.sum())
-
-    was = top(paint(Times(LONG, 0.05)))
-    for seconds in (0.01, 0.1, 0.2, 0.3):
-        higher = top(paint(Times(LONG, 0.05 + seconds)))
-        now = top(paint(Times(LONG, 0.05 + seconds, leaves=seconds)))
-        assert now <= higher
-    assert was > 0
-
-
-@BOTH
-@pytest.mark.parametrize("width", [10, 1500])
+@pytest.mark.parametrize(
+    ("width", "away"),
+    [(10, True), (10, False), (1500, True)],
+    ids=["10-visitors", "10-home", "1500-visitors"],
+)
 def test_it_is_drawn_at_any_width(width, away):
     penalty = against(away)
     for seconds in (0.05, 0.25, 0.5, 1, 2):

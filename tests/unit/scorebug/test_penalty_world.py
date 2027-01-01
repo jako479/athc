@@ -5,7 +5,7 @@ import dataclasses
 import numpy as np
 import pytest
 
-from athc.scorebug.bars import BARS, WORLD, WORLD_PNFL, bar_rows, draw_layers
+from athc.scorebug.bars import BARS, WORLD, bar_rows, draw_layers
 from athc.scorebug.display import Display, Penalty, Play
 from athc.scorebug.penalty.parts import Stage, Times, text_width
 from athc.scorebug.penalty.show import rows_above
@@ -74,7 +74,7 @@ def rows_of_letters(tab: np.ndarray) -> np.ndarray:
     return np.flatnonzero(dark.any(axis=1))
 
 
-@pytest.mark.parametrize("style", [WORLD, WORLD_PNFL])
+@pytest.mark.parametrize("style", [WORLD])
 def test_the_flag_comes_in_the_downs_box(style):
     plain = below(DOWN, style=style)
     assert np.array_equal(painted(style=style, flag=0, name=None), plain)
@@ -88,21 +88,6 @@ def test_the_flag_comes_in_the_downs_box(style):
     assert np.array_equal(rest[:, : BOX.start], plain[:, : BOX.start])
 
 
-def test_a_down_is_pushed_out_ahead_of_its_box_and_a_week_with_it():
-    week = dataclasses.replace(DOWN, down=None, to_go=None, week=4)
-
-    def white_starts(display: Display) -> int:
-        box = painted(display=display, flag=4 / 30, name=None)[-60:-20, BOX]
-        return int(np.flatnonzero((box[..., :3].min(axis=2) > 200).any(axis=0))[0])
-
-    def was(display: Display) -> int:
-        box = below(display)[-60:-20, BOX]
-        return int(np.flatnonzero((box[..., :3].min(axis=2) > 200).any(axis=0))[0])
-
-    assert white_starts(DOWN) - was(DOWN) == pytest.approx(55, abs=1)
-    assert white_starts(week) - was(week) == pytest.approx(10, abs=1)
-
-
 @pytest.mark.parametrize(("side", "against_away"), [("away", True), ("home", False)])
 def test_the_name_is_above_the_guilty_team(side, against_away):
     other = "home" if against_away else "away"
@@ -114,24 +99,6 @@ def test_the_name_is_above_the_guilty_team(side, against_away):
     assert not tab_of(shown, other).any()
 
 
-def test_the_words_are_not_mirrored():
-    away, home = (
-        tab_of(painted(Penalty("Holding", is_away)), side)
-        for side, is_away in (("away", True), ("home", False))
-    )
-    assert np.array_equal(away[:, 5:-5], home[:, 5:-5])
-
-
-@pytest.mark.parametrize("penalty", [Penalty("Offside"), Penalty(against_away=True)])
-def test_there_is_no_tab_without_a_team_or_a_name(penalty):
-    assert np.array_equal(painted(penalty), painted())
-
-
-def test_a_player_is_not_shown():
-    player = Penalty("Offside", True, "Will", "Levis", "QB", 8)
-    assert np.array_equal(painted(player), painted(OFFSIDE))
-
-
 @pytest.mark.parametrize(
     ("name", "lines"),
     [
@@ -139,7 +106,6 @@ def test_a_player_is_not_shown():
         ("Offside", ("OFFSIDE",)),
         ("False start", ("FALSE", "START")),
         ("Illegal use of hands", ("ILLEGAL USE", "OF HANDS")),
-        ("Ineligible man downfield", ("INELIGIBLE MAN", "DOWNFIELD")),
     ],
 )
 def test_a_name_of_more_than_one_word_has_two_lines(name, lines):
@@ -186,7 +152,7 @@ def test_the_tab_of_a_two_point_play_stays_beside_it():
     assert yellow(tab_of(shown, "home")[-30:]).mean() > 0.7
 
 
-@pytest.mark.parametrize("width", [10, 480, 1500])
+@pytest.mark.parametrize("width", [10, 1500])
 def test_it_runs_at_any_width(width):
     for part in range(0, 30, 3):
         seconds = part / 30

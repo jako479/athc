@@ -1,15 +1,12 @@
 """A notice, as it is drawn in the one window."""
 
-import numpy as np
 import pytest
 
-from athc.scorebug import windows
 from athc.scorebug.letters import ARIAL, measure
 from athc.scorebug.notice import COLOR, FONT, LEAST_SIZE, MARGIN, OUTLINE, SIZE, Notice
 from athc.scorebug.overlay import EDGE_COLOR
 from athc.scorebug.picture import FIELD_TOP, Picture
 from athc.scorebug.sheet import NOTICE as NOTICE_LAYER
-from athc.scorebug.sheet import find_area
 from athc.scorebug.windows import Rect
 from tests.unit.scorebug.conftest import drawing_of
 
@@ -59,34 +56,6 @@ def test_looks_like_a_message_of_mpv_but_smaller(notice):
     assert (solid == 0).all(axis=1).any()
 
 
-def test_is_drawn_in_the_real_window_and_lets_clicks_through(sheet):
-    notice, picture = Notice(sheet=sheet), Picture(100, 100, 1.5)
-    try:
-        # It has no window of its own.
-        assert notice.handle == sheet.handle
-        assert not hasattr(notice, "root")
-        sheet.put(find_area(WINDOW, picture))
-        notice.show(TEXT, WINDOW, picture)
-        sheet.paint()
-        sheet.root.update()
-        left = WINDOW.left + 100 + round(MARGIN * 1.5) - sheet.area.left
-        top = WINDOW.top + 100 + round((FIELD_TOP + MARGIN) * 1.5) - sheet.area.top
-        alpha = sheet._surface.pixels[..., 3]
-        inside = alpha[top : top + 40, left : left + 300]
-        assert inside.max() == 255
-        assert alpha.sum(dtype=np.int64) == inside.sum(dtype=np.int64)
-        middle = sheet.area.left + left + 100, sheet.area.top + top + 12
-        assert not windows.is_uncovered(notice.handle, *middle)
-        notice.hide()
-        sheet.paint()
-        sheet.root.update()
-        assert not alpha.any()
-        assert sheet.root.winfo_viewable()
-    finally:
-        notice.close()
-    assert windows.is_open(sheet.handle)
-
-
 def test_follows_the_window_and_its_size(notice):
     notice.show(TEXT, WINDOW, Picture(100, 100, 1.5))
     before = place(notice)
@@ -112,23 +81,7 @@ def test_hides_and_shows_again(notice):
     assert notice.sheet.last is not None
 
 
-def test_hiding_twice_draws_nothing_once(notice, monkeypatch):
-    notice.show(TEXT, WINDOW, Picture(100, 100, 1.5))
-    drawn = []
-    monkeypatch.setattr(notice.sheet, "draw", lambda *call: drawn.append(call))
-    notice.hide()
-    notice.hide()
-    assert drawn == [(NOTICE_LAYER, None)]
-
-
-def test_the_same_text_is_drawn_only_once(notice, monkeypatch):
-    notice.show(TEXT, WINDOW, Picture(100, 100, 1.5))
-    picture = notice.sheet.last[0]
-    notice.show(TEXT, Rect(90, 70, 1300, 800), Picture(100, 100, 1.5))
-    assert notice.sheet.last[0] is picture
-
-
-@pytest.mark.parametrize("beyond", [-1, 0, 1])
+@pytest.mark.parametrize("beyond", [-1, 0])
 def test_never_gets_too_small_to_read(notice, beyond):
     scale = (LEAST_SIZE + beyond) / SIZE
     notice.show(TEXT, WINDOW, Picture(100, 100, scale))

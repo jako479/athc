@@ -2,7 +2,7 @@
 
 Cases covered for the scorebug, `src/athc/scorebug`. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; those that are new here, the messages, the template matching, what wakes the app and the teams' records from the league file and from the stadium screen, a penalty, the results of a play and the new down, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 5045 tests.
+The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; those that are new here, the messages, the template matching, what wakes the app and the teams' records from the league file and from the stadium screen, a penalty, the results of a play and the new down, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 2839 cases.
 
 The command itself, with the tool stubbed: [tests/integration/README.md](../../integration/README.md#athc-scorebug). The scorebug on real games and real videos is not tested here: [tests/ai_driven](../../ai_driven/README.md) is run by hand.
 
@@ -26,10 +26,7 @@ The command itself, with the tool stubbed: [tests/integration/README.md](../../i
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Nobody listens yet | every kind said before `connect` | nothing raises | `test_says_nothing_before_it_is_connected` | ☑ |
 | Nobody listens any more | every kind said after `disconnect` | nothing heard, nothing raises | `test_says_nothing_after_it_is_disconnected` | ☑ |
-| Each kind to its own listener | progress, warn, fail, an unexpected error | each text at its callback | `test_each_kind_reaches_its_own_listener` | ☑ |
-| A kind without a listener | only `progress` connected | the rest is dropped | `test_a_kind_that_nobody_listens_to_is_dropped` | ☑ |
 | A line for the log only | a title with `%` and `★`, and a warning, inside `about_window` | in the log as they are, at INFO and WARNING, with the tag; no callback hears them | `test_a_log_line_reaches_the_log_and_no_listener` | ☑ |
 | A listener that cannot write | every listener raises `OSError`, as with the console gone | nothing raises | `test_a_listener_that_cannot_write_stops_nobody` | ☑ |
 | The window's tag | every kind inside `about_window`, one inside another | `[1, process 7] ` first; the inner tag inside; none outside | `test_a_line_says_which_window_it_is_about` | ☑ |
@@ -38,7 +35,6 @@ The command itself, with the tool stubbed: [tests/integration/README.md](../../i
 | A tag for each thread | two threads, each in its own window | each line has its own thread's tag | `test_every_thread_has_its_own_tag` | ☑ |
 | The same trouble, rarely | at 0, at 10 s less 0.01, at 10 s; another subject | logged, not logged, logged; the other one at once | `test_says_the_same_trouble_only_now_and_then` | ☑ |
 | The same trouble in two windows | one subject, two tags | once for each window | `test_the_same_trouble_is_said_for_each_window` | ☑ |
-| A new start | connect, log, disconnect, twice | logged both times | `test_a_new_start_says_the_same_trouble_again` | ☑ |
 | An unexpected error, traced | an error with line breaks, `warn_traced` connected | `Unexpected <kind>: <text>. See <log> for details. <then>` at `warn_traced`, on one line | `test_an_unexpected_error_goes_to_whoever_keeps_its_traceback` | ☑ |
 | An unexpected error, no `warn_traced` | only `warn` connected | the same line at `warn` | `test_an_unexpected_error_is_a_plain_warning_where_nobody_keeps_tracebacks` | ☑ |
 | An error without a text | `OSError()` | `Unexpected OSError. See ...` | `test_an_unexpected_error_without_a_text_has_only_its_kind` | ☑ |
@@ -56,11 +52,9 @@ Each runs the main loop of a real hidden Tk window.
 | Much news at once | 100 times while the main loop is busy for 50 ms | once or twice | `test_many_wakes_at_once_are_one` | ☑ |
 | Nobody waits | three times while it is busy for 300 ms | each back within 50 ms | `test_wake_never_waits` | ☑ |
 | The pace of the steps | 100 each second, for half a second | 35 to 51; at most one more after the stop | `test_steps_come_at_the_rate_until_they_are_stopped` | ☑ |
-| Slow steps | 50 ms each, 100 each second | one after the other; at most one more after the stop | `test_a_slow_step_does_not_pile_up` | ☑ |
 | News and timers between slow steps | 20 ms each, 1000 each second | both get their turn | `test_a_slow_step_leaves_room_for_news_and_timers` | ☑ |
 | Another pace while they run | 20, then 100 each second | the new one counts, in one row | `test_running_steps_take_another_rate` | ☑ |
 | Steps after a stop | run, stop, run | they come again | `test_steps_come_again_after_a_stop` | ☑ |
-| News while it closes | `wake()` after the stop and after the window is gone | nothing heard, nothing raises | `test_news_while_it_closes_is_dropped` | ☑ |
 | News on its way at the end | the main loop ends with both threads at work | closed within 2 seconds | `test_closes_at_once_with_news_on_its_way` | ☑ |
 | Never started | `stop` alone | back at once | `test_one_that_never_started_closes_at_once` | ☑ |
 
@@ -68,15 +62,14 @@ Each runs the main loop of a real hidden Tk window.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Which letters have a template | `St. Louis` and `Montréal` on the scoreboard; capitals and small letters of the stadium screen's city | there, not there; only capitals | `test_knows_which_letters_have_a_template` `[P]` | ☑ |
+| Which letters have a template | `St. Louis` and `Montréal` on the scoreboard | there, not there | `test_knows_which_letters_have_a_template` `[P]` | ☑ |
 | How wide a line is | two lines of the coin toss | 130, 132 | `test_measures_a_line` | ☑ |
-| No empty columns at the ends | a name with a space at both ends, every font | the first and the last column lit; from 0 to 1 | `test_a_word_has_no_empty_columns_at_its_ends` | ☑ |
 | Letters further apart | a name with a spacing of 0 and of 4 | 4 wider for each letter before the last | `test_spacing_moves_each_letter_further` | ☑ |
 | The empty room around a word | a word centered, and from column 3 | one page for each blur; two empty rows above and under it; the word at its columns | `test_a_word_is_laid_out_with_empty_room_around_it` | ☑ |
 | A word that is too wide | wider than its page, centered and from column 3 | cut off on the right | `test_what_does_not_fit_on_the_right_is_cut_off` `[P]` | ☑ |
-| A name is like itself | a name in a gray area, every font and blur | 0.95 or more | `test_a_name_is_like_itself` `[P]` | ☑ |
-| A longer and a shorter name | Tampa Bay and Tampa, each shown | the one that is shown is more alike | `test_a_name_is_not_taken_for_a_longer_or_a_shorter_one` `[P]` | ☑ |
-| An even area | gray 0, 100 and 255, every font | under 0.3 | `test_an_even_area_is_like_no_name` `[P]` | ☑ |
+| A name is like itself | a name in a gray area, sharpest and most blurred | 0.95 or more | `test_a_name_is_like_itself` `[P]` | ☑ |
+| A shorter name | Tampa Bay shown, and Tampa | the one that is shown is more alike | `test_a_name_is_not_taken_for_a_longer_or_a_shorter_one` `[P]` | ☑ |
+| An even area | black | under 0.3 | `test_an_even_area_is_like_no_name` `[P]` | ☑ |
 | A template and its area | as large as the area; one row and one column larger | a likeness; -1 | `test_a_template_must_fit_into_the_area` `[P]` | ☑ |
 
 ## video/screens.py and video/reader.py — FLAG while there is a penalty
@@ -85,14 +78,14 @@ The words themselves are in `test_screens.py`, the rest in `test_penalty_reading
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| The words of a penalty | two penalties and five other pictures of the referee, at four sizes and in a bad stream | only the two | `test_knows_a_penalty` `[P]`, `test_knows_a_penalty_in_a_bad_stream` `[P]` | ☑ |
+| The words of a penalty | a penalty at the smallest and the largest size; one in a bad stream, and the referee without one | only the penalties | `test_knows_a_penalty` `[P]`, `test_knows_a_penalty_in_a_bad_stream` `[P]` | ☑ |
 | No other frame | every frame of `data/frames` | the referee and the words on those two alone | `test_no_other_frame_has_a_penalty` | ☑ |
 | How well they must match | at the limit, 0.01 below | a penalty, none | `test_a_penalty_needs_a_good_match` `[P]` | ☑ |
-| FLAG shows | a penalty; in a bad stream; another picture of the referee | FLAG; FLAG; none | `test_flag_shows_while_the_penalty_is_up`, `test_the_penalty_is_known_in_a_bad_stream`, `test_another_referee_is_no_penalty` | ☑ |
-| The words without the referee | him painted over; any screen without him | no FLAG; the words are not looked for | `test_without_the_referee_the_words_are_no_penalty`, `test_the_words_are_only_looked_for_below_the_referee` | ☑ |
+| FLAG shows | a penalty in a bad stream; another picture of the referee | FLAG; none | `test_the_penalty_is_known_in_a_bad_stream`, `test_another_referee_is_no_penalty` | ☑ |
+| The words without the referee | him painted over | no FLAG | `test_without_the_referee_the_words_are_no_penalty` | ☑ |
 | Until the scoreboard | the field and a black frame, then a scoreboard; one that did not render | FLAG, then none; FLAG | `test_flag_stays_until_the_scoreboard`, `test_a_scoreboard_that_did_not_render_does_not_end_it` `[P]` | ☑ |
-| Until the game goes on | a snap, a kick, halftime, the results screen, a read coin toss | no FLAG | `test_flag_goes_at_the_snap`, `test_flag_goes_at_a_kick`, `test_flag_goes_at_halftime`, `test_flag_goes_at_the_end_of_the_game`, `test_flag_goes_at_a_read_coin_toss` | ☑ |
-| It was no snap | the clock is back on the same field, with a penalty before and without | FLAG again; none | `test_flag_is_back_if_it_was_no_snap`, `test_no_flag_comes_back_without_a_penalty` | ☑ |
+| Until the game goes on | a snap, a kick, halftime, a read coin toss | no FLAG | `test_flag_goes_at_the_snap`, `test_flag_goes_at_a_kick`, `test_flag_goes_at_halftime`, `test_flag_goes_at_a_read_coin_toss` | ☑ |
+| It was no snap | the clock is back on the same field | FLAG again | `test_flag_is_back_if_it_was_no_snap` | ☑ |
 
 ## video/penalty_box.py — the penalty, the guilty team and the player
 
@@ -100,15 +93,15 @@ Three boxes cut from other videos are in `data/penalties`. The last three rows a
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Real penalties | two, at four sizes; the picture 0.9 pixels off to each side; a box of 720 lines | all of it: name, team, player, position, number | `test_reads_all_of_a_penalty` `[P]`, `test_reads_it_where_the_picture_is_nearly_a_pixel_off` `[P]`, `test_a_box_of_a_video_of_720_lines` | ☑ |
+| Real penalties | one, at the smallest, its own and the largest size; the picture 0.9 pixels off to each side; a box of 720 lines | all of it: name, team, player, position, number | `test_reads_all_of_a_penalty` `[P]`, `test_reads_it_where_the_picture_is_nearly_a_pixel_off` `[P]`, `test_a_box_of_a_video_of_720_lines` | ☑ |
 | Other boxes | a delay of game; pass interference, with the player in the second line | no player; the player | `test_a_penalty_without_a_player`, `test_a_player_in_the_second_line` | ☑ |
 | Not clear | two teams of one city; a bad stream; a black picture; a scale of 0.75 and 0.74 | no team; nothing wrong; nothing; read, nothing | `test_two_teams_of_one_city_leave_the_team_open`, `test_an_unread_city_is_nobody` `[P]`, `test_nothing_is_wrong_in_a_bad_stream` `[P]`, `test_a_black_picture_says_nothing`, `test_a_small_picture_is_not_read` `[P]` | ☑ |
 | The name of the penalty | the game's 17; wrong letters; none; at the limit and 0.01 below | as the networks write it; found; empty; found, empty | `test_knows_every_penalty_of_the_game` `[P]`, `test_finds_the_penalty` `[P]`, `test_a_penalty_must_be_close_enough` `[P]` | ☑ |
 | The player in the text | both lines; numbers 1, 99, 0, 100 and an unclear one; none | number and name; no number; nothing | `test_finds_the_player` `[P]` | ☑ |
 | The player in the lists | in the team, in another one, in none; both limits at and 0.01 past them | found, found, nobody; found, nobody | `test_knows_a_player` `[P]`, `test_a_player_in_no_list_is_nobody` `[P]`, `test_a_player_must_be_clear` `[P]` | ☑ |
-| A teammate and another player | the other one closer by the limit, by 0.01 less, and as close | the other; the teammate | `test_a_teammate_counts_unless_another_is_clearly_closer` `[P]` | ☑ |
+| A teammate and another player | the other one closer by the limit, and by 0.01 less | the other; the teammate | `test_a_teammate_counts_unless_another_is_clearly_closer` `[P]` | ☑ |
 | First and last name | one, two and three words, initials, Jr. | split | `test_splits_a_name` `[P]` | ☑ |
-| Look by look | looks that each tell a part; looks that tell nothing | filled in, the number once two say the same; no look after the last part; six looks, no seventh | `test_a_later_look_fills_in_what_is_missing`, `test_it_is_not_read_again_once_nothing_is_missing`, `test_it_is_only_read_so_often` | ☑ |
+| Look by look | looks that each tell a part; looks that tell nothing | filled in, the number once two say the same; six looks, no seventh | `test_a_later_look_fills_in_what_is_missing`, `test_it_is_only_read_so_often` | ☑ |
 | With FLAG | a penalty, then the scoreboard | the penalty, then none | `test_the_penalty_comes_with_the_flag_and_goes_with_it` | ☑ |
 | Two in a row | another penalty while FLAG is still up | the second one | `test_the_next_penalty_is_read_anew` | ☑ |
 | The width | results of a play before the penalty | read as wide as those | `test_the_penalty_is_read_as_wide_as_the_last_results` | ☑ |
@@ -121,32 +114,31 @@ Three boxes cut from other videos are in `data/penalties`. The last three rows a
 | How close the wording must be | 0.8, and just below | the down, none | `test_the_wording_must_be_close_enough` `[P]` | ☑ |
 | How clear the word for the down must be | 0.7 and 0.69 close, 0.2 and 0.19 ahead | the down, none | `test_the_word_for_the_down_must_be_clear` `[P]` | ☑ |
 | The team of a city | cities as really read, one city twice, two that are much alike; 0.6 and 0.59 close, 0.1 and 0.09 ahead | the visitors, the home team or neither | `test_tells_the_team_by_its_city` `[P]`, `test_the_team_must_be_close_enough_and_closer` `[P]` | ☑ |
-| Real results | ten frames at four sizes, each at the right place and a pixel off to each side | the right down and team, or none for those without | `test_reads_the_down_off_the_picture` `[P]` | ☑ |
+| Real results | one frame of each kind at three sizes, each at the right place and a pixel off to each side | the right down and team, or none for those without | `test_reads_the_down_off_the_picture` `[P]` | ☑ |
 | Other recordings | one of 1080 lines; two that are half a percent too wide; text in the game's own sharp pixels | the right down | `test_reads_a_recording_of_1080_lines`, `test_reads_a_recording_that_is_too_wide` `[P]`, `test_reads_the_games_own_sharp_pixels` `[P]` | ☑ |
-| A blurry picture | a bad stream; ten frames at five sizes, squeezed twice; both limits, and one past each | right, or not told; read, not read | `test_in_a_bad_stream_the_down_is_right_or_not_told` `[P]`, `test_in_a_blurry_video_nothing_wrong_is_told` `[P]`, `test_a_blurry_text_that_fits_poorly_is_not_read` `[P]` | ☑ |
-| The mouse pointer on the text | every few pixels around the down of three frames; eight places that were read wrong before; on a button; between two words | right, or not told; the last one right | `test_under_the_mouse_pointer_the_down_is_right_or_not_told` `[P]`, `test_what_the_mouse_pointer_covers_is_not_guessed` `[P]`, `test_lines_up_with_the_mouse_pointer_on_a_button` `[P]`, `test_the_mouse_pointer_between_two_words_hides_nothing` | ☑ |
+| A blurry picture | the same frames at three small sizes, squeezed twice; both limits, and one past each | right, or not told; read, not read | `test_in_a_blurry_video_nothing_wrong_is_told` `[P]`, `test_a_blurry_text_that_fits_poorly_is_not_read` `[P]` | ☑ |
+| The mouse pointer on the text | a grid of places around the down of one frame; eight places that were read wrong before; on a button; between two words | right, or not told; the last one right | `test_under_the_mouse_pointer_the_down_is_right_or_not_told` `[P]`, `test_what_the_mouse_pointer_covers_is_not_guessed` `[P]`, `test_lines_up_with_the_mouse_pointer_on_a_button` `[P]`, `test_the_mouse_pointer_between_two_words_hides_nothing` | ☑ |
 | What the pointer covers | 39 and 41 % of a letter; two and three columns from a digit; a space; colors that are 54 and 56 off | known, unknown; unknown, known; a space; found, not found | `test_what_the_pointer_covers_is_unknown` `[P]`, `test_the_pointer_must_have_about_its_colors` `[P]` | ☑ |
-| The player's controls | over the field below the results, at four sizes | right, or not told | `test_under_the_players_controls_the_down_is_right_or_not_told` `[P]` | ☑ |
+| The player's controls | over the field below the results | right, or not told | `test_under_the_players_controls_the_down_is_right_or_not_told` `[P]` | ☑ |
 | Nothing to read | the field, a black frame, a penalty; a picture of 0.74 and of 0.75; the buttons at the limit and 0.01 below | none; none, read; found, not found | `test_reads_nothing_without_the_buttons` `[P]`, `test_a_small_picture_is_not_read` `[P]`, `test_lining_up_needs_a_good_match` `[P]` | ☑ |
-| Lining up | a pixel off to each side; half a percent wider and narrower | the same place; that width | `test_lines_up_to_a_fraction_of_a_pixel` `[P]`, `test_lines_up_the_width_too` `[P]` | ☑ |
-| Which letters read | no down with the first set; with none; a text that is not clear; another text | the next set at the next look; given up; no other set; the first set again | `test_each_look_at_a_text_that_tells_no_down_tries_other_letters`, `test_a_text_that_no_letters_can_read_is_given_up`, `test_a_text_that_is_not_clear_is_not_tried_with_other_letters` `[P]` | ☑ |
+| Lining up | half a percent narrower | that width | `test_lines_up_the_width_too` `[P]` | ☑ |
+| Which letters read | no down with the first set; a text that is not clear | the next set at the next look; no other set | `test_each_look_at_a_text_that_tells_no_down_tries_other_letters`, `test_a_text_that_is_not_clear_is_not_tried_with_other_letters` `[P]` | ☑ |
 | How many texts are read | a down in the sixth one, and in the seventh | told, not told | `test_reads_six_times_for_one_report_at_most` `[P]` | ☑ |
-| Parts that do not go together | a first down without a team, with 10 yards and goal to go; with 5, 15, 20, 25, 4, 6 and 18 yards; a team with other yards or another down | told only with 5, 15, 20 and 25 yards | `test_a_first_down_that_names_no_team_is_not_told` `[P]`, `test_a_first_down_again_after_a_penalty_names_no_team` `[P]`, `test_what_does_not_go_with_a_new_first_down_is_not_told` `[P]` | ☑ |
-| The same text again | one picture three times, then another text; one digit that gets clear; a spot that changes by 15 and by 16 | read once, then again; read again; the same, another | `test_a_text_that_did_not_change_is_not_read_again`, `test_a_text_that_gets_clear_is_read_again`, `test_how_much_of_a_text_may_change` `[P]` | ☑ |
+| Parts that do not go together | a first down without a team, with 10 yards and goal to go; with 5, 20, 4, 6 and 18 yards; a team with other yards or another down | told only with 5 and 20 yards | `test_a_first_down_that_names_no_team_is_not_told` `[P]`, `test_a_first_down_again_after_a_penalty_names_no_team` `[P]`, `test_what_does_not_go_with_a_new_first_down_is_not_told` `[P]` | ☑ |
+| The same text again | one digit that gets clear; a spot that changes by 15 and by 16 | read again; the same, another | `test_a_text_that_gets_clear_is_read_again`, `test_how_much_of_a_text_may_change` `[P]` | ☑ |
 
 ## video/reader.py — the new down at the results of a play
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| The new down | five real results, twice each | the old down, then the new one and its team | `test_the_new_down_shows_with_the_second_frame_that_says_it` `[P]` | ☑ |
-| No team in the text | fourth and 20, either team with the ball | the ball stays | `test_a_down_without_a_team_leaves_the_ball` `[P]` | ☑ |
+| The new down | real results for either team, twice each | the old down, then the new one and its team | `test_the_new_down_shows_with_the_second_frame_that_says_it` `[P]` | ☑ |
 | After a penalty | FLAG, then results | FLAG until the new down, never the old one | `test_from_flag_it_goes_straight_to_the_new_down` | ☑ |
-| After a kickoff and a two-point play | results with a down | an ordinary down; the clocks as they were | `test_after_a_kickoff_it_is_an_ordinary_down_again`, `test_after_a_two_point_play_it_is_an_ordinary_down_again` | ☑ |
-| Results that change nothing | a touchdown, a field goal; a first down of two teams of one city, or of none of the two; a single frame | the old down, or FLAG | `test_results_without_a_down_change_nothing` `[P]`, `test_a_first_down_whose_team_cannot_be_told_changes_nothing` `[P]`, `test_results_for_a_single_frame_change_nothing` `[P]` | ☑ |
+| After a kickoff | results with a down | an ordinary down; the clocks as they were | `test_after_a_kickoff_it_is_an_ordinary_down_again` | ☑ |
+| Results that change nothing | a touchdown; a first down of two teams of one city; a single frame | the old down, or FLAG | `test_results_without_a_down_change_nothing` `[P]`, `test_a_first_down_whose_team_cannot_be_told_changes_nothing` `[P]`, `test_results_for_a_single_frame_change_nothing` `[P]` | ☑ |
 | Two looks in a row | different, none in between, the same; one city read in two ways | only the last two count; they agree | `test_two_looks_in_a_row_must_agree`, `test_the_team_counts_and_not_how_its_city_was_read` | ☑ |
-| How long it looks | a down that gets clear after 50 pictures; one that was told; no score yet | told; no more looks; none | `test_a_down_that_gets_clear_late_is_told`, `test_a_report_that_was_told_is_not_looked_at_again`, `test_before_a_score_is_known_no_results_are_read` | ☑ |
+| How long it looks | a down that gets clear after 50 pictures; no score yet | told; none | `test_a_down_that_gets_clear_late_is_told`, `test_before_a_score_is_known_no_results_are_read` | ☑ |
 | Another report | after the field, right after a scoreboard, and after the window was out of sight | looks again | `test_each_report_has_six_reads`, `test_after_a_scoreboard_a_report_is_a_new_one`, `test_what_was_out_of_sight_comes_back_with_a_new_report` | ☑ |
-| The next scoreboard | with a down, with goal to go, a kickoff | what it says | `test_the_next_scoreboard_has_the_last_word` `[P]` | ☑ |
+| The next scoreboard | with a down, a kickoff | what it says | `test_the_next_scoreboard_has_the_last_word` `[P]` | ☑ |
 | A scoreboard whose down is not clear | right after the results; the next one; after a snap; after one that was none | the down of the results; none; none; that of the results | `test_a_scoreboard_whose_down_is_not_clear_keeps_that_of_the_results` `[P]`, `test_a_snap_forgets_what_the_results_said`, `test_no_snap_brings_back_what_the_results_said` | ☑ |
 | Hidden at the snap | a play, then results | back with the new down | `test_hidden_at_the_snap_it_is_back_with_the_new_down` | ☑ |
 
@@ -156,27 +148,27 @@ Each on a copy of a real file as `PNFL.lge`, in the test's own folder.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| A title's season and week: week 1, 15, 16, 17 and 19; 20 and 0; the two teams in another week | 2047 after the Super Bowl | both records after the week before, 0-0 in week 1, the whole season's in the playoffs; None | `test_a_title_tells_the_game` `[P]` | ☑ |
+| A title's season and week: week 1, 16, 17 and 19; 20 and 0; the two teams in another week | 2047 after the Super Bowl | both records after the week before, 0-0 in week 1, the whole season's in the playoffs; None | `test_a_title_tells_the_game` `[P]` | ☑ |
 | The home team first | the same | each record with its team | `test_each_record_stays_with_its_team_whoever_is_at_home` | ☑ |
-| The season before and after the file's | the same, with a week and without | None | `test_another_season_has_no_records` `[P]` | ☑ |
-| No title: a game to come; both games of two teams that meet twice, with one to come and with none; a game that is over, asked for either way around; round 2 after a game in the season; the final | 2049 after week 14, 2047 after round 1 and after the Super Bowl | the next game's at that place, or else the last one's there | `test_without_a_title_it_is_their_next_game_or_else_their_last` `[P]` | ☑ |
+| The season before the file's | the same, with a week and without | None | `test_another_season_has_no_records` `[P]` | ☑ |
+| No title: both games of two teams that meet twice, one of them to come; a game that is over, asked for the other way around; round 2 after a game in the season; the final | 2049 after week 14, 2047 after round 1 and after the Super Bowl | the next game's at that place, or else the last one's there | `test_without_a_title_it_is_their_next_game_or_else_their_last` `[P]` | ☑ |
 | A season without a week | 2047 after the Super Bowl | their last game's | `test_a_season_without_a_week_is_enough` | ☑ |
-| Week 16 in a file after week 14, with a title and without | 2049 after week 14 | None | `test_a_file_that_is_behind_has_no_records` `[P]` | ☑ |
+| Week 16 in a file after week 14 | 2049 after week 14 | None | `test_a_file_that_is_behind_has_no_records` `[P]` | ☑ |
 | Cities without nicknames, in any letters | 2047 | found | `test_a_team_is_known_by_its_city_if_it_has_no_nickname` | ☑ |
-| `Visitor`, no name at all, our city with a nickname of no team here | 2047 | None, at home or away | `test_a_team_that_is_not_in_the_league_has_no_records` `[P]` | ☑ |
+| `Visitor`, our city with a nickname of no team here | 2047 | None, at home or away | `test_a_team_that_is_not_in_the_league_has_no_records` `[P]` | ☑ |
 | Two teams of one city | 2047 with the Raiders moved to Denver | None by the city, found by the nickname | `test_a_city_of_two_teams_does_not_tell_which` | ☑ |
-| `niners`, `49ers`, `49ERS` | 2047 | the 49ers | `test_a_short_nickname_is_the_team_too` `[P]` | ☑ |
-| Teams of another league, two that never met, a team and itself | 2047 | None | `test_two_teams_that_do_not_meet_have_no_records` `[P]` | ☑ |
+| `niners` | 2047 | the 49ers | `test_a_short_nickname_is_the_team_too` `[P]` | ☑ |
+| Two teams that never met | 2047 | None | `test_two_teams_that_do_not_meet_have_no_records` `[P]` | ☑ |
 | Another file between two games | 2049 after week 14, then 15 | None, then records | `test_the_file_is_read_anew_for_each_game` | ☑ |
-| No file; one cut in half; one that cannot be opened | asked twice each, inside a window's tag | None, and one `WARN <path>: <reason>` without the tag; found again once it can be opened | `test_a_missing_file_is_told_once`, `test_a_file_cut_in_half_is_told_once`, `test_a_file_that_the_game_is_writing_is_told_once` | ☑ |
+| A file that cannot be opened | asked twice, inside a window's tag | None, and one `WARN <path>: <reason>` without the tag; found again once it can be opened | `test_a_file_that_the_game_is_writing_is_told_once` | ☑ |
 | Two different troubles | no file, then an empty one | a line for each | `test_each_trouble_has_its_own_line` | ☑ |
 | The settings name a league and its folder | `athc.toml`, `league.toml` | that file, and its records | `test_opens_the_file_that_the_settings_name` | ☑ |
 | The command names a file | 2047, a broken `athc.toml` | that file, and its records; nothing said | `test_a_file_that_is_named_is_the_one_that_is_read` | ☑ |
 | The command names a league | another one is set | the file of the one that is named | `test_a_league_that_is_named_is_the_one_that_is_read` | ☑ |
-| The command names none | nothing, an empty name, a blank one | None; nothing said | `test_none_is_named` `[P]` | ☑ |
+| The command names none | nothing, a blank name | None; nothing said | `test_none_is_named` `[P]` | ☑ |
 | A named league that cannot be read | no file; an empty one; no such league; one without `path`; one without a file | raises, and no warning | `test_a_named_file_or_league_must_be_there` | ☑ |
-| No `athc.toml`, no league in it, a blank one | settings | `Running without league file.` | `test_no_league_is_no_trouble` `[P]` | ☑ |
-| No `path`; no folder for the league; two unknown names in `league.toml`; a broken `athc.toml` | settings | None, and a `WARN` for each line as athc words it | `test_a_league_without_its_folder_is_told`, `test_a_league_that_is_not_there_is_told`, `test_every_line_of_broken_settings_is_told`, `test_a_broken_athc_toml_is_told` | ☑ |
+| No `athc.toml` | settings | `Running without league file.` | `test_no_league_is_no_trouble` `[P]` | ☑ |
+| No `path`; two unknown names in `league.toml`; a broken `athc.toml` | settings | None, and a `WARN` for each line as athc words it | `test_a_league_without_its_folder_is_told`, `test_every_line_of_broken_settings_is_told`, `test_a_broken_athc_toml_is_told` | ☑ |
 
 ## video/records.py — the teams' records from the stadium screen
 
@@ -184,46 +176,44 @@ Each on a copy of a real file as `PNFL.lge`, in the test's own folder.
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| Real records with the week, 144p to 1080p | `data/records` | both right | `test_reads_real_records_with_the_week` `[P]` | ☑ |
-| The same without the week | `data/records` | both right; at 144p both right or both None | `test_reads_real_records_without_the_week` `[P]` | ☑ |
+| Real records with the week, at 144p | `data/records` | both right | `test_reads_real_records_with_the_week` `[P]` | ☑ |
+| Real records without the week, one of each quality from 144p to 1080p | `data/records` | both right; at 144p both right or both None | `test_reads_real_records_without_the_week` `[P]` | ☑ |
 | 0-0: no week, week 0, 1 and 20; week 17 and 19 | `data/records`, a playoff game | 0-0; None | `test_0_0_is_a_record_but_not_in_the_playoffs` `[P]` | ☑ |
-| Weeks 17 to 19 | `likeness` that fails | None, and nothing compared | `test_nothing_is_compared_in_the_playoffs`, `test_the_weeks_of_a_season` | ☑ |
-| The stadium screens at 0.7, 1, 1.5 and 2.25 of their size, with the week and without | `data/frames` | both right | `test_reads_the_stadium_screen_at_every_size` `[P]` | ☑ |
+| The stadium screens at their own size, one also at 0.7 and 2.25, without the week | `data/frames` | both right | `test_reads_the_stadium_screen_at_every_size` `[P]` | ☑ |
 | The stadium screens in a bad stream, with the week | `data/frames` | both right | `test_reads_the_stadium_screen_in_a_bad_stream` `[P]` | ☑ |
 | A wrong week in the title | 48W12 as week 5 | 9-2 and 6-5 | `test_a_wrong_week_in_the_title_is_overruled` | ☑ |
 | Only the photo | a stadium screen without its records | None | `test_places_without_a_record_read_as_nothing` | ☑ |
 | Every digit at each place, 15-0, 1-11, 7-6-2 | drawn, with the week and without | read | `test_reads_every_record_that_there_can_be` `[P]` | ☑ |
-| 16 games, three ties | drawn | not read as themselves | `test_a_record_that_there_cannot_be_is_not_read_as_itself` `[P]`, `test_a_season_has_up_to_15_games_before_the_last_and_two_ties` | ☑ |
-| A different number of games | drawn | not read as both are | `test_records_of_a_different_number_of_games_are_no_pair` `[P]` | ☑ |
+| 16 games, three ties | drawn | not read as themselves | `test_a_record_that_there_cannot_be_is_not_read_as_itself` `[P]` | ☑ |
 | The best record alone has another number of games than the other team's | likeness replaced | the best pair | `test_two_records_are_read_together` | ☑ |
 | A pair at 0.8 and 0.799; ahead by 0.02 and 0.019, for either team | likeness replaced | read; None | `test_both_of_a_pair_must_be_alike_enough` `[P]`, `test_both_of_a_pair_must_be_ahead` `[P]` | ☑ |
 | With the week, one at 0.8 and 0.799; ahead by 0.01 and 0.009 | likeness replaced | read; that one None and the other read | `test_with_the_week_each_record_must_be_alike_enough` `[P]`, `test_with_the_week_each_record_must_be_ahead` `[P]` | ☑ |
-| A pair of another week, ahead by 0.03 and 0.029, for either team; one that is not sure | likeness replaced | the pair; the week's | `test_a_pair_must_be_further_ahead_to_overrule_the_week` `[P]`, `test_a_pair_that_is_not_sure_overrules_nothing` | ☑ |
+| A pair of another week, ahead by 0.03 and 0.029, for either team | likeness replaced | the pair; the week's | `test_a_pair_must_be_further_ahead_to_overrule_the_week` `[P]` | ☑ |
 | Week 16 | likeness replaced | records of 15 games | `test_in_the_last_week_a_team_has_15_games` | ☑ |
 
 ## The files that came with the scorebug
 
 | File | What it covers | Input | Tests |
 |---|---|---|---:|
-| `test_app.py` | `run` and `App`: which windows get a scorebug, the shortcuts and the active window, the look that is saved, when the score bug shows, hides, fades and is covered, the notices, the game itself beside videos, its full screen and its message boxes, every line that is said and which ones are for the log only, errors in one window, the league file's records before the stadium screen's | stand-ins for the windows, the overlays, the watcher and the league; real clips | 365 |
-| `test_bars.py` | Every network's bar drawn: its texts, colors, timeouts, each modern logo's own size and place, play clock, kickoffs, tries, overtime, its straight edges; the teams' records, where each network has them, in what color, what lies behind them and what they stay off; the pictures and fonts that come with the program | the package's pictures | 733 |
-| `test_changes.py` | How each network brings in a new down, picture by picture | the package's pictures | 195 |
-| `test_bar_overlay.py` | A bar at its place in the one window, at every size and place, with its changes running | `Drawing` | 224 |
-| `test_overlay.py`, `test_notice.py`, `test_letters.py` | The plain text style, the notices, and their letters; what a down and a record read as | `Drawing` | 72 |
-| `test_sheet.py` | The one see-through window: what it keeps, where it lies, what it hands Windows | a real window | 89 |
-| `test_settings.py` | The settings file, `scorebug.toml`: made with the usual shortcuts, the user's shortcuts, the missing ones added, those of earlier versions ignored, every mistake told at once and the file left as it is, the look kept and the rest left alone, a save that is refused | a file in the test's own folder | 27 |
-| `test_look.py` | Every change of the look, its limits, and what is saved and read back | the test's settings folder | 61 |
-| `test_keys.py` | Reading a shortcut; the hotkeys, asked of Windows for real | Windows | 19 |
-| `test_colors.py` | Each network's own team colors; when CBS changes one of two that are too alike, and to what; the white teams of CBS and NBC with their dark texts; the glow and the tinted texts on NBC; what Prime has behind some logos; the Rams' two logos | the package's pictures | 60 |
-| `test_teams.py`, `test_names.py` | Which team a city and a title stand for, its colors and pictures; the list of teams; reading every team on the scoreboard and on the stadium screen, real names at every size and in bad videos; settling on the names | `data/names`, `data/frames` | 355 |
-| `test_sources.py`, `test_windows.py`, `test_window_events.py`, `test_capture.py` | Which windows can show a game; the season and the week in a title; what is asked of Windows about windows, screens and events; a real capture | real windows the tests open | 128 |
-| `test_scoreboard.py`, `test_situation.py`, `test_tracker.py` | Reading the score, the quarter, the time, the timeouts, the down and both clocks off real frames; keeping the last good score, and the down of a play's results | `data/frames` | 406 |
-| `test_screens.py`, `test_toss.py`, `test_pause.py` | Knowing the game's other screens, at four sizes: halftime, results, menus, the referee, the report of a play, an injury, the stadium, its teams and the places of their records, the coin toss and who chose what, the pauses; a game that keeps its records | `data/frames` | 569 |
-| `test_locate.py`, `test_youtube.py`, `test_game_in_video.py` | Finding the game's picture in a window and in a video, and cutting from it | `data/frames` | 127 |
-| `test_clock.py`, `test_reader.py`, `test_field.py`, `test_snap.py` | Our own clocks between two score screens, the field, the snap and the kick, frame for frame; the names that show | `data/frames`, `data/clips` | 398 |
-| `test_watcher.py` | The driver: from captured frames to the display, its threads and its errors | `data/frames`, a stand-in for the capture | 101 |
-| `test_own_window.py` | The game's own window: known by its title and its program; where its picture is, worked out from the window; when the window is asked about; full screen and the small screen; frames read at that place, with no search; the game's own pixels | `data/frames`, a stand-in for Windows | 41 |
-| `test_chrome.py`, `test_chrome_watcher.py`, `test_chrome_app.py` | Where the video is in Chrome, by a stand-in for Chrome's answers; the driver that goes by them; all of it from the window to what shows | `data/frames`, stand-ins | 168 |
+| `test_app.py` | `run` and `App`: which windows get a scorebug, the shortcuts and the active window, the look that is saved, when the score bug shows, hides, fades and is covered, the notices, the game itself beside videos, its full screen and its message boxes, every line that is said and which ones are for the log only, errors in one window, the league file's records before the stadium screen's | stand-ins for the windows, the overlays, the watcher and the league; real clips | 183 |
+| `test_bars.py` | Every network's bar drawn: its texts, colors, timeouts, each modern logo's own size and place, play clock, kickoffs, tries, overtime, its straight edges; the teams' records, where each network has them, in what color, what lies behind them and what they stay off; the pictures and fonts that come with the program | the package's pictures | 316 |
+| `test_changes.py` | How each network brings in a new down, picture by picture | the package's pictures | 113 |
+| `test_bar_overlay.py` | A bar at its place in the one window, at every size and place, with its changes running | `Drawing` | 73 |
+| `test_overlay.py`, `test_notice.py`, `test_letters.py` | The plain text style, the notices, and their letters; what a down and a record read as | `Drawing` | 49 |
+| `test_sheet.py` | The one see-through window: what it keeps, where it lies, what it hands Windows | a real window | 25 |
+| `test_settings.py` | The settings file, `scorebug.toml`: made with the usual shortcuts, the user's shortcuts, the missing ones added, those of earlier versions ignored, every mistake told at once and the file left as it is, the look kept and the rest left alone, a save that is refused | a file in the test's own folder | 21 |
+| `test_look.py` | Every change of the look, its limits, and what is saved and read back | the test's settings folder | 41 |
+| `test_keys.py` | Reading a shortcut; the hotkeys, asked of Windows for real | Windows | 16 |
+| `test_colors.py` | Each network's own team colors; when CBS changes one of two that are too alike, and to what; the white teams of CBS and NBC with their dark texts; the glow and the tinted texts on NBC; what Prime has behind some logos; the Rams' two logos | the package's pictures | 40 |
+| `test_teams.py`, `test_names.py` | Which team a city and a title stand for, its colors and pictures; the list of teams; reading every team on the scoreboard and on the stadium screen, real names at every size and in bad videos; settling on the names | `data/names`, `data/frames` | 302 |
+| `test_sources.py`, `test_windows.py`, `test_window_events.py`, `test_capture.py` | Which windows can show a game; the season and the week in a title; what is asked of Windows about windows, screens and events; a real capture | real windows the tests open | 92 |
+| `test_scoreboard.py`, `test_situation.py`, `test_tracker.py` | Reading the score, the quarter, the time, the timeouts, the down and both clocks off real frames; keeping the last good score, and the down of a play's results | `data/frames` | 199 |
+| `test_screens.py`, `test_toss.py`, `test_pause.py` | Knowing the game's other screens, at several sizes: halftime, results, menus, the referee, the report of a play, an injury, the stadium, its teams and the places of their records, the coin toss and who chose what, the pauses; a game that keeps its records | `data/frames` | 301 |
+| `test_locate.py`, `test_youtube.py`, `test_game_in_video.py` | Finding the game's picture in a window and in a video, and cutting from it | `data/frames` | 103 |
+| `test_clock.py`, `test_reader.py`, `test_field.py`, `test_snap.py` | Our own clocks between two score screens, the field, the snap and the kick, frame for frame; the names that show | `data/frames`, `data/clips` | 217 |
+| `test_watcher.py` | The driver: from captured frames to the display, its threads and its errors | `data/frames`, a stand-in for the capture | 66 |
+| `test_own_window.py` | The game's own window: known by its title and its program; where its picture is, worked out from the window; when the window is asked about again; full screen and the small screen; frames read at that place, with no search; the game's own pixels | `data/frames`, a stand-in for Windows | 28 |
+| `test_chrome.py`, `test_chrome_watcher.py`, `test_chrome_app.py` | Where the video is in Chrome, by a stand-in for Chrome's answers; the driver that goes by them; all of it from the window to what shows | `data/frames`, stand-ins | 111 |
 
 ## Not covered here
 

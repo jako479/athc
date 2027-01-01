@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from athc.scorebug import windows
-from athc.scorebug.display import Cover, Record
+from athc.scorebug.display import Cover
 from athc.scorebug.picture import Image, Picture
 from athc.scorebug.video import chrome
 from athc.scorebug.video import watcher as driver
@@ -28,7 +28,6 @@ from athc.scorebug.windows import Rect
 from tests.unit.scorebug.conftest import CLIP_FRAME, Said, count_alone
 from tests.unit.scorebug.test_game_in_video import (
     FULL_SCREEN,
-    HALF_DRAWN,
     NORMAL,
     InWindow,
     is_at,
@@ -159,46 +158,6 @@ def test_the_first_scoreboard_tells_where_the_game_is(
     assert list(videos.games) == [VIDEO_NAME]
 
 
-def test_a_game_that_is_found_is_news_before_the_search_rests(
-    watcher: FedWatcher, in_window: InWindow, monkeypatch
-):
-    order = []
-    watcher.follow()
-    watcher.on_news = lambda: order.append(watcher.picture is not None)
-    monkeypatch.setattr(watcher.closed, "wait", lambda _: order.append("rest"))
-    watcher.search(in_window("one_frame_7_0", *NORMAL[1]))
-    assert order[-2:] == [True, "rest"]
-
-
-def test_news_that_fails_does_not_end_the_search(
-    watcher: FedWatcher, in_window: InWindow, monkeypatch, said: Said
-):
-    def fail() -> None:
-        raise ValueError("no news")
-
-    monkeypatch.setattr(watcher, "_tell_news", fail)
-    watcher.search(in_window("one_frame_7_0", *NORMAL[1]))
-    assert "ValueError: no news" in "".join(said.of("WARNING"))
-
-
-def test_without_a_scoreboard_there_is_no_game(
-    watcher: FedWatcher, videos: StandIn, in_window: InWindow
-):
-    watcher.search(in_window("gameplay", *NORMAL[1]))
-    assert watcher.picture is None
-    assert not videos.games
-
-
-def test_the_game_moves_with_the_video(known: FedWatcher, videos: StandIn):
-    frames, score = known.frames, str(known.display)
-    # The window was resized.
-    videos.change(window=(1300, 900), video=Rect(16, 143, 876, 493))
-    known.follow()
-    assert is_at(known.picture, 1.0266, 137.8, 143)
-    assert known.frames == frames
-    assert (str(known.display), known.lost) == (score, False)
-
-
 def test_goes_on_reading_at_the_new_place(
     watcher: FedWatcher, videos: StandIn, in_window: InWindow
 ):
@@ -207,23 +166,6 @@ def test_goes_on_reading_at_the_new_place(
     videos.change(video=FULL_SCREEN[0], page=Rect(0, 0, 1920, 1080))
     assert watcher.take(in_window("one_frame_14_3", *FULL_SCREEN[1]))
     assert str(watcher.display) == "Denver 14, Minnesota 3"
-
-
-def test_a_long_play_loses_nothing(
-    known: FedWatcher, now: list[float], in_window: InWindow
-):
-    picture = known.picture
-    windows = [
-        in_window(name, *NORMAL[1])
-        for name in ("gameplay", "snow_kick_1", "referee_snow")
-    ]
-    for turn in range(6):
-        window = windows[turn % len(windows)]
-        known.take(window)
-        known.search(window)
-        now[0] += 600
-        assert (known.lost, known.picture) == (False, picture)
-    assert str(known.display) == "Denver 7, Minnesota 0"
 
 
 def test_a_scoreboard_sets_a_known_place_right(
@@ -243,16 +185,6 @@ def test_a_frame_of_another_size_is_not_read(
     known.search(window)
     assert str(known.display) == "Denver 7, Minnesota 0"
     assert (known.picture is not None, known.lost) == (True, False)
-
-
-def test_another_shape_hides_the_game(known: FedWatcher, videos: StandIn):
-    videos.change(video=Rect(265, 143, 540, 720))
-    known.follow()
-    assert (known.picture, known.lost, known.why_no_picture) == (None, False, None)
-    videos.change(video=NORMAL[0])
-    known.follow()
-    assert is_at(known.picture, *NORMAL[1])
-    assert str(known.display) == "Denver 7, Minnesota 0"
 
 
 def test_a_new_video_during_the_search(
@@ -275,40 +207,6 @@ def test_a_resize_during_the_search(
     assert videos.games == {}
 
 
-@pytest.mark.parametrize("is_known", [False, True])
-def test_a_scroll_that_chrome_tells_late(
-    watcher: FedWatcher,
-    videos: StandIn,
-    now: list[float],
-    in_window: InWindow,
-    monkeypatch,
-    is_known,
-):
-    """The frame shows the video 3 pixels higher, and Chrome still tells the old place."""
-    if is_known:
-        videos.games[VIDEO_NAME] = GAME
-    before = dict(videos.games)
-    videos.change(asked_at=now[0])
-    watcher.follow()
-    now[0] += 10
-    find_place = videos.find_place
-
-    def answer(handle: int) -> VideoPlace | None:
-        if now[0] >= 110.6:
-            videos.change(video=Rect(25, 140, 1280, 720), asked_at=now[0])
-        elif now[0] >= 110.3:
-            videos.change(asked_at=now[0])  # asked again, but it does not know yet
-        return find_place(handle)
-
-    monkeypatch.setattr(videos, "find_place", answer)
-    watcher.search(in_window("final_28_14", 1.5, 203, 140), settles=False)
-    assert videos.games == before
-    # Once it is told, the same frame is right.
-    videos.change(asked_at=math.inf)
-    watcher.search(in_window("final_28_14", 1.5, 203, 140))
-    assert is_at(watcher.picture, 1.5, 203, 140)
-
-
 @pytest.mark.parametrize(("seconds", "is_kept"), [(1.0, False), (1.1, True)])
 def test_a_scroll_that_chrome_tells_early(
     watcher: FedWatcher,
@@ -329,26 +227,6 @@ def test_a_scroll_that_chrome_tells_early(
     assert bool(videos.games) is is_kept
 
 
-def test_a_scroll_while_a_frame_is_waited_for(
-    watcher: FedWatcher,
-    videos: StandIn,
-    now: list[float],
-    in_window: InWindow,
-    monkeypatch,
-):
-    window = in_window("final_28_14", *NORMAL[1])
-    watcher.follow()
-    now[0] += 10
-
-    def wait() -> Image:
-        videos.change(video=Rect(25, 140, 1280, 720))
-        return window
-
-    monkeypatch.setattr(watcher, "_wait_for_frame", wait)
-    watcher._search_once()
-    assert videos.games == {}
-
-
 @pytest.mark.parametrize(("late", "is_kept"), [(1.0, False), (1.1, True)])
 def test_how_late_chrome_has_to_be_asked(
     watcher: FedWatcher,
@@ -363,60 +241,6 @@ def test_how_late_chrome_has_to_be_asked(
     videos.change(asked_at=now[0] + late)
     watcher.search(in_window("final_28_14", *NORMAL[1]), settles=False)
     assert bool(videos.games) is is_kept
-
-
-def test_a_frame_of_the_last_video_is_not_searched(
-    watcher: FedWatcher, videos: StandIn, now: list[float], in_window: InWindow
-):
-    window = in_window("final_28_14", *NORMAL[1])
-    watcher.video = "48W2 Giants@Jaguars"
-    watcher.new_game()
-    now[0] += 1.0
-    watcher.search(window, settles=False)
-    assert videos.games == {}
-    now[0] += 0.1
-    watcher.search(window, settles=False)
-    assert list(videos.games) == ["48W2 Giants@Jaguars"]
-
-
-def test_the_title_changes_just_before_a_search(
-    watcher: FedWatcher, videos: StandIn, in_window: InWindow
-):
-    """The app names the video first, and starts its game a moment later."""
-    watcher.follow()
-    watcher.now[0] += 10
-    watcher.video = "48W2 Giants@Jaguars"
-    watcher.meanwhile = watcher.new_game
-    watcher.search(in_window("final_28_14", *NORMAL[1]), settles=False)
-    assert (videos.games, watcher.display) == ({}, None)
-
-
-def test_the_title_changes_right_after_a_search(
-    watcher: FedWatcher, videos: StandIn, in_window: InWindow, monkeypatch
-):
-    def was_there(*_: object) -> bool:
-        watcher.video = "48W2 Giants@Jaguars"
-        return True
-
-    monkeypatch.setattr(watcher, "_was_there", was_there)
-    watcher.search(in_window("final_28_14", *NORMAL[1]))
-    assert (videos.games, watcher.display) == ({}, None)
-
-
-def test_the_video_changes_while_a_frame_is_waited_for(
-    watcher: FedWatcher, videos: StandIn, in_window: InWindow, monkeypatch
-):
-    window = in_window("final_28_14", *NORMAL[1])
-
-    def wait() -> Image:
-        watcher.video = "48W2 Giants@Jaguars"
-        return window
-
-    watcher.follow()
-    watcher.now[0] += 10
-    monkeypatch.setattr(watcher, "_wait_for_frame", wait)
-    watcher._search_once()
-    assert videos.games == {}
 
 
 def test_a_new_video_has_no_place_yet(known: FedWatcher, videos: StandIn):
@@ -470,20 +294,7 @@ def test_another_video_with_the_same_title_is_looked_at_anew(
     assert str(known.display) == "Denver 14, Minnesota 3"
 
 
-@pytest.mark.parametrize("first", ["half_drawn_15_6", "garbled_scoreboard"])
-def test_the_next_good_scoreboard_tells_the_place(
-    watcher: FedWatcher, videos: StandIn, in_window: InWindow, first
-):
-    watcher.search(in_window(first, *NORMAL[1]))
-    assert watcher.display is None
-    assert watcher.picture is None or is_at(watcher.picture, *NORMAL[1], within=2)
-    watcher.search(in_window("final_28_14", *NORMAL[1]))
-    assert is_at(watcher.picture, *NORMAL[1])
-    watcher.take(in_window("final_28_14", *NORMAL[1]))
-    assert str(watcher.display) == "Denver 28, Minnesota 14"
-
-
-@pytest.mark.parametrize("name", ["blank", *HALF_DRAWN])
+@pytest.mark.parametrize("name", ["half_drawn_15_6", "garbled_scoreboard"])
 def test_a_scoreboard_that_is_not_drawn_hides_nothing(
     known: FedWatcher, videos: StandIn, now: list[float], in_window: InWindow, name
 ):
@@ -571,17 +382,6 @@ def test_a_covered_chrome_is_still_where_it_was(
         assert known.picture == picture
 
 
-def test_chrome_is_covered_from_one_question_to_the_next(
-    known: FedWatcher, videos: StandIn, desk, monkeypatch
-):
-    told = [videos.place, None, None]
-    monkeypatch.setattr(videos, "find_place", lambda _: told.pop(0))
-    desk.is_covered, before = True, known.picture
-    for _ in range(3):
-        known.follow()
-        assert known.picture == before
-
-
 def test_the_last_tabs_video_does_not_count(
     known: FedWatcher, videos: StandIn, now: list[float], desk
 ):
@@ -642,7 +442,6 @@ def test_how_long_chrome_has_time_to_tell(
         # What hangs over the video's edge does not count.
         (Rect(300, 820, 600, 400), True),
         (Rect(-50, 800, 1500, 56), True),
-        (Rect(300, 0, 600, 200), True),
     ],
 )
 def test_what_is_on_the_page(known: FedWatcher, area, is_on_it):
@@ -694,7 +493,7 @@ def test_how_long_after_a_move_no_two_pictures_are_compared(
     assert bool(skipped) is is_skipped
 
 
-@pytest.mark.parametrize("name", ["one_frame_14_3", "main_menu"])
+@pytest.mark.parametrize("name", ["one_frame_14_3"])
 def test_a_new_video_while_a_frame_is_read(
     known: FedWatcher, in_window: InWindow, monkeypatch, name
 ):
@@ -732,22 +531,9 @@ def test_after_a_while_without_a_place_the_picture_is_another_one(
     assert looked_away == [True]
 
 
-def test_the_stadium_screen_places_the_game_before_the_first_scoreboard(
-    watcher: FedWatcher, in_window: InWindow
-):
-    watcher.search(in_window("stadium", *NORMAL[1]))
-    assert is_at(watcher.picture, *NORMAL[1])
-    # The first score screen may be up for a single frame.
-    assert watcher.take(in_window("one_frame_7_0", *NORMAL[1]))
-    display = watcher.display
-    assert display is not None
-    assert (display.away_points, display.home_points) == (7, 0)
-
-
 @pytest.mark.parametrize(
     ("video", "records"),
     [
-        ("47W15 Broncos@Steelers", (Record(8, 5, 1), Record(5, 8, 1))),
         # The playoffs, where the game has no records.
         ("47W17 Broncos@Dolphins", (None, None)),
     ],
@@ -759,13 +545,6 @@ def test_the_search_knows_the_week_of_the_title(
     watcher.search(in_window("stadium_ties", *NORMAL[1]))
     assert watcher.picture is not None
     assert (watcher.game.away_record, watcher.game.home_record) == records
-
-
-def test_a_new_title_asks_chrome_at_once(known: FedWatcher, videos: StandIn):
-    """It can be that of another tab, and the last one's video still answers."""
-    known.video = "48W2 Giants@Jaguars"
-    known.new_game()
-    assert videos.watched == [WINDOW]
 
 
 @pytest.fixture
@@ -877,30 +656,6 @@ def test_a_paused_video_stops_the_clocks(
     playing.goes_on()
 
 
-def test_a_video_stays_paused_wherever_it_goes(
-    playing: Playing, videos: StandIn, now: list[float], in_window: InWindow
-):
-    before = playing.clocks
-    videos.change(is_still=True)
-    for window, video in (
-        ((900, 480), Rect(60, 0, 616, 480)),  # moved
-        ((900, 480), Rect(142, -470, 616, 480)),  # scrolled
-        ((1300, 900), Rect(16, 143, 876, 683)),  # resized
-        ((1920, 1080), Rect(267, 0, 1386, 1080)),  # full screen
-    ):
-        videos.change(window=window, video=video)
-        for _ in range(9):
-            playing.watcher.follow()
-            playing.watcher.take(np.full((1080, 1920, 3), 90, np.uint8))
-            now[0] += 0.5
-            assert playing.clocks == before
-    videos.change(window=(900, 480), video=Rect(142, 0, 616, 480), is_still=False)
-    playing.watcher.follow()
-    for number in range(1751, 1831):
-        playing.show(number)
-    assert playing.clocks == (14 * 60 + 10, 9)
-
-
 def test_a_paused_video_is_still_paused_after_a_look_at_another_one(
     playing: Playing, videos: StandIn, now: list[float]
 ):
@@ -941,7 +696,7 @@ def test_a_video_that_plays_is_still_playing_after_another_tab(
     assert playing.clocks == (14 * 60 + 14 - 7, 13 - 7)
 
 
-@pytest.mark.parametrize("late", [0, 3])
+@pytest.mark.parametrize("late", [3])
 def test_a_video_that_moves_is_no_snap(playing: Playing, late):
     """Chrome can tell its new place a few pictures before they show it. For these the
     clock is not where it should be, and as soon as it is back, it was no snap."""

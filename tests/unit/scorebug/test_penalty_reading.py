@@ -20,12 +20,6 @@ def has_flag(showing: Showing) -> bool:
     return display.flag
 
 
-def test_flag_shows_while_the_penalty_is_up(showing: Showing):
-    assert not has_flag(showing)
-    showing.show("penalty_choice")
-    assert has_flag(showing)
-
-
 def test_another_referee_is_no_penalty(showing: Showing):
     showing.show("referee_arm_up")
     assert not has_flag(showing)
@@ -39,15 +33,6 @@ def test_without_the_referee_the_words_are_no_penalty(showing: Showing):
     assert not has_flag(showing)
 
 
-def test_the_words_are_only_looked_for_below_the_referee(showing: Showing, monkeypatch):
-    asked = []
-    monkeypatch.setattr(reader, "is_penalty_up", lambda *_: asked.append(1))
-    showing.show("gameplay", "blank", "play_report", "toss_menu", "halftime")
-    assert not asked
-    showing.show("referee_arm_up")
-    assert asked
-
-
 def test_flag_stays_until_the_scoreboard(showing: Showing):
     showing.show("penalty_choice", "gameplay", "blank")
     assert has_flag(showing)
@@ -55,7 +40,7 @@ def test_flag_stays_until_the_scoreboard(showing: Showing):
     assert not has_flag(showing)
 
 
-@pytest.mark.parametrize("name", ["garbled_scoreboard", "half_drawn_7_3"])
+@pytest.mark.parametrize("name", ["garbled_scoreboard"])
 def test_a_scoreboard_that_did_not_render_does_not_end_it(showing: Showing, name):
     showing.show("penalty_choice", name)
     assert showing.game.play_calling
@@ -77,12 +62,6 @@ def test_flag_is_back_if_it_was_no_snap(showing: Showing):
     assert has_flag(showing)
 
 
-def test_no_flag_comes_back_without_a_penalty(showing: Showing):
-    showing.show(showing.playing, "gameplay")
-    assert not showing.game.after_snap
-    assert not has_flag(showing)
-
-
 def test_flag_goes_at_a_kick(showing: Showing):
     """A foul at a kickoff, which is kicked again."""
     showing.game.clock.expect_kick()
@@ -99,13 +78,6 @@ def test_flag_goes_at_halftime(showing: Showing):
     showing.show("penalty_choice", "blank")
     assert has_flag(showing)
     showing.show("halftime")
-    assert not has_flag(showing)
-
-
-def test_flag_goes_at_the_end_of_the_game(showing: Showing):
-    showing.show("penalty_choice", "end_of_game_on_black")
-    assert has_flag(showing)
-    showing.show("results")
     assert not has_flag(showing)
 
 

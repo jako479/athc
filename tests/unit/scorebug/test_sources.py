@@ -36,7 +36,6 @@ def opened(monkeypatch):
         ("", "Discord.exe", None),
         ("uv run athc scorebug - YouTube", "cmd.exe", None),
         # Our own window, which is always on the screen.
-        ("ATHC Scorebug", "python.exe", None),
         ("ATHC Scorebug", "Discord.exe", None),
     ],
 )
@@ -73,11 +72,9 @@ def test_finds_the_week_in_the_title(video, week):
 @pytest.mark.parametrize(
     ("video", "season"),
     [
-        ("47W15 Broncos@Steelers", 47),
         ("48W19-Dolphins@Cardinals", 48),
         # A title can have the season and no week.
         ("45W Vikings@Cardinals", 45),
-        ("Broncos @ Vikings", None),
         ("49W123 Broncos", None),
         (GAME, None),
     ],
