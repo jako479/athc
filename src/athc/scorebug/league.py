@@ -109,9 +109,7 @@ def open_league() -> LeagueRecords | None:
     try:
         name = configured_league()
         if name is None:
-            messages.progress(
-                "Team records: from the stadium screen, as no league is set."
-            )
+            messages.progress("Running without league file.")
             return None
         return LeagueRecords(_find_file(name))
     except (AthcError, OSError) as error:

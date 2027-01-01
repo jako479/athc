@@ -4,6 +4,12 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2027-01-01 — **scorebug, autocontinue**: both printed lines that are only for
+  finding faults later, as nothing could reach the log without the console.
+  Now a tool can write a line to the log alone, straight with Python's logger,
+  as pip and certbot do; the console stays as it was. Both run for hours and
+  kept the one log open, so no other athc could rotate it: each has a log
+  file of its own now.
 - 2027-01-01 — **scorebug**: every picture of the documents was checked against
   the scorebug of now. All were up to date, but some said too little or the
   wrong thing. The color sheet had NBC's texts in plain white and left out

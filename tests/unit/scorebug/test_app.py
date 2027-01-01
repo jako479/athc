@@ -1319,6 +1319,7 @@ def test_run_says_that_the_terminal_was_closed(run_only, monkeypatch, said):
     monkeypatch.setattr(app.App, "run", lambda _: told[0]())
     app.run(**said.callbacks)
     assert said.lines == ["INFO Its terminal was closed."]
+    assert said.shown == []
 
 
 def test_a_second_one_does_not_start(run_only, monkeypatch, said):
@@ -1417,7 +1418,7 @@ def test_nothing_is_said_once_run_has_ended(run_only, monkeypatch, said, ends):
 
 
 def test_says_any_title_as_it_is(desktop, said):
-    # Whoever shows it has to cope with a console that cannot.
+    # Only the log has it, which can hold any letter.
     desktop.title = "\u2605 49W16 Jets@Dolphins - YouTube"
     started = app.App()
     started._follow()
@@ -2126,11 +2127,11 @@ SHORTCUTS_TOLD = "Press Ctrl+C in this window to stop."
 def test_says_at_the_start_where_the_records_come_from(
     desktop, monkeypatch, said, tmp_path, write_config, make_league, settings
 ):
-    line = "INFO Team records: from the stadium screen, as no league is set."
+    line = "INFO Running without league file."
     if settings != "no league":
         write_config(athc_toml("PNFL"))
         toml = make_league("PNFL", f"[league]\npath = '{tmp_path}'\n") / "league.toml"
-        line = f"INFO Team records: {tmp_path / 'PNFL.lge'}"
+        line = f"INFO Using league file: {tmp_path / 'PNFL.lge'}"
         if settings == "broken":
             toml.write_text("[leagues]\n", encoding="utf-8")
             line = f"WARNING {toml}: Unknown section 'leagues'."
@@ -2138,7 +2139,7 @@ def test_says_at_the_start_where_the_records_come_from(
     if settings == "named":
         # It comes before the one in the settings, which are not read.
         named = LeagueRecords(tmp_path / "47" / "PNFL.lge")
-        line = f"INFO Team records: {named.file}"
+        line = f"INFO Using league file: {named.file}"
 
     class Root(FakeRoot):
         def mainloop(self):
@@ -2356,7 +2357,7 @@ def test_logs_a_video_only_once_there_is_a_game_in_it(desktop, running, capsys, 
     one(running).watcher.display = SCORE
     running._follow()
     running._follow()
-    # Nothing is printed here: whoever runs it shows the lines.
+    # Nothing is printed: these lines are only for the log.
     assert capsys.readouterr() == ("", "")
     text = told(said)
     assert text.count("Watching: 49W16 Jets@Dolphins\n") == 1
@@ -4098,13 +4099,14 @@ def test_the_log_says_when_a_window_closes(desktop, monkeypatch, said):
     app.run(**said.callbacks)
     lines = said.of("INFO")
     assert [line for line in lines if "picture" not in line] == [
-        "Team records: from the stadium screen, as no league is set.",
+        "Running without league file.",
         "[1, process 35988] Watching: Game",
         "[1, process 35988] Score: Denver 7, Minnesota 0",
         "[1, process 35988] Closed.",
         "[3, process 35988] Watching: Game",
         "[3, process 35988] Score: Denver 7, Minnesota 0",
     ]
+    assert said.shown == ["INFO Running without league file."]
 
 
 def test_a_window_opened_later_gets_a_new_number(desktop, log):
@@ -4125,7 +4127,7 @@ def test_a_capture_that_breaks_off_keeps_the_number(running, log):
 
 
 def test_a_window_that_cannot_be_watched_is_logged_with_its_number(
-    desktop, monkeypatch, log
+    desktop, monkeypatch, log, said
 ):
     def refuse(*_):
         raise OSError("no capture")
@@ -4137,6 +4139,7 @@ def test_a_window_that_cannot_be_watched_is_logged_with_its_number(
         "WARNING [1, process 35988] Failed to retrieve screenshot: no capture. "
         "Restart athc scorebug."
     ]
+    assert said.shown == warned
 
 
 def about_hiding(log) -> list[str]:
@@ -4168,7 +4171,7 @@ HIDING = [
 
 
 @pytest.mark.parametrize(("change", "line"), HIDING)
-def test_the_log_says_why_the_score_hides(desktop, running, log, change, line):
+def test_the_log_says_why_the_score_hides(desktop, running, log, said, change, line):
     before = {name: getattr(desktop, name) for name in change}
     vars(desktop).update(change)
     follow(running)
@@ -4176,6 +4179,7 @@ def test_the_log_says_why_the_score_hides(desktop, running, log, change, line):
     vars(desktop).update(before)
     follow(running)
     assert about_hiding(log) == [line, SHOWN]
+    assert said.shown == []
 
 
 def test_the_log_says_that_the_picture_is_gone(running, log):

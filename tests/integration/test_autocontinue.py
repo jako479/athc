@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import dataclasses
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,7 +24,7 @@ from PIL import Image
 from athc.autocontinue import config
 from athc.cli.autocontinue import autocontinue
 from athc.errors import AthcError, ConfigFileError
-from tests.conftest import FILE_NOT_FOUND
+from tests.conftest import FILE_NOT_FOUND, hear_log
 
 WriteConfig = Callable[..., Path]
 # One screenshot on the stand-in desktop: where each image's middle shows, by
@@ -135,7 +135,8 @@ class Desktop:
     are recorded, not made: `moves`
     (x, y, duration) and `clicks` (x, y). Each sleep is recorded in `slept`
     instead of slept, after `on_sleep` sees it, so a test can change things
-    mid-run.
+    mid-run. `said` has the console's lines, and `logged` the ones that go to
+    the run log only; a run of the command logs the console's there too.
 
     With `real`, a screen is the file name of a real game screenshot in
     SCREENS: the shipped images load, the screenshot turns gray and the
@@ -152,6 +153,7 @@ class Desktop:
         self.moves: list[tuple[int, int, float]] = []
         self.clicks: list[tuple[int | None, int | None]] = []
         self.said: list[str] = []
+        self.logged: list[str] = []
         self.warned: list[str] = []
         self.traced: list[str] = []
         self.reported: list[str] = []
@@ -231,14 +233,18 @@ class Desktop:
 
 
 @pytest.fixture
-def desktop(monkeypatch: pytest.MonkeyPatch) -> Desktop:
-    return Desktop(monkeypatch)
+def desktop(monkeypatch: pytest.MonkeyPatch) -> Iterator[Desktop]:
+    desktop = Desktop(monkeypatch)
+    with hear_log(lambda _, text: desktop.logged.append(text)):
+        yield desktop
 
 
 @pytest.fixture
-def real_desktop(monkeypatch: pytest.MonkeyPatch) -> Desktop:
+def real_desktop(monkeypatch: pytest.MonkeyPatch) -> Iterator[Desktop]:
     """The desktop with real game screenshots."""
-    return Desktop(monkeypatch, real=True)
+    desktop = Desktop(monkeypatch, real=True)
+    with hear_log(lambda _, text: desktop.logged.append(text)):
+        yield desktop
 
 
 @pytest.fixture
@@ -481,9 +487,9 @@ def test_setting_halftime_pause(
         return
     assert result.exit_code == 0
     assert config.load_config() == replace(DEFAULTS, halftime_pause=seconds)
-    lines = result.stderr.splitlines()
-    assert f"halftime_pause = {seconds}" in lines
-    assert lines[-3:-1] == [waiting, "Return button clicked."]
+    assert f"halftime_pause = {seconds}" in result.stderr.splitlines()
+    # Before "Ctrl+C pressed.", "Stopped." and "exit 0".
+    assert desktop.logged[-5:-3] == [waiting, "Return button clicked."]
     assert desktop.slept == [seconds, 4.0] and desktop.clicks == [RETURN_AT]
 
 
@@ -504,6 +510,8 @@ def test_setting_drive_league_pregame(
     lines = result.stderr.splitlines()
     assert "drive_league_pregame = false" in lines
     assert lines[-1] == CTRL_C and lines[-2] == WINDOW[True]
+    # Nothing found is in the log either, right before "Stopped." and "exit 0".
+    assert desktop.logged[-4:-2] == [WINDOW[True], CTRL_C]
     assert desktop.clicks == [] and desktop.slept == [1.0]
 
 
@@ -522,7 +530,7 @@ def _pregame_pause(
     slept: list[float],
 ) -> None:
     """The league play pre-game driven with `key` at `value`: the buttons not
-    `skipped` clicked and said in order, then `slept`; -1 fails at start."""
+    `skipped` clicked and logged in order, then `slept`; -1 fails at start."""
     clicked = {name: at for name, at in PREGAME_CLICKED.items() if name not in skipped}
     desktop.focus = _pregame_focus(len(clicked))
     desktop.screens = [LEAGUE_PLAY] * (1 + len(clicked))
@@ -535,10 +543,10 @@ def _pregame_pause(
     assert result.exit_code == 0
     expected = replace(DEFAULTS, drive_league_pregame=True, **{key: seconds})
     assert config.load_config() == expected
-    lines = result.stderr.splitlines()
-    assert f"{key} = {seconds}" in lines
-    said = lines[-1 - len(clicked) : -1]
-    assert said == [f"{name} clicked." for name in clicked]
+    assert f"{key} = {seconds}" in result.stderr.splitlines()
+    # Before "Ctrl+C pressed.", "Stopped." and "exit 0".
+    logged = desktop.logged[-3 - len(clicked) : -3]
+    assert logged == [f"{name} clicked." for name in clicked]
     assert desktop.clicks == list(clicked.values())
     assert desktop.slept == slept
 
@@ -738,7 +746,7 @@ def test_cli_forwards_dry_run(
 
 def test_cli_end_of_game_stops_clean(runner, monkeypatch: pytest.MonkeyPatch) -> None:
     """The loop returning (the end of the game) is a stop like Ctrl+C, with no
-    stop line of its own: the Results lines say why."""
+    stop line of its own: the Results lines in the log say why."""
     monkeypatch.setattr(
         "athc.autocontinue.main.auto_continue", lambda *args, **options: None
     )
@@ -817,6 +825,20 @@ def test_dry_run_sightings_go_to_stdout(
     result = runner.invoke(autocontinue, ["--dry-run"])
     assert result.exit_code == 0
     assert result.stdout == "Continue button found at 812, 640.\nStopped.\n"
+
+
+def test_what_it_finds_and_clicks_is_only_in_its_log(
+    runner, desktop: Desktop, log_dir: Path
+) -> None:
+    desktop.focus = CLICKING_PASS
+    desktop.screens = [HALFTIME, HALFTIME]
+    result = runner.invoke(autocontinue, [])
+    log = (log_dir / "athc-autocontinue.log").read_text(encoding="utf-8")
+    for line in [*FOUND, "Waiting 8 seconds.", "Return button clicked."]:
+        assert f" INFO {line}\n" in log
+        assert line not in result.stdout + result.stderr
+    assert WINDOW[True] in result.stderr and f" INFO {WINDOW[True]}\n" in log
+    assert not (log_dir / "athc.log").exists()
 
 
 def test_the_screen_is_searched_in_gray(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1140,6 +1162,8 @@ def test_loop_continue_pause_option_wins_and_holds_across_a_reload(
         *PREGAME_SETTINGS,
         WINDOW[True],
     ]
+    # A click on Continue is in neither: there are 100 or more in a game.
+    assert desktop.logged == []
 
 
 def test_loop_a_deleted_athc_toml_means_the_defaults(
@@ -1188,7 +1212,7 @@ def test_loop_halftime_moves_to_return_waits_then_clicks(
     desktop.focus = CLICKING_PASS
     desktop.screens = [HALFTIME, HALFTIME]
     assert desktop.run(continue_pause=0.5) is False
-    assert desktop.said[-4:] == [
+    assert desktop.logged[-4:] == [
         *FOUND,
         "Waiting 2.5 seconds.",
         "Return button clicked.",
@@ -1208,7 +1232,7 @@ def test_loop_halftime_clicks_return_highlighted_by_the_mouse(
         {"halftime_label.png": LABEL_AT, "return_highlight_button.png": RETURN_AT},
     ]
     desktop.run()
-    assert desktop.said[-1] == "Return button clicked."
+    assert desktop.logged[-1] == "Return button clicked."
     assert desktop.clicks == [RETURN_AT]
 
 
@@ -1226,7 +1250,7 @@ def test_loop_continue_gone_before_the_click_is_not_clicked(desktop: Desktop) ->
     desktop.focus = CLICKING_PASS
     desktop.screens = [CONTINUE, {}]
     desktop.run()
-    assert desktop.said[-1] == "Continue button gone; not clicked."
+    assert desktop.logged[-1] == "Continue button gone; not clicked."
     assert desktop.moves == [(*BUTTON_AT, 0.0)] and desktop.clicks == []
 
 
@@ -1245,7 +1269,7 @@ def test_loop_halftime_gone_before_the_click_is_not_clicked(
     desktop.focus = CLICKING_PASS
     desktop.screens = [HALFTIME, screen]
     desktop.run()
-    assert desktop.said[-1] == line and desktop.clicks == []
+    assert desktop.logged[-1] == line and desktop.clicks == []
 
 
 @pytest.mark.parametrize(
@@ -1270,7 +1294,7 @@ def test_loop_a_button_moved_before_the_click_is_not_clicked(
     desktop.focus = CLICKING_PASS
     desktop.screens = screens
     desktop.run()
-    assert desktop.said[-1] == line and desktop.clicks == []
+    assert desktop.logged[-1] == line and desktop.clicks == []
 
 
 def test_loop_a_button_still_under_the_old_spot_is_clicked(desktop: Desktop) -> None:
@@ -1352,7 +1376,7 @@ def test_loop_a_hidden_screen_before_the_click_means_no_click(
         "The screen is locked, a screensaver is on, or Remote Desktop is "
         "disconnected. Retrying in 60 seconds."
     ]
-    assert desktop.said[-1] == WINDOW[True]
+    assert desktop.said[-1] == WINDOW[True] and desktop.logged == []
     assert desktop.clicks == [] and desktop.slept == [1.0, 60.0]
 
 
@@ -1397,7 +1421,8 @@ def test_cli_an_unexpected_error_puts_its_traceback_in_the_run_log(
     assert result.stderr == (
         f"WARN Unexpected RuntimeError: driver hiccup.\n{CTRL_C}\n"
     )
-    log = (log_dir / "athc.log").read_text(encoding="utf-8").splitlines()
+    text = (log_dir / "athc-autocontinue.log").read_text(encoding="utf-8")
+    log = text.splitlines()
     warning = next(i for i, line in enumerate(log) if "driver hiccup" in line)
     assert log[warning + 1] == "Traceback (most recent call last):"
 
@@ -1409,7 +1434,7 @@ def test_loop_end_of_game_moves_to_return_and_stops(
     desktop.focus = [True, True, True]  # one more than it needs
     desktop.screens = [RESULTS]
     assert desktop.run() is True
-    assert desktop.said[-2:] == END
+    assert desktop.logged[-2:] == END
     assert desktop.moves == [(*RETURN_AT, 0.0)]
     assert desktop.clicks == [] and desktop.slept == []
 
@@ -1448,7 +1473,7 @@ def test_loop_a_pregame_pause_over_0_clicks(
     desktop.focus = _pregame_focus(5)
     desktop.screens = [LEAGUE_PLAY] * 6
     desktop.run()
-    assert desktop.said[-5:] == [f"{name} clicked." for name in PREGAME_CLICKED]
+    assert desktop.logged[-5:] == [f"{name} clicked." for name in PREGAME_CLICKED]
     assert desktop.clicks == list(PREGAME_CLICKED.values())
     assert desktop.slept == [1.5, 1.5, 0.1, 1.5, 4.0]
 
@@ -1467,7 +1492,7 @@ def test_loop_pregame_clicks_game_lit_up_by_the_mouse(
     desktop.focus = _pregame_focus(1)
     desktop.screens = [screen, screen]
     desktop.run()
-    assert desktop.said[-1] == "Game button clicked."
+    assert desktop.logged[-1] == "Game button clicked."
     assert desktop.clicks == [GAME_AT]
 
 
@@ -1479,7 +1504,7 @@ def test_loop_pregame_label_gone_means_no_more_clicks(
     desktop.focus = [*_pregame_focus(1), True]
     desktop.screens = [LEAGUE_PLAY, LEAGUE_PLAY, {}]
     desktop.run()
-    assert desktop.said[-1] == "League play label gone; Visitor button not clicked."
+    assert desktop.logged[-1] == ("League play label gone; Visitor button not clicked.")
     assert desktop.clicks == [PLANS_PROFILES_AT] and desktop.slept == [1.5]
 
 
@@ -1495,7 +1520,7 @@ def test_loop_pregame_button_not_found_is_not_clicked(
     desktop.focus = [*_pregame_focus(1), True]
     desktop.screens = [LEAGUE_PLAY, LEAGUE_PLAY, no_visitor]
     desktop.run()
-    assert desktop.said[-1] == "Visitor button not found; not clicked."
+    assert desktop.logged[-1] == "Visitor button not found; not clicked."
     assert desktop.clicks == [PLANS_PROFILES_AT] and desktop.slept == [1.5, 8.0]
 
 
@@ -1817,8 +1842,8 @@ def test_real_pregame_driven_to_game(
     real_desktop.focus = _pregame_focus(5)
     real_desktop.screens = screens
     real_desktop.run()
-    assert real_desktop.said[-6].startswith("League play label found at ")
-    assert real_desktop.said[-5:] == [f"{name} clicked." for name in REAL_PREGAME_AT]
+    assert real_desktop.logged[-6].startswith("League play label found at ")
+    assert real_desktop.logged[-5:] == [f"{name} clicked." for name in REAL_PREGAME_AT]
     clicks = real_desktop.clicks
     assert len(clicks) == len(REAL_PREGAME_AT)
     for click, at in zip(clicks, REAL_PREGAME_AT.values(), strict=True):
@@ -1843,7 +1868,7 @@ def test_real_pregame_left_alone_when_off(real_desktop: Desktop) -> None:
     real_desktop.focus = [True] * len(PREGAME_PAGES)
     real_desktop.screens = PREGAME_PAGES
     real_desktop.run()
-    assert real_desktop.said[-1] == WINDOW[True]
+    assert real_desktop.said[-1] == WINDOW[True] and real_desktop.logged == []
     assert real_desktop.moves == [] and real_desktop.clicks == []
     assert real_desktop.slept == [1.0] * len(PREGAME_PAGES)
 
@@ -1875,7 +1900,7 @@ def test_real_exhibition_pregame_left_alone(
     real_desktop.focus = [True] * len(EXHIBITION_PAGES)
     real_desktop.screens = EXHIBITION_PAGES
     real_desktop.run()
-    assert real_desktop.said[-1] == WINDOW[True]
+    assert real_desktop.said[-1] == WINDOW[True] and real_desktop.logged == []
     assert real_desktop.moves == [] and real_desktop.clicks == []
     assert real_desktop.slept == [1.0] * len(EXHIBITION_PAGES)
 

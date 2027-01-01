@@ -604,7 +604,7 @@ def test_the_clock_must_be_clear(monkeypatch, match, lead, expected):
 )
 def test_logs_a_clock_it_could_almost_read(monkeypatch, match, is_logged):
     logged = []
-    monkeypatch.setattr(situation, "progress_rarely", lambda *line: logged.append(line))
+    monkeypatch.setattr(situation, "log_rarely", lambda *line: logged.append(line))
     monkeypatch.setattr(situation, "read_number", lambda *_: number(7, match))
     read_field_clock(np.zeros((480, 616), np.uint8), WHOLE_FRAME)
     assert bool(logged) == is_logged

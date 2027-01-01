@@ -728,16 +728,16 @@ class Scorebug:
         """Log what is new in the window."""
         if source.picture is not None and not self.located:
             self.located = True
-            messages.progress(f"Found the game picture: {source.picture}")
+            messages.log(f"Found the game picture: {source.picture}")
         display = source.display
         if display is None:
             return  # without a score it is no game, but a channel or another video
         if self.reported is None or self.reported[0] != source.video:
-            messages.progress(f"Watching: {source.video}")
+            messages.log(f"Watching: {source.video}")
         # The clock changes all the time, so only the score is worth a line.
         if self.reported != (source.video, str(display)):
             self.reported = source.video, str(display)
-            messages.progress(f"Score: {display}")
+            messages.log(f"Score: {display}")
 
     def _log_hidden(self, reason: str, video: str) -> None:
         """Log why the score of this video hides, if that is new.
@@ -751,7 +751,7 @@ class Scorebug:
             return
         if windows.is_open(self.handle):
             self.why_hidden = reason
-            messages.progress(f"Hidden: {reason}.")
+            messages.log(f"Hidden: {reason}.")
 
     def _log_covered(
         self, body: windows.Rect, window: windows.Rect, video: str
@@ -779,4 +779,4 @@ class Scorebug:
         """Log that the score is back, if the log has why it was hidden."""
         if self.why_hidden:
             self.why_hidden = ""
-            messages.progress("Shown again.")
+            messages.log("Shown again.")

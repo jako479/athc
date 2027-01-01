@@ -1,8 +1,9 @@
-"""What the scorebug says: handed to whoever runs it, and to nobody otherwise.
+"""What the scorebug says, by every module and thread of the package.
 
-The scorebug prints nothing and logs nothing itself. `run` connects the callbacks of
-its caller, and every module and thread of the package says its lines through here.
-A line about a window starts with that window's tag.
+A line that is only for the log goes straight to the run log. Everything else is handed
+to whoever runs the scorebug, and to nobody otherwise: `run` connects the callbacks of
+its caller, and the scorebug prints nothing itself. A line about a window starts with
+that window's tag.
 """
 
 import time
@@ -11,7 +12,7 @@ from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from athc.log import log_path
+from athc.log import log_path, logger
 
 Say = Callable[[str], None]
 
@@ -75,12 +76,22 @@ def progress(text: str) -> None:
     _say(_listeners.progress, text)
 
 
-def progress_rarely(about: str, text: str) -> None:
-    """Say something that can happen on every frame, but not every time."""
+def log(text: str) -> None:
+    """Write what happened to the run log only."""
+    logger.info("%s", _tagged(text))
+
+
+def log_warning(text: str) -> None:
+    """Write what is wrong to the run log only."""
+    logger.warning("%s", _tagged(text))
+
+
+def log_rarely(about: str, text: str) -> None:
+    """Log something that can happen on every frame, but not every time."""
     now, trouble = time.monotonic(), (_window.get(), about)
     if now - _told.get(trouble, float("-inf")) >= RARELY:
         _told[trouble] = now
-        progress(text)
+        log(text)
 
 
 def warn(text: str) -> None:
@@ -124,10 +135,15 @@ def fail(text: str) -> None:
 def _say(listener: Say | None, text: str) -> None:
     if listener is None:
         return
-    tag = _window.get()
-    if tag:
-        text = "\n".join(f"[{tag}] {line}" for line in text.splitlines())
     # A console that is gone must not end a capture thread or keep Ctrl+C from
     # stopping the scorebug: the line is lost, and the work goes on.
     with suppress(OSError):
-        listener(text)
+        listener(_tagged(text))
+
+
+def _tagged(text: str) -> str:
+    """Return a text whose every line starts with the window it is about, if any."""
+    tag = _window.get()
+    if not tag:
+        return text
+    return "\n".join(f"[{tag}] {line}" for line in text.splitlines())

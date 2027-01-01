@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 from athc.scorebug.display import GOAL, OVERTIME, Play
-from athc.scorebug.messages import progress_rarely
+from athc.scorebug.messages import log_rarely
 from athc.scorebug.picture import Image, Picture, best_match, load_image
 from athc.scorebug.video.scoreboard import (
     HIGHEST,
@@ -516,7 +516,7 @@ def read_field_clock(frame: Image, picture: Picture) -> int | None:
     left = _time_left(numbers, MIN_FIELD_MATCH, MIN_FIELD_LEAD)
     if left is None and min(number.match for number in numbers) >= ALMOST_A_CLOCK:
         minutes, seconds = numbers
-        progress_rarely(
+        log_rarely(
             "field clock",
             f"The clock on the field is not clear: maybe {minutes.value}:"
             f"{seconds.value:02} (match {minutes.match:.2f} and {seconds.match:.2f}, "

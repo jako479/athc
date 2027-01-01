@@ -223,4 +223,4 @@ class WindowEvents:
         ]
         if not all(hooks):
             # No error: the look every half second still finds its windows.
-            messages.warn(NO_EVENTS % process)
+            messages.log_warning(NO_EVENTS % process)

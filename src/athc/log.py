@@ -5,7 +5,8 @@ A log line is `time LEVEL message`: the level once, as `logging` names it
 `FAIL` label; `OK` and `SKIP` lines keep theirs, since `INFO` alone would
 not say which.
 
-The console writes every status line here itself; nothing else in athc logs.
+The console writes the log line of every line it prints. A tool writes a line
+that is only for the log with `logger`.
 """
 
 from __future__ import annotations
@@ -20,6 +21,10 @@ from platformdirs import user_log_path
 
 LOGGER_NAME = "athc"
 LOG_FILE = "athc.log"
+# The commands with a log of their own, `athc-<command>.log`. They run for hours,
+# and Windows refuses to rename a file that is open: in `athc.log` they would keep
+# every other athc from rotating it.
+OWN_LOG = frozenset({"autocontinue", "scorebug"})
 MAX_BYTES = 1_000_000
 BACKUP_COUNT = 5
 _FORMAT = "%(asctime)s %(levelname)s %(message)s"
@@ -33,6 +38,8 @@ logger.propagate = False
 logger.addHandler(logging.NullHandler())
 logger.setLevel(logging.INFO)
 
+_log_file = LOG_FILE  # of this run: `setup_logging()` picks it
+
 
 def log_dir() -> Path:
     """`%LOCALAPPDATA%\\athc\\Logs`, or `ATHC_LOG_DIR` when set (tests, dev)."""
@@ -42,17 +49,17 @@ def log_dir() -> Path:
 
 
 def log_path() -> Path:
-    return log_dir() / LOG_FILE
+    """This run's log file, `athc.log` before any `setup_logging()`."""
+    return log_dir() / _log_file
 
 
 class _RunLogHandler(RotatingFileHandler):
     """A rotating handler that logs on when the rotation fails.
 
-    Windows refuses to rename a file another process holds open, and an
-    `autocontinue` left running holds the log for hours. The stdlib handler
-    would then print a traceback to stderr for every line; this one keeps
-    writing to the current file and stops trying to rotate for the rest of
-    the process.
+    Windows refuses to rename a file another process holds open, as with two
+    runs of one tool. The stdlib handler would then print a traceback to stderr
+    for every line; this one keeps writing to the current file and stops trying
+    to rotate for the rest of the process.
     """
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -73,10 +80,12 @@ class _RunLogHandler(RotatingFileHandler):
                 self.stream = self._open()
 
 
-def setup_logging() -> Path:
-    """Open the rotating run log and return its path; `main()` calls this once
-    per run. A previous file handler is closed and replaced, so a test may call
-    it again without stacking handlers."""
+def setup_logging(command: str | None = None) -> Path:
+    """Open the rotating run log of `command` and return its path; `main()`
+    calls this once per run. A previous file handler is closed and replaced, so
+    a test may call it again without stacking handlers."""
+    global _log_file
+    _log_file = f"athc-{command}.log" if command in OWN_LOG else LOG_FILE
     path = log_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     for handler in list(logger.handlers):

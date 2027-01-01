@@ -176,7 +176,10 @@ Your settings live in %LOCALAPPDATA%\athc ("athc config reveal" opens it):
       profile.toml          the league's profile rules
       scheduler.toml        the schedule builder's settings
    leagues\PCFL\          the PCFL, same files
-   Logs\athc.log          the run log
+   Logs\                  the run logs:
+      athc-scorebug.log      athc scorebug
+      athc-autocontinue.log  athc autocontinue
+      athc.log               every other command
 
 Each file explains its settings in comments. To open them:
 
@@ -205,7 +208,7 @@ UNINSTALLING
 Uninstall "Assistant to the Head Coach" from Windows Settings > Apps.
 
 This also deletes %LOCALAPPDATA%\athc: your settings, league rules and
-run log. Copy anything you want to keep first.
+run logs. Copy anything you want to keep first.
 
 
 TROUBLESHOOTING
@@ -259,4 +262,6 @@ Send these:
 
    - the command you ran and what it printed (a screenshot is fine)
    - what "athc --version" prints
-   - the run log, %LOCALAPPDATA%\athc\Logs\athc.log
+   - the log of that command, in %LOCALAPPDATA%\athc\Logs:
+     athc-scorebug.log, athc-autocontinue.log, or athc.log for every other
+     command

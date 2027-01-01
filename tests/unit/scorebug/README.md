@@ -2,7 +2,7 @@
 
 Cases covered for the scorebug, `src/athc/scorebug`. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; those that are new here, the messages, the template matching, what wakes the app and the teams' records from the league file and from the stadium screen, a penalty, the results of a play and the new down, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 4615 passing.
+The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; those that are new here, the messages, the template matching, what wakes the app and the teams' records from the league file and from the stadium screen, a penalty, the results of a play and the new down, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 5045 tests.
 
 The command itself, with the tool stubbed: [tests/integration/README.md](../../integration/README.md#athc-scorebug). The scorebug on real games and real videos is not tested here: [tests/ai_driven](../../ai_driven/README.md) is run by hand.
 
@@ -15,7 +15,7 @@ The command itself, with the tool stubbed: [tests/integration/README.md](../../i
 | `data/names/` | Real pictures of team names from bad videos: [README](data/names/README.md) |
 | `data/records/` | Real pictures of both teams' records on the stadium screen, from 144p to 1080p: [README](data/records/README.md) |
 | `tests/unit/fbpro98_lge/data/` | The PNFL's real league files of 2047 and 2049 |
-| `conftest.py` | The fixtures that load them; `Drawing`, a stand-in for the one window; `KnownPlaces`, a stand-in for Windows' events; `Said`, a stand-in for athc's console |
+| `conftest.py` | The fixtures that load them; `Drawing`, a stand-in for the one window; `KnownPlaces`, a stand-in for Windows' events; `Said`, a stand-in for athc's console and its run log |
 | The package's own pictures, fonts and data | `src/athc/scorebug/images`, `fonts` and `data`, as the scorebug loads them |
 
 - Helpers are imported by their full name, as everywhere in athc: `from tests.unit.scorebug.conftest import ...`. Some test files share theirs the same way.
@@ -28,16 +28,17 @@ The command itself, with the tool stubbed: [tests/integration/README.md](../../i
 |---|---|---|---|---|
 | Nobody listens yet | every kind said before `connect` | nothing raises | `test_says_nothing_before_it_is_connected` | ☑ |
 | Nobody listens any more | every kind said after `disconnect` | nothing heard, nothing raises | `test_says_nothing_after_it_is_disconnected` | ☑ |
-| Each kind to its own listener | progress, rare progress, warn, fail, an unexpected error | each text at its callback | `test_each_kind_reaches_its_own_listener` | ☑ |
+| Each kind to its own listener | progress, warn, fail, an unexpected error | each text at its callback | `test_each_kind_reaches_its_own_listener` | ☑ |
 | A kind without a listener | only `progress` connected | the rest is dropped | `test_a_kind_that_nobody_listens_to_is_dropped` | ☑ |
+| A line for the log only | a title with `%` and `★`, and a warning, inside `about_window` | in the log as they are, at INFO and WARNING, with the tag; no callback hears them | `test_a_log_line_reaches_the_log_and_no_listener` | ☑ |
 | A listener that cannot write | every listener raises `OSError`, as with the console gone | nothing raises | `test_a_listener_that_cannot_write_stops_nobody` | ☑ |
 | The window's tag | every kind inside `about_window`, one inside another | `[1, process 7] ` first; the inner tag inside; none outside | `test_a_line_says_which_window_it_is_about` | ☑ |
 | A text of two lines | a warning inside `about_window` | the tag on each line | `test_every_line_of_a_text_says_which_window_it_is_about` | ☑ |
 | The tag after an error | an error raised inside `about_window` | no tag afterward | `test_the_tag_is_gone_after_an_error` | ☑ |
 | A tag for each thread | two threads, each in its own window | each line has its own thread's tag | `test_every_thread_has_its_own_tag` | ☑ |
-| The same trouble, rarely | at 0, at 10 s less 0.01, at 10 s; another subject | said, not said, said; the other one at once | `test_says_the_same_trouble_only_now_and_then` | ☑ |
+| The same trouble, rarely | at 0, at 10 s less 0.01, at 10 s; another subject | logged, not logged, logged; the other one at once | `test_says_the_same_trouble_only_now_and_then` | ☑ |
 | The same trouble in two windows | one subject, two tags | once for each window | `test_the_same_trouble_is_said_for_each_window` | ☑ |
-| A new start | connect, say, disconnect, twice | said both times | `test_a_new_start_says_the_same_trouble_again` | ☑ |
+| A new start | connect, log, disconnect, twice | logged both times | `test_a_new_start_says_the_same_trouble_again` | ☑ |
 | An unexpected error, traced | an error with line breaks, `warn_traced` connected | `Unexpected <kind>: <text>. See <log> for details. <then>` at `warn_traced`, on one line | `test_an_unexpected_error_goes_to_whoever_keeps_its_traceback` | ☑ |
 | An unexpected error, no `warn_traced` | only `warn` connected | the same line at `warn` | `test_an_unexpected_error_is_a_plain_warning_where_nobody_keeps_tracebacks` | ☑ |
 | An error without a text | `OSError()` | `Unexpected OSError. See ...` | `test_an_unexpected_error_without_a_text_has_only_its_kind` | ☑ |
@@ -174,7 +175,7 @@ Each on a copy of a real file as `PNFL.lge`, in the test's own folder.
 | The command names a league | another one is set | the file of the one that is named | `test_a_league_that_is_named_is_the_one_that_is_read` | ☑ |
 | The command names none | nothing, an empty name, a blank one | None; nothing said | `test_none_is_named` `[P]` | ☑ |
 | A named league that cannot be read | no file; an empty one; no such league; one without `path`; one without a file | raises, and no warning | `test_a_named_file_or_league_must_be_there` | ☑ |
-| No `athc.toml`, no league in it, a blank one | settings | `Team records: from the stadium screen, as no league is set.` | `test_no_league_is_no_trouble` `[P]` | ☑ |
+| No `athc.toml`, no league in it, a blank one | settings | `Running without league file.` | `test_no_league_is_no_trouble` `[P]` | ☑ |
 | No `path`; no folder for the league; two unknown names in `league.toml`; a broken `athc.toml` | settings | None, and a `WARN` for each line as athc words it | `test_a_league_without_its_folder_is_told`, `test_a_league_that_is_not_there_is_told`, `test_every_line_of_broken_settings_is_told`, `test_a_broken_athc_toml_is_told` | ☑ |
 
 ## video/records.py — the teams' records from the stadium screen
@@ -204,7 +205,7 @@ Each on a copy of a real file as `PNFL.lge`, in the test's own folder.
 
 | File | What it covers | Input | Tests |
 |---|---|---|---:|
-| `test_app.py` | `run` and `App`: which windows get a scorebug, the shortcuts and the active window, the look that is saved, when the score bug shows, hides, fades and is covered, the notices, the game itself beside videos, its full screen and its message boxes, every line that is said, errors in one window, the league file's records before the stadium screen's | stand-ins for the windows, the overlays, the watcher and the league; real clips | 365 |
+| `test_app.py` | `run` and `App`: which windows get a scorebug, the shortcuts and the active window, the look that is saved, when the score bug shows, hides, fades and is covered, the notices, the game itself beside videos, its full screen and its message boxes, every line that is said and which ones are for the log only, errors in one window, the league file's records before the stadium screen's | stand-ins for the windows, the overlays, the watcher and the league; real clips | 365 |
 | `test_bars.py` | Every network's bar drawn: its texts, colors, timeouts, each modern logo's own size and place, play clock, kickoffs, tries, overtime, its straight edges; the teams' records, where each network has them, in what color, what lies behind them and what they stay off; the pictures and fonts that come with the program | the package's pictures | 733 |
 | `test_changes.py` | How each network brings in a new down, picture by picture | the package's pictures | 195 |
 | `test_bar_overlay.py` | A bar at its place in the one window, at every size and place, with its changes running | `Drawing` | 224 |

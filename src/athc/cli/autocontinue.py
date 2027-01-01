@@ -67,7 +67,7 @@ def autocontinue(continue_pause: float | None, dry_run: bool) -> None:
         ) from error
 
     # Ctrl+C raises; the end of the game returns. Both are the normal stop;
-    # Ctrl+C says so, the end of the game has said so already.
+    # Ctrl+C says so, and the log has what was found at the end of the game.
     try:
         auto_continue(
             continue_pause=continue_pause,

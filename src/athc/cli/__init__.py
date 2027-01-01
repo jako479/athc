@@ -60,12 +60,12 @@ class _OnePlace(click.Command):
         windows_expand_args: bool = False,
         **extra: Any,
     ) -> NoReturn:
+        argv = list(args) if args is not None else sys.argv[1:]
         try:
-            setup_logging()
+            setup_logging(self._command_name(argv))
         except OSError as error:  # the log folder cannot be written: no run
             console.fail(error_line(error))
             sys.exit(2)
-        argv = list(args) if args is not None else sys.argv[1:]
         logger.info("%s", " ".join(["athc", version("athc"), *argv]))
         try:
             returned = super().main(
@@ -98,6 +98,10 @@ class _OnePlace(click.Command):
             code = 2
         logger.info("exit %d", code)
         sys.exit(code)
+
+    def _command_name(self, argv: Sequence[str]) -> str | None:
+        """The command this run is of, which picks its log file."""
+        return self.name
 
     def format_arguments(
         self, ctx: click.Context, formatter: click.HelpFormatter
@@ -136,6 +140,11 @@ class AthcGroup(CommandGroup):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._plugins_loaded = False
+
+    def _command_name(self, argv: Sequence[str]) -> str | None:
+        """The first word: the root's own options all end the run, so no command
+        ever comes after one."""
+        return argv[0] if argv else self.name
 
     def _load_plugins(self) -> None:
         if self._plugins_loaded:

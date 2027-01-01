@@ -321,6 +321,7 @@ def test_events_that_windows_does_not_send_are_logged(desk, monkeypatch, said):
     assert said.of("WARNING") == [
         "Failed to listen for window changes of process 4321."
     ]
+    assert said.shown == []
 
 
 OTHER_PROGRAM = """

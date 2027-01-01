@@ -197,6 +197,24 @@ def test_start_line_names_the_version_and_args(log_dir: Path) -> None:
     assert " INFO athc " in first and first.endswith(" --version")
 
 
+@pytest.mark.parametrize(
+    ("args", "name"),
+    [
+        (["scorebug", "--nope"], "athc-scorebug.log"),
+        (["autocontinue", "--nope"], "athc-autocontinue.log"),
+        (["config", "get", "scorebug"], "athc.log"),
+        ([], "athc.log"),
+    ],
+    ids=["scorebug", "autocontinue", "a later word", "no word"],
+)
+def test_the_command_picks_the_log_file(
+    log_dir: Path, args: list[str], name: str
+) -> None:
+    CliRunner().invoke(cli, args)
+    assert [each.name for each in log_dir.iterdir()] == [name]
+    assert "INFO exit 2" in (log_dir / name).read_text(encoding="utf-8")
+
+
 def test_athc_debug_is_gone(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ATHC_DEBUG", "1")
 

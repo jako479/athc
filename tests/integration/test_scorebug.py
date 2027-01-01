@@ -17,6 +17,7 @@ import pytest
 from athc.cli import cli
 from athc.cli.scorebug import scorebug
 from athc.errors import AthcError, ConfigFileError
+from athc.scorebug import messages
 from tests.conftest import FILE_NOT_FOUND
 from tests.integration.conftest import ATHC
 
@@ -54,7 +55,7 @@ def never_the_real_scorebug(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _log(log_dir: Path) -> str:
-    return (log_dir / "athc.log").read_text(encoding="utf-8")
+    return (log_dir / "athc-scorebug.log").read_text(encoding="utf-8")
 
 
 def raising(error: BaseException):
@@ -177,7 +178,7 @@ def test_what_it_says_goes_through_the_console(
     runner, monkeypatch: pytest.MonkeyPatch, log_dir: Path
 ) -> None:
     def run(*, progress, warn, warn_traced, fail, **_: object) -> None:
-        progress("[1, process 35988] Score: Denver 7, Minnesota 0")
+        messages.log("Score: Denver 7, Minnesota 0")
         warn("Failed to register shortcut Ctrl+Alt+S: It is already in use.")
         fail("[1, process 35988] Something does not work.")
         try:
@@ -189,9 +190,9 @@ def test_what_it_says_goes_through_the_console(
     monkeypatch.setattr(RUN, run)
     result = runner.invoke(scorebug, [])
     assert result.exit_code == 0
-    # Every line of the run is on standard error; only the end is a result.
+    # The run's lines are on standard error, but for the one that is only for the log;
+    # only the end is a result.
     assert result.stderr == (
-        "[1, process 35988] Score: Denver 7, Minnesota 0\n"
         "WARN Failed to register shortcut Ctrl+Alt+S: It is already in use.\n"
         "FAIL [1, process 35988] Something does not work.\n"
         "WARN Unexpected OSError: no title. Retrying in 1 second.\n"
@@ -200,7 +201,7 @@ def test_what_it_says_goes_through_the_console(
     assert result.stdout == "Stopped.\n"
     log = _log(log_dir)
     for line in (
-        "INFO [1, process 35988] Score: Denver 7, Minnesota 0\n",
+        "INFO Score: Denver 7, Minnesota 0\n",
         "WARNING Failed to register shortcut Ctrl+Alt+S: It is already in use.\n",
         "ERROR [1, process 35988] Something does not work.\n",
         "WARNING Unexpected OSError: no title. Retrying in 1 second.\n",
@@ -214,12 +215,12 @@ def test_what_it_says_goes_through_the_console(
     assert "OSError: no title" in log
 
 
-def test_a_title_an_old_console_cannot_show_does_not_end_the_run(
+def test_a_path_an_old_console_cannot_show_does_not_end_the_run(
     monkeypatch: pytest.MonkeyPatch, log_dir: Path
 ) -> None:
     """Standard error replaces what it cannot encode; standard output would not."""
-    title = "Watching: \u2605 49W16 Jets@Dolphins"
-    monkeypatch.setattr(RUN, lambda *, progress, **_: progress(title))
+    line = "Using league file: E:\\\u2605\\PNFL.lge"
+    monkeypatch.setattr(RUN, lambda *, progress, **_: progress(line))
     out, err = io.BytesIO(), io.BytesIO()
     # As Python opens the two on a console that only knows Western European letters.
     for name, raw, errors in (
@@ -233,9 +234,9 @@ def test_a_title_an_old_console_cannot_show_does_not_end_the_run(
     with pytest.raises(SystemExit) as end:
         scorebug(args=[], prog_name="athc scorebug")
     assert not end.value.code
-    assert err.getvalue() == b"Watching: \\u2605 49W16 Jets@Dolphins\n"
+    assert err.getvalue() == b"Using league file: E:\\\\u2605\\PNFL.lge\n"
     assert out.getvalue() == b"Stopped.\n"
-    assert f"INFO {title}\n" in _log(log_dir)
+    assert f"INFO {line}\n" in _log(log_dir)
 
 
 # ── what ends the start ───────────────────────────────────────────────────────
@@ -356,7 +357,7 @@ def test_a_bug_is_unexpected_with_its_traceback_in_the_log(
     result = runner.invoke(scorebug, [])
     assert result.exit_code == 2
     assert result.stderr == (
-        f"FAIL Unexpected error. See {log_dir / 'athc.log'} for details.\n"
+        f"FAIL Unexpected error. See {log_dir / 'athc-scorebug.log'} for details.\n"
     )
     assert result.stdout == ""
     assert "RuntimeError: no screen" in _log(log_dir)

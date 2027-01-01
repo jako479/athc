@@ -1130,16 +1130,19 @@ Each network has a file of its own in `penalty/`, with its tables of numbers and
 
 ## What it says and what can go wrong
 
-The scorebug has no console and no log of its own. Every line goes through athc's console
-and so into the run log, `athc.log`, as [architecture.md](architecture.md#console-run-log-and-errors)
-has it: what happens is a progress line, on standard error, and what is wrong a `WARN` or
-`FAIL` line, `<path>: <Sentence.>`, without a path if no file is to blame.
+The scorebug has a log of its own, `athc-scorebug.log`, beside `athc.log`, as
+[architecture.md](architecture.md#console-run-log-and-errors) has it. What the user needs
+goes through athc's console, and so into that log too: how it started is a progress line, on
+standard error, and what is wrong a `WARN` or `FAIL` line, `<path>: <Sentence.>`, without a
+path if no file is to blame. What only helps to find a fault later is in the log alone.
 
-The package itself never prints and never logs. `run` in `app.py` takes what it says as
-callbacks, as `auto_continue` does, and hands them to `messages.py`, which every module and
-thread of the package speaks through. It also puts the window's tag on a line, and holds
-back a line that could come with every frame to one in 10 seconds. Before `run` and after
-it nobody listens, so a thread that still speaks at the end is not heard.
+The package itself never prints. `run` in `app.py` takes what it says as callbacks, as
+`auto_continue` does, and hands them to `messages.py`, which every module and thread of the
+package speaks through. Its `log` and `log_warning` are for a line that is only for the log:
+no callback hears it. `log_rarely` is for one that could come with every frame, and holds it
+back to one in 10 seconds. All of them put the window's tag on a line. Before `run` and after
+it nobody listens, so what a thread still says at the end is not heard; only a line for the
+log alone is still written.
 
 | What is wrong | Line | Then |
 | :--- | :--- | :--- |
@@ -1153,6 +1156,7 @@ it nobody listens, so a thread that still speaks at the end is not heard.
 | The league's settings or its file cannot be read | `WARN <path>: <reason>`, once for each problem | The records come from the stadium screen |
 | The look cannot be saved | `WARN Failed to save <what>: <path>: <reason>`, once for each problem | It goes on |
 | Windows does not let a window be captured | `WARN Failed to retrieve screenshot: <reason>. Restart athc scorebug.` | That window gets no score bug |
+| Windows does not tell of the changes in a program's windows | `Failed to listen for window changes of process <n>.`, a warning in the log only | It still looks at them every half second |
 | A mistake of its own, later | `WARN`, once for each | It tries again |
 
 - Ctrl+C while it runs is its usual end: it says `Ctrl+C pressed.`, the command says
@@ -1185,7 +1189,7 @@ it nobody listens, so a thread that still speaks at the end is not heard.
 
 Every line about a window has the window's number and its process ID. The number counts up
 from 1 and is never used twice in one run. The process ID alone is not enough: two windows
-of one browser have the same one. In the run log:
+of one browser have the same one. In the log:
 
 ```text
 2026-12-26 20:01:09 INFO [1, process 35988] Watching: 49W16 Cardinals@Packers
@@ -1193,16 +1197,27 @@ of one browser have the same one. In the run log:
 2026-12-26 20:01:15 INFO [2, process 40112] Watching: Front Page Sports Football Pro '98
 ```
 
-A window that closes gets the line `Closed.` Lines about the scorebug itself, such as
-`Ctrl+C pressed.`, have no number.
+Lines about the scorebug itself, such as `Ctrl+C pressed.`, have no number.
 
-It also says how it started, why a score bug went away, and when it is back:
+On the console, and so in the log too, it says how it started and how it ends:
 
 | Line | When |
 | :--- | :--- |
 | `Shortcuts (change them in <scorebug.toml>):` | At the start, then a line for each shortcut and `Press Ctrl+C in this window to stop.` |
-| `Team records: <path of the .lge>` | At the start, after the shortcuts, with a league |
-| `Team records: from the stadium screen, as no league is set.` | The same without one |
+| `Using league file: <path of the .lge>` | At the start, after the shortcuts, with a league |
+| `Running without league file.` | The same without one: the teams' records come from the stadium screen |
+| `Ctrl+C pressed.` and `Stopped.` | At the end |
+
+In the log only it says what it found and read, why a score bug went away, and when it is
+back:
+
+| Line | When |
+| :--- | :--- |
+| `Found the game picture: ...` | Once for each window, with the place of the picture in it |
+| `Watching: <video>` | A game is in the window, with the first score of each video |
+| `Score: ...` | Each new score |
+| `The clock on the field is not clear: ...` | A field clock that could almost be read, at most every 10 seconds |
+| `Closed.` | A window with a game was closed |
 | `Its terminal was closed.` | That ends the scorebug |
 | `Hidden: chrome.exe is in front.` | A window lies over the score bug; without a name, `another window` |
 | `Hidden: its shortcut was pressed.` | The look is the hidden one |
@@ -1232,7 +1247,7 @@ src/athc/scorebug/
 ├── app.py           # run(): the tool's entry; App finds the windows and runs the main loop
 ├── scorebug.py      # one window's scorebug
 ├── wake.py          # brings news and steps to the main thread
-├── messages.py      # what it says, handed to run()'s callbacks
+├── messages.py      # what it says: to run()'s callbacks, or to the log alone
 ├── settings.py      # scorebug.toml: the shortcuts, and the look used last
 ├── keys.py          # the shortcuts, as Windows hotkeys
 ├── look.py          # the look in use: style, size, place, logos
@@ -1266,7 +1281,7 @@ tools/scorebug/            # the tools that draw docs/images/scorebug
 | `app.py` | `run`, which the command calls; `App` finds the windows, passes the shortcuts on to the active one, saves the look, runs the main loop, and sets the timers |
 | `scorebug.py` | One window's scorebug: what tells the score, its look and its messages, and when it changes next |
 | `wake.py` | Brings the news of the other threads to the main one, and paces the steps of what moves |
-| `messages.py` | Hands every line to the callbacks of `run`, with the window's tag |
+| `messages.py` | Hands every line to the callbacks of `run`, or to the log alone, with the window's tag |
 | `settings.py` | The settings file, `scorebug.toml`: makes it, reads the shortcuts, adds the missing ones, and keeps the look used last |
 | `keys.py`, `look.py` | The shortcuts and what they do; the look in use and how it changes |
 | `display.py` | What the reading tells the display, and a team's record |

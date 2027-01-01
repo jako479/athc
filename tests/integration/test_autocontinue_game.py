@@ -26,6 +26,7 @@ each button as it shows.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -82,6 +83,8 @@ MIX = {"light": 0.50, "away": 0.25, "leave": 0.25}
 MIX_NEAR = 0.10
 IN_TIME_MS = 1000
 HELPER_LEAST = 40  # buttons the helper acts on in time in a game, at the least
+# A line of the log: its time, its level, and then its text.
+LOG_LINE = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d [A-Z]+ (.*)")
 
 # The game's own files, from a clean install: one per line, relative to
 # FbPro98; a line ending in / is a folder. The game's CD image is left out.
@@ -257,14 +260,24 @@ class Sandbox:
         )
 
     def lines(self) -> list[str]:
-        """autocontinue's status lines so far."""
+        """What autocontinue has shown on standard error so far."""
         path = self.out / "ac-err.txt"
         return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
+    def log_lines(self) -> list[str]:
+        """The lines in autocontinue's log so far, without their time and level;
+        a traceback's lines, which have neither, are left out."""
+        path = self.out / "athc-autocontinue.log"
+        if not path.exists():
+            return []
+        found = map(LOG_LINE.match, path.read_text(encoding="utf-8").splitlines())
+        return [each[1] for each in found if each is not None]
+
     def wait_for_line(self, start: str, timeout: float) -> None:
+        """Wait for a line in the log that starts so."""
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            if any(line.startswith(start) for line in self.lines()):
+            if any(line.startswith(start) for line in self.log_lines()):
                 return
             time.sleep(10)
         self.request("shot failed")
@@ -392,15 +405,19 @@ def test_an_exhibition_game_through_halftime_to_the_end(sandbox: Sandbox) -> Non
     while "Stopped." not in stopped.read_text(encoding="utf-8"):
         assert time.monotonic() < deadline, "autocontinue did not stop"
         time.sleep(2)
+    # It is logged right after it is shown.
+    sandbox.wait_for_line("Stopped.", 60)
 
-    lines = sandbox.lines()
-    assert not [line for line in lines if line.startswith("WARN Unexpected")]
+    shown = sandbox.lines()
+    assert not [line for line in shown if line.startswith("WARN Unexpected")]
+    lines = sandbox.log_lines()
     halftime = lines.index("Waiting 8 seconds.")
     assert lines[halftime - 2].startswith("Halftime label found at ")
     assert lines[halftime - 1].startswith("Return button found at ")
     assert lines[halftime + 1] == "Return button clicked."
-    assert lines[-2].startswith("Results label found at ")
-    assert lines[-1].startswith("Return button found at ")
+    stop = lines.index("Stopped.")
+    assert lines[stop - 2].startswith("Results label found at ")
+    assert lines[stop - 1].startswith("Return button found at ")
 
     # One line per button the helper acted on: the button, the action, at
     # most how long the button had been up, in ms, and whether the pointer is
@@ -438,7 +455,7 @@ def test_a_league_pregame_driven_to_the_game(sandbox: Sandbox) -> None:
         assert time.monotonic() < deadline, "still on the pre-game screen"
         time.sleep(MENU_PAUSE)
 
-    lines = sandbox.lines()
+    lines = sandbox.log_lines()
     found = [i for i, line in enumerate(lines) if line.startswith("League play label")]
     assert len(found) == 1 and lines[found[0]].startswith("League play label found at")
     assert lines[found[0] + 1 : found[0] + 6] == [
@@ -448,14 +465,14 @@ def test_a_league_pregame_driven_to_the_game(sandbox: Sandbox) -> None:
         "Venues button clicked.",
         "Game button clicked.",
     ]
-    assert not [line for line in lines if line.startswith("WARN")]
+    assert not [line for line in sandbox.lines() if line.startswith("WARN")]
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("sandbox", [PREGAME_OFF], indirect=True, ids=["off"])
 def test_a_league_pregame_left_alone_when_off(sandbox: Sandbox) -> None:
     """The pre-game screen stays as it opened, on the home team's plans, with
-    nothing said or clicked: the run ends there."""
+    nothing found or clicked: the run ends there."""
     _to_the_league_pregame(sandbox)
     deadline = time.monotonic() + MENU_TIMEOUT
     while sandbox.find("league_play_label") is None:
@@ -464,9 +481,10 @@ def test_a_league_pregame_left_alone_when_off(sandbox: Sandbox) -> None:
     time.sleep(LEFT_ALONE)
 
     assert sandbox.find("visitor_button") is not None  # still the home team's
-    lines = sandbox.lines()
+    lines = sandbox.log_lines()
+    assert lines  # the log is there, so what it lacks counts
     assert not [line for line in lines if "League play" in line or "clicked" in line]
-    assert not [line for line in lines if line.startswith("WARN")]
+    assert not [line for line in sandbox.lines() if line.startswith("WARN")]
 
 
 # The game each Sandbox test builds, checked without a Sandbox.

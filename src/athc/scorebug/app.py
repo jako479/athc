@@ -100,7 +100,7 @@ class App:
         # The one that the command names comes before the one in athc's settings.
         self.league = self.league or open_league()
         if self.league is not None:
-            messages.progress(f"Team records: {self.league.file}")
+            messages.progress(f"Using league file: {self.league.file}")
         self.wakeups.start()
         if self.videos is not None:
             self.videos.on_news = self.wakeups.wake
@@ -380,7 +380,7 @@ class App:
         """Remove the scorebug of a window that closed."""
         # Only about a window that was told of before.
         if each.reported is not None:
-            messages.progress("Closed.")
+            messages.log("Closed.")
         each.close()
 
     def _watch(self, handle: int) -> None:
@@ -444,10 +444,11 @@ def run(
     The teams' records are from `league_file`, or else from the file of `league`, a
     league in athc's settings. With neither they are from the league set there.
 
-    `progress` hears what happens, `warn` what is wrong while it goes on, and `fail`
-    what does not work; `warn_traced` hears a warning about an error while that error
-    is handled, so its caller can keep the traceback. Nothing is printed or logged
-    here.
+    `progress` hears how it starts and that Ctrl+C ends it, `warn` what is wrong while
+    it goes on, and `fail` what does not work; `warn_traced` hears a warning about an
+    error while that error is handled, so its caller can keep the traceback. Nothing is
+    printed here. What is only for the log goes straight to the run log, and no callback
+    hears it.
 
     Raise AthcError or OSError if the league that is named cannot be read, AthcError if
     a scorebug is already running, and ConfigFileError if the settings file is wrong,
@@ -463,9 +464,7 @@ def run(
         # Every picture job is tiny. Spread over all cores, it costs five times as much.
         cv2.setNumThreads(1)
         look = load_look(folder() / FILE_NAME)
-        windows.on_terminal_closed(
-            partial(messages.progress, "Its terminal was closed.")
-        )
+        windows.on_terminal_closed(partial(messages.log, "Its terminal was closed."))
         running = App(look)
         running.league = records
         running.videos = ChromeVideos()

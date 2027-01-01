@@ -116,10 +116,11 @@ athc standings                  DONE
   `data/templates.npz`. Windows OCR and its seven `winrt` packages are gone.
 - As an athc tool: `FILE` or `--league NAME` picks the league for the teams'
   records, and all else has a shortcut; its lines go through athc's console
-  and into the run log, with no log of its own; a second one, a league that
-  is named and cannot be read, a wrong name or value in its settings file and
-  a missing module are a `FAIL` and exit code 2. The package prints nothing itself: `run` takes callbacks and
-  hands them to `messages.py`, which its modules and threads speak through.
+  into a log of its own, `athc-scorebug.log`, and the details are only there;
+  a second one, a league that is named and cannot be read, a wrong name or
+  value in its settings file and a missing module are a `FAIL` and exit code 2.
+  The package prints nothing itself: `run` takes callbacks and hands them to
+  `messages.py`, which its modules and threads speak through.
 - Settings: all of them are in a file of its own, `scorebug.toml`, beside
   `athc.toml`: `[shortcuts]`, and the look used last under `[last_used]`.
   The scorebug makes the file, adds a shortcut that is missing from it and
@@ -129,7 +130,7 @@ athc standings                  DONE
   `src/athc/cli/scorebug.py`, the tests in `tests/unit/scorebug/` with their
   frames and clips in `data/`, the picture tools in
   `tools/scorebug/` and their pictures in `docs/images/scorebug/`.
-- Tests: `tests/unit/scorebug` (4,979), `tests/integration/test_scorebug.py`
+- Tests: `tests/unit/scorebug` (5,045), `tests/integration/test_scorebug.py`
   for the command, and `tests/ai_driven`, a test on two games and two
   YouTube videos that is run by hand. The hand-run test passed on
   2026-12-31, before the game's own window was read by its picture: that has
@@ -314,6 +315,12 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
 
 ### Console, run log and errors
 
+- Own logs (2027-01-01): `athc scorebug` and `athc autocontinue` each have a
+  log file of their own, `athc-scorebug.log` and `athc-autocontinue.log`,
+  beside `athc.log`, which every other command keeps. They run for hours, and
+  an open log cannot be rotated by another athc. Their details, such as the
+  scores and the clicks, are in the log only, written with the logger; the
+  console logs every line it prints, as before.
 - Check lines (2026-12-12): every line under a file in `profile check`,
   `gameplan check` and `check-ppp` reads subject, `error` or `warning`,
   message, columns lined up per file (`athc/cli/_findings.py`). Every count
@@ -346,9 +353,9 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
   list and the real line. A key never starts a sentence, and a config
   file athc cannot open fails instead of reading as empty. Rules:
   [docs/design/architecture.md](docs/design/architecture.md#console-run-log-and-errors).
-- Done the pdf-converter way (2026-10-08): `athc/console.py` (Rich, one
-  instance) prints every line; `athc/log.py` writes the rotating run log under
-  `%LOCALAPPDATA%\athc\Logs` (`ATHC_LOG_DIR` overrides it); `athc/errors.py`
+- One console and one place for errors (2026-10-08): `athc/console.py` (Rich,
+  one instance) prints every line; `athc/log.py` writes the rotating run log
+  under `%LOCALAPPDATA%\athc\Logs` (`ATHC_LOG_DIR` overrides it); `athc/errors.py`
   holds `AthcError` and the shared config, league and rules errors; `main` on
   the Click command classes is the one place that turns errors into a line, a
   log entry and an exit code, under `CliRunner` too.
@@ -356,7 +363,8 @@ Umbrella concerns: CLI, config, logging, docs, project tooling, install.
   stderr; 0 / 1 findings / 2 error / 130 Ctrl-C in every command; a batch
   catches per item and the worst outcome wins.
 - Libraries raise `AthcError` subclasses, return warnings as values and take a
-  `progress` callback; nothing in a library prints or logs.
+  `progress` callback; nothing in a library prints, and only the scorebug and
+  autocontinue log, the lines that are for the log alone.
 - CLI tests assert stdout and stderr apart; console, `NO_COLOR` and run-log
   tests cover the pieces. Rules:
   [docs/design/architecture.md](docs/design/architecture.md#console-run-log-and-errors).
@@ -500,8 +508,8 @@ Working. Docs: [autocontinue.md](docs/design/autocontinue.md)
   in [the test matrix](tests/integration/test-matrix-autocontinue.md).
 - Just before each click it checks the button is still on screen, still under
   the spot found, and the game still in front; otherwise no click, with a
-  `... gone` or `... moved; not clicked.` line. Any other failure in a pass
-  is a `WARN` and a retry, never the end of the run.
+  `... gone` or `... moved; not clicked.` line in its log. Any other failure
+  in a pass is a `WARN` and a retry, never the end of the run.
 - At halftime it moves the mouse to Return, waits `halftime_pause` seconds
   (8 by default) and clicks; at the end of the game it moves the mouse to
   Return and stops. One screenshot a second, checked for the Results label,

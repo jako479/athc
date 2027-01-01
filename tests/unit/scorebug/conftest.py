@@ -22,6 +22,7 @@ from athc.scorebug.video.digits import draw_number, shrink
 from athc.scorebug.video.reader import GameReader
 from athc.scorebug.video.situation import BOARD_PLAY_CLOCK_PLACE, FIELD_CLOCK_AREA
 from athc.scorebug.windows import Rect
+from tests.conftest import hear_log
 
 # The styles without the league's versions of two of them, which are the same bars with
 # other words and another logo.
@@ -47,11 +48,13 @@ CLIP_PLACES: dict[str, Picture] = {
 
 
 class Said:
-    """In place of athc's console: every line that the scorebug says, as the run log
-    has it, the level and then the text."""
+    """In place of athc's console and its run log: every line that the scorebug says,
+    as the run log has it, the level and then the text."""
 
     def __init__(self) -> None:
         self.lines: list[str] = []
+        # Those of them that the console shows too.
+        self.shown: list[str] = []
         # The warnings that came while their error was handled, for its traceback.
         self.traced: list[str] = []
 
@@ -65,8 +68,13 @@ class Said:
             "fail": partial(self._hear, "ERROR"),
         }
 
-    def _hear(self, level: str, text: str) -> None:
+    def hear_logged(self, level: str, text: str) -> None:
+        """Take a line that is for the run log only."""
         self.lines += [f"{level} {line}" for line in text.splitlines()]
+
+    def _hear(self, level: str, text: str) -> None:
+        self.hear_logged(level, text)
+        self.shown += [f"{level} {line}" for line in text.splitlines()]
 
     def _hear_traced(self, text: str) -> None:
         self.traced.append(text)
@@ -85,7 +93,8 @@ def said() -> Iterator[Said]:
     """What the scorebug says from here on."""
     said = Said()
     messages.connect(**said.callbacks)
-    yield said
+    with hear_log(said.hear_logged):
+        yield said
     messages.disconnect()
 
 

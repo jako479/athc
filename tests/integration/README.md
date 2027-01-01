@@ -925,8 +925,8 @@ The command alone, in `test_scorebug.py`, with the tool's entry `athc.scorebug.a
 | The league that is named | nothing; a file; `--league PCFL` | `run` gets neither; the file; the name | `test_the_league_that_is_named_reaches_the_scorebug` `[P]` | ☑ |
 | A league file that is not there; one that is empty | `run` not stubbed | exit 2; stderr: one `FAIL <file>: ...` line; stdout empty | `test_a_league_file_that_is_not_there_fails_first`, `test_a_file_that_is_no_league_file_fails` | ☑ |
 | The run ends (Ctrl+C while it runs) | `run` returns | exit 0; stdout: `Stopped.\n`; stderr empty | `test_a_run_that_ends_says_stopped` | ☑ |
-| The callbacks reach the console | `run` says a progress, a warning, a failure and a warning with its error | stderr: each line, `WARN` / `FAIL` labeled; stdout: `Stopped.\n`; the run log has each line with its level, and one traceback | `test_what_it_says_goes_through_the_console` | ☑ |
-| A title an old console cannot show | a progress line with `★`; standard output and standard error opened as cp1252, the way Python opens them | exit 0; stderr: the line with `\u2605` in the star's place; stdout: `Stopped.\n`; the title in the run log | `test_a_title_an_old_console_cannot_show_does_not_end_the_run` | ☑ |
+| The callbacks reach the console | `run` says a score for the log only, a warning, a failure, a warning with its error and a progress | stderr: each line but the score, `WARN` / `FAIL` labeled; stdout: `Stopped.\n`; `athc-scorebug.log` has each line with its level, the score too, and one traceback | `test_what_it_says_goes_through_the_console` | ☑ |
+| A path an old console cannot show | the league file's line with `★` in its path; standard output and standard error opened as cp1252, the way Python opens them | exit 0; stderr: the line with `\u2605` in the star's place; stdout: `Stopped.\n`; the line as it is in `athc-scorebug.log` | `test_a_path_an_old_console_cannot_show_does_not_end_the_run` | ☑ |
 
 ## what ends the start
 | Case | Input | Expected | Test | Status |
@@ -936,7 +936,7 @@ The command alone, in `test_scorebug.py`, with the tool's entry `athc.scorebug.a
 | Two problems in the settings file | `run` raises a `ConfigFileError` with two lines | exit 2; stderr: two `FAIL <scorebug.toml>: ...` lines | `test_every_problem_in_the_settings_file_is_a_fail_line` | ☑ |
 | The same, `run` not stubbed | a `scorebug.toml` with `shortcuts = 5`; with a shortcut that is no text beside an unknown one; that is no TOML | exit 2; stderr: its `FAIL` lines, unknown names first; never a traceback | `test_the_tool_itself_refuses_a_wrong_settings_file` `[P]` | ☑ |
 | Ctrl+C before it runs | `run` raises `KeyboardInterrupt` | exit 130; stderr ends `FAIL Interrupted.\n` | `test_ctrl_c_before_it_runs_is_interrupted` | ☑ |
-| A bug | `run` raises `RuntimeError` | exit 2; stderr: `FAIL Unexpected error. See <log> for details.\n`; the traceback in the run log | `test_a_bug_is_unexpected_with_its_traceback_in_the_log` | ☑ |
+| A bug | `run` raises `RuntimeError` | exit 2; stderr: `FAIL Unexpected error. See <athc-scorebug.log> for details.\n`; the traceback in that log | `test_a_bug_is_unexpected_with_its_traceback_in_the_log` | ☑ |
 | A missing module | `cv2` or `tkinter` cannot be imported | exit 2; stderr: `FAIL Missing <module>. Reinstall athc.\n` | `test_a_missing_module_exits_2` `[P]` | ☑ |
 | A module the scorebug only imports later | `comtypes` or `windows_capture` is not there | exit 2; the same line; `run` not called | `test_a_module_that_is_only_imported_later_is_missed_at_the_start` `[P]` | ☑ |
 | All of `comtypes` is gone | nothing of `comtypes` can be imported | exit 2; stderr: `FAIL Missing comtypes. Reinstall athc.\n`; `run` not called | `test_a_package_that_is_gone_as_a_whole_is_missed_too` | ☑ |

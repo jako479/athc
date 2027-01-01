@@ -95,5 +95,6 @@ if __name__ == "__main__":
     # It may run beside the user's own scorebug.
     windows.claim = lambda name: True
     threading.Thread(target=take_notes, daemon=True).start()
-    # The command itself: its lines show here, and are in the test's athc.log.
+    # The command itself: its console lines show here, and the test's athc-scorebug.log
+    # has all of them, the scores too.
     scorebug(args=[], prog_name="athc scorebug")

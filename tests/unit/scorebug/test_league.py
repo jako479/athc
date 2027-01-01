@@ -270,9 +270,7 @@ def test_no_league_is_no_trouble(said: Said, write_config, settings: str | None)
     if settings is not None:
         write_config(settings)
     assert open_league() is None
-    assert said.lines == [
-        "INFO Team records: from the stadium screen, as no league is set."
-    ]
+    assert said.lines == ["INFO Running without league file."]
 
 
 def test_a_league_without_its_folder_is_told(

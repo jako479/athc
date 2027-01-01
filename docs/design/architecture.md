@@ -44,7 +44,7 @@ athc/
     rulesfile.py                         # merge_rules_files: a tool's rules files in order, every problem together
     gametext.py                          # decode/encode game text: the Windows ANSI code page, strict
     console.py                           # the one console: prints every line, logs each status line
-    log.py                               # the athc logger and the rotating run log
+    log.py                               # the athc logger and the rotating run logs
 
     # CLI WIRING (Click decorators; no tool logic)
     cli/
@@ -209,16 +209,16 @@ Rules that hold across every command and library. Each tool's own behavior is in
 
 ### Console, run log and errors
 
-The pattern is pdf-converter's, which the research of 2026-10-08 (git, ruff, grep, pip, Black, clig.dev, Rich) confirmed as the mainstream one: results on stdout, everything else on stderr, every status line also in a run log, one error base class, one place that turns errors into exit codes, the same codes in every command.
+The pattern is the mainstream one, as the research of 2026-10-08 (git, ruff, grep, pip, Black, clig.dev, Rich) found it: results on stdout, everything else on stderr, every status line also in a run log, one error base class, one place that turns errors into exit codes, the same codes in every command.
 
 | Piece | Module | Job |
 |---|---|---|
 | Console | `athc/console.py` | The one `AthcConsole` instance, `console`, prints every line a command shows, colors the label word and writes the matching log line. |
-| Run log | `athc/log.py` | The `athc` logger, `log_path()` and `setup_logging()`; the rotating `athc.log`. |
+| Run log | `athc/log.py` | The `athc` logger, `log_path()` and `setup_logging()`; the rotating `athc.log`, and a log each for the two tools that run for hours. |
 | Errors | `athc/errors.py` | `AthcError(reason, path)`, the base of every expected error: it carries the reason and, when one file is to blame, that file's path, and composes `<path>: <reason>` itself. The shared `ConfigFileError`, `LeagueError`, `RulesFileError`, and `FileFormatError` (a broken game file); every library error subclasses one. The wording helpers: `reason_of` (an `OSError` in Windows' words), `missing_reason`, `error_line` (the `FAIL` line for an `AthcError` or an `OSError`), `sentence`, `toml_reason`; `athc.config.not_set_line` composes every `<Setting> is not set. Run 'athc config set ...'` line. |
 | The one place | `athc/cli/__init__.py` | `main` on `AthcCommand` and `CommandGroup` (so on `AthcGroup`): opens the log, runs Click in non-standalone mode and turns whatever comes out into a line, a log entry and an exit code. |
 
-**Message kinds.** Only these calls print; nothing in `src/athc` calls `click.echo`, `print()` or `logging.basicConfig`.
+**Message kinds.** Only the `console` calls print; nothing in `src/athc` calls `click.echo`, `print()` or `logging.basicConfig`.
 
 | Kind | Call | Console line | Stream | Log level |
 |---|---|---|---|---|
@@ -230,6 +230,7 @@ The pattern is pdf-converter's, which the research of 2026-10-08 (git, ruff, gre
 | Warning: noted, nothing failed | `console.warn(msg)` | `WARN msg` | stderr | WARNING |
 | Failure: one item, or the run | `console.fail(msg)` | `FAIL msg` | stderr | ERROR |
 | Bug | `console.unexpected(what)` | `FAIL what: Unexpected error. See <path> for details.` | stderr | ERROR with traceback |
+| Only for the log: a tool's details, for finding a fault later | `logger.info(...)` or `logger.warning(...)` | none | none | INFO or WARNING |
 
 - Only those four words are labels, padded to five characters. No `athc <command>:` prefix, no timestamps, no `INFO:` on the console.
 - A line about a file starts with its path, once: `OK   x.pln: updated (3 special plays)`, `FAIL x.pln: Not a .pln file.`
@@ -238,11 +239,21 @@ The pattern is pdf-converter's, which the research of 2026-10-08 (git, ruff, gre
 - In `profile check`, `gameplan check` and `check-ppp` each detail line reads like a common checker's (eslint, gcc): two spaces, the subject, `error` or `warning`, the message (`  Situation 246  error    2 categories with non-zero weight; requires 3.`). `finding_lines` in `athc/cli/_findings.py` lays out a file's lines: subjects padded to the longest, the level to `warning`. The message starts with a capital, ends with a period and never repeats the subject.
 - A count and its word agree (`1 file`, `2 categories`) through `count_noun` / `noun` in `athc/plural.py`; never `(s)`.
 - A command that takes a directory ends with a tally through `result`; a single-file command does not.
-- The console writes each log line itself, so nothing is written twice and no command touches `logging`.
+- The console writes the log line of every line it prints. A tool writes a line that is only for the log with the logger. Only `scorebug` and `autocontinue` have such lines.
 
 **Color.** Rich decides: on for a terminal, off when piped or redirected; `NO_COLOR` set to anything non-empty turns it off, `FORCE_COLOR` turns it on; no athc option, no config key. Green `OK`, cyan `SKIP`, yellow `WARN`, red `FAIL`, only the word. Both consoles are built with `soft_wrap=True`, `highlight=False`, `markup=False` and `emoji=False`: a line is never wrapped, numbers and paths are never restyled, and a line holding `[x]` or `:x:` prints verbatim instead of being read as markup or an emoji, so `2> err.log` holds whole plain lines.
 
-**Run log.** `athc.log` under `platformdirs.user_log_path("athc", appauthor=False)` (`%LOCALAPPDATA%\athc\Logs`), 1 MB x 5 files, UTF-8, each line `YYYY-MM-DD HH:MM:SS LEVEL message`: the level once (`INFO`, `WARNING`, `ERROR`), then the console line without its `WARN` or `FAIL` label (`OK` and `SKIP` lines keep theirs; a usage error is `ERROR <Click's text>`); `ATHC_LOG_DIR` replaces the folder the way `ATHC_CONFIG_DIR` replaces the config dir (tests, dev runs); no option, no config key. A log folder that cannot be created or written is one `FAIL <path>: <reason>` line and exit 2 before anything runs. Every run writes the start line (`athc <version> <args>`), every OK / SKIP / result / progress / WARN / FAIL line, every traceback and the end line (`exit <code>`); results are never logged. The `athc` logger never propagates and carries a `NullHandler` from import, so nothing from `logging` reaches the console, and a command run under `CliRunner` without the file handler never prints a line twice through `logging.lastResort`.
+**Run log.** Three files under `platformdirs.user_log_path("athc", appauthor=False)` (`%LOCALAPPDATA%\athc\Logs`):
+
+| Command | Log file |
+|---|---|
+| `athc scorebug` | `athc-scorebug.log` |
+| `athc autocontinue` | `athc-autocontinue.log` |
+| every other command | `athc.log` |
+
+The two tools have their own because they run for hours, and Windows refuses to rename a file that is open: in `athc.log` they would keep every other athc from rotating it. A run writes only to the file of its command, and a message that names the log names that file. `main` picks it by the command's name, the first word after `athc`, before anything else is read, so a usage error is in it too.
+
+Each is 1 MB x 5 files, UTF-8, each line `YYYY-MM-DD HH:MM:SS LEVEL message`: the level once (`INFO`, `WARNING`, `ERROR`), then the console line without its `WARN` or `FAIL` label (`OK` and `SKIP` lines keep theirs; a usage error is `ERROR <Click's text>`); `ATHC_LOG_DIR` replaces the folder the way `ATHC_CONFIG_DIR` replaces the config dir (tests, dev runs); no option, no config key. A log folder that cannot be created or written is one `FAIL <path>: <reason>` line and exit 2 before anything runs. Every run writes the start line (`athc <version> <args>`), every OK / SKIP / result / progress / WARN / FAIL line, every line that is only for the log, every traceback and the end line (`exit <code>`); results are never logged. The `athc` logger never propagates and carries a `NullHandler` from import, so nothing from `logging` reaches the console, and a command run under `CliRunner` without the file handler never prints a line twice through `logging.lastResort`.
 
 **Exit codes.** The same numbers in every command, so a script treats 2 as "athc could not do it" everywhere.
 
@@ -270,7 +281,7 @@ The pattern is pdf-converter's, which the research of 2026-10-08 (git, ruff, gre
 - Click usage errors keep Click's frame. Inside `Invalid value for '<x>':` athc's part continues Click's sentence, so it starts lowercase; a bare usage error is its own sentence after `Error:`, so it starts with a capital. Both end with a period.
 - Finding lines keep their layout (above); `OK` / `SKIP` lines and tallies keep their own wording.
 
-**Libraries and tool packages** (the Click-free code) never print, never import the console, never configure `logging`, never log. A failure raises an `AthcError` subclass with the reason and, when one file is to blame, its path; the error composes `<path>: <reason>` itself, so a command prints `error_line(error)` and never adds a path of its own. Readers wrap every model `ValueError` in their own error, so a command never catches a bare `ValueError`. Warnings and findings come back as values with the result (`PlayPool.issues`, `PDB.warnings`, `ConversionResult.warnings`, `violations`). Live progress goes through an optional `progress: Callable[[str], None]` parameter that the command wires to `console.progress`; a loop that cannot return its warnings (`autocontinue`, `scorebug`) takes a `warn` callback the same way, and `warn_traced` for a warning about an error while that error is handled, which the command wires to `console.warn` with `exc_info=True`. The scorebug says its lines from many modules and from threads of its own, so its entry hands the callbacks to one module of the package, `scorebug/messages.py`, which the rest speaks through; before its run and after it nobody listens, and a line is dropped.
+**Libraries and tool packages** (the Click-free code) never print, never import the console, never configure `logging`, and never log, but for the lines of `scorebug` and `autocontinue` that are only for the log. A failure raises an `AthcError` subclass with the reason and, when one file is to blame, its path; the error composes `<path>: <reason>` itself, so a command prints `error_line(error)` and never adds a path of its own. Readers wrap every model `ValueError` in their own error, so a command never catches a bare `ValueError`. Warnings and findings come back as values with the result (`PlayPool.issues`, `PDB.warnings`, `ConversionResult.warnings`, `violations`). Live progress goes through an optional `progress: Callable[[str], None]` parameter that the command wires to `console.progress`; a loop that cannot return its warnings (`autocontinue`, `scorebug`) takes a `warn` callback the same way, and `warn_traced` for a warning about an error while that error is handled, which the command wires to `console.warn` with `exc_info=True`. The scorebug says its lines from many modules and from threads of its own, so its entry hands the callbacks to one module of the package, `scorebug/messages.py`, which the rest speaks through; before its run and after it nobody listens, and a line is dropped. Its lines that are only for the log go through that module too, which puts the window's tag on them and hands them to the logger.
 
 Per command: each tool's doc carries its lines, what counts as a finding, and its codes.
 

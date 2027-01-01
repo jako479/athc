@@ -18,7 +18,7 @@ STATE, PRESSED, OWN = (FOLDER / name for name in ("state.json", "keys.txt", "own
 # file, and the run log.
 CONFIG, LOGS = FOLDER / "config", FOLDER / "logs"
 SETTINGS = CONFIG / "scorebug.toml"
-LOG = LOGS / "athc.log"
+LOG = LOGS / "athc-scorebug.log"
 # For every script of the test, so that none of them reads or writes the user's own.
 os.environ["ATHC_CONFIG_DIR"] = str(CONFIG)
 os.environ["ATHC_LOG_DIR"] = str(LOGS)

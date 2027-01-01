@@ -28,7 +28,7 @@ from athc.autocontinue.config import (
     load_config,
 )
 from athc.errors import AthcError, ConfigFileError, missing_reason
-from athc.log import log_path
+from athc.log import log_path, logger
 
 Say = Callable[[str], None]
 
@@ -107,9 +107,11 @@ def auto_continue(
     forces it and ignores config changes to the setting.
     `dry_run` scans as usual and tells `report` what it finds and where, never
     moving the mouse or clicking; it too returns at the end of the game.
-    `progress` hears the loop's status lines and `warn` its retries;
-    `warn_traced` hears the first failure of each kind, inside the `except`,
-    so its caller can log the traceback; nothing is printed or logged here.
+    `progress` hears the start line, the settings and whether the game window is
+    active, and `warn` the retries; `warn_traced` hears the first failure of
+    each kind, inside the `except`, so its caller can log the traceback. Nothing
+    is printed here. What it finds, waits for and clicks is only for the log: it
+    goes straight to the run log, and no callback hears it.
     """
     # Off, since pyautogui would otherwise stop any move or click with the
     # mouse in a screen corner; Ctrl+C is the one stop by hand.
@@ -143,7 +145,7 @@ def auto_continue(
 
         try:
             if _watch_once(
-                images, window, config, continue_pause, dry_run, say, complain, tell
+                images, window, config, continue_pause, dry_run, complain, tell
             ):
                 return
         except Exception as error:
@@ -170,7 +172,6 @@ def _watch_once(
     config: Config,
     continue_pause: float | None,
     dry_run: bool,
-    say: Say,
     complain: Say,
     tell: Say,
 ) -> bool:
@@ -187,7 +188,7 @@ def _watch_once(
         time.sleep(_SCAN_INTERVAL)
         return False
     if isinstance(sighting, _Pregame):
-        _drive_pregame(sighting, images, window, config, dry_run, say, complain, tell)
+        _drive_pregame(sighting, images, window, config, dry_run, complain, tell)
         return False
     if dry_run:
         for line in _sighting_lines(sighting):
@@ -202,12 +203,12 @@ def _watch_once(
         time.sleep(_resolve_continue_pause(config, continue_pause))
     else:
         for line in _sighting_lines(sighting):
-            say(line)
+            logger.info("%s", line)
         # Instant, so the mouse is off the halftime stats at once.
         pyautogui.moveTo(x, y, 0.0)
         if sighting.label.name == _RESULTS:
             return True
-        say(_waiting(config.halftime_pause))
+        logger.info("%s", _waiting(config.halftime_pause))
         time.sleep(config.halftime_pause)
     if not window.check():
         return False  # lost focus during the wait
@@ -218,16 +219,16 @@ def _watch_once(
         return False  # the warning has said why
     gone = _gone(sighting, images, screen)
     if gone is not None:
-        say(gone)
+        logger.info("%s", gone)
         return False
     if not window.check():
         return False  # lost focus while the button was checked
     # On the button itself: the mouse may have moved during the wait.
     pyautogui.leftClick(x, y)
     if sighting.label is not None:
-        # Every click is said but Continue, which comes 100 or more times a
+        # Every click is logged but Continue, which comes 100 or more times a
         # game.
-        say("Return button clicked.")
+        logger.info("%s", "Return button clicked.")
     time.sleep(_POST_CLICK_COOLDOWN)
     return False
 
@@ -238,7 +239,6 @@ def _drive_pregame(
     window: _GameWindow,
     config: Config,
     dry_run: bool,
-    say: Say,
     complain: Say,
     tell: Say,
 ) -> None:
@@ -258,7 +258,7 @@ def _drive_pregame(
                 tell(_found(step.name, pyautogui.Point(*pyautogui.center(box))))
         time.sleep(_NO_CLICK_COOLDOWN)
         return
-    say(label)
+    logger.info("%s", label)
     for step in steps:
         if not window.check():
             return  # lost focus during the pause
@@ -267,11 +267,11 @@ def _drive_pregame(
             return  # the warning has said why
         if _locate(images.league_play_label, screen) is None:
             # The coach clicked Game himself during the pause.
-            say(f"League play label gone; {step.name} not clicked.")
+            logger.info("%s", f"League play label gone; {step.name} not clicked.")
             return
         box = _locate_any(step.images, screen, step.confidence)
         if box is None:
-            say(f"{step.name} not found; not clicked.")
+            logger.info("%s", f"{step.name} not found; not clicked.")
             # The label stays, so the next scan starts over: not every second.
             time.sleep(_NO_CLICK_COOLDOWN)
             return
@@ -279,7 +279,7 @@ def _drive_pregame(
             return  # lost focus while the button was found
         x, y = pyautogui.center(box)
         pyautogui.leftClick(x, y)
-        say(f"{step.name} clicked.")
+        logger.info("%s", f"{step.name} clicked.")
         time.sleep(step.pause)
 
 

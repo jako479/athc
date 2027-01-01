@@ -62,6 +62,16 @@ In athc.toml, under [autocontinue]. To open it:
 Every setting is optional. A pre-game pause of 0 skips that click.
 
 
+WHAT IT PRINTS
+--------------
+
+The window you started it from shows the settings, whether the game is the
+active window, and what is wrong. autocontinue's own log,
+athc-autocontinue.log, has these lines too, and also each button it found
+and clicked, other than Continue. Where the log is: see SETTINGS in
+README.txt.
+
+
 EXIT CODES
 ----------
 

@@ -8,15 +8,18 @@ writes raw TOML into that dir. Tests that exercise the platformdirs default must
 from __future__ import annotations
 
 import functools
+import logging
 import os
 import textwrap
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 
 from athc.fbpro98_play import CategoryLabels
+from athc.log import logger
 
 # Every core has a test of its own already. With numpy's math threads on top of that the
 # scorebug's tests take many times as long. It counts as numpy is not imported yet.
@@ -198,10 +201,28 @@ def config_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture(autouse=True)
 def log_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Keep every run log in the test's temp dir, never the machine's."""
+    """Keep every run log in the test's temp dir, never the machine's. Each test
+    starts with `athc.log`, whichever command the one before it ran."""
     d = tmp_path / "athc-logs"
     monkeypatch.setenv("ATHC_LOG_DIR", str(d))
+    monkeypatch.setattr("athc.log._log_file", "athc.log")
     return d
+
+
+@contextmanager
+def hear_log(hear: Callable[[str, str], None]) -> Iterator[None]:
+    """Hand `hear` the level's name and the text of every line for the run log."""
+
+    class Listener(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            hear(record.levelname, record.getMessage())
+
+    listener = Listener()
+    logger.addHandler(listener)
+    try:
+        yield
+    finally:
+        logger.removeHandler(listener)
 
 
 def athc_toml(league: str = LEAGUE) -> str:

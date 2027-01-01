@@ -2,7 +2,7 @@
 
 Cases for `athc autocontinue`, in [test_autocontinue.py](test_autocontinue.py) and [test_autocontinue_game.py](test_autocontinue_game.py) (the Sandbox tests slow). Design: [autocontinue.md](../../docs/design/autocontinue.md).
 
-Config is `athc.toml [autocontinue]`, every key optional; the `config_dir` fixture isolates `ATHC_CONFIG_DIR`. The CLI is tested with `auto_continue` stubbed, and the loop on a stand-in desktop (`Desktop`: the game window, the screen, pyautogui's mouse calls and the clock), so nothing touches the screen or the mouse; a pass that clicks takes two screenshots, the scan and the check just before the click. Exit 0 stopped (Ctrl+C or the end of the game) / 2 error. `[P]` parametrized. Status: ☑ covered · ☐ no test yet.
+Config is `athc.toml [autocontinue]`, every key optional; the `config_dir` fixture isolates `ATHC_CONFIG_DIR`. The CLI is tested with `auto_continue` stubbed, and the loop on a stand-in desktop (`Desktop`: the game window, the screen, pyautogui's mouse calls and the clock), so nothing touches the screen or the mouse; a pass that clicks takes two screenshots, the scan and the check just before the click. What it finds, waits for and clicks is in its log only, `athc-autocontinue.log`: "logged" below; `Desktop.logged` has those lines, and `Desktop.said` the console's. Exit 0 stopped (Ctrl+C or the end of the game) / 2 error. `[P]` parametrized. Status: ☑ covered · ☐ no test yet.
 
 ### Config and change detection
 | Case | Input | Expected | Test | Status |
@@ -26,9 +26,9 @@ Each setting missing from athc.toml (its default, the code's), at `-1` and at `0
 |---|---|---|---|---|
 | `mouse_move_duration` | Continue | the move to Continue over 0.0 s, by default and at 0; at 0.5, over 0.5 s, so the setting is the one used | `test_setting_mouse_move_duration` `[P]` | ☑ |
 | `continue_pause` | Continue | 1.0 s before the click by default; none at 0 | `test_setting_continue_pause` `[P]` | ☑ |
-| `halftime_pause` | halftime | `Waiting 8 seconds.`, 8 s, then `Return button clicked.`; `Waiting 0 seconds.`, none, at 0 | `test_setting_halftime_pause` `[P]` | ☑ |
-| `drive_league_pregame` | the league play screen | off by default and at `false`: nothing clicked, the next scan a second later | `test_setting_drive_league_pregame` `[P]` | ☑ |
-| `plans_profiles_pause` | the league play screen, pre-game on | the five clicks, 1.5 s after Plans/Profiles and Visitor; both skipped at 0 | `test_setting_plans_profiles_pause` `[P]` | ☑ |
+| `halftime_pause` | halftime | logged: `Waiting 8 seconds.`, 8 s, then `Return button clicked.`; `Waiting 0 seconds.`, none, at 0 | `test_setting_halftime_pause` `[P]` | ☑ |
+| `drive_league_pregame` | the league play screen | off by default and at `false`: nothing logged or clicked, the next scan a second later | `test_setting_drive_league_pregame` `[P]` | ☑ |
+| `plans_profiles_pause` | the league play screen, pre-game on | the five clicks, each logged, 1.5 s after Plans/Profiles and Visitor; both skipped at 0 | `test_setting_plans_profiles_pause` `[P]` | ☑ |
 | `conditions_pause` | the same | 2.5 s after Conditions; skipped at 0 | `test_setting_conditions_pause` `[P]` | ☑ |
 | `venues_pause` | the same | 1.5 s after Venues; skipped at 0 | `test_setting_venues_pause` `[P]` | ☑ |
 
@@ -45,6 +45,7 @@ Each setting missing from athc.toml (its default, the code's), at `-1` and at `0
 | End of the game exits clean (stubbed) | the loop returns | exit 0; no stop line; stdout: `Stopped.` | `test_cli_end_of_game_stops_clean` | ☑ |
 | Loop status through the callbacks | stub calls `progress` and `warn` | exit 0; stderr: the status line, then `WARN ...`; stdout: `Stopped.` | `test_loop_status_goes_to_stderr_through_the_callbacks` | ☑ |
 | Dry-run sightings on stdout | stub calls `report` | stdout: the sighting, then `Stopped.` | `test_dry_run_sightings_go_to_stdout` | ☑ |
+| What it finds and clicks | halftime on the stand-in desktop | the label, Return, waiting and clicked lines in `athc-autocontinue.log` and not on stdout or stderr; `Game window active.` in both; no `athc.log` | `test_what_it_finds_and_clicks_is_only_in_its_log` | ☑ |
 | Missing image | tmp athc.toml; `continue_button.png`'s path in an empty folder (the real-screen tests load all twelve) | exit 2 before watching; stderr: `FAIL <image>: The system cannot find the file specified. Reinstall athc.` | `test_cli_a_missing_image_exits_2_before_watching` | ☑ |
 
 ### Images and the screen
@@ -68,23 +69,23 @@ Each setting missing from athc.toml (its default, the code's), at `-1` and at `0
 | Start lines in order | no athc.toml; plain, `--dry-run` | the start line, the seven settings, the dry-run line, `Waiting for the game window.` | `test_loop_start_lines_in_order` `[P]` | ☑ |
 | The fail-safe off | pyautogui's fail-safe on beforehand; plain, `--dry-run` | pyautogui's fail-safe off after start, so no screen corner stops a move or click | `test_loop_turns_the_fail_safe_off` `[P]` | ☑ |
 | Window lines | the game active or not at the first check, then a change each way | one line at the first check and one per change, not per pass; 1 s between scans, 2 s between window checks | `test_loop_says_the_game_window_at_the_first_check_and_each_change` `[P]` | ☑ |
-| `--continue-pause` wins and holds | athc.toml `continue_pause` 2.5, changed to 30.0 after a click; `--continue-pause 0.5` | both clicks wait 0.5 s; no settings line on the reload | `test_loop_continue_pause_option_wins_and_holds_across_a_reload` | ☑ |
+| `--continue-pause` wins and holds | athc.toml `continue_pause` 2.5, changed to 30.0 after a click; `--continue-pause 0.5` | both clicks wait 0.5 s; no settings line on the reload; the clicks on Continue not logged | `test_loop_continue_pause_option_wins_and_holds_across_a_reload` | ☑ |
 | athc.toml deleted mid-run | deleted during the first pause | the defaults said and applied (an instant move, a 1.0 s delay); no `WARN` | `test_loop_a_deleted_athc_toml_means_the_defaults` | ☑ |
 | Dry run | the button on screen; `--dry-run --continue-pause 3` | the sighting through `report`, then an 8 s wait; no move, no click | `test_dry_run_reports_the_button_and_never_moves_or_clicks` | ☑ |
-| Halftime | the Halftime screen; `mouse_move_duration = 0.5`, `halftime_pause = 2.5`, `--continue-pause 0.5` | the label and Return lines, `Waiting 2.5 seconds.`, `Return button clicked.`; an instant move to Return, a 2.5 s wait, the click on Return, then 4 s | `test_loop_halftime_moves_to_return_waits_then_clicks` | ☑ |
-| Halftime, Return lit up by the mouse | the highlighted Return at the check before the click | the click on Return; `Return button clicked.` | `test_loop_halftime_clicks_return_highlighted_by_the_mouse` | ☑ |
+| Halftime | the Halftime screen; `mouse_move_duration = 0.5`, `halftime_pause = 2.5`, `--continue-pause 0.5` | logged: the label and Return lines, `Waiting 2.5 seconds.`, `Return button clicked.`; an instant move to Return, a 2.5 s wait, the click on Return, then 4 s | `test_loop_halftime_moves_to_return_waits_then_clicks` | ☑ |
+| Halftime, Return lit up by the mouse | the highlighted Return at the check before the click | the click on Return; logged: `Return button clicked.` | `test_loop_halftime_clicks_return_highlighted_by_the_mouse` | ☑ |
 | Halftime, focus lost during the pause | the game inactive after the wait | waits 8 s; no click | `test_loop_halftime_focus_lost_during_the_pause_means_no_click` | ☑ |
-| Continue gone before the click | Continue, then an empty screen at the re-check | `Continue button gone; not clicked.`; no click | `test_loop_continue_gone_before_the_click_is_not_clicked` | ☑ |
-| Halftime gone before the click | halftime, then an empty screen, or the label without Return, at the re-check | `Halftime label gone; Return not clicked.` / `Return button gone; not clicked.`; no click | `test_loop_halftime_gone_before_the_click_is_not_clicked` `[P]` | ☑ |
-| A button moved before the click | Continue, or Return at halftime, found 6 pixels off a 10-pixel stand-in button at the re-check | `Continue button moved; not clicked.` / `Return button moved; not clicked.`; no click | `test_loop_a_button_moved_before_the_click_is_not_clicked` `[P]` | ☑ |
+| Continue gone before the click | Continue, then an empty screen at the re-check | logged: `Continue button gone; not clicked.`; no click | `test_loop_continue_gone_before_the_click_is_not_clicked` | ☑ |
+| Halftime gone before the click | halftime, then an empty screen, or the label without Return, at the re-check | logged: `Halftime label gone; Return not clicked.` / `Return button gone; not clicked.`; no click | `test_loop_halftime_gone_before_the_click_is_not_clicked` `[P]` | ☑ |
+| A button moved before the click | Continue, or Return at halftime, found 6 pixels off a 10-pixel stand-in button at the re-check | logged: `Continue button moved; not clicked.` / `Return button moved; not clicked.`; no click | `test_loop_a_button_moved_before_the_click_is_not_clicked` `[P]` | ☑ |
 | A button moved but still under the spot | Continue found 5 pixels off at the re-check | the click, on the spot the scan found | `test_loop_a_button_still_under_the_old_spot_is_clicked` | ☑ |
 | Focus lost just before the click | the game inactive at the last check | no click; `Waiting for the game window.` | `test_loop_focus_lost_just_before_the_click_means_no_click` | ☑ |
 | A reload that fails mid-run | athc.toml rewritten as ANSI with an accent | `WARN <athc.toml>: Invalid TOML: Not UTF-8. Keeping the previous settings.`; the old delay; the click | `test_loop_a_reload_that_fails_warns_and_keeps_the_settings` | ☑ |
 | A reload with two problems | `[autocontinu]` and `continue_pause = -1` written mid-run | a WARN line each, each ending `Keeping the previous settings.`; the old pause; the click | `test_loop_a_reload_with_two_problems_says_each_keeps_the_settings` | ☑ |
 | Unexpected errors in passes | the screenshot raises `RuntimeError("driver hiccup")` twice, then `ValueError("bad pixels")` | the first of each kind through `warn_traced`, naming the run log; the repeat one `WARN` line; 5 s waits; then the next pass clicks | `test_loop_an_unexpected_error_is_traced_once_and_retried` | ☑ |
-| The traceback reaches the run log | the stub calls `warn_traced` inside an `except` | stderr: one `WARN` line; the run log: the line, then `Traceback (most recent call last):` | `test_cli_an_unexpected_error_puts_its_traceback_in_the_run_log` | ☑ |
-| Screen hidden before the click | Continue, then a hidden screen at the re-check | the locked-screen `WARN` and 60 s back-off; no line about the button; no click | `test_loop_a_hidden_screen_before_the_click_means_no_click` | ☑ |
-| End of the game | the Results screen; `mouse_move_duration = 0.5` | the label and Return lines; an instant move to Return; the loop returns; no click, no wait | `test_loop_end_of_game_moves_to_return_and_stops` | ☑ |
+| The traceback reaches the run log | the stub calls `warn_traced` inside an `except` | stderr: one `WARN` line; `athc-autocontinue.log`: the line, then `Traceback (most recent call last):` | `test_cli_an_unexpected_error_puts_its_traceback_in_the_run_log` | ☑ |
+| Screen hidden before the click | Continue, then a hidden screen at the re-check | the locked-screen `WARN` and 60 s back-off; nothing logged about the button; no click | `test_loop_a_hidden_screen_before_the_click_means_no_click` | ☑ |
+| End of the game | the Results screen; `mouse_move_duration = 0.5` | logged: the label and Return lines; an instant move to Return; the loop returns; no click, no wait | `test_loop_end_of_game_moves_to_return_and_stops` | ☑ |
 | Dry run at halftime | the Halftime screen | the label and Return lines through `report`, then an 8 s wait; no move, no click | `test_dry_run_reports_halftime_and_never_moves_or_clicks` | ☑ |
 | Dry run at the end of the game | the Results screen | the label and Return lines through `report`; the loop returns; no move, no click, no wait | `test_dry_run_reports_the_end_of_the_game_and_stops` | ☑ |
 
@@ -93,10 +94,10 @@ The drive at the default pauses, and a pause of 0 skipping its click, are the se
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| A pause just over 0 | `conditions_pause = 0.1` | every button clicked; 0.1 s after Conditions | `test_loop_a_pregame_pause_over_0_clicks` | ☑ |
-| Game lit up by the mouse | the highlighted Game; every pause 0 | the click on Game; `Game button clicked.` | `test_loop_pregame_clicks_game_lit_up_by_the_mouse` | ☑ |
-| Label gone before a click | an empty screen before Visitor | `League play label gone; Visitor button not clicked.`; no more clicks | `test_loop_pregame_label_gone_means_no_more_clicks` | ☑ |
-| Button not found | no Visitor button | `Visitor button not found; not clicked.`; an 8 s wait | `test_loop_pregame_button_not_found_is_not_clicked` | ☑ |
+| A pause just over 0 | `conditions_pause = 0.1` | every button clicked and logged; 0.1 s after Conditions | `test_loop_a_pregame_pause_over_0_clicks` | ☑ |
+| Game lit up by the mouse | the highlighted Game; every pause 0 | the click on Game; logged: `Game button clicked.` | `test_loop_pregame_clicks_game_lit_up_by_the_mouse` | ☑ |
+| Label gone before a click | an empty screen before Visitor | logged: `League play label gone; Visitor button not clicked.`; no more clicks | `test_loop_pregame_label_gone_means_no_more_clicks` | ☑ |
+| Button not found | no Visitor button | logged: `Visitor button not found; not clicked.`; an 8 s wait | `test_loop_pregame_button_not_found_is_not_clicked` | ☑ |
 | Focus lost just before a click | the game inactive at the last check | no click; `Waiting for the game window.` | `test_loop_pregame_focus_lost_just_before_a_click_means_no_click` | ☑ |
 | Dry run | the league play screen without Venues | the label line, each button's `found at` line or `Venues button not found.` through `report`, then an 8 s wait; no move, no click | `test_dry_run_reports_the_pregame_and_never_clicks` | ☑ |
 
@@ -110,9 +111,9 @@ Screenshots of the real game in `data/autocontinue_screens/`, cropped to the gam
 | Pointer on no button | `continue.png`, `halftime.png`, `results.png`; the pre-game as it opens (Plans/Profiles), the home team's plans (Visitor), the visitor's (Conditions), Conditions (Venues), Venues (Game) | each button found where the game draws it | `test_real_button_found` `[P]` (`pointer elsewhere`) | ☑ |
 | Pointer on every button | each button under the pointer a click on the screen before left there: Continue (the play before's), Plans/Profiles, Conditions and Venues on the page their own click opens, Visitor after Home at its spot (lit), Game where Accept was clicked | each button found; Venues, 0.77 under the pointer, matched at 0.7 | `test_real_button_found` `[P]` (`pointer on it`) | ☑ |
 | Pointer on every button, lit | each button lit by the pointer moved onto it: Return at halftime and at the end, Plans/Profiles, Visitor, Conditions, Venues; Game with the hand at its corner | each button found | `test_real_button_found` `[P]` (`lit`) | ☑ |
-| League pre-game on, the pointer on each button | the scan and each step's screenshot with the pointer on the button it clicks: left there by a click / lit | the label line, then the five buttons clicked in order where the game draws them, with their pauses | `test_real_pregame_driven_to_game` `[P]` | ☑ |
-| League pre-game off | each pre-game page; no athc.toml | nothing said, moved or clicked | `test_real_pregame_left_alone_when_off` | ☑ |
-| Exhibition, league pre-game on / off | each exhibition pre-game page: as it opens with the pointer on Game, the home team's plans, the visitor's, Conditions, Venues, Difficulty Levels, Game Controls | nothing said, moved or clicked | `test_real_exhibition_pregame_left_alone` `[P]` | ☑ |
+| League pre-game on, the pointer on each button | the scan and each step's screenshot with the pointer on the button it clicks: left there by a click / lit | logged: the label line, then the five buttons, clicked in order where the game draws them, with their pauses | `test_real_pregame_driven_to_game` `[P]` | ☑ |
+| League pre-game off | each pre-game page; no athc.toml | nothing said, logged, moved or clicked | `test_real_pregame_left_alone_when_off` | ☑ |
+| Exhibition, league pre-game on / off | each exhibition pre-game page: as it opens with the pointer on Game, the home team's plans, the visitor's, Conditions, Venues, Difficulty Levels, Game Controls | nothing said, logged, moved or clicked | `test_real_exhibition_pregame_left_alone` `[P]` | ☑ |
 | Nothing to act on | `coin_toss.png` (Receive, 0.76 like Continue); `league_play_schedule.png` (the League play label, no Game), `controllers.png` and `controllers_accept_lit.png` (Accept, unlit and lit, where Game shows next), the pre-game on | nothing found | `test_real_screen_with_nothing_to_act_on` `[P]` | ☑ |
 | The game full screen, not windowed | — | — | — | ☐ |
 
@@ -143,6 +144,6 @@ In [test_autocontinue_game.py](test_autocontinue_game.py), marked `slow`: `uv ru
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| An exhibition game, start to end, the pointer lit, away or left | Game Type, Exhibition, Accept, Computer for both teams, Accept, Game Controls, 6 Minutes, Game; the helper from then on | the halftime lines, `Waiting 8 seconds.`, `Return button clicked.`; at the end the Results and Return lines, then `Stopped.`; no `WARN Unexpected`; at least 40 buttons helped in time (within the 1 s Continue pause of showing), lit, away and left (the pointer on it) within 0.10 of 50/25/25; Return helped at halftime and at the end | `test_an_exhibition_game_through_halftime_to_the_end` | ☑ |
-| A league pre-game, on | `drive_league_pregame = true`; Game Type, League, Schedule, every game to Sim, the first game to Play, Play, Computer for both teams, Accept | `League play label found at …`, then the five buttons clicked in order; once the 4 s after Game are up, the League play label gone; no `WARN` | `test_a_league_pregame_driven_to_the_game[on]` | ☑ |
-| A league pre-game, off | `drive_league_pregame = false`; the same menus | after 20 s the screen is still on the home team's plans; no League play or clicked lines; no `WARN` | `test_a_league_pregame_left_alone_when_off[off]` | ☑ |
+| An exhibition game, start to end, the pointer lit, away or left | Game Type, Exhibition, Accept, Computer for both teams, Accept, Game Controls, 6 Minutes, Game; the helper from then on | in the log: the halftime lines, `Waiting 8 seconds.`, `Return button clicked.`; at the end the Results and Return lines, then `Stopped.`; no `WARN Unexpected`; at least 40 buttons helped in time (within the 1 s Continue pause of showing), lit, away and left (the pointer on it) within 0.10 of 50/25/25; Return helped at halftime and at the end | `test_an_exhibition_game_through_halftime_to_the_end` | ☑ |
+| A league pre-game, on | `drive_league_pregame = true`; Game Type, League, Schedule, every game to Sim, the first game to Play, Play, Computer for both teams, Accept | in the log: `League play label found at …`, then the five buttons clicked in order; once the 4 s after Game are up, the League play label gone; no `WARN` | `test_a_league_pregame_driven_to_the_game[on]` | ☑ |
+| A league pre-game, off | `drive_league_pregame = false`; the same menus | after 20 s the screen is still on the home team's plans; no League play or clicked lines in the log; no `WARN` | `test_a_league_pregame_left_alone_when_off[off]` | ☑ |
