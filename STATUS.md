@@ -56,6 +56,10 @@ athc standings                  DONE
   of the active window's. It runs until Ctrl+C, which ends it with exit code 0.
   It was built as a program of its own and came into athc whole: code,
   pictures, fonts, tests, picture tools and documents.
+- Team names: read by template matching, on the scoreboard, the stadium
+  screen and at the coin toss. Every team of the NFL, the PNFL and the PCFL
+  is a line of `data/teams.txt`; the templates of the game's letters are in
+  `data/templates.npz`. Windows OCR and its seven `winrt` packages are gone.
 - As an athc tool: it has no options; its lines go through athc's console
   and into the run log, with no log of its own; a second one, a wrong name
   or value in its settings file and a missing module are a `FAIL` and exit
@@ -70,13 +74,13 @@ athc standings                  DONE
   `src/athc/cli/scorebug.py`, the tests in `tests/unit/scorebug/` with their
   frames and clips in `data/`, the picture tools in
   `tools/scorebug/` and their pictures in `docs/images/scorebug/`.
-- Tests: `tests/unit/scorebug` (3,401), `tests/integration/test_scorebug.py`
+- Tests: `tests/unit/scorebug` (3,733), `tests/integration/test_scorebug.py`
   for the command, and `tests/ai_driven`, a test on two games and two
   YouTube videos that is run by hand. The hand-run test passed on
   2026-12-31, before the game's own window was read by its picture: that has
   not been tried on real windows. The installer's Sandbox test has not been
   run since the move.
-- Open: thirteen entries in [TODO.md](TODO.md), four with a design in
+- Open: seventeen entries in [TODO.md](TODO.md), four with a design in
   `docs/design/TODO/`.
 - Design: [docs/design/scorebug.md](docs/design/scorebug.md); a new season
   and a new color: [scorebug-new-season.md](docs/design/scorebug-new-season.md),

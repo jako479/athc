@@ -8,18 +8,21 @@ import threading
 from collections.abc import Callable
 
 from athc.scorebug import windows
-from athc.scorebug.picture import Image, Picture
+from athc.scorebug.picture import (
+    CLIENT_LEFT,
+    CLIENT_SCALE,
+    CLIENT_TOP,
+    Image,
+    Picture,
+)
 from athc.scorebug.sources import GAME, whats_on
 from athc.scorebug.video.watcher import CHECK_EVERY, Watcher
 from athc.scorebug.windows import Rect
 
 PROGRAM = "Hike.exe"
 
-# Where the game picture is: its size, and how far it reaches out of the window's
-# drawing area at the left and at the top, for one that is this high.
+# How high the window's drawing area is where one of its pixels is one of the game's.
 CLIENT_HEIGHT = 480
-SCALE = 1.04865
-LEFT, TOP = 2.968, 21.694
 # The screen that the game was made for. On one of this size the game fills it, whatever
 # its window says, and its taskbar cuts the game off.
 SMALL_SCREEN = (640, 480)
@@ -41,11 +44,11 @@ def find_place(window: Rect, client: Rect) -> Picture:
     # screen cuts off, not a small one.
     larger = max(client.height / CLIENT_HEIGHT, 1.0)
     return Picture(
-        client.left - window.left - LEFT * larger,
-        client.top - window.top - TOP * larger,
-        SCALE * larger,
+        client.left - window.left - CLIENT_LEFT * larger,
+        client.top - window.top - CLIENT_TOP * larger,
+        CLIENT_SCALE * larger,
         # The frame below the drawing area is thinner here than in a video.
-        (TOP + CLIENT_HEIGHT) / SCALE,
+        (CLIENT_TOP + CLIENT_HEIGHT) / CLIENT_SCALE,
     )
 
 

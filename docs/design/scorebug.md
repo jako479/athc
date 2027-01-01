@@ -400,7 +400,9 @@ The steps below are the same for each of them.
    The coin toss ends with a box that says who chose what, as "Philadelphia chooses to
    receive". When it is read, the team that kicks has the ball, both teams have 3
    timeouts and there is no down. The score, the quarter and the time stay. In a video
-   where nothing was read yet, the game starts at 0 to 0.
+   where nothing was read yet, the game starts at 0 to 0. While the two teams are not
+   known, the box still tells that a kick comes, but not who kicks. A picture of the box
+   that is not clear, as with the mouse pointer on it, takes nothing back.
    Before an extra point the score screen lists kicks, and each team has a button for
    two-point plays. Once the team with the ball presses its own, that button is for the
    kicks again: then a two-point play comes.
@@ -408,15 +410,26 @@ The steps below are the same for each of them.
    score screen too. The play clock is in a small box there, which is still empty on
    the first frame of a score screen and stays empty before a kickoff. Until a number
    is read, it is 40. A kickoff and a try have no play clock.
-7. **Team names.** Windows' built-in text reader reads the cities, checked against every
-   city an NFL team has had. Where a city can have two teams, the nicknames in the
-   video's title decide.
-   The stadium screen, before the coin toss, names both teams as well: the city in
-   small letters and the nickname in big ones, the visitors at the top. Its nicknames
-   are used where the title names none.
-   Before its first read the scorebug tells Windows to keep the text reader loaded.
-   Windows otherwise unloads it once no window or capture uses its components any
-   more, and the next read would crash the program.
+7. **Team names.** They are read by template matching. The scorebug has a picture of each of
+   the game's letters, its template. It puts every team name together from them, sharp and
+   blurred, and takes the one that looks most like the picture. If none is alike enough,
+   nothing is read, and the next picture is tried.
+   - **The teams** are in `data/teams.txt`, one full name on each line: those of the NFL,
+     the PNFL and the PCFL. One list is for every league and season. A new team is a new
+     line.
+   - **The scoreboard** shows only the city. The first one that is read counts at once, and
+     another one after three reads in a row.
+   - **The stadium screen,** before the coin toss, has the city in small letters and the
+     nickname in big ones, the visitors at the top. The two are matched together with every
+     team first, and each on its own if no team fits.
+   - **The coin toss** always has the same sentence, so the whole sentence is matched: with
+     the game's two teams in either order, and with each choice. Without two different
+     teams only its word "chooses" is looked for.
+   - **A picture that did not change** is not read again.
+
+   Where a city can have two teams, the nicknames in the video's title decide, and those of
+   the stadium screen where the title names none. `New York A` and `New York N`, as the PNFL
+   wrote them until 2046, show as New York, and tell the Jets from the Giants.
 8. **Show it.** Every watched window has one see-through window of ours on top of it,
    called `ATHC Scorebug`. The score bug, in any style, and the notices are drawn in it:
    - **Its area** is the game's picture with the room above it and the room under it, so
@@ -878,10 +891,9 @@ it nobody listens, so a thread that still speaks at the end is not heard.
 - A line that cannot be written, as when the console is gone, is lost: the scorebug goes on,
   and Ctrl+C still stops it.
 - The look is saved in one try, with no waiting: that runs on the loop that draws the score.
-- Some modules are only imported when a window is first captured, Chrome is first asked
-  or a name is first read: `windows_capture`, `comtypes` and the three parts of `winrt`
-  that read text, each a package of its own. The command looks for each at the start
-  without importing it, as `comtypes` sets up the thread that imports it.
+- Two modules are only imported when a window is first captured or Chrome is first asked:
+  `windows_capture` and `comtypes`. The command looks for both at the start without
+  importing them, as `comtypes` sets up the thread that imports it.
 
 Every line about a window has the window's number and its process ID. The number counts up
 from 1 and is never used twice in one run. The process ID alone is not enough: two windows
@@ -940,7 +952,9 @@ src/athc/scorebug/
 ├── video/           # reading the picture of a window
 │   └── watcher.py  own_window.py  reader.py  locate.py  chrome.py  game_in_video.py
 │       scoreboard.py
-│       digits.py  names.py  situation.py  screens.py  toss.py  pause.py  clock.py
+│       digits.py  template_matching.py  names.py  situation.py  screens.py  toss.py
+│       pause.py  clock.py
+├── data/            # package data: the team names, and the templates of the game's letters
 ├── images/          # package data: bars, helmets, logos, and what the game's screens are known by
 └── fonts/           # package data: the bars' two fonts, each with its license
 
@@ -962,7 +976,7 @@ tools/scorebug/            # the tools that draw docs/images/scorebug
 | `display.py` | What the reading tells the display |
 | `bars.py` | Draws a network's bar, whole or in layers |
 | `changes.py` | How each network brings in a new down |
-| `teams.py` | The teams: their cities, short names, colors and pictures |
+| `teams.py` | The teams: the names that can be read, their cities, short names, colors and pictures |
 | `picture.py` | Where the game's picture is in a window, and how to cut from it |
 | `sources.py` | Which windows can show a game, and what plays in them |
 | `sheet.py` | The one see-through window of a watched window: keeps its picture, lays the score bug and the notice into it, and hands Windows what changed |
@@ -983,6 +997,7 @@ What reads the picture of a window is in `video/`:
 | `chrome.py` | Asks Chrome where the video is and what it does, and listens to the events. Its `ChromeWatcher` is the same driver, only that it does not search |
 | `game_in_video.py` | Finds the game in a video at a scoreboard, and works out its place from then on |
 | `scoreboard.py`, `digits.py`, `names.py`, `situation.py` | Read the scoreboard: the points, the teams, the quarter, the time and the down |
+| `template_matching.py` | Puts words together from the game's letters, and says how alike one and a picture are. `names.py` and `toss.py` read with it |
 | `screens.py`, `toss.py`, `pause.py` | Know the game's other screens |
 | `clock.py` | Runs our two clocks |
 
@@ -995,8 +1010,8 @@ a second one finds taken. Windows frees the name when the process ends, even aft
 
 ## Boundaries
 
-- **Windows only,** 10 or newer: it captures windows, listens to Windows' events, asks
-  Chrome through UI Automation and reads names with Windows' text reader.
+- **Windows only,** 10 or newer: it captures windows, listens to Windows' events and asks
+  Chrome through UI Automation.
 - **No options.** Everything has a shortcut, and the shortcuts are settings.
 - **No `--config` flag.** All of its settings are in `config_dir()/scorebug.toml`
   (`ATHC_CONFIG_DIR`), a file of its own that it makes itself. Tests isolate it by setting
@@ -1009,8 +1024,8 @@ a second one finds taken. Windows frees the name when the process ends, even aft
 - **Ctrl+C is its normal end,** with exit code 0, as for `athc autocontinue`.
 - **The game is only looked at.** Nothing is read from the game's program or its files,
   and nothing is ever written to them.
-- **OpenCV, Pillow, numpy, comtypes, windows-capture and winrt are required dependencies,**
-  but the command lazy-imports `app`, so discovery and `--help` work on a broken install;
+- **OpenCV, Pillow, numpy, comtypes and windows-capture are required dependencies,** but
+  the command lazy-imports `app`, so discovery and `--help` work on a broken install;
   running without one of them prints `FAIL Missing <module>. Reinstall athc.` and exits 2.
 - **Not a library.** Only `run` is meant to be called from outside the package.
 
@@ -1026,6 +1041,8 @@ lines and its exit codes.
 The test on real windows, [tests/ai_driven](../../tests/ai_driven/README.md), is run by
 hand and is not part of `uv run pytest`: two games and two YouTube videos at once. Run
 it after a change to how the scorebug finds, follows or leaves windows.
+
+Videos to test with, by size, weather and what shows: [game-videos.md](game-videos.md).
 
 The tools in `tools/scorebug` have no tests: their pictures are compared with the committed
 ones.
@@ -1045,7 +1062,10 @@ Nearly every picture was read before the next one came. But Python mostly uses o
 processor at a time, so with more than four videos the reading would fall behind. The
 capture itself and the drawing of the score bug are not in these numbers.
 
-That was before the scorebug asked Chrome. In a video in Chrome, looking for the first
+A name takes about 7 ms on the scoreboard and 3 ms at the coin toss, and a team 75 ms on
+the stadium screen, each only when its picture changes.
+
+The table is from before the scorebug asked Chrome. In a video in Chrome, looking for the first
 scoreboard takes 0.4 seconds of processor time every 1.4 seconds, until it is found.
 
 Asking also gives Chrome itself some work. For one video it took, of one processor:
@@ -1172,8 +1192,11 @@ bar, but Windows gets only the part that changed, and it is moved without being 
   toss. The next score screen sets both right.
 - The coin toss's box can also say "chooses to defend" a goal, which does not tell who
   kicks. None was seen. Two teams of one city cannot be told apart in the box.
-- The box's small letters are read in a player down to about 0.75 times the
-  recording's size, and not in a bad stream.
+- A team that is not in `data/teams.txt` shows as `Visitor` or `Home`, or is taken for one
+  that looks alike, such as Orlando for Arizona. A new team is a new line there.
+- In a very bad stream a name is only blocks at first, and is not read until it gets clearer.
+- Reading the names was not tried on a real stream in Discord, only on recordings squeezed
+  like one.
 - The kick was found on all 69 kickoffs measured in seven games, with 9 squib kicks, 6
   onside kicks and one game in snow. Onside kicks change the picture least. On snow a
   kick with no end zone in view may be missed.

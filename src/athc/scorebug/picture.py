@@ -14,6 +14,11 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 GAME_WIDTH = 616
 GAME_HEIGHT = 480
+# The game draws 640 x 480 pixels of its own, and the recordings made them smaller. How
+# many of them one unit of game coordinates is, and how far the picture reaches out of
+# them at the left and at the top.
+CLIENT_SCALE = 1.04865
+CLIENT_LEFT, CLIENT_TOP = 2.968, 21.694
 # Where the title bar of the game's window ends.
 FIELD_TOP = 21
 # Where the score bug can be, from the top down: right above the picture without its
@@ -89,6 +94,17 @@ class Picture:
         """Return where the picture starts below its title bar, for a score above it, or
         where it ends, for one under it: in captured-window pixels."""
         return self.top + (FIELD_TOP if place == ABOVE else self.end) * self.scale
+
+    def in_game_pixels(self) -> "Picture":
+        """Return the same place where one unit is one of the game's own 640 x 480
+        pixels, for what is as sharp as the game draws it."""
+        scale = self.scale / CLIENT_SCALE
+        return Picture(
+            self.left + CLIENT_LEFT * scale,
+            self.top + CLIENT_TOP * scale,
+            scale,
+            self.end * CLIENT_SCALE - CLIENT_TOP,
+        )
 
     def cut(self, frame: Image, x: int, y: int, width: int, height: int) -> Image:
         """Cut an area given in game coordinates, resized to game scale, in gray.

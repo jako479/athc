@@ -41,6 +41,8 @@ touched.
    uv run python tests/ai_driven/stage.py start E:\SBTEST "<link>&t=300s" "<link>&t=900s"
    ```
 
+   Videos to pick from: [game-videos.md](../../docs/design/game-videos.md).
+
    The windows are placed for two monitors of 1920 x 1080. For others, change the places at
    the top of `stage.py`.
 2. **Start a game in each copy,** by real mouse clicks: Game Type, Exhibition, two teams

@@ -4,6 +4,16 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-31 — **scorebug**: the team names, the stadium screen and the coin
+  toss were read with Windows OCR, which does not know the game's letters and
+  slipped when the picture was small or blurry. They are now read by template
+  matching, as the score and the clocks are: each name is put together from
+  the game's own letters, and the one most like the picture counts. Of 1,186
+  real pictures of names, good and bad, 1,156 were read right and one wrong.
+  The names come from one list for every league and season. With Windows OCR
+  its seven packages left athc, and with them their part of the installer. A
+  picture of a name now counts as changed much sooner than before: in the
+  larger cut Dallas and Denver differ too little for the old limit.
 - 2026-12-31 — **scorebug**: the scorebug was a program of its own, with its
   own installer, settings file, log and console lines. It is now the command
   `athc scorebug`, so coaches get it with athc and it behaves like the other

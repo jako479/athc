@@ -936,9 +936,9 @@ The command alone, in `test_scorebug.py`, with the tool's entry `athc.scorebug.a
 | Ctrl+C before it runs | `run` raises `KeyboardInterrupt` | exit 130; stderr ends `FAIL Interrupted.\n` | `test_ctrl_c_before_it_runs_is_interrupted` | ☑ |
 | A bug | `run` raises `RuntimeError` | exit 2; stderr: `FAIL Unexpected error. See <log> for details.\n`; the traceback in the run log | `test_a_bug_is_unexpected_with_its_traceback_in_the_log` | ☑ |
 | A missing module | `cv2` or `tkinter` cannot be imported | exit 2; stderr: `FAIL Missing <module>. Reinstall athc.\n` | `test_a_missing_module_exits_2` `[P]` | ☑ |
-| A module the scorebug only imports later | `comtypes`, `windows_capture` or one of the three parts of `winrt` that read text is not there | exit 2; the same line; `run` not called | `test_a_module_that_is_only_imported_later_is_missed_at_the_start` `[P]` | ☑ |
-| All of `winrt` is gone | nothing of `winrt` can be imported | exit 2; one `FAIL Missing winrt... Reinstall athc.` line; `run` not called | `test_a_package_that_is_gone_as_a_whole_is_missed_too` | ☑ |
-| Looking for those imports none of them | none of the five imported yet | exit 0; still none imported | `test_looking_for_the_later_modules_imports_none_of_them` | ☑ |
+| A module the scorebug only imports later | `comtypes` or `windows_capture` is not there | exit 2; the same line; `run` not called | `test_a_module_that_is_only_imported_later_is_missed_at_the_start` `[P]` | ☑ |
+| All of `comtypes` is gone | nothing of `comtypes` can be imported | exit 2; stderr: `FAIL Missing comtypes. Reinstall athc.\n`; `run` not called | `test_a_package_that_is_gone_as_a_whole_is_missed_too` | ☑ |
+| Looking for those imports none of them | neither of the two imported yet | exit 0; still none imported | `test_looking_for_the_later_modules_imports_none_of_them` | ☑ |
 
 ## Packaging check (real subprocess)
 | Case | Input | Expected | Test | Status |

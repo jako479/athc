@@ -7,25 +7,30 @@ import pytest
 
 from athc.scorebug.display import Play
 from athc.scorebug.picture import Image, Picture
-from athc.scorebug.teams import name_team
 from athc.scorebug.video import reader, toss
-from athc.scorebug.video.names import read_text
+from athc.scorebug.video.names import read_team
 from athc.scorebug.video.reader import GameReader
 from athc.scorebug.video.screens import cut_view
+from athc.scorebug.video.template_matching import Font, assemble, measure
 from athc.scorebug.video.toss import (
     ABOVE_BOX,
     BLACK_BELOW,
     BLANK_SHARE,
+    BOX_LINE,
     BOX_LOW,
+    CHOOSES_SURE,
     DARK_SHARE,
     HEADS_TAILS,
     MIN_HEADS_TAILS_MATCH,
+    MIN_LEAD,
     MIN_STADIUM_MATCH,
+    SENTENCE_SURE,
     SQUARE_AREA,
     STADIUM_LABELS,
     VIEW_EDGE,
     Choice,
     Toss,
+    _break_lines,
     away_kicks,
     cut_box,
     cut_teams,
@@ -35,7 +40,7 @@ from athc.scorebug.video.toss import (
     is_dark,
     is_heads_or_tails,
     is_stadium,
-    parse_toss,
+    read_toss,
 )
 
 WHOLE = Picture(0, 0, 1)
@@ -123,6 +128,13 @@ def test_the_eight_columns_at_each_side_do_not_count(columns, blank):
     assert is_blank(view) is blank
 
 
+@pytest.mark.parametrize(("gray", "cut"), [(99, 100), (100, 100), (101, 101)])
+def test_the_photo_is_a_gray_of_100_at_least(gray, cut):
+    screen = np.full((480, 616, 3), gray, np.uint8)
+    for image in cut_teams(screen, WHOLE):
+        assert (image == cut).all()
+
+
 STADIUMS = ["stadium", "stadium_halftime", "stadium_3com"]
 # The one after halftime shows the same picture as the one before the game.
 DIFFERENT_STADIUMS = ["stadium", "stadium_3com"]
@@ -183,76 +195,38 @@ TEAMS = {
 }
 
 
+def read_teams(frame: Image, picture: Picture) -> list[tuple[str, str]]:
+    """Read both teams of a stadium screen."""
+    away_city, away_nickname, home_city, home_nickname = cut_teams(frame, picture)
+    return [read_team(away_city, away_nickname), read_team(home_city, home_nickname)]
+
+
 @pytest.mark.parametrize(("name", "teams"), TEAMS.items())
-def test_windows_reads_the_teams_of_a_real_stadium_screen(frame, name, teams):
-    away_city, away_nick, home_city, home_nick = (
-        read_text(image) for image in cut_teams(frame(name), WHOLE)
-    )
-    assert [name_team(away_city, away_nick), name_team(home_city, home_nick)] == teams
+def test_reads_the_teams_of_a_real_stadium_screen(frame, name, teams):
+    assert read_teams(frame(name), WHOLE) == teams
 
 
 @pytest.mark.parametrize(
     ("name", "teams"), [(name, TEAMS[name]) for name in DIFFERENT_STADIUMS]
 )
-@pytest.mark.parametrize("scale", [0.7, 1.5, 2.25])
-def test_windows_reads_the_teams_at_every_size(in_window, name, teams, scale):
-    window, picture = in_window(name, scale, 100, 0), Picture(100, 0, scale)
-    away_city, away_nick, home_city, home_nick = (
-        read_text(image) for image in cut_teams(window, picture)
-    )
-    assert [name_team(away_city, away_nick), name_team(home_city, home_nick)] == teams
+@pytest.mark.parametrize("scale", [0.5, 0.7, 1.5, 2.25])
+def test_reads_the_teams_at_every_size(in_window, name, teams, scale):
+    window = in_window(name, scale, 100, 0)
+    assert read_teams(window, Picture(100, 0, scale)) == teams
+
+
+@pytest.mark.parametrize(("name", "teams"), TEAMS.items())
+def test_reads_the_teams_in_a_bad_stream(in_bad_stream, name, teams):
+    assert read_teams(in_bad_stream(name), Picture(0, 0, 1.3)) == teams
 
 
 def test_the_words_are_cut_without_the_photo_behind_them(frame):
-    # Only what is as bright as the words is left, for the text reader.
+    # What is darker than a gray of 100 is only photo, and is raised to it.
     for image in cut_teams(frame("stadium"), WHOLE):
         assert image.dtype == np.uint8
-        lit = image[image > 0]
-        assert lit.size and lit.min() >= toss.WORD_FLOOR
-        assert (image == 0).mean() > 0.7
-
-
-@pytest.mark.parametrize(
-    ("text", "toss"),
-    [
-        (
-            "U'RSHINGTON: Philadelphia chooses to receive. Choose goal to defend.",
-            Toss("Philadelphia", Choice.RECEIVE),
-        ),
-        (
-            "Philadelphia chooses to receive. Choose goal to defend.",
-            Toss("Philadelphia", Choice.RECEIVE),
-        ),
-        (
-            "DENVER: San Francisco chooses to kick. Choose goal to defend.",
-            Toss("San Francisco", Choice.KICK),
-        ),
-        (
-            "DENVER: Jacksonville chooses to defend North goal. Choose to receive or kick?",
-            Toss("Jacksonville", Choice.GOAL),
-        ),
-        # With the wind's line below it, and with the lines as the box breaks them.
-        (
-            "CHICRGO: San Francisco chooses to receive. Choose goal to defend. Wind: MPH",
-            Toss("San Francisco", Choice.RECEIVE),
-        ),
-        (
-            "CHICAGO: San\nFrancisco chooses\nto  Receive. Choose",
-            Toss("San Francisco", Choice.RECEIVE),
-        ),
-        # The colon was read as something else: the team before it is in capitals.
-        (
-            "WRSHINGTOV. Philadelphia chooses to receive. Choose goal to defend.",
-            Toss("Philadelphia", Choice.RECEIVE),
-        ),
-        ("NEW YORK New York chooses to kick.", Toss("New York", Choice.KICK)),
-        ("ST. LOUIS: St. Louis chooses to kick.", Toss("St. Louis", Choice.KICK)),
-        ("Receive Kick Defend North goal Defend South goal", None),
-        ("Washington chooses to", None),
-    ],
-)
-def test_reads_the_sentence(text, toss):
-    assert parse_toss(text) == toss
+        assert image.min() == 100
+        assert image.max() > 200
+        assert (image == 100).mean() > 0.6
 
 
 @pytest.mark.parametrize(
@@ -262,12 +236,14 @@ def test_reads_the_sentence(text, toss):
         (Toss("Washington", Choice.RECEIVE), "Washington", "Philadelphia", False),
         (Toss("Washington", Choice.KICK), "Washington", "Philadelphia", True),
         (Toss("Philadelphia", Choice.KICK), "Washington", "Philadelphia", False),
-        (Toss("Phi1adelphia", Choice.KICK), "Washington", "Philadelphia", False),
         (Toss("Washington", Choice.GOAL), "Washington", "Philadelphia", None),
         (Toss("Denver", Choice.RECEIVE), "Washington", "Philadelphia", None),
         (Toss("New York", Choice.RECEIVE), "New York", "New York", None),
         (Toss("Washington", Choice.RECEIVE), None, "Philadelphia", None),
         (Toss("Washington", Choice.RECEIVE), "Washington", None, None),
+        # The box does not tell who chose what.
+        (Toss(None, None), "Washington", "Philadelphia", None),
+        (Toss(None, None), None, None, None),
     ],
 )
 def test_tells_who_kicks(toss, away, home, kicks):
@@ -280,6 +256,13 @@ BOXES = {
     "toss_box_halftime": "Washington",
     "toss_box_overtime": "Philadelphia",
     "toss_box_on_black": "San Francisco",
+}
+# The two teams of each box's game.
+BOX_TEAMS = {
+    "toss_box_opening": ("Washington", "Philadelphia"),
+    "toss_box_halftime": ("Washington", "Philadelphia"),
+    "toss_box_overtime": ("Washington", "Philadelphia"),
+    "toss_box_on_black": ("Chicago", "San Francisco"),
 }
 # The other two are drawn like the opening one.
 DIFFERENT_BOXES = ["toss_box_opening", "toss_box_on_black"]
@@ -322,7 +305,6 @@ def test_no_other_box_is_the_sentence_box_at_any_size(in_window, name, scale):
 
 @pytest.mark.parametrize("name", DIFFERENT_BOXES)
 def test_knows_the_sentence_box_in_a_bad_stream(in_bad_stream, name):
-    # Its text is too small to be read there, though.
     assert has_box(in_bad_stream(name), Picture(0, 0, 1.3))
 
 
@@ -466,25 +448,154 @@ def test_the_menu_is_looked_for_above_the_box(monkeypatch, line, looked_at):
 
 
 @pytest.mark.parametrize(("name", "city"), BOXES.items())
-def test_windows_reads_a_real_box(frame, name, city):
-    text = read_text(cut_box(frame(name), WHOLE))
-    assert parse_toss(text) == Toss(city, Choice.RECEIVE)
+def test_reads_a_real_box(frame, name, city):
+    box = cut_box(frame(name), WHOLE)
+    assert read_toss(box, *BOX_TEAMS[name]) == Toss(city, Choice.RECEIVE)
+
+
+@pytest.mark.parametrize(("name", "city"), BOXES.items())
+@pytest.mark.parametrize("scale", [0.5, 0.65, 0.8, 1.5, 2.25])
+def test_reads_who_chose_at_every_size(in_window, name, city, scale):
+    box = cut_box(in_window(name, scale, 100, 0), Picture(100, 0, scale))
+    assert read_toss(box, *BOX_TEAMS[name]) == Toss(city, Choice.RECEIVE)
+
+
+@pytest.mark.parametrize(("name", "city"), BOXES.items())
+def test_reads_who_chose_in_a_bad_stream(in_bad_stream, name, city):
+    box = cut_box(in_bad_stream(name), Picture(0, 0, 1.3))
+    assert read_toss(box, *BOX_TEAMS[name]) == Toss(city, Choice.RECEIVE)
 
 
 @pytest.mark.parametrize(
-    ("name", "city"),
-    # The one before overtime has the same sentence as the opening one.
-    [each for each in BOXES.items() if each[0] != "toss_box_overtime"],
+    "name",
+    [
+        "toss_menu",
+        "toss_coin",
+        "toss_heads_tails",
+        "blank",
+        "referee_on_black",
+        "halftime",
+        "stadium",
+    ],
 )
-@pytest.mark.parametrize("scale", [0.8, 1.5, 2.25])
-def test_windows_reads_who_chose_at_these_sizes(in_window, name, city, scale):
-    # In a smaller player the box's small letters are no longer read.
-    window, picture = in_window(name, scale, 100, 0), Picture(100, 0, scale)
-    toss = parse_toss(read_text(cut_box(window, picture)))
-    assert toss is not None
-    assert toss.choice is Choice.RECEIVE
-    # The city may come with a slip, which matching it to the two teams forgives.
-    assert away_kicks(toss, city, "Elsewhere") is False
+def test_no_other_screen_says_that_a_team_has_chosen(frame, name):
+    box = cut_box(frame(name), WHOLE)
+    assert read_toss(box, "Washington", "Philadelphia") is None
+
+
+def write_box(*lines: str) -> Image:
+    """Return the place of the sentence with these lines in a gray box."""
+    box = np.full((78, 150), 60, np.float32)
+    for row, line in enumerate(lines):
+        word = assemble(Font.BOX, line)
+        part = box[12 + 12 * row :, 12:][: word.shape[0], : word.shape[1]]
+        part[:] = part * (1 - word) + 220 * word
+    return box.astype(np.uint8)
+
+
+NORTH = "defend North goal.", "Choose to receive", "or kick?"
+# The visitors, the home team, who chose what, and the lines as the box breaks them.
+SENTENCES = [
+    (
+        ("Pittsburgh", "Denver"),
+        Toss("Denver", Choice.RECEIVE),
+        ("PITTSBURGH:", "Denver chooses to", "receive. Choose", "goal to defend."),
+    ),
+    (
+        ("Pittsburgh", "Denver"),
+        Toss("Denver", Choice.KICK),
+        ("PITTSBURGH:", "Denver chooses to", "kick. Choose goal", "to defend."),
+    ),
+    (
+        ("Pittsburgh", "Denver"),
+        Toss("Denver", Choice.GOAL),
+        ("PITTSBURGH:", "Denver chooses to", *NORTH),
+    ),
+    (
+        ("Pittsburgh", "Denver"),
+        Toss("Pittsburgh", Choice.RECEIVE),
+        ("DENVER: Pittsburgh", "chooses to", "receive. Choose", "goal to defend."),
+    ),
+    (
+        ("Pittsburgh", "Denver"),
+        Toss("Pittsburgh", Choice.KICK),
+        ("DENVER: Pittsburgh", "chooses to kick.", "Choose goal to", "defend."),
+    ),
+    (
+        ("Pittsburgh", "Denver"),
+        Toss("Pittsburgh", Choice.GOAL),
+        ("DENVER: Pittsburgh", "chooses to defend", "South goal. Choose", "to receive"),
+    ),
+    (
+        ("Atlanta", "Pittsburgh"),
+        Toss("Atlanta", Choice.RECEIVE),
+        ("PITTSBURGH:", "Atlanta chooses to", "receive. Choose", "goal to defend."),
+    ),
+]
+
+
+@pytest.mark.parametrize(("teams", "said", "lines"), SENTENCES)
+def test_reads_each_sentence_whoever_is_at_home(teams, said, lines):
+    away, home = teams
+    assert read_toss(write_box(*lines), away, home) == said
+    assert read_toss(write_box(*lines), home, away) == said
+
+
+@pytest.mark.parametrize(
+    ("text", "width", "lines"),
+    [
+        ("Atlanta chooses to", 130, ["Atlanta chooses to"]),
+        ("PITTSBURGH: Denver", 132, ["PITTSBURGH:", "Denver"]),
+    ],
+)
+def test_a_line_of_the_box_is_130_wide_at_most(text, width, lines):
+    assert BOX_LINE == 130
+    assert measure(Font.BOX, text) == width
+    assert _break_lines(text) == lines
+
+
+@pytest.mark.parametrize(
+    ("away", "home"),
+    [
+        (None, "Philadelphia"),
+        ("Washington", None),
+        (None, None),
+        # Both teams of one city: the sentence would be the same for either.
+        ("New York", "New York"),
+        # A city that has a letter with no template.
+        ("Montréal", "Philadelphia"),
+    ],
+)
+def test_without_two_different_teams_it_only_knows_that_one_has_chosen(
+    frame, away, home
+):
+    box = cut_box(frame("toss_box_opening"), WHOLE)
+    assert read_toss(box, away, home) == Toss(None, None)
+
+
+def test_the_box_of_another_game_does_not_tell_who_chose(frame):
+    box = cut_box(frame("toss_box_opening"), WHOLE)
+    assert read_toss(box, "Denver", "Miami") == Toss(None, None)
+
+
+@pytest.mark.parametrize(
+    ("chooses", "best", "second", "said"),
+    [
+        (CHOOSES_SURE, 1.0, 0.0, Toss("Denver", Choice.RECEIVE)),
+        (CHOOSES_SURE - 0.01, 1.0, 0.0, None),
+        (1.0, SENTENCE_SURE, 0.0, Toss("Denver", Choice.RECEIVE)),
+        (1.0, SENTENCE_SURE - 0.01, 0.0, Toss(None, None)),
+        (1.0, 1.0, 1.0 - MIN_LEAD, Toss("Denver", Choice.RECEIVE)),
+        (1.0, 1.0, 1.0 - MIN_LEAD + 0.01, Toss(None, None)),
+    ],
+)
+def test_the_sentence_must_be_clear(monkeypatch, chooses, best, second, said):
+    assert (CHOOSES_SURE, SENTENCE_SURE, MIN_LEAD) == (0.76, 0.8, 0.02)
+    # The word that makes it a sentence, then each sentence that it could be.
+    matches = iter([chooses, best, second, *[0.0] * 6])
+    monkeypatch.setattr(toss, "likeness", lambda *_: next(matches))
+    box = np.zeros((78, 150), np.uint8)
+    assert read_toss(box, "Denver", "Pittsburgh") == said
 
 
 # The mouse pointer lies on Tails in the first and on Heads in the second.
@@ -600,6 +711,43 @@ def test_the_coin_toss_sets_the_game_up(game):
     assert (display.away_nickname, display.home_nickname) == ("redskins", "eagles")
     assert game.reader.clock.kick_due
     assert game.reader.is_playing
+
+
+def test_a_video_opened_at_the_coin_toss_starts_the_game_without_a_kicker(game):
+    game.show("toss_box_opening")
+    display = game.reader.display
+    assert display is not None
+    assert str(display) == "Visitor 0, Home 0"
+    assert display.away_has_ball is None
+    assert display.play is Play.KICKOFF
+    # Wound back: the same box says more once the teams are known.
+    game.show("stadium", "toss_box_opening")
+    assert game.reader.display.away_has_ball is True
+
+
+def test_an_unclear_picture_of_the_box_takes_nothing_back(game, frame):
+    game.show("stadium", "toss_box_opening")
+    assert game.reader.display.away_has_ball is True
+    # Something lies over both names.
+    covered = frame("toss_box_opening")
+    covered[355:382, 246:330] = 60
+    assert read_toss(cut_box(covered, WHOLE), *BOX_TEAMS["toss_box_opening"]) == Toss(
+        None, None
+    )
+    game.reader.read(covered, WHOLE)
+    assert game.reader.display.away_has_ball is True
+    # The next coin toss starts anew.
+    game.show("one_frame_14_3")
+    game.reader.read(covered, WHOLE)
+    assert game.reader.display.away_has_ball is None
+
+
+def test_two_teams_of_one_city_leave_open_who_kicks(game):
+    for name in (game.reader.away_name, game.reader.home_name):
+        name.settle("New York")
+    game.show("toss_box_opening")
+    assert str(game.reader.display) == "New York 0, New York 0"
+    assert game.reader.display.away_has_ball is None
 
 
 def test_the_score_is_back_with_the_field_and_the_kick_is_seen(game):

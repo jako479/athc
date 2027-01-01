@@ -8,6 +8,8 @@
 
 ## 1.0.0
 
+- [ ] scorebug: PCFL teams' short names, colors, logos, video titles
+- [ ] scorebug: standings from the stadium screen, by template matching
 - [ ] scorebug: highlight penalties in video processing
 - [ ] scorebug: record the score bug with OBS, as a source of its own beside the game; see [docs/design/TODO/scorebug-obs-support.md](docs/design/TODO/scorebug-obs-support.md)
 - [ ] scorebug: on Prime, write the down in a team's alternate color when its own reads as black or the two teams look alike

@@ -11,6 +11,7 @@ from athc.scorebug.display import OVERTIME, Display, Play
 from athc.scorebug.picture import Picture
 from athc.scorebug.video import reader, scoreboard
 from athc.scorebug.video.reader import PAUSED_AFTER, GameReader
+from athc.scorebug.video.scoreboard import Score
 from athc.scorebug.video.situation import (
     Situation,
     read_field_clock,
@@ -989,6 +990,39 @@ def test_display_says_what_kind_of_play_comes(field, frame, name, play):
     field.snap()
     field.watch(1)
     assert field.game.display.play is play
+
+
+@pytest.mark.parametrize(
+    ("read", "nickname", "shown"),
+    [
+        ("New York A", "", ("New York", "jets")),
+        ("New York N", "", ("New York", "giants")),
+        # The stadium screen has told the nickname.
+        ("New York A", "titans", ("New York", "titans")),
+        ("New York", "", ("New York", "")),
+        ("New York", "jets", ("New York", "jets")),
+    ],
+)
+def test_display_shows_both_new_yorks_without_their_letter(read, nickname, shown):
+    game = GameReader()
+    game.score.update(Score(0, 0))
+    for name in (game.away_name, game.home_name):
+        name.settle(read)
+    game.away_nickname = game.home_nickname = nickname
+    display = game.display
+    assert display is not None
+    assert (display.away_name, display.away_nickname) == shown
+    assert (display.home_name, display.home_nickname) == shown
+
+
+def test_a_name_that_cannot_be_read_shows_as_visitor_or_home(frame):
+    screen = frame("final_28_14")
+    # Where both names are on it.
+    for top in (218, 257):
+        screen[top : top + 22, 6:116] = 60
+    game = GameReader()
+    game.read(screen, WHOLE)
+    assert str(game.display) == "Visitor 28, Home 14"
 
 
 def test_display_forgets_a_kick_at_the_next_scoreboard(field, frame):

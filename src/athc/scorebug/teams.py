@@ -1,9 +1,10 @@
-"""The NFL's teams: their cities, short names, colors and pictures."""
+"""The teams: the names that can be read, and the NFL's cities, short names, colors
+and pictures."""
 
 import re
-from collections.abc import Iterable
 from dataclasses import dataclass
-from difflib import get_close_matches
+from functools import cache
+from importlib.resources import files
 from typing import NamedTuple
 
 Color = tuple[int, int, int]
@@ -248,15 +249,43 @@ CITIES: dict[str, tuple[str, ...]] = {
     "Tennessee": ("TEN", "titans", "oilers"),
     "Washington": ("WAS", "redskins", "commanders"),
 }
-# How alike a word that was read and a name must be, to count as that name.
-CITY_LIKENESS = 0.8
+# How the PNFL told its two New Yorks apart until 2046: the city and the nickname to
+# show for each.
+LETTERED_CITIES = {
+    "New York A": ("New York", "jets"),
+    "New York N": ("New York", "giants"),
+}
 # The Rams' logo has said LA since they left.
 MOVED_AWAY = {("St. Louis", "rams")}
+# A team that only shares its nickname with an NFL team, and is shown plain.
+NAMESAKES = {("Boston College", "eagles")}
 # Newer or shorter names that a video title may use.
 OTHER_NAMES = {
     "bucs": "buccaneers",
     "niners": "49ers",
 }
+
+
+@cache
+def load_teams() -> tuple[str, ...]:
+    """Return every team that can be read, as teams.txt writes it."""
+    text = files("athc.scorebug").joinpath("data", "teams.txt").read_text("utf-8")
+    return tuple(line.strip() for line in text.splitlines() if line.strip())
+
+
+@cache
+def split_teams() -> frozenset[tuple[str, str]]:
+    """Return the city and the nickname of every team.
+
+    A nickname has one word or two, and the file does not tell which. So each team is
+    split both ways, and the picture decides.
+    """
+    return frozenset(
+        (" ".join(words[:-count]), " ".join(words[-count:]))
+        for words in map(str.split, load_teams())
+        for count in (1, 2)
+        if len(words) > count
+    )
 
 
 def find_nicknames(video: str) -> tuple[str, str]:
@@ -284,7 +313,9 @@ def find_team(city: str, nickname: str = "") -> Team:
     """
     nickname = OTHER_NAMES.get(nickname, nickname)
     short, *names = CITIES.get(city, (city[:3].upper(),))
-    if nickname in names or (not names and nickname in CBS_COLORS):
+    if (city, nickname) in NAMESAKES:
+        name = ""
+    elif nickname in names or (not names and nickname in CBS_COLORS):
         name = nickname
     else:
         name = names[0] if names else ""
@@ -301,26 +332,3 @@ def find_team(city: str, nickname: str = "") -> Team:
         CBS_COLORS.get(name, UNKNOWN_COLOR),
         (city, name) not in MOVED_AWAY,
     )
-
-
-def _closest(text: str, names: Iterable[str]) -> str:
-    """Return the name that the text looks most like; empty if none comes close."""
-    close = get_close_matches(text.lower(), names, n=1, cutoff=CITY_LIKENESS)
-    return close[0] if close else ""
-
-
-def name_team(city_text: str, nickname_text: str) -> tuple[str, str]:
-    """Name a team from the two words that the stadium screen shows for it.
-
-    Return the city as CITIES spells it and the nickname in small letters, each empty
-    where it is not clear. The nickname must be one of the city's own teams, or of any
-    team where the city is not clear; one that a single city has gives that city.
-    """
-    cities = {city.lower(): city for city in CITIES}
-    city = cities.get(_closest(city_text, cities), "")
-    nickname = _closest(nickname_text, CITIES[city][1:] if city else CBS_COLORS)
-    if nickname and not city:
-        homes = [home for home, (_, *teams) in CITIES.items() if nickname in teams]
-        if len(homes) == 1:
-            city = homes[0]
-    return city, nickname

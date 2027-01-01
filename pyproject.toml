@@ -28,13 +28,6 @@ dependencies = [
     "numpy>=2.4.6",
     "comtypes>=1.5.1",
     "windows-capture>=2.0.1",
-    "winrt-runtime>=4.2.1",
-    "winrt-windows-foundation>=4!10.0.28000.3231",
-    "winrt-windows-foundation-collections>=4!10.0.28000.3231",
-    "winrt-windows-globalization>=4!10.0.28000.3231",
-    "winrt-windows-graphics-imaging>=4!10.0.28000.3231",
-    "winrt-windows-media-ocr>=4!10.0.28000.3231",
-    "winrt-windows-storage-streams>=4!10.0.28000.3231",
 ]
 
 # Dev tooling is a dependency group, not an extra: extras ship to whoever
@@ -82,7 +75,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 "athc.autocontinue" = ["images/*.png"]
 "athc.pdbtoexcel" = ["resources/*.bin"]
-"athc.scorebug" = ["images/**/*.png", "fonts/*"]
+"athc.scorebug" = ["images/**/*.png", "fonts/*", "data/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

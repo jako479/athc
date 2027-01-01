@@ -348,12 +348,14 @@ Check 'scorebug: lists its shortcuts, and no FAIL' (
     ($said -match 'Press Ctrl\+C in this window to stop\.') -and ($said -notmatch '(?m)^FAIL '))
 # Its settings file is no seeded one: the scorebug makes it at its first start.
 Check 'scorebug: made its settings file' (Test-Path (Join-Path $cfgDir 'scorebug.toml'))
-# No window has a game here, so check that what it would draw with is in the
-# bundle: a bar, a font and its license, and the two compiled packages it only
-# loads at its first window. (Its start has looked for those and for comtypes,
-# which is in the bundle's archive, or it would have said FAIL Missing.)
+# No window has a game here, so check that what it would draw and read with is
+# in the bundle: a bar, a font and its license, the team names, the templates
+# of the game's letters, and the compiled package it only loads at its first
+# window. (Its start has looked for that one and for comtypes, which is in the
+# bundle's archive, or it would have said FAIL Missing.)
 foreach ($file in 'athc\scorebug\images\bars\cbs.png', 'athc\scorebug\fonts\RobotoFlex.ttf',
-                  'athc\scorebug\fonts\RobotoFlex-OFL.txt', 'windows_capture', 'winrt') {
+                  'athc\scorebug\fonts\RobotoFlex-OFL.txt', 'athc\scorebug\data\teams.txt',
+                  'athc\scorebug\data\templates.npz', 'windows_capture') {
     Check "scorebug: $file bundled" (Test-Path (Join-Path $app "_internal\$file"))
 }
 

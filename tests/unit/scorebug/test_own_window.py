@@ -6,11 +6,10 @@ import pytest
 
 from athc.scorebug import windows
 from athc.scorebug.display import Cover
-from athc.scorebug.picture import ABOVE, UNDER
+from athc.scorebug.picture import ABOVE, CLIENT_SCALE, UNDER
 from athc.scorebug.sources import GAME
 from athc.scorebug.video import own_window, watcher
 from athc.scorebug.video.own_window import (
-    SCALE,
     SMALL_SCREEN,
     OwnWindowWatcher,
     find_place,
@@ -103,17 +102,27 @@ def test_the_place_in_the_window():
 @pytest.mark.parametrize(
     ("height", "scale"),
     [
-        (480, SCALE),
-        (479, SCALE),
-        (457, SCALE),
-        (481, SCALE * 481 / 480),
-        (960, SCALE * 2),
+        (480, CLIENT_SCALE),
+        (479, CLIENT_SCALE),
+        (457, CLIENT_SCALE),
+        (481, CLIENT_SCALE * 481 / 480),
+        (960, CLIENT_SCALE * 2),
     ],
 )
 def test_the_picture_is_never_smaller_than_its_real_size(height, scale):
     # A drawing area that is lower is a cut one, not a small one.
     picture = find_place(Rect(0, 0, 646, 509), Rect(3, 26, 640, height))
     assert picture.scale == pytest.approx(scale)
+
+
+@pytest.mark.parametrize("larger", [1, 2])
+def test_the_games_own_pixels_are_those_of_the_drawing_area(larger):
+    client = Rect(102, 80, 640 * larger, 480 * larger)
+    pixels = find_place(Rect(100, 50, 700 * larger, 600 * larger), client)
+    pixels = pixels.in_game_pixels()
+    assert (pixels.left, pixels.top) == pytest.approx((2, 30))
+    assert pixels.scale == pytest.approx(larger)
+    assert pixels.end == pytest.approx(480)
 
 
 WHOLE_SCREEN = Rect(0, 0, 1920, 1080)

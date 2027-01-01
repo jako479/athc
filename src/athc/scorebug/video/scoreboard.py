@@ -102,8 +102,9 @@ MOST_UNEVEN, SOFTNESS = 0.05, 0.6
 # either; the total settles it.
 TIE_LEAD = 0.10
 
-NAME_X, NAME_WIDTH, NAME_HEIGHT = 10, 106, 16
-NAME_YS = (221, 260)
+# Where the team names are, with some room around them, in the game's own pixels.
+NAME_X, NAME_WIDTH, NAME_HEIGHT = 2, 112, 24
+NAME_YS = (206, 247)
 
 
 @dataclass(frozen=True)
@@ -315,11 +316,11 @@ def read_score(strip: Image) -> Score | None:
     return Score(away, home)
 
 
-def cut_names(strip: Image) -> tuple[Image, Image]:
-    """Return the pictures of the visiting and home team names, from the strip."""
-    x = NAME_X - STRIP_X
-    away_y, home_y = (y - STRIP_Y for y in NAME_YS)
-    return (
-        strip[away_y : away_y + NAME_HEIGHT, x : x + NAME_WIDTH],
-        strip[home_y : home_y + NAME_HEIGHT, x : x + NAME_WIDTH],
+def cut_names(frame: Image, aligned: Picture) -> tuple[Image, Image]:
+    """Cut the visiting and the home team's name out of a frame, in the game's own
+    pixels. The picture's place must be corrected by the scoreboard's labels."""
+    pixels = aligned.in_game_pixels()
+    away, home = (
+        pixels.cut(frame, NAME_X, y, NAME_WIDTH, NAME_HEIGHT) for y in NAME_YS
     )
+    return away, home

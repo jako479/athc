@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from athc.scorebug.picture import Picture
+from athc.scorebug.picture import CLIENT_LEFT, CLIENT_SCALE, CLIENT_TOP, Picture
 from athc.scorebug.video import scoreboard
 from athc.scorebug.video.scoreboard import (
     MAX_LABEL_SPREAD,
@@ -15,6 +15,7 @@ from athc.scorebug.video.scoreboard import (
     _is_whole,
     align,
     confirm_total,
+    cut_names,
     cut_strip,
     read_score,
 )
@@ -222,6 +223,14 @@ def test_skips_a_tiny_digit_that_looks_different_when_blurred(monkeypatch):
     area = np.zeros((68, 608), np.uint8)
     assert scoreboard.read_number(area, "down", 538, 237).lead == 0
     assert scoreboard.read_number(area, "down", 538, 237).lead == 0.5
+
+
+def test_the_names_are_cut_in_the_games_own_pixels():
+    # A picture whose every pixel is one of the game's own.
+    frame = np.random.default_rng(0).integers(0, 256, (480, 640), np.uint8)
+    away, home = cut_names(frame, Picture(-CLIENT_LEFT, -CLIENT_TOP, CLIENT_SCALE))
+    assert np.array_equal(away, frame[206:230, 2:114])
+    assert np.array_equal(home, frame[247:271, 2:114])
 
 
 @pytest.mark.parametrize(

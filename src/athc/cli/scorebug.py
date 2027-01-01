@@ -18,16 +18,10 @@ EXAMPLES = """Examples:
   athc scorebug
 """
 
-# What the scorebug imports only when it first captures a window, asks Chrome
-# for a video or reads a name. They are looked for, not imported: comtypes sets
-# up the thread that imports it. Each part of winrt is a package of its own.
-_IMPORTED_LATER = (
-    "comtypes",
-    "windows_capture",
-    "winrt.windows.graphics.imaging",
-    "winrt.windows.media.ocr",
-    "winrt.windows.storage.streams",
-)
+# What the scorebug imports only when it first captures a window or asks Chrome
+# for a video. They are looked for, not imported: comtypes sets up the thread
+# that imports it.
+_IMPORTED_LATER = ("comtypes", "windows_capture")
 
 
 @click.command(

@@ -2,7 +2,7 @@
 
 Cases covered for the scorebug, `src/athc/scorebug`. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; the one that is new here, the messages, has a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 3401 passing.
+The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; the two that are new here, the messages and the template matching, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 3733 passing.
 
 The command itself, with the tool stubbed: [tests/integration/README.md](../../integration/README.md#athc-scorebug). The scorebug on real games and real videos is not tested here: [tests/ai_driven](../../ai_driven/README.md) is run by hand.
 
@@ -12,8 +12,9 @@ The command itself, with the tool stubbed: [tests/integration/README.md](../../i
 |---|---|
 | `data/frames/` | Real frames of the league's recordings, 616 x 480, and whole pictures of its videos on YouTube: [README](data/frames/README.md) |
 | `data/clips/` | Stretches of two recordings, frame for frame, with what shows on each frame: [README](data/clips/README.md) |
+| `data/names/` | Real pictures of team names from bad videos: [README](data/names/README.md) |
 | `conftest.py` | The fixtures that load them; `Drawing`, a stand-in for the one window; `KnownPlaces`, a stand-in for Windows' events; `Said`, a stand-in for athc's console |
-| The package's own pictures and fonts | `src/athc/scorebug/images` and `fonts`, as the scorebug loads them |
+| The package's own pictures, fonts and data | `src/athc/scorebug/images`, `fonts` and `data`, as the scorebug loads them |
 
 - Helpers are imported by their full name, as everywhere in athc: `from tests.unit.scorebug.conftest import ...`. Some test files share theirs the same way.
 - Most tests draw into stand-ins. A few open real windows of their own on the desktop, or ask Windows about them: `test_sheet.py`, `test_windows.py`, `test_window_events.py`, `test_capture.py`, `test_keys.py`. They need an unlocked PC: one of them changes the order of real windows, which Windows does not do behind its lock screen.
@@ -41,6 +42,21 @@ The command itself, with the tool stubbed: [tests/integration/README.md](../../i
 | Something that failed | an error with line breaks, what failed and what to do then | `<what>: <text>. <then>` at `warn_traced`, on one line; no log named | `test_a_failure_has_the_errors_text_as_its_reason` | ☑ |
 | The same, an error without a text | `OSError()` | `<what>. <then>` | `test_a_failure_without_a_text_has_no_reason` | ☑ |
 
+## video/template_matching.py — words from the game's letters
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| Which letters have a template | `St. Louis` and `Montréal` on the scoreboard; capitals and small letters of the stadium screen's city | there, not there; only capitals | `test_knows_which_letters_have_a_template` `[P]` | ☑ |
+| How wide a line is | two lines of the coin toss | 130, 132 | `test_measures_a_line` | ☑ |
+| No empty columns at the ends | a name with a space at both ends, every font | the first and the last column lit; from 0 to 1 | `test_a_word_has_no_empty_columns_at_its_ends` | ☑ |
+| Letters further apart | a name with a spacing of 0 and of 4 | 4 wider for each letter before the last | `test_spacing_moves_each_letter_further` | ☑ |
+| The empty room around a word | a word centered, and from column 3 | one page for each blur; two empty rows above and under it; the word at its columns | `test_a_word_is_laid_out_with_empty_room_around_it` | ☑ |
+| A word that is too wide | wider than its page, centered and from column 3 | cut off on the right | `test_what_does_not_fit_on_the_right_is_cut_off` `[P]` | ☑ |
+| A name is like itself | a name in a gray area, every font and blur | 0.95 or more | `test_a_name_is_like_itself` `[P]` | ☑ |
+| A longer and a shorter name | Tampa Bay and Tampa, each shown | the one that is shown is more alike | `test_a_name_is_not_taken_for_a_longer_or_a_shorter_one` `[P]` | ☑ |
+| An even area | gray 0, 100 and 255, every font | under 0.3 | `test_an_even_area_is_like_no_name` `[P]` | ☑ |
+| A template and its area | as large as the area; one row and one column larger | a likeness; -1 | `test_a_template_must_fit_into_the_area` `[P]` | ☑ |
+
 ## The files that came with the scorebug
 
 | File | What it covers | Input | Tests |
@@ -54,14 +70,14 @@ The command itself, with the tool stubbed: [tests/integration/README.md](../../i
 | `test_settings.py` | The settings file, `scorebug.toml`: made with the usual shortcuts, the user's shortcuts, the missing ones added, those of earlier versions ignored, every mistake told at once and the file left as it is, the look kept and the rest left alone, a save that is refused | a file in the test's own folder | 27 |
 | `test_look.py` | Every change of the look, its limits, and what is saved and read back | the test's settings folder | 61 |
 | `test_keys.py` | Reading a shortcut; the hotkeys, asked of Windows for real | Windows | 18 |
-| `test_teams.py`, `test_names.py` | Which team a city and a title stand for, its colors and pictures; settling on the names | none | 117 |
+| `test_teams.py`, `test_names.py` | Which team a city and a title stand for, its colors and pictures; the list of teams; reading every team on the scoreboard and on the stadium screen, real names at every size and in bad videos; settling on the names | `data/names`, `data/frames` | 355 |
 | `test_sources.py`, `test_windows.py`, `test_window_events.py`, `test_capture.py` | Which windows can show a game; what is asked of Windows about windows, screens and events; a real capture | real windows the tests open | 99 |
-| `test_scoreboard.py`, `test_situation.py`, `test_tracker.py` | Reading the score, the quarter, the time, the timeouts, the down and both clocks off real frames; keeping the last good score | `data/frames` | 402 |
-| `test_screens.py`, `test_toss.py`, `test_pause.py` | Knowing the game's other screens, at four sizes: halftime, results, menus, the referee, the report of a play, an injury, the stadium, the coin toss, the pauses | `data/frames` | 459 |
+| `test_scoreboard.py`, `test_situation.py`, `test_tracker.py` | Reading the score, the quarter, the time, the timeouts, the down and both clocks off real frames; keeping the last good score | `data/frames` | 403 |
+| `test_screens.py`, `test_toss.py`, `test_pause.py` | Knowing the game's other screens, at four sizes: halftime, results, menus, the referee, the report of a play, an injury, the stadium and its teams, the coin toss and who chose what, the pauses | `data/frames` | 503 |
 | `test_locate.py`, `test_youtube.py`, `test_game_in_video.py` | Finding the game's picture in a window and in a video | `data/frames` | 123 |
-| `test_clock.py`, `test_reader.py`, `test_field.py`, `test_snap.py` | Our own clocks between two score screens, the field, the snap and the kick, frame for frame | `data/frames`, `data/clips` | 349 |
+| `test_clock.py`, `test_reader.py`, `test_field.py`, `test_snap.py` | Our own clocks between two score screens, the field, the snap and the kick, frame for frame; the names that show | `data/frames`, `data/clips` | 355 |
 | `test_watcher.py` | The driver: from captured frames to the display, its threads and its errors | `data/frames`, a stand-in for the capture | 76 |
-| `test_own_window.py` | The game's own window: known by its title and its program; where its picture is, worked out from the window; when the window is asked about; full screen and the small screen; frames read at that place, with no search | `data/frames`, a stand-in for Windows | 38 |
+| `test_own_window.py` | The game's own window: known by its title and its program; where its picture is, worked out from the window; when the window is asked about; full screen and the small screen; frames read at that place, with no search; the game's own pixels | `data/frames`, a stand-in for Windows | 40 |
 | `test_chrome.py`, `test_chrome_watcher.py`, `test_chrome_app.py` | Where the video is in Chrome, by a stand-in for Chrome's answers; the driver that goes by them; all of it from the window to what shows | `data/frames`, stand-ins | 154 |
 
 ## Not covered here

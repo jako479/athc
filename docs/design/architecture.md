@@ -80,7 +80,7 @@ athc/
     scheduler/       config.py  main.py   league_files.py  domain/  schedulers/  writers/
     pdbtoexcel/      config.py  main.py  pdb.py  workbook_creator.py  excel_workbook.py
     autocontinue/    config.py  main.py  images/
-    scorebug/        app.py  scorebug.py  messages.py  settings.py  video/  images/  fonts/  ...
+    scorebug/        app.py  scorebug.py  messages.py  settings.py  video/  data/  images/  fonts/  ...
     injuries/        rules.py  table.py
     standings/       records.py  views.py  elo.py  race.py  scenarios.py  frame.py  html.py
     fpi/             power.py  projections.py  html.py

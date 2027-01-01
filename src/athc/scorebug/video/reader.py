@@ -3,15 +3,16 @@
 import copy
 import time
 from dataclasses import dataclass, field
+from functools import partial
 
 import numpy as np
 
 from athc.scorebug.display import Display, Play
 from athc.scorebug.picture import GAME_WIDTH, Image, Picture
-from athc.scorebug.teams import name_team
+from athc.scorebug.teams import LETTERED_CITIES
 from athc.scorebug.video import scoreboard
 from athc.scorebug.video.clock import RunningClock
-from athc.scorebug.video.names import NameTracker, TextReader
+from athc.scorebug.video.names import NameTracker, TextReader, read_team
 from athc.scorebug.video.pause import GameTime
 from athc.scorebug.video.scoreboard import Score
 from athc.scorebug.video.screens import (
@@ -47,7 +48,7 @@ from athc.scorebug.video.toss import (
     is_dark,
     is_heads_or_tails,
     is_stadium,
-    parse_toss,
+    read_toss,
 )
 
 # A score screen that stays unchanged this many seconds counts as a second read. It
@@ -177,11 +178,18 @@ class GameReader:
     # The teams' nicknames, from the stadium screen; empty if it was not seen.
     away_nickname: str = ""
     home_nickname: str = ""
-    # One reader for each of the stadium screen's four words and for the coin toss's
-    # sentence, so that a still screen is read once.
-    _words: list[TextReader] = field(
-        default_factory=lambda: [TextReader() for _ in range(5)]
+    # One reader for each team on the stadium screen, so that a still screen is read
+    # once.
+    _read_away: TextReader[tuple[str, str]] = field(
+        default_factory=lambda: TextReader(read_team)
     )
+    _read_home: TextReader[tuple[str, str]] = field(
+        default_factory=lambda: TextReader(read_team)
+    )
+    # The same for the coin toss's sentence, with the teams that it was read for: the
+    # same box says more once they are known.
+    _read_box: TextReader[Toss | None] | None = None
+    _box_teams: tuple[str | None, str | None] = None, None
     # Whether a coin toss was read and no play has followed yet.
     _tossed: bool = False
 
@@ -280,7 +288,7 @@ class GameReader:
         if is_blank(view):
             return False  # one comes between two screens, and changes nothing
         if has_box(frame, picture):
-            toss = parse_toss(self._words[4](cut_box(frame, picture)))
+            toss = self._read_sentence(cut_box(frame, picture))
             return toss is not None and self._see_toss(toss, now)
         if is_heads_or_tails(frame, picture):
             # The coin toss starts here, also before overtime, with no stadium screen.
@@ -291,25 +299,31 @@ class GameReader:
 
     def _see_teams(self, frame: Image, picture: Picture) -> bool:
         """Take both teams from the stadium screen; return True if a city changed."""
-        away_city, away_nickname, home_city, home_nickname = (
-            read(word)
-            for read, word in zip(self._words, cut_teams(frame, picture), strict=False)
-        )
-        away, home = (
-            name_team(away_city, away_nickname),
-            name_team(home_city, home_nickname),
-        )
+        away_city, away_nickname, home_city, home_nickname = cut_teams(frame, picture)
+        away = self._read_away(away_city, away_nickname)
+        home = self._read_home(home_city, home_nickname)
         if any(away):
             self.away_nickname = away[1]
         if any(home):
             self.home_nickname = home[1]
         return self.away_name.settle(away[0]) | self.home_name.settle(home[0])
 
+    def _read_sentence(self, box: Image) -> Toss | None:
+        """Read what the coin toss's box says of this game's two teams."""
+        away, home = teams = self.away_name.name, self.home_name.name
+        if self._read_box is None or teams != self._box_teams:
+            self._box_teams = teams
+            self._read_box = TextReader(partial(read_toss, away=away, home=home))
+        return self._read_box(box)
+
     def _see_toss(self, toss: Toss, now: float) -> bool:
         """Set the game up for the kickoff that follows the coin toss.
 
         Return True if that gave the game its first score.
         """
+        if self._tossed and toss.city is None:
+            # A picture of the same box that is not clear takes nothing back.
+            return False
         starts = self.score.score is None
         if starts:
             # Nothing was read yet, so the game starts: 0 to 0.
@@ -507,7 +521,7 @@ class GameReader:
         self._last_read, self._last_read_at = read, time.monotonic()
         self.after_snap = False
         changed = self.score.update(read)
-        away, home = scoreboard.cut_names(strip)
+        away, home = scoreboard.cut_names(frame, aligned)
         changed |= self.away_name.update(away)
         changed |= self.home_name.update(home)
         if self._board is None:
@@ -578,10 +592,12 @@ class GameReader:
         score = self.score.score
         if score is None:
             return None
+        away, away_nickname = _show_team(self.away_name.name, self.away_nickname)
+        home, home_nickname = _show_team(self.home_name.name, self.home_nickname)
         return Display(
-            self.away_name.name or "Visitor",
+            away or "Visitor",
             score.away,
-            self.home_name.name or "Home",
+            home or "Home",
             score.home,
             self.situation.quarter,
             self.seconds_left,
@@ -591,11 +607,18 @@ class GameReader:
             self.situation.to_go,
             self.play_clock,
             self.situation.away_has_ball,
-            away_nickname=self.away_nickname,
-            home_nickname=self.home_nickname,
+            away_nickname=away_nickname,
+            home_nickname=home_nickname,
             play=self.play,
             play_clock_in_play=self.play_clock_in_play,
         )
+
+
+def _show_team(name: str | None, nickname: str) -> tuple[str | None, str]:
+    """Return a team's city and nickname as they are shown: a New York without the
+    letter that tells the two apart, which tells the nickname if nothing else did."""
+    city, known = LETTERED_CITIES.get(name or "", (name, ""))
+    return city, nickname or known
 
 
 def _is_toss(frame: Image, picture: Picture) -> bool:

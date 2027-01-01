@@ -8,15 +8,21 @@ The images of the stadium screen's labels are cut from the league's recording of
 Redskins @ Eagles.
 """
 
-import re
 from dataclasses import dataclass
-from difflib import SequenceMatcher
 from enum import Enum
+from functools import cache
 
 import numpy as np
 
 from athc.scorebug.picture import Image, Picture, best_match, load_image
-from athc.scorebug.teams import CITY_LIKENESS
+from athc.scorebug.video.template_matching import (
+    Font,
+    assemble,
+    has_templates,
+    lay_out,
+    likeness,
+    measure,
+)
 
 # How much of the field view is black, measured on every frame of 48W2 Redskins @
 # Eagles, 48W7 Broncos @ Jaguars and 48W12 Cardinals @ 49ers: all of it on 528 of 529
@@ -66,19 +72,20 @@ LABEL_SLACK = 4
 # the weakest of the four is 0.27 at most, though one label alone gets to 0.56.
 MIN_STADIUM_MATCH = 0.5
 # Each team's city, in small white capitals, and below it its nickname in big yellow
-# ones: the visitors' at the top, the home team's at the bottom. The words are centered,
-# so each area is as wide as the room between the helmet and the box: x, y, width and
-# height in game coordinates.
+# ones: the visitors' at the top, the home team's at the bottom. The words are centered
+# in the room between the helmet and the box: x, y, width and height in the game's own
+# pixels.
 TEAM_WORDS = (
-    (200, 99, 260, 20),
-    (200, 118, 260, 38),
-    (160, 406, 260, 20),
-    (160, 425, 260, 36),
+    (190, 76, 300, 30),
+    (190, 98, 300, 46),
+    (150, 398, 300, 30),
+    (150, 420, 300, 46),
 )
-# The words are brighter than the photo behind them, which is taken out for the text
-# reader. All twelve words of three screens read right at every player size with
-# anything from 130 to 165 here; at 120 a piece of the photo is read as well.
-WORD_FLOOR = 140
+# The words are brighter than most of the photo behind them. What is darker than this is
+# raised to it, so that the dark parts of the photo do not count. The words of two
+# stadiums are at 0.80 or more at every player size and in a bad stream with anything
+# from 60 to 100 here, at 0.73 without it, and at 0.69 with 140.
+PHOTO_GRAY = 100
 
 
 def _match(frame: Image, picture: Picture, name: str, x: int, y: int) -> float:
@@ -103,21 +110,14 @@ def is_stadium(frame: Image, picture: Picture) -> bool:
     )
 
 
-def _cut_word(
-    frame: Image, picture: Picture, x: int, y: int, width: int, height: int
-) -> Image:
-    """Cut a word of the stadium screen, black wherever it is not bright."""
-    word = picture.cut(frame, x, y, width, height)
-    return np.where(word >= WORD_FLOOR, word, 0).astype(np.uint8)
-
-
 def cut_teams(frame: Image, picture: Picture) -> tuple[Image, Image, Image, Image]:
-    """Cut the visitors' city and nickname, then the home team's, for the text reader.
+    """Cut the visitors' city and nickname, then the home team's.
 
-    Each comes in gray at game size, without the photo behind it.
+    Each comes in gray, in the game's own pixels, with little left of the photo.
     """
+    pixels = picture.in_game_pixels()
     away_city, away_nickname, home_city, home_nickname = (
-        _cut_word(frame, picture, *area) for area in TEAM_WORDS
+        np.maximum(pixels.cut(frame, *area), PHOTO_GRAY) for area in TEAM_WORDS
     )
     return away_city, away_nickname, home_city, home_nickname
 
@@ -142,13 +142,22 @@ BOX_LOW = 246, 410, 126, 30
 ABOVE_BOX = 224, 300, 170, 50
 MIN_BOX_LIT = 0.3
 MOST_LIT_ABOVE = 0.2
-# The sentence itself, without the wind's line and the two buttons below it. Windows'
-# text reader read every one of the 1965 frames with the box, in those seven
-# recordings, as "<City> chooses to receive". It still reads the four boxes of the
-# tests in a player 0.75 times as big as the recording, and no longer at 0.65, nor in
-# the tests' bad stream.
-BOX_TEXT = 245, 357, 128, 58
-SENTENCE = re.compile(r"chooses\s+to\s+(receive|kick|defend)", re.IGNORECASE)
+# The sentence itself, in the game's own pixels: x, y, width and height.
+BOX_TEXT = 242, 342, 150, 78
+# The game puts words on a line while it is no wider than this, and starts the next line
+# so many rows lower.
+BOX_LINE, LINE_HEIGHT = 130, 12
+# The empty columns at the left and at the right of the widest line. They count too.
+BOX_ROOM = 3, 5
+# The word "chooses" tells the sentence from anything else: it is at 0.83 and up on 164
+# boxes of 11 recordings, 123 of them squeezed like a bad stream, and at 0.69 at most on
+# the 88 other screens of the tests.
+CHOOSES_SURE = 0.76
+# On those boxes the right sentence is at 0.86 and up, and 0.05 and more ahead of the
+# best one with another city or choice. If a team's name was misread before, the right
+# one is not among them: with other pairs of teams, 3 of 100 still pass both limits.
+SENTENCE_SURE = 0.8
+MIN_LEAD = 0.02
 
 
 class Choice(Enum):
@@ -159,12 +168,25 @@ class Choice(Enum):
     GOAL = "goal"
 
 
+# How the sentence ends for each choice, after "<TEAM>: <City> chooses to ". The team
+# before the colon is the other one, which is asked next.
+ENDINGS = {
+    Choice.RECEIVE: ("receive. Choose goal to defend.",),
+    Choice.KICK: ("kick. Choose goal to defend.",),
+    Choice.GOAL: (
+        "defend North goal. Choose to receive or kick?",
+        "defend South goal. Choose to receive or kick?",
+    ),
+}
+
+
 @dataclass(frozen=True)
 class Toss:
-    """What the sentence box says: the city that chose, and what it chose."""
+    """What the sentence box says: the city that chose, and what it chose. Both are None
+    if it does not tell for sure."""
 
-    city: str
-    choice: Choice
+    city: str | None
+    choice: Choice | None
 
 
 # The coin toss starts with a box that has two buttons, Heads and Tails. Each button's
@@ -205,38 +227,70 @@ def has_box(frame: Image, picture: Picture) -> bool:
 
 
 def cut_box(frame: Image, picture: Picture) -> Image:
-    """Cut the sentence out of its box, for the text reader."""
-    return picture.cut(frame, *BOX_TEXT)
+    """Cut the sentence out of its box, in the game's own pixels."""
+    return picture.in_game_pixels().cut(frame, *BOX_TEXT)
 
 
-def parse_toss(text: str) -> Toss | None:
-    """Read who chose what from the sentence; None if the text is no such sentence.
+def _break_lines(text: str) -> list[str]:
+    """Break a text into the lines that the box shows it in."""
+    lines: list[str] = []
+    for word in text.split():
+        if lines and measure(Font.BOX, f"{lines[-1]} {word}") <= BOX_LINE:
+            lines[-1] += f" {word}"
+        else:
+            lines.append(word)
+    return lines
 
-    The game writes "<TEAM>: <City> chooses to receive.", "... to kick." or "... to
-    defend North goal.". The team before the colon is the one that is asked next.
+
+@cache
+def _lay_out_chooses() -> tuple[Image, ...]:
+    """Return the word that every sentence has."""
+    word = assemble(Font.BOX, "chooses")
+    return lay_out(word, sum(BOX_ROOM) + word.shape[1])
+
+
+@cache
+def _lay_out_sentence(asked: str, city: str, ending: str) -> tuple[Image, ...]:
+    """Return the sentence as its box shows it, down to the line with the choice.
+
+    `asked` is the team before the colon.
     """
-    text = " ".join(text.split())
-    found = SENTENCE.search(text)
-    if found is None:
+    lines = _break_lines(f"{asked.upper()}: {city} chooses to {ending}")
+    choice = ending.split()[0]
+    last = next(row for row, line in enumerate(lines) if choice in line.split())
+    words = [assemble(Font.BOX, line) for line in lines[: last + 1]]
+    page = np.zeros((LINE_HEIGHT * len(words), BOX_LINE), np.float32)
+    for row, word in enumerate(words):
+        part = page[row * LINE_HEIGHT :][: word.shape[0], : word.shape[1]]
+        part[:] = word[:, : part.shape[1]]
+    left, right = BOX_ROOM
+    return lay_out(page, left + BOX_LINE + right, left)
+
+
+def read_toss(box: Image, away: str | None, home: str | None) -> Toss | None:
+    """Read who chose what from the picture of the sentence; None if it is none.
+
+    The sentence is always the same, so each one that these two teams can have is put
+    together and matched as a whole. Without two different teams it cannot tell who
+    chose what.
+    """
+    if likeness(box, _lay_out_chooses()) < CHOOSES_SURE:
         return None
-    words = text[: found.start()].rsplit(":", 1)[-1].split()
-    # The colon may be read as something else. The team before it is in capitals, and
-    # the city is not.
-    while words and _is_in_capitals(words[0]):
-        del words[0]
-    choices = {"receive": Choice.RECEIVE, "kick": Choice.KICK, "defend": Choice.GOAL}
-    return Toss(" ".join(words), choices[found[1].lower()])
-
-
-def _is_in_capitals(word: str) -> bool:
-    """Tell whether a word of two letters or more has no small letter."""
-    letters = [letter for letter in word if letter.isalpha()]
-    return len(letters) > 1 and all(letter.isupper() for letter in letters)
-
-
-def _is_city(read: str, city: str) -> bool:
-    """Tell whether a city that was read is this one, give or take a slip."""
-    return SequenceMatcher(None, read.lower(), city.lower()).ratio() >= CITY_LIKENESS
+    unclear = Toss(None, None)
+    if away is None or home is None or away == home:
+        return unclear
+    if not has_templates(Font.BOX, away + home):
+        return unclear
+    alike = {
+        Toss(city, choice): max(
+            likeness(box, _lay_out_sentence(asked, city, ending)) for ending in endings
+        )
+        for city, asked in ((away, home), (home, away))
+        for choice, endings in ENDINGS.items()
+    }
+    best, second, *_ = sorted(alike, key=alike.__getitem__, reverse=True)
+    is_clear = alike[best] >= SENTENCE_SURE and alike[best] - alike[second] >= MIN_LEAD
+    return best if is_clear else unclear
 
 
 def away_kicks(toss: Toss, away: str | None, home: str | None) -> bool | None:
@@ -247,7 +301,7 @@ def away_kicks(toss: Toss, away: str | None, home: str | None) -> bool | None:
     """
     if toss.choice is Choice.GOAL or away is None or home is None:
         return None
-    is_away, is_home = _is_city(toss.city, away), _is_city(toss.city, home)
+    is_away, is_home = toss.city == away, toss.city == home
     if is_away == is_home:
         return None
     # The team that chose to receive does not kick.

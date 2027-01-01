@@ -1,10 +1,8 @@
 """Which team a city stands for, and its pictures."""
 
-from difflib import SequenceMatcher
-from itertools import combinations
-
 import pytest
 
+from athc.scorebug import teams
 from athc.scorebug.bars import ARTS, find_emblem
 from athc.scorebug.teams import (
     CBS_COLORS,
@@ -17,9 +15,50 @@ from athc.scorebug.teams import (
     UNKNOWN_COLOR,
     find_nicknames,
     find_team,
-    name_team,
+    load_teams,
+    split_teams,
 )
-from athc.scorebug.video.names import CITY_LIKENESS
+
+
+@pytest.fixture
+def team_lines(monkeypatch, tmp_path):
+    """Put other lines in place of teams.txt."""
+
+    def write(text: str) -> None:
+        (tmp_path / "data").mkdir()
+        (tmp_path / "data" / "teams.txt").write_text(text, "utf-8")
+        monkeypatch.setattr(teams, "files", lambda _: tmp_path)
+        load_teams.cache_clear()
+        split_teams.cache_clear()
+
+    yield write
+    # The next test reads the real file again.
+    load_teams.cache_clear()
+    split_teams.cache_clear()
+
+
+def test_a_team_is_split_before_its_last_word_and_before_its_last_two():
+    pairs = split_teams()
+    assert ("Chicago", "Bears") in pairs
+    assert ("Notre Dame", "Fighting Irish") in pairs
+    assert ("Notre Dame Fighting", "Irish") in pairs
+
+
+@pytest.mark.parametrize("city", CITIES)
+def test_every_team_of_a_city_is_in_the_file(city):
+    listed = {team.lower() for team in load_teams()}
+    assert {f"{city} {name}".lower() for name in CITIES[city][1:]} <= listed
+
+
+def test_the_file_is_sorted_and_has_no_team_twice():
+    assert list(load_teams()) == sorted(set(load_teams()))
+
+
+def test_lines_are_cleaned_and_a_single_word_is_no_team(team_lines):
+    # With no final newline either.
+    team_lines("Chicago Bears \n\nToronto")
+    assert load_teams() == ("Chicago Bears", "Toronto")
+    assert split_teams() == {("Chicago", "Bears")}
 
 
 @pytest.mark.parametrize(
@@ -36,7 +75,10 @@ from athc.scorebug.video.names import CITY_LIKENESS
         ("Denver", "vikings", "broncos"),
         # A team that moved to a city without one.
         ("Toledo", "bears", "bears"),
+        ("Anaheim", "rams", "rams"),
         ("Toledo", "", ""),
+        # A college that shares its nickname with an NFL team.
+        ("Boston College", "eagles", ""),
     ],
 )
 def test_finds_the_team(city, nickname, name):
@@ -131,29 +173,6 @@ def test_every_nfl_team_has_a_city():
     assert set(OTHER_NAMES.values()) <= playing
     # The 32 of today, the Oilers and the Redskins.
     assert len(playing) == 34
-
-
-def test_no_city_passes_for_another():
-    for one, other in combinations(CITIES, 2):
-        assert SequenceMatcher(None, one, other).ratio() < CITY_LIKENESS
-
-
-@pytest.mark.parametrize(
-    ("city", "nickname", "team"),
-    [
-        ("WASHINGTON", "REDSKINS", ("Washington", "redskins")),
-        ("*TPH I LAPE_LPHW", "EAGLES", ("Philadelphia", "eagles")),
-        ("NEW YORK", "JETS", ("New York", "jets")),
-        ("", "RAIDERS", ("", "raiders")),
-        # A slip or two in either word.
-        ("CHtCAGO", "CARDINALS", ("Chicago", "cardinals")),
-        ("SAN FRANCISCO", "49 ERS", ("San Francisco", "49ers")),
-        # The nickname of another city's team does not count for this city.
-        ("DENVER", "EAGLES", ("Denver", "")),
-    ],
-)
-def test_names_a_team_from_the_stadium_screen(city, nickname, team):
-    assert name_team(city, nickname) == team
 
 
 @pytest.mark.parametrize(

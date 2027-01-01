@@ -76,19 +76,17 @@ if ($LASTEXITCODE -ne 0) { throw "the build venv is missing a dependency" }
 # onedir, not onefile: onefile unpacks itself to a temp folder on every run.
 # athc finds its subcommands through entry points, which need athc's metadata
 # and every athc module (no import reaches them); its package data (the
-# autocontinue images, the pdbtoexcel resources, the scorebug's images and
-# fonts) is not found by import scanning either. ortools keeps its native DLLs
-# in ortools\.libs, which PyInstaller cannot resolve on its own and ships no
-# hook for. The scorebug reads names with Windows' text reader, which loads
-# winrt modules that no import names; winrt's own PyInstaller hook brings the
-# data file each of them reads.
+# autocontinue images, the pdbtoexcel resources, the scorebug's images, fonts
+# and data) is not found by import scanning either. ortools keeps its native
+# DLLs in ortools\.libs, which PyInstaller cannot resolve on its own and ships
+# no hook for.
 Write-Host "  Freezing with PyInstaller..."
 & $buildPython -m PyInstaller `
     --onedir --console --name athc --noconfirm `
     --distpath $distDir --workpath (Join-Path $buildDir "pyinstaller") `
     --specpath $buildDir `
     --copy-metadata athc --collect-submodules athc --collect-data athc `
-    --collect-binaries ortools --collect-submodules winrt `
+    --collect-binaries ortools `
     (Join-Path $scriptRoot "entry.py")
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 if (-not (Test-Path (Join-Path $staging "athc.exe"))) {

@@ -20,12 +20,6 @@ from athc.errors import AthcError, ConfigFileError
 from tests.integration.conftest import ATHC
 
 RUN = "athc.scorebug.app.run"
-# What reads the names off the scoreboard: three packages of their own.
-TEXT_READER = (
-    "winrt.windows.graphics.imaging",
-    "winrt.windows.media.ocr",
-    "winrt.windows.storage.streams",
-)
 HELP = """\
 Usage: athc scorebug [OPTIONS]
 
@@ -322,11 +316,7 @@ def test_a_missing_module_exits_2(
     assert result.stdout == ""
 
 
-@pytest.mark.parametrize(
-    "module",
-    # Each part of winrt is installed on its own, so each is looked for.
-    ["comtypes", "windows_capture", *TEXT_READER],
-)
+@pytest.mark.parametrize("module", ["comtypes", "windows_capture"])
 def test_a_module_that_is_only_imported_later_is_missed_at_the_start(
     runner, monkeypatch: pytest.MonkeyPatch, module: str
 ) -> None:
@@ -344,18 +334,15 @@ def test_a_module_that_is_only_imported_later_is_missed_at_the_start(
 def test_a_package_that_is_gone_as_a_whole_is_missed_too(
     runner, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Looking for a part imports what it is in, and that fails by itself."""
+    """Not only the package itself: none of its parts is there either."""
     ran: list[object] = []
     monkeypatch.setattr(RUN, lambda **options: ran.append(options))
-    for name in [name for name in sys.modules if name.split(".")[0] == "winrt"]:
+    for name in [name for name in sys.modules if name.split(".")[0] == "comtypes"]:
         monkeypatch.delitem(sys.modules, name)
-    monkeypatch.setitem(sys.modules, "winrt", None)
+    monkeypatch.setitem(sys.modules, "comtypes", None)
     result = runner.invoke(scorebug, [])
     assert result.exit_code == 2
-    # It names winrt, or the first part of it that could not be reached.
-    assert result.stderr.startswith("FAIL Missing winrt")
-    assert result.stderr.endswith(". Reinstall athc.\n")
-    assert result.stderr.count("\n") == 1
+    assert result.stderr == "FAIL Missing comtypes. Reinstall athc.\n"
     assert ran == []
 
 
@@ -363,7 +350,7 @@ def test_looking_for_the_later_modules_imports_none_of_them(
     runner, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """comtypes sets up the thread that imports it, which must be the scorebug's own."""
-    later = {"comtypes", "windows_capture", *TEXT_READER}
+    later = {"comtypes", "windows_capture"}
     for name in [
         name
         for name in sys.modules

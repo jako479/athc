@@ -49,9 +49,8 @@ What the freeze needs beyond PyInstaller's defaults:
 | Concern | Why | What the build does |
 |---|---|---|
 | Subcommands | athc finds its subcommands through `importlib.metadata` entry points, which load the modules by name from dist-info metadata. | Copies athc's metadata and every athc module into the bundle. |
-| Package data | The autocontinue PNGs, the pdbtoexcel `.bin` resources and the scorebug's images and fonts are not found by import scanning. | Collects athc's data files. |
+| Package data | The autocontinue PNGs, the pdbtoexcel `.bin` resources and the scorebug's images, fonts and data are not found by import scanning. | Collects athc's data files. |
 | ortools | ortools keeps its native DLLs in `ortools\.libs`, which PyInstaller cannot resolve and has no hook for. | Collects ortools' binaries. |
-| winrt | The scorebug reads team names with Windows' text reader, which loads `winrt` modules that no import names. | Collects winrt's submodules; winrt's own PyInstaller hook brings the data file each of them reads. |
 
 Build tooling, one time:
 
