@@ -12,7 +12,7 @@ R = Path(__file__).resolve().parent / "inputs" / "nfl-score-styles"
 OUT = Path(sys.argv[1]) if sys.argv[1:] else Path(__file__).resolve().parents[2] / "docs" / "images" / "scorebug"
 SHOTS = [("CBS", "dd9kc1", 1, "Bears @ Bills, Week 15"), ("Fox", "w15cgu", 0, "Patriots vs. Lions, Week 10"),
          ("NBC", "wfkuzy", 0, "Lions @ Vikings, Week 15"), ("Prime", "43ids7", 0, "49ers @ Chargers, Week 15"),
-         ("ESPN", "azwdlz", 0, "Patriots @ Chiefs, Week 15"), ("Netflix", "rgr0kv", 0, "49ers vs. Rams, Week 1"),
+         ("ESPN", "azwdlz", 0, "Patriots @ Chiefs, Week 15"), ("Netflix", "netflix-week-12", 0, "Packers @ Rams, Week 12"),
          ("World", "2vfl95", 0, "Lions @ Vikings, Week 15 (NFL Brasil)")]
 W, H, HEAD, GAP = 980, 382, 46, 12
 font = lambda n: ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", n)

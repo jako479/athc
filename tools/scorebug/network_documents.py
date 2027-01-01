@@ -220,7 +220,7 @@ Two-point play by the right team | e5Bills@Rams_9113 19 14 3 2:45 3 3 - - 8 H T
 Kickoff | p6Seahawks@Broncos_9101 3 7 2 12:52 3 3 - - - - K
 Extra point | p7Patriots@Bears_9102 7 19 2 0:14 3 3 - - 10 H X
 Two-point play | p6Seahawks@Broncos_9103 9 14 4 5:41 3 3 - - 5 A T
-Kickoff | x149ers@Rams_9101 0 0 1 15:00 3 3 - - 25 - K
+Kickoff | x12Packers@Rams_9101 0 0 1 15:00 3 3 - - 25 - K
 Extra point | x12Packers@Rams_9102 9 13 2 8:06 3 3 - - 14 - X
 Two-point play | x149ers@Rams_9103 6 0 1 9:30 3 3 - - 12 A T
 Kickoff | w2Colts@Chiefs_9101 0 0 1 15:00 3 3 - - 25 H K
@@ -461,18 +461,21 @@ WHITE = (255, 255, 255)
 # The first pair of these networks is drawn again, with ours as it is now, and not cut out
 # of the first picture: the real picture among the earlier cut-outs, and the left and right
 # edge of its bar in it, as the first picture had them.
-VERSUS_AGAIN = {"fox": ("f15Falcons@Commanders_185", 4, 875)}
+VERSUS_AGAIN = {
+    "fox": ("f15Falcons@Commanders_185", 4, 875),
+    # The first picture had a game of week 1, before the teams had records.
+    "netflix": ("x12Packers@Rams_100", 13, 886.5),
+}
 # Of these networks only ours is drawn again, for the game the first picture shows; the
 # real one above it stays as the first picture has it.
 VERSUS_OURS = {
     "nbc": Display("Detroit", 10, "Minnesota", 7, 2, 603, 3, 3, 3, 5, 4, True, None, "lions", "vikings"),
     "world": Display("New York", 0, "Kansas City", 0, 1, 410, 2, 3, 4, 0, None, True, None, "jets", "chiefs"),
-    # Added on 2026-12-29: the first pairs of these three were still cut out of the first
+    # Added on 2026-12-29: the first pairs of these two were still cut out of the first
     # picture, with ours in the one color of then. Their games are those of compare.py,
     # which drew the first picture.
     "prime": Display("San Francisco", 21, "Los Angeles", 7, 2, 118, 3, 3, 1, 10, 40, False, None, "49ers", "chargers"),
     "espn": Display("Atlanta", 7, "New Orleans", 0, 1, 719, 3, 3, 2, 1, 2, True, None, "falcons", "saints"),
-    "netflix": Display("San Francisco", 0, "Los Angeles", 0, 1, 546, 3, 3, 1, 10, 6, True, None, "49ers", "rams"),
 }
 
 

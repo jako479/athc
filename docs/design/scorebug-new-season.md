@@ -9,7 +9,8 @@ with.
 1. List which network showed which game, and pick the fewest games that show every team on
    every network.
 2. Take the pictures from the highlights on the NFL's YouTube channel, and from NFL Brasil
-   for the world feed. Use 1080p, never a small or enlarged picture.
+   for the world feed. Use 1080p, never a small or enlarged picture. Take a game from
+   week 2 on where there is one: in week 1 no team has a record to show yet.
 3. For each network, also find one example of each, and nothing more:
    - the left team with the ball
    - the right team with the ball
