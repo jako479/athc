@@ -2,7 +2,8 @@
 
 Usage: uv run python tools/scorebug/modern_logos.py tools/scorebug/inputs/nets tools/scorebug/inputs/overtime/real tools/scorebug/inputs/nodown/real OUT
 
-Writes OUT/modern-logos-<network>.png. Ours are drawn with the scorebug's own code, so they
+Writes OUT/modern-logos-<network>.png, which redraw.py saves as
+docs/images/scorebug/2026/<network>/modern-logos.jpg. Ours are drawn with the scorebug's own code, so they
 are where src/athc/scorebug/logos.py has them. After a change there, run redraw.py.
 """
 
@@ -16,9 +17,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 from network_documents import CITIES, STYLES, TITLES, records
 
-from athc.scorebug.bars import BARS, _open, bar_rows, draw_bar
+from athc.scorebug.bars import BARS, _open, bar_rows, draw_bar, paint_sides
 from athc.scorebug.display import Display
 from athc.scorebug.logos import LOGOS
+from athc.scorebug.teams import NETWORK_COLORS, Color
 
 NETS, OVERTIME, NO_DOWN, OUT = map(Path, sys.argv[1:5])
 # The picture that shows each team's logo best, on the left and on the right, or "-" where
@@ -231,8 +233,34 @@ def real(net: str, side: str, picture: str) -> Image.Image:
     return Image.fromarray(shown)
 
 
-def ours(net: str, side: str, team: str, record: str) -> Image.Image:
-    other = "Bears" if team != "bears" else "Lions"
+def ours(net: str, side: str, team: str, record: str, theirs: Image.Image | None) -> Image.Image:
+    """Ours with this team on this side, and on CBS in the color most like theirs.
+
+    Ours changes one of two teams on CBS that are too alike, so there a team has one of two
+    colors, by the other team. Without one of theirs it is the usual one.
+    """
+    if net != "cbs":
+        return ours_against("Bears" if team != "bears" else "Lions", net, side, team, record)[0]
+    drawn = {}
+    for other in CITIES:
+        if other.lower() != team:
+            cell, color = ours_against(other, net, side, team, record, drawn)
+            if cell is not None:
+                drawn[color] = cell
+    if theirs is None:
+        return drawn[NETWORK_COLORS["cbs"][team]]
+
+    def differs(cell: Image.Image) -> float:
+        # At the top beside the logo, where there is only the team's color.
+        part = (40, 16, 380, 36)
+        here, there = (np.asarray(each.crop(part), float) for each in (cell, theirs))
+        return float(np.abs(np.median(here, axis=(0, 1)) - np.median(there, axis=(0, 1))).sum())
+
+    return min(drawn.values(), key=differs)
+
+
+def ours_against(other: str, net: str, side: str, team: str, record: str, drawn=()) -> tuple[Image.Image | None, Color]:
+    """Ours against this other team, and the team's color there; no picture of one that is drawn."""
     name = next(each for each in CITIES if each.lower() == team)
     away, home = (name, other) if side == "left" else (other, name)
     display = Display(
@@ -240,12 +268,15 @@ def ours(net: str, side: str, team: str, record: str) -> Image.Image:
         away_nickname=away.lower(), home_nickname=home.lower(),
         **{"away_record" if side == "left" else "home_record": record},
     )
+    color = paint_sides(BARS[net], display, "modern")[SIDES.index(side)].color
+    if color in drawn:
+        return None, color
     bar = draw_bar(BARS[net], display, _open(f"bars/{net}.png").width * ZOOM, "modern")
     left, top, right, bottom = part_of(net, side)
     above = bar.height - bar_rows(BARS[net], bar.width)
     cell = Image.new("RGB", (round((right - left) * ZOOM), round((bottom - top) * ZOOM)), GRASS)
     cell.paste(bar, (round(-left * ZOOM), round(-top * ZOOM) - above), bar)
-    return cell
+    return cell, color
 
 
 def sheet(net: str) -> Image.Image:
@@ -277,7 +308,7 @@ def sheet(net: str) -> Image.Image:
                 draw.text((x, y + 54), f"{label}, {side}", font=font(28), fill=color)
                 place = x, y + ROW_HEAD
                 if label == "OURS":
-                    image.paste(ours(net, side, team, record), place)
+                    image.paste(ours(net, side, team, record, real(net, side, file) if file else None), place)
                 elif file:
                     image.paste(real(net, side, file), place)
                 else:

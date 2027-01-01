@@ -556,7 +556,7 @@ The steps below are the same for each of them.
      highest ones reach. So it stands about 4 pixels of the game higher on the picture than
      it would without them, and beside the picture it needs about 7 more.
 
-   [Every modern logo beside the network's own](../images/scorebug/modern-logos/) has a
+   [Every modern logo beside the network's own](../images/scorebug/README.md) has a
    picture for each network.
    Every network has each team's record, such as 11-2, or 5-6-1 with a tie. Each bar has a
    place for it where its network has it, in its network's size, font and color. The
@@ -614,6 +614,7 @@ The steps below are the same for each of them.
    - **ESPN** has a gray box for the down for the Steelers.
    - **The Rams** have their blue logo whenever they are white, and the yellow one else.
 
+   [Every color on every network's bar](../images/scorebug/colors/network-colors.png).
    Where the colors are, and what to do when one changes:
    [Team colors](scorebug-team-colors.md).
    Helmets have a thin white edge, to stand out on a color like their own, and logos a soft
@@ -1073,8 +1074,8 @@ To measure a new network, or one that changed its bar:
 
 The pictures saved for this are the network's own and stay out of this repository. The
 cut-outs of real score bugs that the drawing tools read are in `tools/scorebug/inputs`, and
-what they draw from them is in `docs/images/scorebug`:
-[tools/scorebug/README.md](../../tools/scorebug/README.md).
+what they draw from them is listed in
+[docs/images/scorebug](../images/scorebug/README.md).
 
 ## A flag and the penalty
 
@@ -1121,6 +1122,8 @@ All of it was measured picture by picture on real 2026 games, as the new downs w
 penalty was never seen going away, so it goes the way it came. The names are in Roboto Flex, which
 comes with athc: with the right weight and width it is close to every network's letters. The World
 feed's are in Segoe UI Bold, like the rest of its bar.
+
+[All of them at rest, as ours shows them](../images/scorebug/flags.jpg).
 
 Each network has a file of its own in `penalty/`, with its tables of numbers and how it paints them.
 `show.py` keeps what is known of the penalty and since when, and `parts.py` has what they share.

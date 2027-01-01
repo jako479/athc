@@ -4,31 +4,28 @@ files.
     uv run python tools/scorebug/redraw.py           every picture
     uv run python tools/scorebug/redraw.py <tool>    one tool's, by its file's name without .py
 
-Each tool runs as its own process, with the arguments it was run with on 2026-12-29, and
-draws PNGs into a temporary folder. to_jpg.py then saves them the way the committed
-pictures were saved, so a picture that shows the same comes out as the same file, and git
-lists only the ones that really changed. team_colors.py is first, and writes the sheet
-into docs/images/scorebug itself, as network_colors.py does.
+Each tool runs as its own process, several at once, and draws PNGs into a temporary folder.
+to_jpg.py then saves them where they belong, each time the same way: so a picture that shows
+the same comes out as the same file, and git lists only the ones that really changed.
 
 nfl_score_styles.py and uniforms_1998.py are not started here: their pictures have only
 real pictures in them, and none of our colors.
 """
 
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from to_jpg import NETWORKS
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools" / "scorebug"
 IN = TOOLS / "inputs"
 IMAGES = ROOT / "docs" / "images" / "scorebug"
-# Their documents go into the season's folder, as to_jpg.py expects them there.
-NETWORKS = ("cbs", "espn", "fox", "nbc", "netflix", "prime", "world")
-SEASON = "2026"
-# These have a folder of their own, which to_jpg.py knows as well.
-MODERN = "modern-logos"
 
 
 def runs(work: Path) -> dict[str, list[list[str | Path]]]:
@@ -40,12 +37,10 @@ def runs(work: Path) -> dict[str, list[list[str | Path]]]:
         work,
     ]
     return {
-        # It takes no argument, and writes docs/images/scorebug/team-colors.png itself.
-        "team_colors": [[]],
-        # It writes docs/images/scorebug/network-colors.png itself.
-        "network_colors": [[*documents[:3], IMAGES]],
+        "team_colors": [[work]],
+        "network_colors": [documents],
         "score_teams": [
-            [network, work / f"score-teams-{network}.png", IN / "field.png"]
+            [network, work / f"every-team-{network}.png", IN / "field.png"]
             for network in NETWORKS
         ],
         "network_documents": [
@@ -53,16 +48,21 @@ def runs(work: Path) -> dict[str, list[list[str | Path]]]:
             [*documents, "versus", IN / "nodown" / "versus-top.png"],
         ],
         "modern_logos": [documents],
-        "score_possession": [[work]],
-        "score_play_clock": [[work]],
+        "flags": [[work]],
         # Its first argument is where plaintext.py is.
         "score_styles": [[TOOLS, work]],
     }
 
 
-def start(tool: str, arguments: list[str | Path]) -> None:
+def start(tool: str, arguments: list[str | Path]) -> str:
+    """Run a tool, and return what it printed."""
     command = [sys.executable, TOOLS / f"{tool}.py", *arguments]
-    subprocess.run([str(part) for part in command], cwd=ROOT, check=True)
+    done = subprocess.run(
+        [str(part) for part in command], cwd=ROOT, capture_output=True, text=True
+    )
+    if done.returncode:
+        raise RuntimeError(f"{tool}.py failed:\n{done.stdout}{done.stderr}")
+    return done.stdout
 
 
 def main() -> None:
@@ -75,17 +75,16 @@ def main() -> None:
             sys.exit(
                 f"No such tool: {', '.join(unknown)}. There are: {', '.join(every)}"
             )
-        for tool in wanted:
-            for arguments in every[tool]:
-                start(tool, arguments)
-        start("to_jpg", [work, work / "jpg", IMAGES, work / "diff"])
-        for picture in sorted((work / "jpg").iterdir()):
-            target = IMAGES / SEASON if picture.stem in NETWORKS else IMAGES
-            if picture.stem.startswith(MODERN):
-                target = IMAGES / MODERN
-            target.mkdir(exist_ok=True)
-            shutil.copyfile(picture, target / picture.name)
-            print("wrote", (target / picture.name).relative_to(ROOT).as_posix())
+        jobs = [(tool, arguments) for tool in wanted for arguments in every[tool]]
+        with ThreadPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
+            for (tool, _), said in zip(jobs, pool.map(lambda job: start(*job), jobs)):
+                print(f"--- {tool}\n{said}", end="")
+        ready = work / "ready"
+        print("--- to_jpg\n" + start("to_jpg", [work, ready, IMAGES, work / "diff"]))
+        for picture in sorted(path for path in ready.rglob("*") if path.is_file()):
+            target = IMAGES / picture.relative_to(ready)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(picture, target)
 
 
 if __name__ == "__main__":

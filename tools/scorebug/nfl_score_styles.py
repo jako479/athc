@@ -1,15 +1,15 @@
 """nfl-score-styles.png: the real score bug of each network, one above the other.
 
-Usage: uv run python tools/scorebug/nfl_score_styles.py [OUT]
+Usage: uv run python tools/scorebug/nfl_score_styles.py OUT
 
 It reads the real pictures in tools/scorebug/inputs/nfl-score-styles and writes the PNG
-into the folder OUT, docs/images/scorebug without one. to_jpg.py saves it as the JPG there.
+into the folder OUT. to_jpg.py saves it as the JPG in docs/images/scorebug.
 """
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 R = Path(__file__).resolve().parent / "inputs" / "nfl-score-styles"
-OUT = Path(sys.argv[1]) if sys.argv[1:] else Path(__file__).resolve().parents[2] / "docs" / "images" / "scorebug"
+OUT = Path(sys.argv[1])
 SHOTS = [("CBS", "dd9kc1", 1, "Bears @ Bills, Week 15"), ("Fox", "w15cgu", 0, "Patriots vs. Lions, Week 10"),
          ("NBC", "wfkuzy", 0, "Lions @ Vikings, Week 15"), ("Prime", "43ids7", 0, "49ers @ Chargers, Week 15"),
          ("ESPN", "azwdlz", 0, "Patriots @ Chiefs, Week 15"), ("Netflix", "netflix-week-12", 0, "Packers @ Rams, Week 12"),

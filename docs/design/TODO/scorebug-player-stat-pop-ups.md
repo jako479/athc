@@ -16,8 +16,8 @@ Stats of this game only:
 - Kicker: field goals made and tried, with the longest or each distance made.
 - Defender: tackles, sacks, tackles for loss, passes broken up.
 
-Each network's real look is in [the pictures](../../images/scorebug/2026/), one
-`<network>-player-stats.jpg` each: the stats of the game on top, the ones for later below.
+Each network's real look is in [the pictures](../../images/scorebug/README.md), one
+`player-stats.jpg` each: the stats of the game on top, the ones for later below.
 A kind that a network was not seen to show is marked there.
 
 ## For later

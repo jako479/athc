@@ -1,5 +1,6 @@
-"""The network sheet, docs/images/scorebug/network-colors.png: every team's color on each
-network's bar with the modern logos, as the code has them.
+"""The network sheet, docs/images/scorebug/colors/network-colors.png: every team's color on
+each network's bar with the modern logos, as the code has them. And cbs-every-game.png, with
+what CBS had in each of its games.
 
 The colors on it are the lists in src/athc/scorebug/teams.py. They were measured with this
 tool on each network's real score bug of 2026, so it also measures them again, and names
@@ -8,7 +9,7 @@ each one that the code has otherwise.
 Usage: uv run python tools/scorebug/network_colors.py NETS OVERTIME NO_DOWN OUT
 
 NETS, OVERTIME and NO_DOWN are the folders of real cut-outs, as for network_documents.py.
-It prints the colors that it measures on them, and writes network-colors.png into OUT.
+It prints the colors that it measures on them, and writes the two sheets into OUT.
 redraw.py runs it.
 
 A measured color is the one to give a team for our bar to look like the real one: each
@@ -28,14 +29,23 @@ from typing import NamedTuple
 import network_documents as nd
 import numpy as np
 from athc.scorebug import bars
-from athc.scorebug.colors import BLACK, LIGHT, XYZ, to_lab
+from athc.scorebug.colors import (
+    XYZ,
+    Paint,
+    _find_alternate,
+    _find_backup,
+    _paint,
+    _paint_team,
+    to_lab,
+)
 from athc.scorebug.teams import (
     CBS_ALTERNATES,
     CBS_WHITE,
     NBC_WHITES,
-    NETWORK_COLORS,
     NFL_MODERN_COLORS,
     Color,
+    Team,
+    find_team,
 )
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
@@ -64,39 +74,6 @@ e16Giants@Lions_60 H
 c2Browns@Buccaneers_140 H
 c13Panthers@Vikings_60 H
 e0Raiders@Texans_140 A
-"""
-# The games in which a team wore a throwback, which are left out: network, week, team. The
-# world feed is not here, as it kept the usual look. From
-# https://www.colorwaysports.com/stories/nfl-teams-record-in-throwback-uniforms-2026
-THROWBACKS = """
-c 1 Vikings
-c 3 Jaguars
-c 4 Giants
-c 5 Patriots
-c 7 Jets
-c 13 Buccaneers
-c 13 Falcons
-c 14 Dolphins
-n 7 Seahawks
-n 13 Steelers
-n 14 Packers
-p 6 Broncos
-p 6 Seahawks
-p 10 Giants
-p 13 Rams
-p 14 Patriots
-p 15 49ers
-p 16 Eagles
-f 7 Falcons
-f 9 Eagles
-f 9 Giants
-f 10 49ers
-f 12 Cowboys
-f 13 Bears
-f 13 Giants
-e 2 Rams
-e 13 Seahawks
-e 14 Jaguars
 """
 # Every game on CBS in weeks 1 to 16: the week, the visitors and the home team, each with
 # its color on the bar. They are read from the small preview pictures that YouTube has of
@@ -345,7 +322,7 @@ def is_white(color: Color) -> bool:
 def find_colors() -> dict[tuple[str, str], list[Found]]:
     """Return every color measured of a team on a network, by network and team."""
     found: dict[tuple[str, str], list[Found]] = {}
-    throwbacks = set(THROWBACKS.strip().splitlines())
+    throwbacks = nd.throwbacks()
     for game in all_games():
         for side, team in enumerate((game.away, game.home)):
             if game.net == "f" and game.display.away_has_ball == bool(side):
@@ -383,24 +360,28 @@ def sharpen(color: Color, pairs: list[tuple[np.ndarray, np.ndarray]]) -> Color:
     return from_lab(start + moves / weight)
 
 
-def find_cbs_colors(
+# One color that CBS had for a team, and the weeks of the games it had it in.
+Group = tuple[Color, list[int]]
+
+
+def group_cbs_games(
     found: dict[tuple[str, str], list[Found]],
-) -> dict[str, list[tuple[Color, int]]]:
-    """Return every color of each team on CBS, and in how many games it had it.
+) -> tuple[dict[str, list[Group]], dict[str, list[Found]]]:
+    """Return every color of each team on CBS with its games, and its throwback games.
 
     The one used most is first: the team's color there. The next one is its alternate. Of
     two that were used as often, the one more like the team's official color, or its
-    official alternate, is first. Games with a throwback do not count.
+    official alternate, is first. Games with a throwback are not among them.
     """
-    throwbacks = set(THROWBACKS.strip().splitlines())
+    throwbacks = nd.throwbacks()
     previews: dict[str, list[Found]] = {}
+    worn: dict[str, list[Found]] = {}
     for line in CBS_GAMES.strip().splitlines():
         week, *teams = line.split()
         for name, numbers in zip(teams[::2], teams[1::2], strict=True):
-            if f"c {week} {name}" not in throwbacks:
-                red, green, blue = map(int, numbers.split(","))
-                entry = (red, green, blue), int(week)
-                previews.setdefault(name.lower(), []).append(entry)
+            red, green, blue = map(int, numbers.split(","))
+            into = worn if f"c {week} {name}" in throwbacks else previews
+            into.setdefault(name.lower(), []).append(((red, green, blue), int(week)))
     real = {
         (team, week): color
         for (net, team), entries in found.items()
@@ -429,15 +410,29 @@ def find_cbs_colors(
             exact = [(real[team, week], week) for _, week in group if (team, week) in real]
             middle = sorted((color for color, _ in group), key=sum)[len(group) // 2]
             color = pick(exact, team) if exact else sharpen(middle, pairs)
-            counted.append((color, len(group)))
+            counted.append((color, [week for _, week in group]))
         official = NFL_MODERN_COLORS[team]
         for place, like in enumerate((official.primary, official.alternate)):
             counted[place:] = sorted(
                 counted[place:],
-                key=lambda entry: (-entry[1], far(to_lab(entry[0]), to_lab(like))),
+                key=lambda entry: (-len(entry[1]), far(to_lab(entry[0]), to_lab(like))),
             )
         result[team] = counted
-    return result
+    sharp = {
+        team: [(sharpen(color, pairs), week) for color, week in entries]
+        for team, entries in worn.items()
+    }
+    return result, sharp
+
+
+def find_cbs_colors(
+    found: dict[tuple[str, str], list[Found]],
+) -> dict[str, list[tuple[Color, int]]]:
+    """Return every color of each team on CBS, and in how many games it had it."""
+    return {
+        team: [(color, len(weeks)) for color, weeks in groups]
+        for team, groups in group_cbs_games(found)[0].items()
+    }
 
 
 # ESPN has its dark teams in their second color: the Bears, Raiders, Steelers and Texans.
@@ -480,18 +475,25 @@ def guess(known: dict[tuple[str, str], Color], net: str, team: str) -> Color:
     return from_lab(np.mean(guesses, axis=0))
 
 
-NAME, WIDE, HIGH, GAP, SPACE, TOP = 150, 118, 62, 8, 14, 318
+NAME, WIDE, HIGH, GAP, SPACE, TOP = 150, 108, 62, 8, 14, 340
 BACK, TITLE, NOTE = (44, 48, 58), (215, 220, 230), (200, 205, 215)
+# The columns of the networks that have more than the team's color.
+COLUMNS = {
+    "c": ("Color", "Second", "Down on it"),
+    "n": ("Top", "Foot", "Down", "Record"),
+    "p": ("Color", "At the logo", "Down, record"),
+    "e": ("Color", "Down's box"),
+}
 KEY = (
-    ("Modern", "the team's color on that network with the modern logos: the network's own of 2026, from its real score bug without throwback games"),
-    ("Alternate", "CBS only, for when the two teams' colors are too alike. Modern is the color CBS used most, the alternate the next one, each with its number of games"),
-    ("Backup", "CBS showed the team in one color only, so its alternate is the team's official second color"),
-    ("Text", "on CBS the down and distance, when the team with the ball is in its alternate; the score stays white. On NBC the name, the record and the down"),
-    ("White", "one light gray for all on CBS. On NBC a white that gets bluer toward the foot, and turns into the dark color at its end beside the score, where the points stay white"),
-    ("NBC", "the color at the top of the bar. Toward its foot it turns into a brighter one, worked out from it, or from NBC_GLOWS in teams.py"),
-    ("Gray", "the world feed had the team in gray, with white texts"),
-    ("World", "the color in the middle of the upper half"),
+    ("Color", "the network's own of 2026 for the team, from its real score bug without throwback games. Texts are in the network's white where no column says otherwise"),
     ("Guess", "no normal game seen there through week 16: worked out from the official color and the other networks"),
+    ("Same", "the color itself"),
+    ("CBS", "the color it used most, and the second one, for when the two teams are too alike; each with its number of games. White is one light gray for all"),
+    ("Backup", "CBS showed the team in one color only, so its second color is the team's official one"),
+    ("NBC", "a dark color gets much brighter toward the foot of the bar, a light one hardly changes. The texts are a white with some of the foot's color, least in the name, then in the points, the down and the record"),
+    ("White", "the name, the record and the down are dark on NBC's white, which turns into the color at its edge here beside the score, where the points stay white"),
+    ("Prime", "what is behind the logo, and what the down and the record are written in, on their light ground"),
+    ("World", "the color in the middle of the upper half. Gray: the feed had the team in gray, with white texts"),
 )  # fmt: skip
 
 
@@ -500,39 +502,37 @@ def font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(f"C:/Windows/Fonts/{name}", size)
 
 
-def draw_cell(
-    draw: ImageDraw.ImageDraw, x: int, y: int, color: Color, words: str = ""
-) -> None:
-    draw.rectangle((x, y, x + WIDE - 1, y + HIGH - 1), fill=color)
+def ink_on(color: Color) -> Color:
     light = color[0] * 0.3 + color[1] * 0.59 + color[2] * 0.11 > 130
-    ink = (20, 20, 20) if light else (235, 235, 235)
-    numbers = "{}, {}, {}".format(*color)
-    draw.text((x + WIDE - 6, y + HIGH - 6), numbers, font=font(14), fill=ink, anchor="rs")
-    draw.text((x + 6, y + 4), words, font=font(13), fill=ink)
+    return (20, 20, 20) if light else (235, 235, 235)
 
 
-def draw_text(
-    draw: ImageDraw.ImageDraw, x: int, y: int, color: Color, ink: Color
-) -> None:
-    """Show a text in its color on a team's color, with the numbers of the text's."""
-    draw.rectangle((x, y, x + WIDE - 1, y + HIGH - 1), fill=color)
-    middle = x + WIDE / 2, y + 22
-    draw.text(middle, "2ND & 7", font=font(20, True), fill=ink, anchor="mm")
-    numbers = "{}, {}, {}".format(*ink)
-    draw.text((x + WIDE - 6, y + HIGH - 6), numbers, font=font(14), fill=ink, anchor="rs")
-
-
-class Look(NamedTuple):
-    """How a team looks on a network: its color, a note, and the color of its texts.
-
-    The texts are the down on CBS, and all but the points on NBC. end is the dark color
-    that NBC's white fades into.
-    """
+class Cell(NamedTuple):
+    """One field of the sheet: a color, or a text in its color on a team's color."""
 
     color: Color
-    note: str
-    ink: Color
+    note: str = ""
+    # The text, and the color it is written in, whose numbers then count.
+    words: str = ""
+    ink: Color = (0, 0, 0)
+    # The dark color that NBC's white turns into.
     end: Color | None = None
+
+
+def draw_cell(draw: ImageDraw.ImageDraw, x: int, y: int, cell: Cell) -> None:
+    draw.rectangle((x, y, x + WIDE - 1, y + HIGH - 1), fill=cell.color)
+    ink = cell.ink if cell.words else ink_on(cell.color)
+    if cell.words:
+        draw.text(
+            (x + WIDE / 2, y + 22), cell.words, font=font(20, True), fill=ink, anchor="mm"
+        )
+    if cell.note != "same":
+        numbers = "{}, {}, {}".format(*(ink if cell.words else cell.color))
+        place = x + WIDE - 6, y + HIGH - 6
+        draw.text(place, numbers, font=font(14), fill=ink, anchor="rs")
+    draw.text((x + 6, y + 4), cell.note, font=font(13), fill=ink)
+    if cell.end is not None:
+        draw.rectangle((x + WIDE - 20, y, x + WIDE - 1, y + 36), fill=cell.end)
 
 
 def measure_all(
@@ -567,13 +567,31 @@ def measure_all(
     return measured
 
 
-def find_looks(
-    measured: dict[tuple[str, str], list[tuple[Color, str]]],
-) -> dict[tuple[str, str], list[Look]]:
-    """Return the looks that the code has, by network and team.
+def own_team(name: str) -> Team:
+    """Return the team with this nickname, in the city where its modern logo fits."""
+    city = next(each for each in nd.CITIES if each.lower() == name)
+    return find_team(nd.CITIES[city], name)
 
-    On CBS the second is the alternate. A note is left out where the code has another
-    color than the one that was measured.
+
+def second_of(team: Team) -> Color:
+    """Return what CBS, and ours, changes the team's color to."""
+    return _find_alternate(team) or _find_backup(team)
+
+
+def banner() -> Color:
+    """Return the light ground that Prime has the down on."""
+    there = np.asarray(Image.open(PICTURES / "prime.png").convert("RGB"))
+    x, y = (round(each) for each in bars.BARS["prime"].down.middle)
+    red, green, blue = np.median(there[y - 8 : y + 8, x - 60 : x + 60], axis=(0, 1))
+    return int(red), int(green), int(blue)
+
+
+def find_cells(
+    measured: dict[tuple[str, str], list[tuple[Color, str]]],
+) -> dict[tuple[str, str], list[Cell]]:
+    """Return what the code has, by network and team: a cell for each column.
+
+    A note is left out where the code has another color than the one that was measured.
     """
 
     def note(net: str, team: str, place: int, color: Color) -> str:
@@ -586,63 +604,134 @@ def find_looks(
         print(f"{nd.STYLES[net]:8}{team:12}{color} in the code, measured {was}")
         return ""
 
-    looks = {}
+    def same_or(paint: Paint, other: Color | None) -> Cell:
+        return Cell(paint.color, "same") if other is None else Cell(other)
+
+    cells = {}
+    ground = banner()
     for net in NETWORKS:
         plate = nd.STYLES[net]
         white = bars.BARS[plate].white
-        for team, official in NFL_MODERN_COLORS.items():
-            if net == "n" and team in NBC_WHITES:
-                there = NBC_WHITES[team]
-                looks[net, team] = [Look(there.top, "white", there.ink, there.end)]
+        for name in NFL_MODERN_COLORS:
+            team = own_team(name)
+            paint = _paint_team(plate, team, "modern")
+            if paint.white is not None:
+                top, ink = paint.white, paint.white.ink
+                cells[net, name] = [
+                    Cell(top.top, "white", end=top.end),
+                    Cell(top.foot),
+                    Cell(top.box_top, words="2ND & 7", ink=ink),
+                    Cell(top.top, words="10-3", ink=ink),
+                ]
                 continue
-            color = NETWORK_COLORS[plate][team]
-            looks[net, team] = [Look(color, note(net, team, 0, color), white)]
-            if net == "c":
-                color = CBS_ALTERNATES.get(team, official.alternate)
-                words = note(net, team, 1, color) if team in CBS_ALTERNATES else "backup"
-                ink = BLACK if to_lab(color)[0] >= LIGHT else white
-                looks[net, team].append(Look(color, words, ink))
-    return looks
+            row = [Cell(paint.color, note(net, name, 0, paint.color))]
+            match net:
+                case "c":
+                    second = second_of(team)
+                    has_one = name in CBS_ALTERNATES
+                    words = note(net, name, 1, second) if has_one else "backup"
+                    ink = _paint("cbs", second).down_ink or white
+                    row += [Cell(second, words), Cell(second, words="2ND & 7", ink=ink)]
+                case "n":
+                    row += [
+                        Cell(paint.glow),
+                        Cell(paint.color, words="2ND & 7", ink=paint.down_ink),
+                        Cell(paint.color, words="10-3", ink=paint.record_ink),
+                    ]
+                case "p":
+                    row += [
+                        same_or(paint, paint.panel),
+                        Cell(ground, words="2ND & 7", ink=paint.down_ink),
+                    ]
+                case "e":
+                    row.append(same_or(paint, paint.box))
+            cells[net, name] = row
+    return cells
 
 
 def draw_sheet(found: dict[tuple[str, str], list[Found]]) -> Image.Image:
     """Draw a row for each team and a group of columns for each network."""
-    # Each column: how far in it is, its words and its network.
-    columns: list[tuple[int, str, str]] = []
-    heads, x = [], 20 + NAME
+    starts, x = {}, 20 + NAME
     for net in NETWORKS:
-        heads.append((x, nd.TITLES[nd.STYLES[net]]))
-        names = {"c": ["Modern", "Alternate", "Text"], "n": ["Modern", "Text"]}
-        for words in names.get(net, ["Modern"]):
-            columns.append((x, words, net))
-            x += WIDE
-        x += SPACE
+        starts[net] = x
+        x += WIDE * len(COLUMNS.get(net, ("Color",))) + SPACE
     teams = sorted(NFL_MODERN_COLORS)
     size = x + 6, TOP + len(teams) * (HIGH + GAP) + 12
     sheet = Image.new("RGB", size, BACK)
     draw = ImageDraw.Draw(sheet)
     draw.text((20, 12), "Network colors: modern logos", font=font(32, True), fill="white")
     for row, (word, note) in enumerate(KEY):
-        draw.text((20, 60 + 22 * row), f"{word}:", font=font(15, True), fill=TITLE)
-        draw.text((120, 60 + 22 * row), note, font=font(15), fill=NOTE)
-    for x, title in heads:
+        draw.text((20, 64 + 22 * row), f"{word}:", font=font(15, True), fill=TITLE)
+        draw.text((100, 64 + 22 * row), note, font=font(15), fill=NOTE)
+    for net, x in starts.items():
+        title = nd.TITLES[nd.STYLES[net]]
         draw.text((x + 3, TOP - 56), title, font=font(20, True), fill=TITLE)
-    for x, words, _ in columns:
-        draw.text((x + 3, TOP - 27), words, font=font(16, True), fill=TITLE)
-    looks = find_looks(measure_all(found))
+        for number, words in enumerate(COLUMNS.get(net, ("Color",))):
+            place = x + 3 + number * WIDE, TOP - 27
+            draw.text(place, words, font=font(16, True), fill=TITLE)
+    cells = find_cells(measure_all(found))
     for row, team in enumerate(teams):
         y = TOP + row * (HIGH + GAP)
         place = 20, y + HIGH / 2
         draw.text(place, team.capitalize(), font=font(21, True), fill="white", anchor="lm")
-        for x, words, net in columns:
-            # The text is that of the last one: on CBS of the alternate.
-            look = looks[net, team][0 if words == "Modern" else -1]
-            if words == "Text":
-                draw_text(draw, x, y, look.color, look.ink)
-                continue
-            draw_cell(draw, x, y, look.color, look.note)
-            if look.end is not None:
-                draw.rectangle((x + WIDE - 20, y, x + WIDE - 1, y + 36), fill=look.end)
+        for net, x in starts.items():
+            for number, cell in enumerate(cells[net, team]):
+                draw_cell(draw, x + number * WIDE, y, cell)
+    return sheet
+
+
+def draw_cbs_games(found: dict[tuple[str, str], list[Found]]) -> Image.Image:
+    """Draw every game of CBS by team, beside the two colors that ours has."""
+    groups, throwbacks = group_cbs_games(found)
+    teams = sorted(groups)
+    wide, high, step, games_at, top = 75, 47, 60, 400, 176
+    most = max(
+        sum(len(weeks) for _, weeks in groups[team]) + len(throwbacks.get(team, ()))
+        for team in teams
+    )
+    said_at = games_at + most * (wide + 3) + 20
+    sheet = Image.new("RGB", (said_at + 130, top + len(teams) * step + 10), BACK)
+    draw = ImageDraw.Draw(sheet)
+    title = "CBS in 2026: every game's color, by team"
+    draw.text((20, 12), title, font=font(30, True), fill="white")
+    for row, words in enumerate(
+        (
+            "90 games, weeks 1 to 16. The color used most comes first. TB: throwback uniform, not counted.",
+            "Measured on the real score bug where the tools have it, and else worked out from YouTube's small previews.",
+            "Ours: the color it usually has, and the second one it changes to if the two teams are too alike.",
+        )
+    ):
+        draw.text((20, 58 + 22 * row), words, font=font(15), fill=NOTE)
+    for x, words in (
+        (190, "Ours"),
+        (190 + wide + 3, "Second"),
+        (games_at, "Each game, with its week"),
+        (said_at, "Used most"),
+    ):
+        draw.text((x, top - 29), words, font=font(16, True), fill=TITLE)
+
+    def draw_game(x: int, y: int, color: Color, words: str = "") -> None:
+        draw.rectangle((x, y, x + wide - 1, y + high - 1), fill=color)
+        draw.text((x + 5, y + 3), words, font=font(14, True), fill=ink_on(color))
+
+    for row, name in enumerate(teams):
+        y = top + row * step
+        team = own_team(name)
+        place = 20, y + high / 2
+        draw.text(place, name.capitalize(), font=font(19, True), fill="white", anchor="lm")
+        draw_game(190, y, _paint_team("cbs", team, "modern").color)
+        words = "" if name in CBS_ALTERNATES else "backup"
+        draw_game(190 + wide + 3, y, second_of(team), words)
+        games = [(color, str(week)) for color, weeks in groups[name] for week in weeks]
+        games += [(color, f"{week} TB") for color, week in throwbacks.get(name, ())]
+        for number, (color, words) in enumerate(games):
+            draw_game(games_at + number * (wide + 3), y, color, words)
+        counts = [len(weeks) for _, weeks in groups[name]]
+        said = f"{counts[0]} of {sum(counts)}"
+        if counts[1:2] == counts[:1]:
+            said = f"tie, {counts[0]} to {counts[1]}"
+        place = said_at, y + high / 2
+        draw.text(place, said, font=font(16, True), fill=NOTE, anchor="lm")
     return sheet
 
 
@@ -655,6 +744,7 @@ def main() -> None:
         print(f"cbs     {team:12}all games {counted}")
     nd.OUT.mkdir(parents=True, exist_ok=True)
     draw_sheet(found).save(nd.OUT / "network-colors.png")
+    draw_cbs_games(found).save(nd.OUT / "cbs-every-game.png")
 
 
 if __name__ == "__main__":

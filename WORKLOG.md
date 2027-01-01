@@ -4,6 +4,16 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2027-01-01 — **scorebug**: every picture of the documents was checked against
+  the scorebug of now. All were up to date, but some said too little or the
+  wrong thing. The color sheet had NBC's texts in plain white and left out
+  what Prime, ESPN and the foot of NBC's bar have; now it has every color of
+  the code. On CBS the sheets of the teams and the logos showed a color that
+  depended on the other team, so they are now in the usual color or in that
+  of the real one beside it, and the second color has a column of its own.
+  Games with a throwback say so, as ours never looks like one. The chart of
+  the CBS games is drawn by a tool, so it cannot go stale again, and the flags
+  got a sheet. With so many pictures, each network has a folder now.
 - 2027-01-01 — **scorebug**: the chart of the networks' colors now has the ones
   to use, to agree on them before they are built: a backup where CBS had no
   alternate, one white for CBS, NBC's four white teams, and the color of the

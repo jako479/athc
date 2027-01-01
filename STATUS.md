@@ -46,12 +46,15 @@ athc standings                  DONE
 
 ## scorebug
 
+- Pictures (2027-01-01): `docs/images/scorebug` has a folder for each network,
+  one for the colors, and a README that lists every picture. `redraw.py` draws
+  all that show ours, the CBS games and the flags as well, in about a minute.
 - Team colors (2027-01-01): with the modern logos each network's bar has that
   network's own colors, measured on its real score bug of 2026, with its
   white teams on CBS and NBC. On CBS one of two teams that are too alike
   changes its color: the rule was tried on the 82 games of CBS without a
   throwback, and the cutoffs fit those. What was not seen on a network is a
-  guess, marked in `teams.py` and on the sheet `network-colors.png`.
+  guess, marked in `teams.py` and on the sheet `colors/network-colors.png`.
 - Flags and penalties (2027-01-01): every network's bar shows a flag its own
   way, then names the penalty and the player and highlights the guilty team,
   all animated as on TV. A caller sets `flag` and `penalty` on a `Display`,
@@ -94,13 +97,12 @@ athc standings                  DONE
 - Modern logos (2026-12-31): every team's has its own size and place on every
   network's bar, in `logos.py`, measured on the real score bugs. What was not
   seen there is a guess, and the comments say where. Every one is beside the
-  network's own in `docs/images/scorebug/modern-logos`.
+  network's own in `docs/images/scorebug/2026/<network>/modern-logos.jpg`.
 - Backgrounds (2026-12-31): as the networks have them at the end of the
   season, with CBS's large soft dots and Prime's dark ones.
 - Team records (2026-12-31): every network's bar has a place for each team's
   record, where its network has it, and the names and the timeouts make the
-  room for it. The drawing is fed them as two new texts of
-  `Display`. Nothing fills them in yet, so no score bug shows one.
+  room for it. The drawing is fed them as two texts of `Display`.
 - When things run (2026-12-31): the 15 ms loop is gone. Windows' events, the
   pictures, Chrome and the shortcuts wake the app; one timer is set for the
   next change of a clock or a text; fades and animations step at the speed of

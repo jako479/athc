@@ -21,6 +21,8 @@ from PIL import Image, ImageDraw, ImageFont
 from athc.scorebug.bars import BARS, bar_rows, draw_bar
 from athc.scorebug.display import Display, Play
 
+from plaintext import draw_plain
+
 # The earlier cut-outs, the overtime ones, the ones without a down, which have ABOVE
 # rows more at their top, and where the documents go.
 HERE, MORE_REAL, NO_DOWN_REAL, OUT = map(Path, sys.argv[1:5])
@@ -273,6 +275,39 @@ x12Packers@Rams 6-4 6-4
 """
 
 
+# The games in which a team wore a throwback, which are left out: network, week, team. The
+# world feed is not here, as it kept the usual look. From
+# https://www.colorwaysports.com/stories/nfl-teams-record-in-throwback-uniforms-2026
+THROWBACKS = """
+c 1 Vikings
+c 3 Jaguars
+c 4 Giants
+c 5 Patriots
+c 7 Jets
+c 13 Buccaneers
+c 13 Falcons
+c 14 Dolphins
+n 7 Seahawks
+n 13 Steelers
+n 14 Packers
+p 6 Broncos
+p 6 Seahawks
+p 10 Giants
+p 13 Rams
+p 14 Patriots
+p 15 49ers
+p 16 Eagles
+f 7 Falcons
+f 9 Eagles
+f 9 Giants
+f 10 49ers
+f 12 Cowboys
+f 13 Bears
+f 13 Giants
+e 2 Rams
+e 13 Seahawks
+e 14 Jaguars
+"""
 NOTES = {
     "e4Colts@Commanders": "on NFL Network, with the same score bug",
     "e6Texans@Jaguars": "on NFL Network, with the same score bug",
@@ -295,6 +330,11 @@ BACK, GREEN, GRAY = (24, 27, 34), (52, 84, 44), (160, 170, 185)
 
 def font(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", size)
+
+
+def throwbacks() -> set[str]:
+    """Each throwback as "network week team"."""
+    return set(THROWBACKS.strip().splitlines())
 
 
 def number(text: str) -> int | None:
@@ -336,7 +376,10 @@ class Game:
             self.week if self.net == "w" else None, self.away.lower(), self.home.lower(),
             kick, **records(name),
         )
-        self.note = NOTES.get(name, "")
+        # A throwback has colors and a logo that ours never has.
+        worn = [team for team in (self.away, self.home) if f"{self.net} {self.week} {team}" in throwbacks()]
+        old = f"throwback: {' and '.join(worn)}" if worn else ""
+        self.note = ", ".join(filter(None, (NOTES.get(name, ""), old)))
         self.made_up = False
 
     def real(self) -> Image.Image:
@@ -408,7 +451,7 @@ def draw_pair(game: Game) -> Image.Image:
     draw.text((0, 0), game.label or teams, font=font(26), fill="white")
     about = f"week {game.week}" + (f", {game.note}" if game.note else "")
     if game.label:
-        about = f"{teams}, week {game.week}"
+        about = f"{teams}, {about}"
         if game.made_up:
             about = "made up, to show ours"
     draw.text((LABEL + W, 8), about, font=font(17), fill=GRAY, anchor="ra")
@@ -469,6 +512,8 @@ def draw_document(style: str, games: list[Game], states: list[Game]) -> Image.Im
         notes.append("Not found: " + unfound)
     if style == "fox":
         notes.append("FOX shows a team's color only while it has the ball.")
+    if style == "cbs":
+        notes.append("CBS changes a team's color from game to game. Ours has the one it used most, and changes one of two that are too alike: so some of these differ.")
     teams = draw_part(f"{TITLES[style]} 2026", 36, [draw_pair(game) for game in games], False, notes)
     said = [STATE_NOTES[""], *([STATE_NOTES[style]] if style in STATE_NOTES else [])]
     rest = draw_part("Ball, timeout, play clock, goal, overtime and no down", 30, [draw_pair(game) for game in states], True, said)
@@ -634,6 +679,21 @@ def versus_runs(first: Image.Image, left: int) -> list[tuple[int, int]]:
     return [run for run in runs if run[1] - run[0] >= 20]
 
 
+def versus_plain() -> Image.Image:
+    """Our plain text, which no network has."""
+    block = Image.new("RGB", (V_WIDTH, 184), BACK)
+    draw = ImageDraw.Draw(block)
+    draw.text((0, 0), "Basic", font=font(28), fill=WHITE)
+    draw.text((V_LABEL - 3, 9), "(ours only, no network has it)", font=font(18), fill=GRAY)
+    draw.text((0, 91), "Ours", font=font(20), fill=GRAY)
+    place = Image.new("RGB", (V_STRIP, 130), GREEN)
+    display = Display("Denver", 17, "Minnesota", 10, 3, 457, 3, 2, 4, 8)
+    text = draw_plain(display, 110, GREEN)
+    place.paste(text, ((place.width - text.width) // 2, (place.height - text.height) // 2))
+    block.paste(place, (V_LABEL, 40))
+    return block
+
+
 def draw_versus(first_file: Path) -> Image.Image:
     """Every network's block in the first picture's two columns, then its plain text."""
     first = Image.open(first_file).convert("RGB")
@@ -661,10 +721,7 @@ def draw_versus(first_file: Path) -> Image.Image:
                     pair = room
             blocks.append(versus_block(style, pair))
         columns.append(blocks)
-    # The plain text, which no network has, with its own title as it was.
-    top, bottom = runs[1][6]
-    left = V_COLUMNS[1]
-    columns[1].append(first.crop((left, top - 40, left + V_WIDTH, bottom + 14)))
+    columns[1].append(versus_plain())
     last = versus_lines(VERSUS_LAST, V_WIDTH)
     note = Image.new("RGB", (V_WIDTH, 26 * len(last) + 4), BACK)
     for number, line in enumerate(last):
@@ -692,6 +749,6 @@ if __name__ == "__main__":
         games = [game for game in all_games() if STYLES[game.net] == style]
         states = [game for game in all_states() if STYLES[game.net] == style]
         page = draw_document(style, games, states)
-        page.save(OUT / f"{style}.png", optimize=True)
+        page.save(OUT / f"real-vs-ours-{style}.png", optimize=True)
         teams = {team for game in games for team in (game.away, game.home)}
         print(style, page.size, len(games), "pairs,", len(teams), "teams,", len(states), "states")

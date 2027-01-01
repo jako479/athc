@@ -4,13 +4,13 @@ Usage: uv run python tools/scorebug/score_teams.py NETWORK OUT.png tools/scorebu
 
 Adapted copy of the 2026-12-23 teamsall.py: a team now has a color for each kind of logo,
 so each one is found by today's find_team, and the names come from the two lists that
-together have every team. The other team is always the same one, so CBS changes the color
-of some.
+together have every team. On CBS every team has its usual color, whoever the other one is,
+and one more column has the color that a team changes to if the two are too alike.
 """
 
 import sys
 from PIL import Image, ImageDraw, ImageFont
-from athc.scorebug import bars, teams
+from athc.scorebug import bars, colors, teams
 from athc.scorebug.display import Display
 
 NET, OUT = sys.argv[1:3]
@@ -27,6 +27,8 @@ cities = {}
 real_find = bars.find_team
 for city, (short, *here) in teams.CITIES.items():
     for t in here:
+        if (city, t) == ("Baltimore", "colts"):
+            continue  # they have been in Indianapolis for long
         if (
             t not in cities
             or (city, t) not in teams.MOVED_AWAY
@@ -50,6 +52,24 @@ def draw(a, b, art, ball):
     return bars.draw_bar(B, display, W, art)
 
 
+def paint_usual(plate, away, home, art):
+    """Every team in its usual color, also where CBS would change one of the two."""
+    return tuple(colors._paint_team(plate, team, art) for team in (away, home))
+
+
+def paint_other(plate, away, home, art):
+    """Every team in the color that CBS, and ours, changes it to."""
+    others = (colors._find_alternate(t) or colors._find_backup(t) for t in (away, home))
+    return tuple(colors._paint(plate, color) for color in others)
+
+
+KINDS = [
+    ("helmet", "Helmets", paint_usual),
+    ("classic", "1998 logos", paint_usual),
+    ("modern", "Modern logos", paint_usual),
+]
+if NET == "cbs":
+    KINDS.append(("modern", "Modern logos, second color", paint_other))
 h = draw("bears", "bills", "helmet", True).height
 Z = W / B.width
 M = 7
@@ -66,12 +86,14 @@ field = F.crop((round(x0), round(y0), round(x1), round(y1))).resize(
 FW, FH = field.size
 ROW = FH + 34
 HEAD = 100
-out = Image.new("RGB", (3 * (FW + 18) + 18, HEAD + 17 * ROW + 6), (24, 27, 34))
+out = Image.new("RGB", (len(KINDS) * (FW + 18) + 18, HEAD + 17 * ROW + 6), (24, 27, 34))
 g = ImageDraw.Draw(out)
 g.text((18, 8), TITLE, font=f(38), fill="white")
-for c, (art, title) in enumerate(
-    (("helmet", "Helmets"), ("classic", "1998 logos"), ("modern", "Modern logos"))
-):
+if NET == "cbs":
+    note = "The second color is for when the two teams are too alike: then one of them changes to it"
+    g.text((110, 22), note, font=f(20), fill=(160, 170, 185))
+for c, (art, title, paint) in enumerate(KINDS):
+    bars.paint_teams = paint
     x = 18 + c * (FW + 18)
     g.text((x + FW // 2, 52), title, font=f(28), fill="white", anchor="ma")
     for r in range(17):

@@ -1,7 +1,7 @@
 # scorebug: a new season
 
 The networks change their score bugs almost every year. These steps bring ours up to date.
-The pictures in [images/scorebug](../images/scorebug/) show what each step should end up
+The pictures in [images/scorebug](../images/scorebug/README.md) show what each step should end up
 with.
 
 ## 1. Collect the real ones
@@ -24,7 +24,7 @@ with.
      player, and all of it going away
 4. Put one of each network together in `nfl-score-styles.jpg`.
 5. For each network, find one example of each kind of player stat it shows, and put them in
-   `<season>/<network>-player-stats.jpg`: the stats of the game on top, season and drive
+   `<season>/<network>/player-stats.jpg`: the stats of the game on top, season and drive
    stats below. A full game shows far more of them than its highlights.
 
 ## 2. Copy the score bugs
@@ -88,7 +88,7 @@ with.
 
 ## 4. Compare and adjust
 
-1. Make one document for each network, `<season>/<network>.jpg`, with the real score bug on
+1. Make one document for each network, `<season>/<network>/real-vs-ours.jpg`, with the real score bug on
    top and ours right below, at the same size. It has every team that network showed, and
    the examples from step 1.
 2. Adjust ours until they match.
@@ -105,24 +105,26 @@ that changed. What each tool is: [tools/scorebug/README.md](../../tools/scorebug
 - **What the tools read:** the pictures in `tools/scorebug/inputs`. Only `uniforms_1998.py`
   needs more: the internet.
 - **The season:** the tools draw 2026. For a new season, first change the games and their
-  records in `network_documents.py`, and the season there, in `redraw.py` and in
-  `to_jpg.py`.
+  records in `network_documents.py`, its throwbacks as well, and the season there and in
+  `to_jpg.py`. The new season gets a folder of its own beside the old one.
   The games in `modern_logos.py` change as well: for each network, team and side it names
   the picture that shows the logo best.
+- **Where they go:** `to_jpg.py` says it: what is about one network into
+  `<season>/<network>`, the colors into `colors`, and the rest beside them.
 
 | Picture | What it shows | Drawn by |
 | --- | --- | --- |
-| `<season>/<network>.jpg` | The real one and ours, for every team on that network | `uv run python tools/scorebug/redraw.py network_documents` |
-| `<season>/<network>-player-stats.jpg` | The real player stats of that network, one example of each kind | No tool yet: put together from 1080p frames of the games, each cut to its graphic |
-| `nfl-score-styles.jpg` | The real ones, one game for each network | `uv run python tools/scorebug/nfl_score_styles.py`, which writes `nfl-score-styles.png`: save that as a JPG the way `tools/scorebug/to_jpg.py` does |
+| `<season>/<network>/real-vs-ours.jpg` | The real one and ours, for every team on that network | `uv run python tools/scorebug/redraw.py network_documents` |
+| `<season>/<network>/player-stats.jpg` | The real player stats of that network, one example of each kind | No tool yet: put together from 1080p frames of the games, each cut to its graphic |
+| `nfl-score-styles.jpg` | The real ones, one game for each network | `uv run python tools/scorebug/nfl_score_styles.py <folder>`, which writes `nfl-score-styles.png`: save that as a JPG with `tools/scorebug/to_jpg.py` |
 | `nfl-vs-ours.jpg` | The real one and ours for each network: a play with a down, a kickoff and a two-point play | `uv run python tools/scorebug/redraw.py network_documents` |
-| `score-teams-<network>.jpg` | Every team with its helmet, 1998 logo and modern logo | `uv run python tools/scorebug/redraw.py score_teams` |
-| `modern-logos/modern-logos-<network>.jpg` | Every modern logo on the left and on the right, the network's own beside ours | `uv run python tools/scorebug/redraw.py modern_logos` |
-| `team-colors.png` | Each team's primary and alternate color in the four places the colors come from, and the pairs for the helmets and the 1998 logos, as the code works them out | `uv run python tools/scorebug/redraw.py team_colors` |
-| `network-colors.png` | Each team's color with the modern logos on each network, its alternate on CBS, and the colors of the texts on CBS and NBC | `uv run python tools/scorebug/redraw.py network_colors` |
-| `uniforms-1998.png` | The 1998 uniforms, white and dark, front and back, from the Gridiron Uniform Database: our classic colors are those of the dark jerseys | `uv run python tools/scorebug/uniforms_1998.py docs/images/scorebug/uniforms-1998.png` |
-| `score-possession.jpg` | Who has the ball | `uv run python tools/scorebug/redraw.py score_possession` |
-| `score-play-clock.jpg` | The play clock before and after it turns red | `uv run python tools/scorebug/redraw.py score_play_clock` |
+| `<season>/<network>/every-team.jpg` | Every team with its helmet, 1998 logo and modern logo, and on CBS with its second color | `uv run python tools/scorebug/redraw.py score_teams` |
+| `<season>/<network>/modern-logos.jpg` | Every modern logo on the left and on the right, the network's own beside ours | `uv run python tools/scorebug/redraw.py modern_logos` |
+| `colors/team-colors.png` | Each team's primary and alternate color in the four places the colors come from, and the pairs for the helmets and the 1998 logos, as the code works them out | `uv run python tools/scorebug/redraw.py team_colors` |
+| `colors/network-colors.png` | Each team's color with the modern logos on each network, its second one on CBS, and every other color that a network has for it: the foot of NBC's bar, what is behind Prime's logos, ESPN's box for the down, and the texts | `uv run python tools/scorebug/redraw.py network_colors` |
+| `colors/cbs-every-game.png` | Each team's color in every game on CBS, beside the two that ours has | `uv run python tools/scorebug/redraw.py network_colors` |
+| `colors/uniforms-1998.png` | The 1998 uniforms, white and dark, front and back, from the Gridiron Uniform Database: our classic colors are those of the dark jerseys | `uv run python tools/scorebug/uniforms_1998.py docs/images/scorebug/colors/uniforms-1998.png` |
+| `flags.jpg` | Ours with a flag, a penalty and its player, on each network | `uv run python tools/scorebug/redraw.py flags` |
 | `score-styles.png` | Every look in the game, for [the design](scorebug.md) | `uv run python tools/scorebug/redraw.py score_styles` |
 
 The three that `redraw.py` leaves out have only real pictures in them, and none of our

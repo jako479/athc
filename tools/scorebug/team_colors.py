@@ -1,4 +1,4 @@
-"""The team sheet, docs/images/scorebug/team-colors.png: every team's colors, as the code
+"""The team sheet, docs/images/scorebug/colors/team-colors.png: every team's colors, as the code
 has them.
 
 The four groups at the left are the four lists in src/athc/scorebug/teams.py, as they are
@@ -7,9 +7,12 @@ the 1998 logos. So the sheet and the scorebug cannot disagree, and the sheet is 
 the game's files. The colors for the modern logos are on the network sheet, which
 network_colors.py draws.
 
-Usage: uv run python tools/scorebug/team_colors.py
+Usage: uv run python tools/scorebug/team_colors.py OUT
+
+It writes team-colors.png into the folder OUT. redraw.py runs it.
 """
 
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -23,7 +26,7 @@ from athc.scorebug.teams import (
     find_team,
 )
 
-OUT = Path(__file__).resolve().parents[2] / "docs" / "images" / "scorebug" / "team-colors.png"
+OUT = Path(sys.argv[1]) / "team-colors.png"
 # The word over each group's second column.
 SECOND_WORD = "Alternate"
 home = {n: c for c, (_, *names) in CITIES.items() for n in names}

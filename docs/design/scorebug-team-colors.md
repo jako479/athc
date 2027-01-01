@@ -21,9 +21,9 @@ The scorebug works out its three pairs from them:
 
 There are two sheets:
 
-- **Helmets and 1998 logos:** [team-colors.png](../images/scorebug/team-colors.png), with the
+- **Helmets and 1998 logos:** [team-colors.png](../images/scorebug/colors/team-colors.png), with the
   four lists at the left. It is drawn from the lists.
-- **Modern logos:** [network-colors.png](../images/scorebug/network-colors.png), with each
+- **Modern logos:** [network-colors.png](../images/scorebug/colors/network-colors.png), with each
   network's own colors: see [The networks' colors](#the-networks-colors).
 
 ## When a color changes
@@ -32,7 +32,7 @@ There are two sheets:
 2. Redraw the pictures: `uv run python tools/scorebug/redraw.py`
 3. Run the tests:
    `uv run pytest --no-cov tests/unit/scorebug/test_teams.py tests/unit/scorebug/test_colors.py tests/unit/scorebug/test_bars.py`
-4. Look at the sheet and at one `score-teams` picture.
+4. Look at the sheet and at one network's `every-team.jpg`.
 
 ## A new league file
 
@@ -45,8 +45,9 @@ colors, and the pair to type into `PNFL_COLORS`:
 
 ## The networks' colors
 
-[network-colors.png](../images/scorebug/network-colors.png) has each team's color on each
+[network-colors.png](../images/scorebug/colors/network-colors.png) has each team's color on each
 network's bar with the modern logos: the network's own, from its real score bug of 2026.
+Every list below is on it.
 
 | List | What it has |
 | --- | --- |
@@ -73,8 +74,8 @@ What the scorebug does with them is in [its design](scorebug.md).
   Their texts are in a dark color of their own, and the white ends in a dark one beside the
   score.
 - **NBC's other teams** have two tones: the sheet has the one at the top of the bar.
-- **Every CBS game** is in [cbs-every-game.png](../images/scorebug/cbs-every-game.png), team by
-  team, as it was on January 1, 2027. No tool draws it.
+- **Every CBS game** is in [cbs-every-game.png](../images/scorebug/colors/cbs-every-game.png), team by
+  team, beside the two colors that ours has.
 - **More than one elsewhere:** the other networks rarely change one. The sheet has the color
   that is most like the team's official one.
 - **How they are measured:** on the cut-outs of real score bugs in `tools/scorebug/inputs`,
@@ -83,7 +84,8 @@ What the scorebug does with them is in [its design](scorebug.md).
   pictures, and a color seen only there is corrected, as those are duller.
 
 To add a game: put its cut-out into `tools/scorebug/inputs/nets/real`, name it in `MORE` in
-`tools/scorebug/network_colors.py`, and in `THROWBACKS` if a team wore one. Then run
+`tools/scorebug/network_colors.py`, and in `THROWBACKS` in `network_documents.py` if a
+team wore one. Then run
 `uv run python tools/scorebug/redraw.py network_colors`. A game on CBS also goes into
 `CBS_GAMES`, with both colors as a preview picture has them. The tool names every color that
 the code has otherwise than measured: type in the new one, or leave it if it was meant so.
