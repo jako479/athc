@@ -4,6 +4,25 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2027-01-01 — **scorebug**: the chart of the networks' colors now has the ones
+  to use, to agree on them before they are built: a backup where CBS had no
+  alternate, one white for CBS, NBC's four white teams, and the color of the
+  texts. The hand-picked CBS list is off the chart, as it is to go. The sheet
+  of the team colors is now only for the helmets and the 1998 logos: with the
+  modern ones a color belongs to a network, and one sheet with everything
+  was too wide to read.
+- 2027-01-01 — **scorebug**: every bar had the same official colors with the
+  modern logos, and CBS a list chosen by hand, but each network has its own.
+  Now each bar has them, and CBS changes one of two that are too alike. That
+  took two tries on NBC: one flat color for a team looked dull, as NBC's get
+  brighter toward the foot, and its white yellow, as the field that shows
+  through had been measured twice. So both were measured row by row. Then all
+  seven were compared with the real ones place by place, which also found
+  Prime's silver behind some logos and its darker texts, and ESPN's gray box
+  for the Steelers. NBC's texts got its sizes and a little of the team's color.
+- 2027-01-01 — **scorebug**: the Rams' modern logo was the white one that ESPN
+  has for dark backgrounds, but most networks show it in yellow. It is now the
+  NFL's own yellow one, on every network, as each team is to have one logo.
 - 2027-01-01 — **scorebug**: the networks' flags could name the penalty, the
   player and the guilty team, but only FLAG was read. Now the box below the
   referee is read too, with the same letters as the results of a play. In

@@ -18,8 +18,8 @@ uv run python tools/scorebug/redraw.py score_teams
 | Tool | What it draws | How to run it | What it needs |
 | :--- | :--- | :--- | :--- |
 | [redraw.py](redraw.py) | Every picture of the next eight, as the files in `docs/images/scorebug` | `uv run python tools/scorebug/redraw.py [TOOL...]` | What those eight need |
-| [team_colors.py](team_colors.py) | `team-colors.png`: every team's colors, as the code has them | By `redraw.py`, or `uv run python tools/scorebug/team_colors.py` | Nothing |
-| [network_colors.py](network_colors.py) | `network-colors.png`: every team's color on each network's real score bug of 2026 | By `redraw.py` | `inputs/nets`, `inputs/overtime`, `inputs/nodown` |
+| [team_colors.py](team_colors.py) | `team-colors.png`: every team's colors for the helmets and the 1998 logos, as the code has them | By `redraw.py`, or `uv run python tools/scorebug/team_colors.py` | Nothing |
+| [network_colors.py](network_colors.py) | `network-colors.png`: every team's color for the modern logos on each network, from its real score bug of 2026 | By `redraw.py` | `inputs/nets`, `inputs/overtime`, `inputs/nodown` |
 | [score_teams.py](score_teams.py) | `score-teams-<network>.jpg`: every team on one network's bar, with each kind of team picture | By `redraw.py` | `inputs/field.png` |
 | [network_documents.py](network_documents.py) | `2026/<network>.jpg`: every real score bug of 2026 with ours below it; and `nfl-vs-ours.jpg` | By `redraw.py` | `inputs/nets`, `inputs/overtime`, `inputs/nodown`, `inputs/nbc` |
 | [modern_logos.py](modern_logos.py) | `modern-logos/modern-logos-<network>.jpg`: every modern logo on the left and on the right, the network's own beside ours | By `redraw.py` | `inputs/nets`, `inputs/overtime`, `inputs/nodown`, `inputs/extras` |

@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-from athc.scorebug.bars import SideLook, shows_picture, team_color
+from athc.scorebug.bars import SideLook, paint_sides, shows_picture
 from athc.scorebug.changes import (
     CBS_MIDDLE,
     Table,
@@ -20,6 +20,7 @@ from athc.scorebug.changes import (
     find_between,
     find_ring,
 )
+from athc.scorebug.colors import Paint
 from athc.scorebug.display import Penalty
 from athc.scorebug.penalty.parts import (
     BLACK,
@@ -34,7 +35,7 @@ from athc.scorebug.penalty.parts import (
     text_width,
     write,
 )
-from athc.scorebug.teams import Color, find_team
+from athc.scorebug.teams import Color
 
 # How long one picture of the broadcast is there.
 PICTURE = 0.033
@@ -566,27 +567,25 @@ def _lay_player(board: Board, stage: Stage) -> None:
         left, right = _mirror(right), _mirror(left)
         start, end = _mirror(end), _mirror(start)
     board.lay(
-        _player_tab(board.scale, _find_color(stage), stage.penalty, left, right),
+        _player_tab(board.scale, _find_paint(stage), stage.penalty, left, right),
         right=slides if away else -slides,
         down=down,
         inside=(start, top - 1, end, 0),
     )
 
 
-def _find_color(stage: Stage) -> Color:
-    """Return the color that the guilty team has on the bar."""
-    display = stage.display
-    city, nickname = display.home_name, display.home_nickname
-    if stage.penalty.against_away:
-        city, nickname = display.away_name, display.away_nickname
-    return team_color(stage.bar, find_team(city, nickname), stage.art)
+def _find_paint(stage: Stage) -> Paint:
+    """Return how the guilty team is painted on the bar."""
+    sides = paint_sides(stage.bar, stage.display, stage.art)
+    return sides[0 if stage.penalty.against_away else 1]
 
 
 @lru_cache(maxsize=4)
 def _player_tab(
-    scale: float, color: Color, penalty: Penalty, left: float, right: float
+    scale: float, paint: Paint, penalty: Penalty, left: float, right: float
 ) -> Patch:
-    """Return the tab between these columns in this color, with the player on it."""
+    """Return the tab between these columns in the team's color, with the player."""
+    color = paint.color
     red, green, blue = (round(each * PLAYER_DARKER) for each in color)
     corners = (left, PLAYER_TAB[1]), (right, 2 * ROUND)
     tab = [fill(scale, corners, (red, green, blue), radius=ROUND)]
@@ -599,10 +598,10 @@ def _player_tab(
         pixels = whole.pixels[:, first:second]
         tab.append(Patch(pixels, whole.left + first, whole.top))
     line = _line(scale, corners, *PLAYER_LINE)
-    return _join([*tab, line, *_player_texts(scale, penalty)])
+    return _join([*tab, line, *_player_texts(scale, penalty, paint.down_ink or WHITE)])
 
 
-def _player_texts(scale: float, penalty: Penalty) -> list[Patch]:
+def _player_texts(scale: float, penalty: Penalty, ink: Color = WHITE) -> list[Patch]:
     """Return what is known of the player, as it is written on his tab."""
     away = bool(penalty.against_away)
     number = "" if penalty.number is None else str(penalty.number)
@@ -618,7 +617,7 @@ def _player_texts(scale: float, penalty: Penalty) -> list[Patch]:
             text,
             PLAYER_LETTERS,
             (_mirror(x) if away else x, foot),
-            WHITE,
+            ink,
             before=before,
             room=room,
         )

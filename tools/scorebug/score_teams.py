@@ -3,8 +3,9 @@
 Usage: uv run python tools/scorebug/score_teams.py NETWORK OUT.png tools/scorebug/inputs/field.png
 
 Adapted copy of the 2026-12-23 teamsall.py: a team now has a color for each kind of logo,
-so each one is found by today's find_team, and the names come from CBS_COLORS, which
-is the list that was COLORS then.
+so each one is found by today's find_team, and the names come from the two lists that
+together have every team. The other team is always the same one, so CBS changes the color
+of some.
 """
 
 import sys
@@ -34,7 +35,7 @@ for city, (short, *here) in teams.CITIES.items():
             cities[t] = real_find(city, t)
 bars.find_team = lambda c, n="": cities.get(c) or real_find(c, n)
 B = bars.BARS[NET]
-names = sorted(teams.CBS_COLORS)
+names = sorted(teams.NFL_CLASSIC_COLORS | teams.NFL_MODERN_COLORS)
 f = lambda n: ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", n)
 W = 860 if NET == "world" else 640
 assert len(names) == 34 and all(n in cities and cities[n].name == n for n in names), (

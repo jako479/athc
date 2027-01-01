@@ -2,8 +2,10 @@
 has them.
 
 The four groups at the left are the four lists in src/athc/scorebug/teams.py, as they are
-typed in. The Score bug group is what find_team works out from them. So the sheet and the
-scorebug cannot disagree, and the sheet is drawn without the game's files.
+typed in. The Score bug groups are what find_team works out from them for the helmets and
+the 1998 logos. So the sheet and the scorebug cannot disagree, and the sheet is drawn without
+the game's files. The colors for the modern logos are on the network sheet, which
+network_colors.py draws.
 
 Usage: uv run python tools/scorebug/team_colors.py
 """
@@ -41,16 +43,19 @@ KEY = (
         ("NFL Modern", "official colors today, Wikipedia (Secondary not all checked)"),
     ),
     (
-        ("Score bug", "PNFL from PNFL 2049, or from FBPro NFL '98 for a team outside the league; Classic from NFL Classic; Modern from NFL Modern"),
+        ("Score bug", "helmets from PNFL 2049, or from FBPro NFL '98 for a team outside the league; 1998 logos from NFL Classic"),
+    ),
+    (
+        ("Modern logos", "each network has its own colors: see the sheet of the network colors. The Oilers have those of 1998"),
     ),
 )  # fmt: skip
-DOWN = 94
+DOWN = 118
 NAME, C, GAP, H, TOP = 150, 118, 44, 62, 128 + DOWN
-half = NAME + 14 * C + 56
+half = NAME + 12 * C + 56
 W = half + 40
 im = Image.new("RGB", (W, TOP + 33 * (H + 8) + 16), (44, 48, 58))
 d = ImageDraw.Draw(im)
-d.text((20, 12), "Team colors", font=F(32, True), fill="white")
+d.text((20, 12), "Team colors: helmets and 1998 logos", font=F(32, True), fill="white")
 for row, entries in enumerate(KEY):
     at = 20
     for name, source in entries:
@@ -81,9 +86,8 @@ HEAD = (
     (g, 68, "PNFL 2049", 20), (g, 98, "Primary", 16), (g + C, 98, SECOND_WORD, 16),
     (n, 68, "FBPro NFL '98", 20), (n, 98, "Primary", 16), (n + C, 98, SECOND_WORD, 16),
     (u, 68, "Score bug", 20),
-    (u, 98, "PNFL", 16), (u + C, 98, SECOND_WORD, 16),
-    (u + 2 * C, 98, "Classic", 16), (u + 3 * C, 98, SECOND_WORD, 16),
-    (u + 4 * C, 98, "Modern", 16), (u + 5 * C, 98, SECOND_WORD, 16),
+    (u, 98, "Helmets", 16), (u + C, 98, SECOND_WORD, 16),
+    (u + 2 * C, 98, "1998 logos", 16), (u + 3 * C, 98, SECOND_WORD, 16),
 )  # fmt: skip
 for i, t in enumerate(sorted([*NFL_MODERN_COLORS, "oilers"])):
     x, y = 20, TOP + i * (H + 8)
@@ -126,9 +130,9 @@ for i, t in enumerate(sorted([*NFL_MODERN_COLORS, "oilers"])):
         if pair:
             cell(x + off, y, pair.primary)
             cell(x + off + C, y, pair.alternate)
-    # chart22: the scorebug's three pairs, as find_team works them out by its rule.
+    # chart22: the scorebug's two pairs, as find_team works them out by its rule.
     team = find_team(home[t], t)
-    for k, pair in enumerate((team.pnfl, team.classic, team.modern)):
+    for k, pair in enumerate((team.pnfl, team.classic)):
         cell(x + u + 2 * k * C, y, pair.primary)
         cell(x + u + (2 * k + 1) * C, y, pair.alternate)
 im.save(OUT)

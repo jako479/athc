@@ -522,7 +522,10 @@ The steps below are the same for each of them.
    The other looks are the networks' score bars. Each starts from a real one with its
    team logos and texts taken out. The team colors, helmets or logos, and texts are drawn on
    it. The helmets and 1998 logos are from the game's `boa` files; the modern logos are
-   the teams' own.
+   the teams' own, from ESPN's pictures of them. The Rams' is the NFL's own, from NFL.com:
+   yellow with a blue edge, as most networks have it. Each team has one logo for every
+   network. The Rams have a second one, `logos/alternate/rams.png`, also from ESPN: blue,
+   for when they are white.
    The backgrounds are those of the last weeks of 2026: CBS changed its own in week 12,
    from fine dots to large soft ones. The dots of CBS and Prime are drawn from their
    measured size and place, not copied, so they have no noise of the video. They are a
@@ -564,7 +567,7 @@ The steps below are the same for each of them.
    - **CBS:** white, in the bottom outer corner.
    - **FOX:** in the row of the timeouts, between them and the logo, with a thin dark line
      around its letters.
-   - **NBC:** under the name, in white with a little of the team's color.
+   - **NBC:** under the name, in white with some of the team's color.
    - **Prime:** in the team's color, on a slanted, almost white tag that lies on the logo
      beside the score. The tag has two widths, and a long record has the wide one.
    - **ESPN:** white, in the bottom outer corner, on a see-through dark strip that fades
@@ -580,27 +583,46 @@ The steps below are the same for each of them.
    On Netflix and the world feed a record too wide for its place gets narrower and keeps
    its height, and so does a name on the world feed.
    Helmets and 1998 logos stay as they are, so a record can lie on them.
-   Every team has three pairs of colors, one for each kind of logo, and every bar uses the
-   same ones. A pair is a primary and an alternate color, and the bars draw with the
-   primary. The pairs are worked out from four lists in `teams.py`, one for each place the
-   colors come from. A team takes the first list that has it:
+   A team's color goes by the kind of logo. The lists are in `teams.py`, and a team takes
+   the first one that has it:
    - **Helmets:** our league's file, with the dark jersey of each of its teams; then the
      NFL league file that came with the game, the 1998 uniforms, and today's colors.
    - **1998 logos:** the 1998 uniforms, with the dark jersey of that season as drawings of
      the uniforms show it; then today's colors.
-   - **Modern logos:** the teams' official colors of today; then the 1998 uniforms.
+   - **Modern logos:** each network's own color for the team, measured on its real score
+     bug of 2026; then the teams' official colors of today and the 1998 uniforms.
 
-   The Commanders have the Redskins' colors in the lists that are older than they are.
+   With the helmets and the 1998 logos a team has the same color on every bar. The
+   Commanders have the Redskins' colors in the lists that are older than they are. With the
+   modern logos the networks differ in more than the color, and `colors.py` does that:
+   - **CBS changes one of two colors that are too alike,** such as red against red: close to
+     each other and about as light. The visitors get CBS's second color for them, if it has
+     one and it is different enough; else the home team does. Where neither works, a team
+     that CBS only ever had in one color gets its official second color.
+   - **CBS's white** is one light gray for every team. The down is black on it, and on a gold
+     or silver, and so is the player of a penalty. The score stays white.
+   - **NBC has four teams in white:** the Bengals, Cowboys, Patriots and Rams. The name, the
+     record and the down are in a dark color of theirs. The white is a cool one that gets
+     bluer toward the foot, warm for the Bengals, and turns dark beside the score.
+   - **NBC's other teams** get brighter toward the foot, and the light edge and the arrows
+     have some of that color.
+   - **NBC's texts** are a white with a little of the team's color: least in the name, more
+     in the points and the down, most in the record.
+   - **Prime** has silver or another color behind the logo of some teams, and writes the down
+     and the record in a dark color of the team's.
+   - **ESPN** has a gray box for the down for the Steelers.
+   - **The Rams** have their blue logo whenever they are white, and the yellow one else.
+
    Where the colors are, and what to do when one changes:
    [Team colors](scorebug-team-colors.md).
-   Only CBS has a list of its own, chosen to look natural there, whatever the logos.
    Helmets have a thin white edge, to stand out on a color like their own, and logos a soft
    shadow.
    Each bar has its network's own white, measured on real broadcasts, and the plain text
    has their average: a pure white is too bright for the old game.
    Who has the ball is shown as each network does it, checked against real broadcasts:
    the down's box takes the team's color, moves to its side, or an arrow points at it.
-   Prime writes the down in that team's color, the one for the kind of logo shown.
+   Prime writes the down in that team's color, the one for the kind of logo shown, and
+   with the modern logos in a dark one.
    A new down comes in as on each network: see
    [How a new down comes in](#how-a-new-down-comes-in). A third down first stands there
    alone, as in "3RD DOWN". On every bar its distance can be read 1.5 seconds after the
@@ -1213,6 +1235,7 @@ src/athc/scorebug/
 ├── display.py       # what the reading tells the display
 ├── league.py        # the teams' records from the league file
 ├── bars.py  changes.py  teams.py            # the networks' bars, their changes, the teams
+├── colors.py        # each team's color on each network's bar, and that of its texts
 ├── logos.py         # the size and place of every modern logo on every network's bar
 ├── sheet.py  bar_overlay.py  overlay.py  notice.py  letters.py  picture.py   # drawing
 ├── penalty/         # each network's flag and penalty, one file for each
@@ -1248,6 +1271,7 @@ tools/scorebug/            # the tools that draw docs/images/scorebug
 | `changes.py` | How each network brings in a new down |
 | `logos.py` | How large each team's modern logo is on each network's bar, and where |
 | `teams.py` | The teams: the names that can be read, their cities, short names, colors and pictures |
+| `colors.py` | Which of its colors a team has on a network's bar, and what is written on it |
 | `picture.py` | Where the game's picture is in a window, and how to cut from it |
 | `sources.py` | Which windows can show a game, what plays in them, and the season and the week in a video's title |
 | `sheet.py` | The one see-through window of a watched window: keeps its picture, lays the score bug and the notice into it, and hands Windows what changed |

@@ -20,9 +20,10 @@ import cv2
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
+from athc.scorebug.colors import Paint, paint_teams, pick_art
 from athc.scorebug.display import OVERTIME, Display, Play, ordinal
-from athc.scorebug.logos import LOGOS
-from athc.scorebug.teams import UNKNOWN_COLOR, Color, Team, find_team
+from athc.scorebug.logos import ALTERNATES, LOGOS
+from athc.scorebug.teams import UNKNOWN_COLOR, Color, find_team
 
 FONTS = Path("C:/Windows/Fonts")
 # A free font, wide and heavy like some of the networks'. Windows has none like it.
@@ -42,6 +43,12 @@ FOX_RECORD = "RobotoFlex.ttf fox record"
 NBC_RECORD = "RobotoFlex.ttf nbc record"
 WORLD_RECORD = "RobotoFlex.ttf world record"
 PRIME_RECORD = "RobotoFlex.ttf prime record"
+# NBC's other texts, each as wide for its height as NBC's own.
+NBC_NAME = "RobotoFlex.ttf nbc name"
+NBC_SCORE = "RobotoFlex.ttf nbc score"
+NBC_CLOCK = "RobotoFlex.ttf nbc clock"
+NBC_QUARTER = "RobotoFlex.ttf nbc quarter"
+NBC_DOWN = "RobotoFlex.ttf nbc down"
 # The networks like wide, round letters. Of the fonts that every Windows 10 and 11 has,
 # this one comes closest.
 BLACK = "ariblk.ttf"
@@ -60,6 +67,11 @@ OWN_FONTS = (
     NBC_RECORD,
     WORLD_RECORD,
     PRIME_RECORD,
+    NBC_NAME,
+    NBC_SCORE,
+    NBC_CLOCK,
+    NBC_QUARTER,
+    NBC_DOWN,
 )
 # For fonts with many weights and widths: what each of their settings is.
 FONT_SETTINGS: dict[str, list[float]] = {
@@ -83,6 +95,11 @@ FONT_SETTINGS: dict[str, list[float]] = {
     WORLD_RECORD: [40, 630, 0, 114, 0, 96, 79, 468, 712, 514, 750, -203, 738],
     # As the clock, but lighter.
     PRIME_RECORD: [40, 650, 0, 120, 0, 96, 79, 468, 712, 514, 750, -203, 738],
+    NBC_NAME: [36, 940, 0, 139, 0, 96, 79, 468, 712, 514, 750, -203, 738],
+    NBC_SCORE: [40, 740, 0, 134, 0, 96, 79, 468, 712, 514, 750, -203, 738],
+    NBC_CLOCK: [36, 880, 0, 113, 0, 96, 79, 468, 712, 514, 750, -203, 738],
+    NBC_QUARTER: [40, 750, 0, 95, 0, 96, 79, 468, 712, 514, 750, -203, 738],
+    NBC_DOWN: [144, 750, 0, 126, 0, 96, 79, 560, 712, 514, 750, -203, 738],
 }
 WHITE: Color = (255, 255, 255)
 DARK: Color = (24, 26, 32)
@@ -104,6 +121,9 @@ LIGHT_EDGE_OPACITY = 150 / 255
 # The white in the logos, up to 255, measured on the networks' broadcasts.
 LOGO_WHITE = 225
 ARTS = ("helmet", "classic", "modern")
+# Where the modern logos are, with those that only a white side has.
+ALTERNATE_LOGOS = "logos/alternate/"
+MODERN_LOGOS = ("logos/modern/", ALTERNATE_LOGOS)
 # How dark the soft edge of the texts is, up to 255.
 TEXT_EDGE_OPACITY = 130
 # Of the height of the digits.
@@ -124,6 +144,33 @@ TINT_STRENGTH = 190
 TINT_LIGHT = 160
 # How much of such a tint is in a record on a bar that has it there, as NBC does.
 RECORD_TINT = 0.28
+# How much is left of NBC's white by how far it is from the outer end of the bar, in the
+# teams' part and in the box for the down: measured on seven sides of its broadcasts.
+WHITE_ENDS = (
+    (215, 240, 262, 285, 296, 302, 308, 316, 324, 340),
+    (1, 0.97, 0.93, 0.63, 0.42, 0.29, 0.2, 0.13, 0.07, 0),
+)
+WHITE_BOX_ENDS = ((335, 382, 392, 402, 412, 440), (1, 0.6, 0.48, 0.36, 0.25, 0))
+# The rows of the teams' part of NBC's bar, and those of its box for the down.
+BAR_ROWS = (52, 105)
+BOX_ROWS = (106, 133)
+# How much of the glow at the foot of NBC's bar is in a team's color on each row.
+GLOW_ROWS = (
+    (62, 86, 97, 105, 106, 119, 124, 129),
+    (0, 0.12, 0.25, 0.3, 0, 0.45, 0.75, 1),
+)
+# And how much more on the teams' part toward the outer end of the bar.
+GLOW_ENDS = ((60, 200), (2.5, 1))
+# The light edge of NBC's box for the down has some of that glow: along its foot, from
+# this row on, and along its outer end, up to this column. So has the line above it.
+EDGE_ROW = 128
+LINE_ROWS = (102, 107)
+EDGE_COLUMN = 130
+# Between these columns it fades out before the circle, which keeps its own edge.
+EDGE_FADES = (360, 440)
+# The white of it, and how much of the glow is in it.
+EDGE_WHITE = (226, 248, 240)
+EDGE_TINT = 0.4
 # And how much of the team's own color, on the world feed.
 RECORD_SHADE = 0.2
 # A faint record is this much lighter than the team's color. If its contrast to the bar
@@ -418,8 +465,6 @@ class Bar:
     league_logo: str = "nfl_logo.png"
     # Whether the league's own mark lies on the network's, as one more picture.
     league_mark: bool = False
-    # Whether the teams have this bar's own colors here, whatever their logos.
-    has_own_colors: bool = False
     # The color of the down's box while nobody has the ball; then it is the team's.
     box_color: Color = UNKNOWN_COLOR
     # A box with the down that moves to the side of the team with the ball. These are
@@ -560,8 +605,6 @@ BARS = {
         down=Words((407, 28), 28, room=250),
         play_clock=Words((527.5, 87), 20),
         shows_clock_in_play=True,
-        # They were chosen to match this network's.
-        has_own_colors=True,
         timeout_size=(36, 12),
         emblem_width=128.5,
         logo_size=(128.5, 86.9),
@@ -649,7 +692,7 @@ BARS = {
         ),
         copied=True,
         body=0.9,
-        white=(232, 236, 245),
+        white=(238, 242, 244),
         record_ink=RecordInk.TINTED,
         width=388,
         # Without the circle and the box for the down, which leave most of the picture's
@@ -662,27 +705,27 @@ BARS = {
         away=Side(
             (101, 68),
             80,
-            Words((353.5, 65), 43, room=92, font=FLEX),
+            Words((355.7, 63.6), 44.2, room=92, font=NBC_SCORE),
             ((371.5, 94.2), (337.25, 94.2), (303, 94.2)),
             # High enough for the record below it, whether there is one or not.
-            name=Words((272, 60), 28, room=97, before=1),
+            name=Words((272, 58.6), 29.8, room=97, font=NBC_NAME, before=1),
             logo_part=(0, 35, 210, 102),
             record=Words((273, 84.85), 13.8, font=NBC_RECORD, before=1, gap=0.16),
         ),
         home=Side(
             (860, 68),
             80,
-            Words((607.5, 65), 43, room=92, font=FLEX),
+            Words((609, 63.6), 44.2, room=92, font=NBC_SCORE),
             _row(555.5, 34.25, 94.2),
-            name=Words((689, 60), 28, room=97, before=0),
+            name=Words((689, 58.6), 29.8, room=97, font=NBC_NAME, before=0),
             logo_part=(752, 35, 962, 102),
             record=Words((691, 84.85), 13.8, font=NBC_RECORD, before=0, gap=0.16),
         ),
-        clock=Words((480.5, 67.5), 23),
-        quarter=Words((454.5, 102), 17, room=42, font=FLEX),
+        clock=Words((482, 66.9), 25.3, font=NBC_CLOCK),
+        quarter=Words((454.5, 101.4), 18.2, room=42, font=NBC_QUARTER),
         # Between the arrows of its box, which is 32 high.
-        down=Words((717, 119), 19.5, room=170, font=FLEX_LONG),
-        play_clock=Words((505, 102), 17, font=FLEX),
+        down=Words((717.5, 117.6), 19.3, room=170, font=NBC_DOWN),
+        play_clock=Words((505.3, 102.1), 18.8, font=NBC_SCORE),
         shows_clock_in_play=True,
         timeout_size=(34, 10),
         emblem_width=115,
@@ -692,14 +735,14 @@ BARS = {
         raised=True,
         small=0.67,
         last_seconds=LastSeconds((483, 88, 526, 116), (138, 14, 35)),
-        away_down=Words((244, 119), 19.5, room=170, font=FLEX_LONG),
+        away_down=Words((245.5, 117.6), 19.3, room=170, font=NBC_DOWN),
         two_point_text=(("2-PT ATTEMPT", "big"),),
-        # As large as the down: these words are 254 wide, and NBC's own arrows stand
+        # As large as the down: these words are 229 wide, and NBC's own arrows stand
         # further apart around them too.
         two_point_room=270,
         # In the middle of the circle, without the line that parts it from the play
         # clock.
-        quarter_alone=(480.5, 102),
+        quarter_alone=(480.5, 101.4),
         no_clock_picture=True,
         flag_in_box=False,
     ),
@@ -1133,6 +1176,64 @@ def _paint(picture: np.ndarray, part: np.ndarray | float, color: Color) -> np.nd
     return picture * (1 - part) + np.minimum(painted, 255) * part
 
 
+def _paint_side(
+    picture: np.ndarray, part: np.ndarray | float, paint: Paint, is_home: bool
+) -> np.ndarray:
+    """Color a team's part of a picture.
+
+    On NBC the color gets lighter toward the foot, and a white dark toward the middle.
+    """
+    rows = np.arange(len(picture), dtype=np.float32)
+    columns = np.arange(picture.shape[1], dtype=np.float32)
+    if is_home:
+        columns = columns[::-1]
+    white = paint.white
+    if white is None:
+        if paint.glow is None:
+            return _paint(picture, part, paint.color)
+        color, glow = (np.array(each, np.float32) for each in (paint.color, paint.glow))
+        share = np.interp(rows, *GLOW_ROWS)[:, None] * np.ones_like(columns)
+        share[: BOX_ROWS[0]] *= np.interp(columns, *GLOW_ENDS)
+        painted = picture / PLAIN_SHADE * (color + (glow - color) * share[..., None])
+        return picture * (1 - part) + np.minimum(painted, 255) * part
+    # It has no shading of its own but this.
+    light = np.empty_like(picture)
+    for channel in range(3):
+        bar_tones = white.top[channel], white.foot[channel]
+        box_tones = white.box_top[channel], white.box_foot[channel]
+        light[..., channel] = np.where(
+            rows < BOX_ROWS[0],
+            np.interp(rows, BAR_ROWS, bar_tones),
+            np.interp(rows, BOX_ROWS, box_tones),
+        )[:, None]
+    dark = picture / PLAIN_SHADE * np.array(white.end, np.float32)
+    share = np.empty(picture.shape[:2], np.float32)
+    share[: BOX_ROWS[0]] = np.interp(columns, *WHITE_ENDS)
+    share[BOX_ROWS[0] :] = np.interp(columns, *WHITE_BOX_ENDS)
+    painted = dark + (light - dark) * share[..., None]
+    return picture * (1 - part) + np.minimum(painted, 255) * part
+
+
+def _tint_edge(picture: np.ndarray, part: np.ndarray, paint: Paint) -> np.ndarray:
+    """Tint the light edge of NBC's box for the down, drawn for the home team."""
+    if paint.white is not None:
+        edge = np.array(_lighten(paint.white.box_foot, 20), np.float32)
+    elif paint.glow is not None:
+        strong = np.array(paint.glow, np.float32) * (255 / max(*paint.glow, 1))
+        edge = np.array(EDGE_WHITE, np.float32) * (1 - EDGE_TINT) + strong * EDGE_TINT
+    else:
+        return picture
+    high, wide = picture.shape[:2]
+    outer = wide - 1 - np.arange(wide)
+    rows = np.arange(high)[:, None]
+    there = (rows >= EDGE_ROW) | ((rows >= BAR_ROWS[0]) & (outer < EDGE_COLUMN))
+    there |= (rows >= LINE_ROWS[0]) & (rows <= LINE_ROWS[1])
+    fades = np.interp(outer, EDGE_FADES, (1, 0))
+    share = (there * fades)[..., None].astype(np.float32) * (1 - part)
+    light = np.minimum(picture.max(axis=2, keepdims=True) / 165, 1)
+    return picture + (light * edge - picture) * share
+
+
 def _is_box_there(bar: Bar, display: Display, has_text: bool) -> bool:
     """Tell whether something is in a box for the down that moves with the ball."""
     if display.down is not None or has_text:
@@ -1141,26 +1242,49 @@ def _is_box_there(bar: Bar, display: Display, has_text: bool) -> bool:
 
 
 def _paint_plate(
-    bar: Bar, away: Color, home: Color, display: Display, has_text: bool = False
+    bar: Bar, away: Paint, home: Paint, display: Display, has_text: bool = False
 ) -> Image.Image:
     """Put the team colors on the plate, and the down's box on the right side.
 
     A text that stands in for the down has the box as well.
     """
+    has_box = bar.away_down is not None and _is_box_there(bar, display, has_text)
+    # A new one each time, as more is laid on it.
+    return _paint_teams(bar, away, home, display.away_has_ball, has_box).copy()
+
+
+# This is slow, and only changes with the teams, the ball and the box: no clock.
+@lru_cache(maxsize=16)
+def _paint_teams(
+    bar: Bar, away: Paint, home: Paint, away_has_ball: bool | None, has_box: bool
+) -> Image.Image:
+    """Return the plate in the colors of the teams, with the box that moves if there."""
     plate = np.asarray(_open(f"bars/{bar.plate}.png"))
     colors = plate[..., :3].astype(np.float32)
-    box = bar.box_color
-    if display.away_has_ball is not None:
-        box = away if display.away_has_ball else home
+    box = Paint(bar.box_color)
+    if away_has_ball is not None:
+        box = away if away_has_ball else home
     if bar.plate != "fox":
         teams = np.asarray(_open(f"bars/{bar.plate}_teams.png")).astype(np.float32)
-        for channel, color in enumerate((away, home, box)):
-            colors = _paint(colors, teams[..., channel, None] / 255, color)
+        in_box = box if box.box is None else Paint(box.box)
+        sides = (away, False), (home, True), (in_box, not away_has_ball)
+        for channel, (paint, is_home) in enumerate(sides):
+            part = teams[..., channel, None] / 255
+            shades = colors
+            colors = _paint_side(shades, part, paint, is_home)
+            if paint.panel is not None:
+                behind = np.asarray(_open(f"bars/{bar.plate}_logos.png").convert("L"))
+                behind = part * (behind[..., None].astype(np.float32) / 255)
+                # Of what the plate has there, not of the color on it now.
+                panel = _paint(shades, part, paint.panel)
+                colors += (panel - colors) * np.where(
+                    part > 0, behind / np.maximum(part, 1e-3), 0
+                )
     if bar.gets_darker:
         darker = _open(f"bars/{bar.plate}_darker.png").convert("L")
         colors = np.maximum(colors - np.asarray(darker)[..., None], 0)
     image = Image.fromarray(np.dstack([colors.astype(np.uint8), plate[..., 3]]))
-    if bar.away_down is None or not _is_box_there(bar, display, has_text):
+    if not has_box:
         return image
     # The box is drawn for the home side.
     tab = np.asarray(_open(f"bars/{bar.plate}_tab.png"))
@@ -1169,15 +1293,18 @@ def _paint_plate(
         teams = _open(f"bars/{bar.plate}_tab_teams.png").convert("L")
         part = np.asarray(teams)[..., None].astype(np.float32) / 255
         # With the box comes the rest of its half, which always has a team's color.
-        box = away if display.away_has_ball else home
-    colors = _paint(tab[..., :3].astype(np.float32), part, box).astype(np.uint8)
+        box = away if away_has_ball else home
+    colors = _paint_side(tab[..., :3].astype(np.float32), part, box, True)
+    if isinstance(part, np.ndarray):
+        colors = _tint_edge(colors, part, box)
+    colors = colors.astype(np.uint8)
     under = Image.fromarray(np.dstack([colors, tab[..., 3]]))
-    if display.away_has_ball:
+    if away_has_ball:
         under = ImageOps.mirror(under)
     if bar.copied:
         # It takes the place of the plain half.
         middle = image.width // 2
-        left = 0 if display.away_has_ball else middle
+        left = 0 if away_has_ball else middle
         half = under.crop((left, 0, left + middle, image.height))
         image.paste(half, (left, 0))
         return image
@@ -1220,8 +1347,12 @@ class _Canvas:
     def modern_logo(self, name: str, side: Side) -> None:
         """Draw a logo as large and where the network has it, partly cut off if it is a
         large one."""
-        spot = LOGOS[self.bar.plate][Path(name).stem]
-        width, height = (most * spot.zoom for most in self.bar.logo_size)
+        team = Path(name).stem
+        spot = LOGOS[self.bar.plate][team]
+        zoom = spot.zoom
+        if name.startswith(ALTERNATE_LOGOS):
+            zoom *= ALTERNATES[team]
+        width, height = (most * zoom for most in self.bar.logo_size)
         column = spot.left if side is self.bar.away else spot.right
         middle = column, spot.y
         plain = self.image.copy()
@@ -1248,7 +1379,7 @@ class _Canvas:
 
         Either makes it stand out on its color.
         """
-        emblem = _soften(name) if name.startswith("logos/modern/") else _open(name)
+        emblem = _soften(name) if name.startswith(MODERN_LOGOS) else _open(name)
         width = width or self.bar.emblem_width
         fit = min(height / emblem.height, width / emblem.width)
         size = [
@@ -1794,7 +1925,8 @@ def _tint(color: Color) -> Color:
 @lru_cache
 def _color_at(bar: Bar, place: tuple[int, int], color: Color) -> Color:
     """Return the color of a place on the bar, for two teams of this color."""
-    plate = _paint_plate(bar, color, color, Display("", 0, "", 0))
+    paint = Paint(color)
+    plate = _paint_plate(bar, paint, paint, Display("", 0, "", 0))
     red, green, blue = np.asarray(plate)[place[1], place[0], :3].tolist()
     return red, green, blue
 
@@ -1809,8 +1941,8 @@ def _luminance(color: Color | np.ndarray) -> float:
 @lru_cache
 def _under_records(bar: Bar, color: Color) -> tuple[float, ...]:
     """Return how light the bar of a team of this color is under each side's record."""
-    nobody = Display("", 0, "", 0)
-    plate = np.asarray(_paint_plate(bar, color, color, nobody))[..., :3]
+    nobody, paint = Display("", 0, "", 0), Paint(color)
+    plate = np.asarray(_paint_plate(bar, paint, paint, nobody))[..., :3]
     return tuple(
         _luminance(plate[top:foot, left:right].mean(axis=(0, 1)))
         for left, top, right, foot in UNDER_RECORDS
@@ -2077,22 +2209,11 @@ def _week_text(display: Display) -> str:
     return "PNFL" if league else f"WEEK {display.week}"
 
 
-def _pick_art(team: Team, art: str) -> str:
-    """Return the kind of logo that the team really has, asked for this one."""
-    return "classic" if art == "modern" and not team.has_modern_logo else art
-
-
-def team_color(bar: Bar, team: Team, art: str) -> Color:
-    """Return the color that the team has on this bar, with this kind of logo."""
-    if bar.has_own_colors:
-        return team.cbs_color
-    match _pick_art(team, art):
-        case "helmet":
-            return team.pnfl.primary
-        case "classic":
-            return team.classic.primary
-        case _:
-            return team.modern.primary
+def paint_sides(bar: Bar, display: Display, art: str) -> tuple[Paint, Paint]:
+    """Return how the visitors and the home team are painted, with this kind of logo."""
+    away = find_team(display.away_name, display.away_nickname)
+    home = find_team(display.home_name, display.home_nickname)
+    return paint_teams(bar.plate, away, home, art)
 
 
 def under_flag(bar: Bar, display: Display) -> Display:
@@ -2140,11 +2261,10 @@ def down_color(bar: Bar, display: Display, art: str) -> Color:
         words = bar.picture_words[0][1]
     elif isinstance(says, str) and bar.week is not None:
         words = bar.week
-    elif bar.down_in_team_color and display.away_has_ball is not None:
-        city, nickname = display.home_name, display.home_nickname
-        if display.away_has_ball:
-            city, nickname = display.away_name, display.away_nickname
-        return team_color(bar, find_team(city, nickname), art)
+    elif display.away_has_ball is not None:
+        paint = paint_sides(bar, display, art)[0 if display.away_has_ball else 1]
+        usual = paint.color if bar.down_in_team_color else bar.down.color
+        return paint.down_ink or usual or bar.white
     else:
         words = bar.down
     return words.color or bar.white
@@ -2252,13 +2372,13 @@ class _Down:
         elif bar.week is not None:
             canvas.write(bar.week, (_week_text(display), "big"))
 
-    def mark(self, canvas: "_Canvas", ball_color: Color) -> None:
+    def mark(self, canvas: "_Canvas", color: Color) -> None:
         """Lay the two arrows of the down's box beside it, if it has any."""
         if not self.has_marks:
             return
         canvas.fill(
             "arrows",
-            _tint(ball_color),
+            color,
             turned=bool(self.display.away_has_ball),
             apart=self.apart,
             around=self._around,
@@ -2276,12 +2396,12 @@ class _Down:
         words = self.bar.down
         return words.middle[0], words.middle[1] - words.height
 
-    def mark_name(self, canvas: "_Canvas", ball_color: Color) -> None:
+    def mark_name(self, canvas: "_Canvas", color: Color) -> None:
         """Lay the arrow beside the name of the team with the ball, if it has one."""
         if self.has_marks:
             canvas.fill(
                 "arrows",
-                _tint(ball_color),
+                color,
                 turned=bool(self.display.away_has_ball),
                 around=self._around,
                 upper=True,
@@ -2313,7 +2433,7 @@ def _find_down(
     words = bar.down
     if display.away_has_ball:
         words = bar.away_down or words
-    if bar.down_in_team_color and display.away_has_ball is not None:
+    if display.away_has_ball is not None:
         words = replace(words, color=down_color(bar, display, art))
     apart = 0
     in_place = bar.two_point_text if coming is Play.TWO_POINT else ()
@@ -2347,14 +2467,20 @@ def draw_layers(
     away = find_team(display.away_name, display.away_nickname)
     home = find_team(display.home_name, display.home_nickname)
     away_look, home_look = (look or SideLook() for look in looks)
-    away_color, home_color = (
-        look.color or team_color(bar, team, art)
-        for look, team in ((away_look, away), (home_look, home))
+    away_paint, home_paint = (
+        paint if look.color is None else Paint(look.color)
+        for look, paint in zip(
+            (away_look, home_look), paint_sides(bar, display, art), strict=True
+        )
     )
     # Of the team with the ball.
-    ball_color = away_color if display.away_has_ball else home_color
+    ball_paint = away_paint if display.away_has_ball else home_paint
+    ball_color = ball_paint.color
+    mark_color = _tint(ball_paint.glow or ball_color)
+    if ball_paint.white is not None:
+        mark_color = ball_paint.white.ink
     has_text = coming is Play.TWO_POINT and bool(bar.two_point_text)
-    plate = _paint_plate(bar, away_color, home_color, display, has_text)
+    plate = _paint_plate(bar, away_paint, home_paint, display, has_text)
     if bar.league_mark:
         # On the plate at its own size: so the two are one picture at every size.
         plate.alpha_composite(_open(f"bars/{bar.plate}_league_mark.png"))
@@ -2371,36 +2497,59 @@ def draw_layers(
     if bar.league is not None:
         canvas.emblem(bar.league_logo, bar.league, bar.league_height)
     # Helmets face each other.
-    for side, team, facing, look in (
-        (bar.away, away, "right", away_look),
-        (bar.home, home, "left", home_look),
+    for side, team, facing, look, paint in (
+        (bar.away, away, "right", away_look, away_paint),
+        (bar.home, home, "left", home_look, home_paint),
     ):
-        emblem = find_emblem(team.name, _pick_art(team, art), facing)
+        emblem = find_emblem(team.name, pick_art(team, art), facing)
+        if paint.is_white and team.name in ALTERNATES:
+            emblem = f"{ALTERNATE_LOGOS}{team.name}.png"
         if emblem is None:
             continue
         canvas.gray = look.lighter if look.gray else None
-        if art == "modern" and emblem.startswith("logos/modern/"):
+        if art == "modern" and emblem.startswith(MODERN_LOGOS):
             canvas.modern_logo(emblem, side)
         else:
             canvas.emblem(emblem, side.helmet, side.helmet_height)
-    canvas.record(bar.away, display.away_record, away_color, away_look.ink)
-    canvas.record(bar.home, display.home_record, home_color, home_look.ink)
-    for side, team, points, timeouts, ink in (
-        (bar.away, away, display.away_points, display.away_timeouts, away_look.ink),
-        (bar.home, home, display.home_points, display.home_timeouts, home_look.ink),
+    for side, team, record, points, timeouts, look, paint in (
+        (
+            bar.away,
+            away,
+            display.away_record,
+            display.away_points,
+            display.away_timeouts,
+            away_look,
+            away_paint,
+        ),
+        (
+            bar.home,
+            home,
+            display.home_record,
+            display.home_points,
+            display.home_timeouts,
+            home_look,
+            home_paint,
+        ),
     ):
-        score = side.score if ink is None else replace(side.score, color=ink)
+        ink = look.ink
+        canvas.record(side, record, paint.color, ink or paint.record_ink)
+        score = side.score
+        if ink or paint.score_ink:
+            score = replace(score, color=ink or paint.score_ink)
         canvas.write(score, (str(points), "big"))
         canvas.timeouts(side, timeouts, in_overtime, ink)
         if side.name is not None:
-            canvas.write(side.name, (team.short, "big"))
+            name = side.name
+            if paint.name_ink is not None:
+                name = replace(name, color=paint.name_ink)
+            canvas.write(name, (team.short, "big"))
     down = _find_down(bar, display, coming, canvas, art)
     play_clock = bar.play_clock
     if display.away_has_ball:
         play_clock = bar.away_play_clock or play_clock
     if display.away_has_ball is not None:
         side = bar.away if display.away_has_ball else bar.home
-        down.mark_name(canvas, ball_color)
+        down.mark_name(canvas, mark_color)
         if bar.ball_marker is not None:
             canvas.marker(side, bar.ball_marker, ball_color)
         if side.ball is not None:
@@ -2444,7 +2593,7 @@ def draw_layers(
     # The rest is in the down's place, and is drawn on nothing as well when asked for.
     empty = np.asarray(canvas.image)
     bare = canvas.bare
-    down.mark(canvas, ball_color)
+    down.mark(canvas, mark_color)
     down.write(canvas)
     whole = np.asarray(canvas.image)
     above = 0
@@ -2464,8 +2613,8 @@ def draw_layers(
         return _raise(layer.image, above)
 
     def mark() -> np.ndarray:
-        layer = bare(_tint(ball_color))
-        down.mark(layer, ball_color)
+        layer = bare(mark_color)
+        down.mark(layer, mark_color)
         return _raise(layer.image, above)
 
     def count() -> np.ndarray:

@@ -41,16 +41,17 @@ from athc.scorebug.bars import (
     picture_rows,
     record_color,
     straight_rows,
-    team_color,
 )
+from athc.scorebug.colors import Paint, paint_teams
 from athc.scorebug.display import OVERTIME, Display, Play, ordinal
 from athc.scorebug.logos import LOGOS
 from athc.scorebug.look import MOST, SMALLEST_SHARE, Look
 from athc.scorebug.picture import GAME_WIDTH
 from athc.scorebug.teams import (
+    NETWORK_COLORS,
     NFL_CLASSIC_COLORS,
-    NFL_MODERN_COLORS,
     PNFL_COLORS,
+    PRIME_INKS,
     Color,
     Pair,
     find_team,
@@ -91,7 +92,7 @@ def changed(
 def color_of(style: str, city: str) -> Color:
     """Return the color that a city's team has in this style, with its helmet."""
     team = find_team(city)
-    return team_color(BARS[style], team, "helmet")
+    return paint_teams(BARS[style].plate, team, team, "helmet")[0].color
 
 
 def _picture(name: str) -> BytesIO:
@@ -832,7 +833,8 @@ def test_nbc_centers_its_quarter_while_no_play_clock_shows():
     bar = BARS["nbc"]
     assert quarter_place(FULL) == [bar.quarter.middle]
     alone = dataclasses.replace(FULL, play_clock=None)
-    assert quarter_place(alone) == [(bar.clock.middle[0], bar.quarter.middle[1])]
+    # That of the circle.
+    assert quarter_place(alone) == [(480.5, bar.quarter.middle[1])]
 
 
 @pytest.mark.parametrize(
@@ -970,9 +972,11 @@ def test_prime_writes_the_down_in_the_team_color_of_its_logo(away_has_ball, art)
     colors = {
         "helmet": PNFL_COLORS,
         "classic": NFL_CLASSIC_COLORS,
-        "modern": NFL_MODERN_COLORS,
-    }[art]
-    color = colors["dolphins" if away_has_ball else "chargers"].primary
+    }
+    name = "dolphins" if away_has_ball else "chargers"
+    color = PRIME_INKS[name] if name in PRIME_INKS else NETWORK_COLORS["prime"][name]
+    if art != "modern":
+        color = colors[art][name].primary
     assert bars.down_color(BARS[PRIME], display, art) == color
     # So large that the letters have places that are all stroke.
     width = 4 * _plate_width(PRIME)
@@ -1040,7 +1044,8 @@ def test_prime_puts_the_score_on_the_color_of_its_team(team, place):
 
 @pytest.mark.parametrize("color", [(0, 0, 0), (0, 34, 68), (255, 79, 0)])
 def test_prime_shows_its_dark_dots_behind_the_logo_of_every_team(color):
-    plate = bars._paint_plate(BARS[PRIME], color, color, Display("", 0, "", 0))
+    paint = Paint(color)
+    plate = bars._paint_plate(BARS[PRIME], paint, paint, Display("", 0, "", 0))
     # The corner beside the logo of the home team.
     corner = np.asarray(plate.convert("L")).astype(int)[16:32, 846:866]
     assert np.ptp(corner) >= 15
@@ -1628,24 +1633,29 @@ def test_each_kind_of_logo_has_its_own_color(monkeypatch, style, art):
     before = pixels(style, FULL, art=art)
     changing = set()
     yellow = (255, 255, 0)
-    for name in ("FBPRO", "PNFL", "NFL_CLASSIC", "NFL_MODERN", "CBS"):
+    lists = {
+        name: (getattr(teams, f"{name}_COLORS"), Pair(yellow, yellow))
+        for name in ("FBPRO", "PNFL", "NFL_CLASSIC", "NFL_MODERN")
+    }
+    lists |= {plate: (colors, yellow) for plate, colors in NETWORK_COLORS.items()}
+    for name, (colors, other) in lists.items():
         with monkeypatch.context() as patch:
-            other = yellow if name == "CBS" else Pair(yellow, yellow)
-            patch.setitem(getattr(teams, f"{name}_COLORS"), "dolphins", other)
+            patch.setitem(colors, "dolphins", other)
+            paint_teams.cache_clear()
             if (pixels(style, FULL, art=art) != before).any():
                 changing.add(name)
-    # The colors of CBS were chosen to match it, whatever the logos. The Dolphins are
-    # in the league, so the game's own league never colors them.
-    own = {"helmet": "PNFL", "classic": "NFL_CLASSIC", "modern": "NFL_MODERN"}[art]
-    assert changing == {"CBS" if style == "cbs" else own}
+    paint_teams.cache_clear()
+    # The Dolphins are in the league, so the game's own league never colors them.
+    own = {"helmet": "PNFL", "classic": "NFL_CLASSIC", "modern": BARS[style].plate}
+    assert changing == {own[art]}
 
 
 def test_a_team_with_its_former_logo_has_its_former_color():
     # The Rams have moved, so their logo of today does not fit them there.
-    rams = find_team("St. Louis")
-    assert team_color(BARS["fox"], rams, "modern") == rams.classic.primary
-    rams = find_team("Los Angeles", "rams")
-    assert team_color(BARS["fox"], rams, "modern") == rams.modern.primary
+    former, rams = find_team("St. Louis"), find_team("Los Angeles", "rams")
+    paints = paint_teams("fox", former, rams, "modern")
+    assert paints[0].color == former.classic.primary
+    assert paints[1].color == NETWORK_COLORS["fox"]["rams"]
 
 
 FLAGGED = dataclasses.replace(FULL, flag=True)
@@ -1969,7 +1979,7 @@ def whole_logo(
     [
         ("cbs", "giants", "away", 0.82, 75.2, 48.5),
         ("cbs", "dolphins", "home", 1.07, 737.4, 48.6),
-        ("fox", "rams", "away", 0.81, 106.8, 111.9),
+        ("fox", "rams", "away", 0.87, 106.8, 111.9),
         # The highest, which reaches the last rows of the bar.
         ("fox", "saints", "home", 1.2, 765.0, 113.5),
     ],
@@ -2061,8 +2071,8 @@ def test_a_record_on_fox_has_a_thin_dark_line_and_no_soft_edge():
 def test_nbc_raises_its_names_with_or_without_a_record():
     for side in (BARS["nbc"].away, BARS["nbc"].home):
         assert side.name is not None
-        assert side.name.middle[1] == 60
-        assert side.name.height == 28
+        assert side.name.middle[1] == 58.6
+        assert side.name.height == 29.8
 
 
 @pytest.mark.parametrize("color", [(0, 53, 148), (211, 188, 141), (0, 0, 0)])
@@ -2136,7 +2146,8 @@ def netflix_contrast(ink: Color, color: Color) -> float:
     On the side where that is harder.
     """
     nobody = Display("", 0, "", 0)
-    plate = np.asarray(bars._paint_plate(BARS["netflix"], color, color, nobody))
+    paint = Paint(color)
+    plate = np.asarray(bars._paint_plate(BARS["netflix"], paint, paint, nobody))
     contrasts = []
     for columns in (slice(145, 189), slice(702, 746)):
         under = plate[38:54, columns, :3].reshape(-1, 3).mean(axis=0)
@@ -2164,7 +2175,7 @@ def test_every_record_on_netflix_can_be_read():
     for pair in (
         *PNFL_COLORS.values(),
         *NFL_CLASSIC_COLORS.values(),
-        *NFL_MODERN_COLORS.values(),
+        *(Pair(color, color) for color in NETWORK_COLORS["netflix"].values()),
     ):
         color = pair.primary
         written = record_color(BARS["netflix"], color)
@@ -2335,7 +2346,8 @@ def test_primes_tag_lies_on_the_logo():
 @pytest.mark.parametrize("name", ["saints", "giants"])
 def test_prime_writes_a_record_in_the_color_of_its_team(art, name):
     bar = BARS[PRIME]
-    color = team_color(bar, find_team(CITY[name], name), art)
+    team = find_team(CITY[name], name)
+    color = paint_teams(bar.plate, team, team, art)[0].color
     assert record_color(bar, color) == color
 
 

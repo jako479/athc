@@ -21,6 +21,10 @@ class Spot:
     right: float
 
 
+# How large a team's other logo is, for a white side, of its usual one. Same place.
+# The Rams' blue one has no edge around its letters, which are then as large.
+ALTERNATES = {"rams": 0.93}
+
 # By the plate of the bar and the name of the logo's picture. A team that was seen on
 # one side only has the other place from how far apart the two are for the other teams.
 # One that was not seen at all has the size and place that are usual there; on NBC and
@@ -51,7 +55,7 @@ LOGOS: dict[str, dict[str, Spot]] = {
         "panthers": Spot(1.04, 49.3, 74.7, 738.7),
         "patriots": Spot(0.98, 54.4, 73.4, 737.4),
         "raiders": Spot(1.02, 49.4, 73.4, 737.4),
-        "rams": Spot(0.91, 48.7, 73.8, 737.8),
+        "rams": Spot(0.98, 48.7, 73.8, 737.8),
         "ravens": Spot(0.91, 49.6, 71.4, 735.4),
         "saints": Spot(1.02, 48.2, 74.8, 738.8),
         "seahawks": Spot(0.91, 51.0, 74.8, 738.8),
@@ -86,7 +90,7 @@ LOGOS: dict[str, dict[str, Spot]] = {
         "panthers": Spot(1.01, 109.6, 106.2, 764.7),
         "patriots": Spot(1.05, 111.6, 104.2, 762.7),
         "raiders": Spot(1.02, 111.6, 105.9, 764.4),
-        "rams": Spot(0.81, 111.9, 106.8, 765.3),
+        "rams": Spot(0.87, 111.9, 106.8, 765.3),
         "ravens": Spot(1.1, 111.1, 106.1, 764.6),
         "saints": Spot(1.2, 113.5, 106.5, 765.0),
         "seahawks": Spot(1.09, 111.5, 106.0, 764.5),
@@ -123,7 +127,7 @@ LOGOS: dict[str, dict[str, Spot]] = {
         "panthers": Spot(0.9, 73.8, 92.7, 851.6),
         "patriots": Spot(1.34, 70.4, 95.6, 853.7),
         "raiders": Spot(1.16, 75.6, 128.0, 857.0),
-        "rams": Spot(0.88, 70.4, 98.6, 853.6),
+        "rams": Spot(0.94, 70.4, 98.6, 853.6),
         "ravens": Spot(1.04, 72.6, 85.9, 861.0),
         "saints": Spot(1.34, 63.5, 97.8, 857.1),
         "seahawks": Spot(0.95, 71.4, 97.9, 873.6),
@@ -158,7 +162,7 @@ LOGOS: dict[str, dict[str, Spot]] = {
         "panthers": Spot(1.01, 54.1, 106.5, 876.6),
         "patriots": Spot(1.01, 54.4, 106.6, 876.7),
         "raiders": Spot(0.99, 54.6, 106.7, 876.7),
-        "rams": Spot(1.0, 54.0, 106.8, 876.9),
+        "rams": Spot(1.07, 54.0, 106.8, 876.9),
         "ravens": Spot(1.01, 54.4, 106.7, 876.8),
         "saints": Spot(0.98, 54.4, 106.7, 876.8),
         "seahawks": Spot(1.01, 54.4, 106.7, 876.8),
@@ -196,7 +200,7 @@ LOGOS: dict[str, dict[str, Spot]] = {
         "panthers": Spot(1.21, 59.4, 71.9, 782.3),
         "patriots": Spot(1.57, 45.5, 37.7, 748.0),
         "raiders": Spot(1.24, 50.9, 83.1, 797.1),
-        "rams": Spot(1.04, 53.5, 79.2, 794.2),
+        "rams": Spot(1.1, 53.5, 79.2, 794.2),
         "ravens": Spot(1.31, 51.6, 77.5, 790.9),
         "saints": Spot(1.75, 37.5, 83.2, 797.2),
         "seahawks": Spot(1.23, 50.0, 83.7, 797.7),
@@ -231,7 +235,7 @@ LOGOS: dict[str, dict[str, Spot]] = {
         "panthers": Spot(1.0, 53.5, 60.2, 823.7),
         "patriots": Spot(1.0, 53.5, 60.2, 823.7),
         "raiders": Spot(1.0, 53.5, 60.2, 823.7),
-        "rams": Spot(0.99, 54.7, 60.2, 823.7),
+        "rams": Spot(1.06, 54.7, 60.2, 823.7),
         "ravens": Spot(1.0, 53.5, 60.2, 823.7),
         "saints": Spot(1.0, 53.5, 60.2, 823.7),
         "seahawks": Spot(1.0, 53.5, 60.2, 823.7),
@@ -267,7 +271,7 @@ LOGOS: dict[str, dict[str, Spot]] = {
         "panthers": Spot(1.12, 51.4, 184.5, 539.5),
         "patriots": Spot(1.11, 38.2, 183.0, 537.9),
         "raiders": Spot(1.12, 37.3, 183.3, 538.3),
-        "rams": Spot(1.05, 37.8, 183.4, 538.4),
+        "rams": Spot(1.13, 37.8, 183.4, 538.4),
         "ravens": Spot(1.11, 37.5, 182.9, 537.8),
         "saints": Spot(1.11, 37.2, 182.7, 537.7),
         "seahawks": Spot(1.11, 37.5, 183.0, 538.0),

@@ -5,7 +5,6 @@ import pytest
 from athc.scorebug import teams
 from athc.scorebug.bars import ARTS, find_emblem
 from athc.scorebug.teams import (
-    CBS_COLORS,
     CITIES,
     FBPRO_COLORS,
     NFL_CLASSIC_COLORS,
@@ -116,7 +115,6 @@ def test_every_team_has_a_picture_of_every_kind(city):
     for name in names:
         team = find_team(city, name)
         assert team.name == name
-        assert team.cbs_color == CBS_COLORS[name]
         for art in ARTS:
             assert find_emblem(name, art, "left") is not None
             assert find_emblem(name, art, "right") is not None
@@ -162,7 +160,6 @@ def test_the_la_logo_stays_out_of_st_louis():
 
 def test_every_nfl_team_has_a_city():
     playing = {name for _, *names in CITIES.values() for name in names}
-    assert playing == set(CBS_COLORS)
     assert playing == set(NFL_CLASSIC_COLORS) | set(NFL_MODERN_COLORS)
     assert len(NFL_MODERN_COLORS) == 32
     assert len(NFL_CLASSIC_COLORS) == 31
@@ -228,4 +225,4 @@ def test_every_team_has_three_pairs_of_its_own(city):
 def test_an_unlisted_team_has_a_plain_color():
     team = find_team("Toledo")
     colors = {*team.pnfl, *team.classic, *team.modern}
-    assert colors == {UNKNOWN_COLOR} == {team.cbs_color}
+    assert colors == {UNKNOWN_COLOR}
