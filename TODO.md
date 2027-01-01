@@ -10,7 +10,6 @@
 
 - [ ] scorebug: PCFL teams' short names, colors, logos, video titles
 - [ ] scorebug: record the score bug with OBS, as a source of its own beside the game; see [docs/design/TODO/scorebug-obs-support.md](docs/design/TODO/scorebug-obs-support.md)
-- [ ] scorebug: on Prime, write the down in a team's alternate color when its own reads as black or the two teams look alike
 - [ ] scorebug: show a player's stats for the game in a pop-up, as the networks do; see [docs/design/TODO/scorebug-player-stat-pop-ups.md](docs/design/TODO/scorebug-player-stat-pop-ups.md#to-start)
 - [ ] scorebug: player stat pop-ups beyond the game's own stats, such as season averages and stats by half, drive or third down; see [docs/design/TODO/scorebug-player-stat-pop-ups.md](docs/design/TODO/scorebug-player-stat-pop-ups.md#for-later)
 - [ ] scorebug: completely rewrite game detection for YouTube and the game; see [docs/design/TODO/scorebug-rewrite-game-detection.md](docs/design/TODO/scorebug-rewrite-game-detection.md)

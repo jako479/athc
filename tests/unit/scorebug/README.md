@@ -205,7 +205,7 @@ Each on a copy of a real file as `PNFL.lge`, in the test's own folder.
 | File | What it covers | Input | Tests |
 |---|---|---|---:|
 | `test_app.py` | `run` and `App`: which windows get a scorebug, the shortcuts and the active window, the look that is saved, when the score bug shows, hides, fades and is covered, the notices, the game itself beside videos, its full screen and its message boxes, every line that is said, errors in one window, the league file's records before the stadium screen's | stand-ins for the windows, the overlays, the watcher and the league; real clips | 365 |
-| `test_bars.py` | Every network's bar drawn: its texts, colors, timeouts, each modern logo's own size and place, play clock, kickoffs, tries, overtime, its straight edges; the teams' records, where each network has them, in what color, what lies behind them and what they stay off; the pictures and fonts that come with the program | the package's pictures | 747 |
+| `test_bars.py` | Every network's bar drawn: its texts, colors, timeouts, each modern logo's own size and place, play clock, kickoffs, tries, overtime, its straight edges; the teams' records, where each network has them, in what color, what lies behind them and what they stay off; the pictures and fonts that come with the program | the package's pictures | 733 |
 | `test_changes.py` | How each network brings in a new down, picture by picture | the package's pictures | 195 |
 | `test_bar_overlay.py` | A bar at its place in the one window, at every size and place, with its changes running | `Drawing` | 224 |
 | `test_overlay.py`, `test_notice.py`, `test_letters.py` | The plain text style, the notices, and their letters; what a down and a record read as | `Drawing` | 72 |

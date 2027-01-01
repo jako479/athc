@@ -568,8 +568,9 @@ The steps below are the same for each of them.
    - **FOX:** in the row of the timeouts, between them and the logo, with a thin dark line
      around its letters.
    - **NBC:** under the name, in white with some of the team's color.
-   - **Prime:** in the team's color, on a slanted, almost white tag that lies on the logo
-     beside the score. The tag has two widths, and a long record has the wide one.
+   - **Prime:** in the team's color, with the modern logos in a dark version of it, on a
+     slanted, almost white tag that lies on the logo beside the score. The tag has two
+     widths, and a long record has the wide one.
    - **ESPN:** white, in the bottom outer corner, on a see-through dark strip that fades
      out toward the middle. A line of light in the team's color runs along its top. Both
      are weaker than ESPN's own, so that they do not distract from a logo.
@@ -1596,8 +1597,8 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
   six each on NBC and ESPN, and one each on FOX and the world feed. Their places there are
   guesses.
 - On FOX the Jets have their word, and not the green oval that FOX shows.
-- On Prime a few light team colors are hard to read on the tag, and the Saints' gold
-  cannot be read.
+- On Prime a few light team colors are hard to read on the tag with helmets and 1998
+  logos. With the modern logos they are dark.
 - In the records of FOX and NBC our "1" is a little wider than the network's own.
 - Netflix's two-point play is not from a real picture.
 - NBC's arrows move apart for a two-point play only. On TV they also do around a long
