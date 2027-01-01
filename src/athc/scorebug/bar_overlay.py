@@ -88,7 +88,7 @@ def _draw(bar: Bar, display: Display, width: int, art: str) -> _Drawn:
 
 def _finish(layers: Layers) -> None:
     """Draw what is only drawn when it is asked for."""
-    _ = layers.text, layers.marks
+    _ = layers.text, layers.marks, layers.play_clock
 
 
 def _draw_before(

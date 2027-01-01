@@ -24,8 +24,16 @@ for path in sorted(source.glob("*.png")):
     if is_png:
         image.save(there)
     else:
-        image.save(there, quality=80, subsampling=0, optimize=True, progressive=True)
-    old_file = docs / ("2026" if path.stem in NETWORKS else "") / name
+        # The logos are to be looked at closely.
+        quality = 90 if path.stem.startswith("modern-logos") else 80
+        image.save(there, quality=quality, subsampling=0, optimize=True, progressive=True)
+    folder = "2026" if path.stem in NETWORKS else ""
+    if path.stem.startswith("modern-logos"):
+        folder = "modern-logos"
+    old_file = docs / folder / name
+    if not old_file.exists():
+        print(f"{name}: {image.size}, new")
+        continue
     old = Image.open(old_file).convert("RGB")
     new = Image.open(there).convert("RGB")
     same_bytes = there.read_bytes() == old_file.read_bytes()

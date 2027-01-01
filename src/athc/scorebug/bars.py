@@ -8,6 +8,7 @@ tells which parts belong to which team. All places below are in plate pixels.
 from collections.abc import Callable
 from copy import copy
 from dataclasses import dataclass, replace
+from enum import Enum
 from functools import cache, cached_property, lru_cache
 from importlib.resources import files
 from io import BytesIO
@@ -20,6 +21,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from athc.scorebug.display import OVERTIME, Display, Play, ordinal
+from athc.scorebug.logos import LOGOS
 from athc.scorebug.teams import UNKNOWN_COLOR, Color, Team, find_team
 
 FONTS = Path("C:/Windows/Fonts")
@@ -34,6 +36,12 @@ FLEX_BLOCK = "RobotoFlex.ttf block"
 FLEX_BLOCK_SLANTED = "RobotoFlex.ttf block slanted"
 FLEX_LONG = "RobotoFlex.ttf long"
 FLEX_SLANTED = "RobotoFlex.ttf slanted"
+# The teams' records, each with the setting that comes closest to its network's.
+CBS_RECORD = "RobotoFlex.ttf cbs record"
+FOX_RECORD = "RobotoFlex.ttf fox record"
+NBC_RECORD = "RobotoFlex.ttf nbc record"
+WORLD_RECORD = "RobotoFlex.ttf world record"
+PRIME_RECORD = "RobotoFlex.ttf prime record"
 # The networks like wide, round letters. Of the fonts that every Windows 10 and 11 has,
 # this one comes closest.
 BLACK = "ariblk.ttf"
@@ -47,6 +55,11 @@ OWN_FONTS = (
     FLEX_BLOCK_SLANTED,
     FLEX_LONG,
     FLEX_SLANTED,
+    CBS_RECORD,
+    FOX_RECORD,
+    NBC_RECORD,
+    WORLD_RECORD,
+    PRIME_RECORD,
 )
 # For fonts with many weights and widths: what each of their settings is.
 FONT_SETTINGS: dict[str, list[float]] = {
@@ -63,6 +76,13 @@ FONT_SETTINGS: dict[str, list[float]] = {
     # As heavy as it gets, slanted, and with narrower letters: like the name of the
     # show on Prime's banner, whose words are then as wide as Prime's own.
     FLEX_SLANTED: [14, 1000, 0, 85, -10, 96, 79, 400, 712, 514, 750, -203, 738],
+    CBS_RECORD: [32, 670, 0, 105, 0, 96, 79, 468, 712, 514, 750, -203, 738],
+    # Narrow and bold, as no font here has FOX's square digits.
+    FOX_RECORD: [14, 750, 0, 50, 0, 96, 79, 385, 712, 514, 750, -203, 680],
+    NBC_RECORD: [36, 800, 0, 140, 0, 96, 79, 520, 712, 514, 750, -203, 738],
+    WORLD_RECORD: [40, 630, 0, 114, 0, 96, 79, 468, 712, 514, 750, -203, 738],
+    # As the clock, but lighter.
+    PRIME_RECORD: [40, 650, 0, 120, 0, 96, 79, 468, 712, 514, 750, -203, 738],
 }
 WHITE: Color = (255, 255, 255)
 DARK: Color = (24, 26, 32)
@@ -76,6 +96,8 @@ TIMEOUTS = 3
 # them it is hard to see on a team color like its own.
 SHADOW_OPACITY = 0.6
 EDGE_OPACITY = 0.55
+# What is more solid than this is the helmet or logo itself, and not what is around it.
+LOGO_OPACITY = 0.65
 # How large it is, by the pixels of the game.
 SHADOW_SIZE = 1.5
 # Between two words of a row, of their height.
@@ -103,6 +125,22 @@ FADE_CURVE = 1.4
 # 255.
 TINT_STRENGTH = 190
 TINT_LIGHT = 160
+# How much of such a tint is in a record on a bar that has it there, as NBC does.
+RECORD_TINT = 0.28
+# And how much of the team's own color, on the world feed.
+RECORD_SHADE = 0.2
+# A faint record is this much lighter than the team's color. If its contrast to the bar
+# is below the least, it gets lighter until it has a good one: that of Netflix's own.
+FAINT_LIGHTER = 40
+LEAST_CONTRAST = 2.0
+GOOD_CONTRAST = 2.6
+# The parts of Netflix's plate that are under its records: left, top, right and bottom.
+UNDER_RECORDS = ((145, 38, 189, 54), (702, 38, 746, 54))
+# The row of a plate from which on the line between its logo and its score is looked up,
+# for a tag that ends there.
+TAG_ROWS = 58
+# How many times as large letters are drawn that are squeezed or get a line around them.
+FINER = 4
 
 Point = tuple[float, float]
 
@@ -117,6 +155,8 @@ class Words:
     color: Color | None = None
     # The most room it may take; longer texts are drawn smaller.
     room: float = 1000
+    # Or only narrower, and as high as the others.
+    squeeze: bool = False
     # If not the bar's own.
     font: str | None = None
     # How much of the text is left of its place: all of it if it ends there.
@@ -131,6 +171,12 @@ class Words:
     # How much closer each letter is to the one before it than the font has it, of
     # their height.
     closer: float = 0
+    # A hard dark line around its letters, instead of any soft edge: how wide it is, and
+    # how dark, up to 1.
+    line: tuple[float, float] | None = None
+    # The font that its dashes come from, if not its own. They are as close then as the
+    # letters are.
+    dash: str | None = None
 
 
 @dataclass(frozen=True)
@@ -182,6 +228,54 @@ class Tab:
 
 
 @dataclass(frozen=True)
+class RecordTag:
+    """The slanted tag behind a record, which lies on the logo beside the score.
+
+    It ends at the line between the logo and the score. It has two widths, whatever is
+    written on it.
+    """
+
+    # Its outer edge, at its top and at its foot, for each team.
+    away: tuple[float, float]
+    home: tuple[float, float]
+    top: float
+    foot: float
+    # How much further out that is for a long record, and where such a record then has
+    # its middle.
+    wider: float
+    away_middle: float
+    home_middle: float
+
+
+@dataclass(frozen=True)
+class RecordStrip:
+    """The see-through dark strip behind a record, with a line of light on its top.
+
+    All that is across is counted from the outer end of the bar, as both sides mirror
+    each other. It is on top of the logo, and the same for every record.
+    """
+
+    # Where both start.
+    outer: float
+    # The strip: its top and foot, and where it has faded out.
+    top: float
+    foot: float
+    end: float
+    # How dark it is at its start, up to 1, and how much less it darkens what is light.
+    dark: float
+    spare: float
+    # The line: its top and foot, and how strong it is, up to 1.
+    line_top: float
+    line_foot: float
+    light: float
+    # How far it has all its strength and where it is gone, on the bar and on a logo.
+    line: tuple[float, float]
+    on_logo: tuple[float, float]
+    # The place on the left part of the bar whose color it has.
+    color_at: tuple[int, int]
+
+
+@dataclass(frozen=True)
 class Side:
     """Where one team's things go."""
 
@@ -194,43 +288,30 @@ class Side:
     # The arrow of the team that has the ball: its middle.
     ball: Point | None = None
     name: Words | None = None
-    # For a modern logo: its middle, if not that of the helmet, and the part of the bar
-    # it shows in: left, top, right and bottom. The rest of it is cut off. On a bar
-    # with a picture of its places for logos, this is only where a word fits in.
-    logo: Point | None = None
+    # The part of the bar a modern logo shows in: left, top, right and bottom. The rest
+    # of it is cut off.
     logo_part: tuple[float, float, float, float] | None = None
     # The places of the timeouts in overtime, if the network then has fewer of them, in
     # other places. A used one is dark there too, and none is left of the usual ones.
     overtime_timeouts: tuple[Point, ...] = ()
+    # The team's wins and losses. Without a color of its own it has the one that the bar
+    # gives a record.
+    record: Words | None = None
 
 
-@dataclass(frozen=True)
-class LogoRule:
-    """How large each modern logo is, and where, so that all of them look alike in size.
+class RecordInk(Enum):
+    """What a bar writes a team's record in."""
 
-    First, every logo gets the same area, whatever its shape. Then the ones that show
-    little, like a star, get larger.
-    """
-
-    # Its width times its height, and the most width.
-    area: float
-    most_width: float
-    # How much of the smallest logo then shows on the bar, and of the largest, in
-    # pixels. The smallest grows by this part, the largest does not, and the others are
-    # in a straight line between them.
-    smallest: float
-    largest: float
-    growth: float
-    # Its center of gravity: how far from the outer end of its place, and below the top.
-    center: Point
-    # That is for a logo of more than this height, whose head is this far below the top
-    # of the bar at most. A lower one is in the middle of the bar.
-    high: float
-    top: float
-    # The room it leaves to the team's name, before which it stops growing.
-    gap: float
-    # How thick the edge of the bar is, which lies over the logo.
-    edge: float
+    # The white of the bar.
+    PLAIN = "plain"
+    # That white with a little of the team's color in it.
+    TINTED = "tinted"
+    # That white with some of the team's own color, so that it is dimmer.
+    SHADED = "shaded"
+    # A little lighter than the team's color, as far as that can be read.
+    FAINT = "faint"
+    # The team's own color, as the down has it on Prime.
+    TEAM = "team"
 
 
 @dataclass(frozen=True)
@@ -249,6 +330,9 @@ class Bar:
     timeout_size: tuple[float, float]
     # The most width of a helmet or 1998 logo; its height is on each side.
     emblem_width: float
+    # The most width and height of a modern logo of the size 1. How large each one is,
+    # and where, is in logos.py.
+    logo_size: tuple[float, float]
     # The corners of the box with the down and distance. Where it moves to the side of
     # the team with the ball, those over the home side.
     down_box: tuple[Point, ...]
@@ -273,23 +357,26 @@ class Bar:
     # How many pixels of the screen the bar stays away from the game's picture where it
     # is above or under it: a ground that is green must not run into the field.
     apart: int = 0
-    # The most width and height of a modern logo, measured on the network's broadcasts;
-    # without it, the same as for a helmet.
-    logo_size: tuple[float, float] | None = None
-    # Instead of that, for a network whose logos have different sizes and places. The
-    # feet of a high one are cut off, or shine faintly through the box for the down.
-    logo_rule: LogoRule | None = None
+    # How thick the edge of the bar is, if it lies over the modern logos. What is below
+    # their part of the bar then shines faintly through the box for the down.
+    logo_edge: float | None = None
     # Whether a picture has the exact shape of the places for its logos and helmets.
     logo_places: bool = False
     # The white of the scores and texts, measured on the network's own broadcasts, and
     # that of the timeouts if it is another one.
     white: Color = WHITE
     timeout_white: Color | None = None
+    record_ink: RecordInk = RecordInk.PLAIN
+    record_tag: RecordTag | None = None
+    record_strip: RecordStrip | None = None
     # Whether the half of the team with the ball is a picture of its own, with the box
     # for the down; its arrows and the red behind the play clock are pictures as well.
     copied: bool = False
     # How solid the bar is between its edges, where the game shows through a little.
     body: float = 1
+    # Whether a picture tells how much darker each place gets once it has the color of a
+    # team. That keeps the color strong, while a darker plate would make it dull.
+    gets_darker: bool = False
     # Small letters after the number of a quarter or down: "1st", "1ST" or raised.
     lower_case: bool = False
     # Whether the "st" and the "&" of such a down are smaller than its numbers.
@@ -390,6 +477,36 @@ def _on_banner(middle: Point) -> Words:
     return Words(middle, 18.7, (0, 10, 103), font=FLEX_SLANTED, closer=0.072)
 
 
+def _beside_timeouts(x: float) -> Words:
+    """Return the place of a record on FOX, in the row of the timeouts."""
+    return Words(
+        (x, 155.9), 14.2, (250, 251, 250), font=FOX_RECORD, gap=0.08, line=(1, 0.73)
+    )
+
+
+def _between_logo_and_score(x: float) -> Words:
+    """Return the place of a record on Netflix, at the height of the score."""
+    return Words((x, 45.7), 16.6, room=46, squeeze=True, font=FLEX, closer=-0.0625)
+
+
+def _before_name(x: float) -> Words:
+    """Return the place of a record on the world feed, on the line of the short name.
+
+    It is a little smaller than the feed's own, and dimmer, as the name counts more.
+    """
+    return Words((x, 41.55), 16.5, room=47.5, squeeze=True, font=WORLD_RECORD, gap=0.09)
+
+
+def _world_name(x: float) -> Words:
+    """Return the place of a short name on the world feed."""
+    return Words((x, 35.45), 30.5, room=72.5, squeeze=True, font="bahnschrift.ttf")
+
+
+def _on_tag(x: float) -> Words:
+    """Return the place of a record on Prime's narrow tag."""
+    return Words((x, 75.35), 12.9, font=PRIME_RECORD, gap=0.085)
+
+
 # Two bars come in two versions: the network's own, as the NFL has it, and the league's.
 # What each is called, in the file with the look used last as well.
 PRIME, PRIME_PNFL = "prime", "prime_pnfl"
@@ -411,8 +528,22 @@ BARS = {
         white=(250, 249, 248),
         width=354.5,
         font="segoeuib.ttf",
-        away=Side((73, 57), 100, Words((196, 46), 64, room=104), _row(216, -38.5, 95)),
-        home=Side((740, 57), 100, Words((617, 46), 64, room=104), _row(562, 38.5, 95)),
+        away=Side(
+            (73, 57),
+            100,
+            Words((196, 46), 64, room=104),
+            _row(216, -38.5, 95),
+            record=Words((13.43, 100.15), 14.6, font=CBS_RECORD, before=0, closer=0.02),
+        ),
+        home=Side(
+            (740, 57),
+            100,
+            Words((617, 46), 64, room=104),
+            _row(562, 38.5, 95),
+            record=Words(
+                (801.75, 100.15), 14.6, font=CBS_RECORD, before=1, closer=0.02
+            ),
+        ),
         clock=Words((432.5, 87), 26, room=110),
         quarter=Words((312.5, 87), 25),
         down=Words((407, 28), 28, room=250),
@@ -422,6 +553,7 @@ BARS = {
         has_own_colors=True,
         timeout_size=(36, 12),
         emblem_width=128.5,
+        logo_size=(128.5, 86.9),
         box_color=(17, 61, 132),
         last_seconds=LastSeconds(
             (504.5, 63, 550.5, 110.5), (232, 14, 28), start=5, radius=4
@@ -442,6 +574,9 @@ BARS = {
         # It is see-through, made to lie on a field. Its other grounds are kept beside
         # this one, as bars/fox_ground*.png.
         ground="bars/fox_ground_dark_green.png",
+        # Down to the edge of the game: its last rows are only for the feet of the
+        # highest logos.
+        bottom=480,
         apart=2,
         font=FLEX_WIDE,
         away=Side(
@@ -451,6 +586,7 @@ BARS = {
             _row(247, 37.5, 147),
             # Two, closer to the middle of the score.
             overtime_timeouts=_row(259, 37.5, 147)[:2],
+            record=_beside_timeouts(224.5),
         ),
         home=Side(
             (760, 108),
@@ -458,6 +594,7 @@ BARS = {
             Words((594.5, 96.5), 70, room=122, font=FLEX_BLOCK, fade=20, gap=0.05),
             _row(512.5, 37.5, 147),
             overtime_timeouts=_row(539.5, 37.5, 147)[:2],
+            record=_beside_timeouts(646),
         ),
         clock=Words((435.5, 78.5), 29.5, (250, 251, 250), room=130),
         quarter=Words((435.5, 115.5), 22.5, (210, 212, 211), fade=10),
@@ -501,6 +638,7 @@ BARS = {
         copied=True,
         body=0.9,
         white=(232, 236, 245),
+        record_ink=RecordInk.TINTED,
         width=388,
         # Without the circle and the box for the down, which leave most of the picture's
         # rectangle empty.
@@ -514,16 +652,19 @@ BARS = {
             80,
             Words((353.5, 65), 43, room=92, font=FLEX),
             ((371.5, 94.2), (337.25, 94.2), (303, 94.2)),
-            name=Words((272, 65), 28, room=97, before=1),
-            logo_part=(0, 35, 190, 102),
+            # High enough for the record below it, whether there is one or not.
+            name=Words((272, 60), 28, room=97, before=1),
+            logo_part=(0, 35, 210, 102),
+            record=Words((273, 84.85), 13.8, font=NBC_RECORD, before=1, gap=0.16),
         ),
         home=Side(
             (860, 68),
             80,
             Words((607.5, 65), 43, room=92, font=FLEX),
             _row(555.5, 34.25, 94.2),
-            name=Words((689, 65), 28, room=97, before=0),
-            logo_part=(772, 35, 962, 102),
+            name=Words((689, 60), 28, room=97, before=0),
+            logo_part=(752, 35, 962, 102),
+            record=Words((691, 84.85), 13.8, font=NBC_RECORD, before=0, gap=0.16),
         ),
         clock=Words((480.5, 67.5), 23),
         quarter=Words((454.5, 102), 17, room=42, font=FLEX),
@@ -533,18 +674,8 @@ BARS = {
         shows_clock_in_play=True,
         timeout_size=(34, 10),
         emblem_width=115,
-        logo_rule=LogoRule(
-            area=8400,
-            most_width=128,
-            smallest=2106,
-            largest=6353,
-            growth=0.25,
-            center=(106, 35),
-            high=52,
-            top=3,
-            gap=10,
-            edge=3,
-        ),
+        logo_size=(149, 98),
+        logo_edge=3,
         large_words=True,
         raised=True,
         small=0.67,
@@ -567,6 +698,16 @@ BARS = {
             no_down_box=((293, 7), (600, 7), (585, 55), (309, 55)),
             white=(237, 237, 237),
             timeout_white=(243, 243, 243),
+            record_ink=RecordInk.TEAM,
+            record_tag=RecordTag(
+                away=(130.0, 138.7),
+                home=(762.7, 753.9),
+                top=63,
+                foot=86,
+                wider=16,
+                away_middle=147.6,
+                home_middle=744.5,
+            ),
             width=388,
             # Without its two notches at the top and the curve at its foot.
             straight=(7, 86),
@@ -576,16 +717,14 @@ BARS = {
                 85,
                 Words((233, 46), 54.5, room=100, font=FLEX_HEAVY, foot=0.56, gap=0.04),
                 ((0, 58), (0, 32), (0, 7)),
-                logo=(88, 47),
-                logo_part=(42, 7, 159, 86),
+                record=_on_tag(156.5),
             ),
             home=Side(
                 (802, 47),
                 85,
                 Words((659, 46), 54.5, room=100, font=FLEX_HEAVY, foot=0.56, gap=0.04),
                 ((446.5, 58), (446.5, 32), (446.5, 7)),
-                logo=(804, 47),
-                logo_part=(733, 7, 850, 86),
+                record=_on_tag(737.5),
             ),
             clock=Words((448.5, 70.5), 23.5, (240, 241, 243), foot=0.64),
             quarter=Words((335, 71), 20, (222, 225, 231), before=0),
@@ -646,16 +785,20 @@ BARS = {
             98,
             Words((301, 48), 51, room=108, font=FLEX_BLOCK),
             _row(259, 28.5, 83),
-            logo=(104, 51),
             logo_part=(7, 6, 255, 98),
+            record=Words(
+                (15.2, 88.25), 13.5, font=WIDE, before=0, closer=0.05, dash=FLEX
+            ),
         ),
         home=Side(
             (878, 51),
             98,
             Words((677, 48), 51, room=108, font=FLEX_BLOCK),
             _row(635, 28.5, 83),
-            logo=(879, 51),
             logo_part=(729, 6, 977, 98),
+            record=Words(
+                (973, 88.25), 13.5, font=WIDE, before=1, closer=0.05, dash=FLEX
+            ),
         ),
         clock=Words((492, 74), 25, DARK, room=98, font=BLACK),
         quarter=Words((406.5, 74), 18, DARK, room=52, font=FLEX),
@@ -668,6 +811,20 @@ BARS = {
         emblem_width=143,
         logo_size=(168, 129),
         ball_marker=(42, 8.5, 5),
+        record_strip=RecordStrip(
+            outer=7.5,
+            top=78.5,
+            foot=99.3,
+            end=104,
+            dark=0.89,
+            spare=0.78,
+            line_top=75.4,
+            line_foot=77.7,
+            light=0.95,
+            line=(40, 106),
+            on_logo=(15, 82),
+            color_at=(10, 72),
+        ),
         box_color=(174, 3, 47),
         last_seconds=LastSeconds(
             (549, 54, 606, 94), (234, 4, 50), start=5, colors_white=True
@@ -687,6 +844,7 @@ BARS = {
         down_box=((322, 7), (565, 7), (565, 45), (322, 45)),
         white=(238, 237, 238),
         timeout_white=(238, 240, 236),
+        record_ink=RecordInk.FAINT,
         width=386,
         # Without the faint line around it and the curve at its foot.
         straight=(6, 89),
@@ -697,8 +855,8 @@ BARS = {
             Words((241, 46), 48, room=94),
             _row(262, -41, 72),
             ball=(305, 46),
-            logo=(80, 52),
-            logo_part=(9, 8, 178, 106),
+            logo_part=(9, 8, 134, 106),
+            record=_between_logo_and_score(166.2),
         ),
         home=Side(
             (803, 51),
@@ -706,8 +864,8 @@ BARS = {
             Words((645, 46), 48, room=94),
             _row(583, 41, 72),
             ball=(580, 46),
-            logo=(806, 52),
-            logo_part=(708, 8, 877, 106),
+            logo_part=(752, 8, 877, 106),
+            record=_between_logo_and_score(723.1),
         ),
         clock=Words((444, 65), 26, room=120),
         quarter=Words((355.5, 65), 18.5, (208, 207, 209), font=FLEX),
@@ -717,7 +875,8 @@ BARS = {
         last_seconds=LastSeconds((507, 51, 552, 79), (138, 14, 35), radius=4),
         timeout_size=(41, 20),
         emblem_width=119,
-        logo_size=(172, 132),
+        # As in the games with records; the ones of week 16 were smaller.
+        logo_size=(137, 97),
         arrow_size=(16, 18),
         raised=True,
         # "Netflix" in red, and no arrow. No picture of its two-point play was found:
@@ -742,21 +901,21 @@ BARS = {
                 (215, 37),
                 68,
                 Words((445, 38.5), 39, room=96, font="segoeuib.ttf"),
-                _row(290, 31.7, 61),
+                _row(278, 31.7, 61),
                 ball=(404, 37),
-                name=Words((339, 36.5), 28.5, room=88, font="bahnschrift.ttf"),
-                logo=(205, 37),
+                name=_world_name(354),
                 logo_part=(135, 0, 289, 74),
+                record=_before_name(292.8),
             ),
             home=Side(
                 (570, 37),
                 68,
                 Words((800, 38.5), 39, room=96, font="segoeuib.ttf"),
-                _row(645, 31.7, 61),
+                _row(633, 31.7, 61),
                 ball=(759, 37),
-                name=Words((694, 36.5), 28.5, room=88, font="bahnschrift.ttf"),
-                logo=(560, 37),
+                name=_world_name(709),
                 logo_part=(490, 0, 644, 74),
+                record=_before_name(647.8),
             ),
             # The quarter, the time and the play clock in bold, to try it.
             clock=Words((994.5, 38.5), 31, DARK, font="segoeuib.ttf"),
@@ -767,6 +926,8 @@ BARS = {
             emblem_width=105,
             logo_size=(156, 156),
             bottom=479,
+            gets_darker=True,
+            record_ink=RecordInk.SHADED,
             # Off-white and not bold, as the world feed's own week is against its down.
             week=Words((1316, 38.5), 29, (226, 233, 237), room=280),
             points_right=True,
@@ -832,48 +993,16 @@ def _soften(name: str) -> Image.Image:
     return Image.fromarray(pixels.astype(np.uint8))
 
 
-@lru_cache
-def _weigh(name: str) -> tuple[Point, np.ndarray]:
-    """Return a logo's center of gravity, as parts of its size, and what is in its rows.
-
-    The empty room around and in a logo weighs nothing.
-    """
-    weights = np.asarray(_open(name).getchannel("A")).astype(float) / 255
-    rows, columns = weights.sum(axis=1), weights.sum(axis=0)
-    down, across = (
-        float((line * (np.arange(len(line)) + 0.5)).sum() / line.sum() / len(line))
-        for line in (rows, columns)
-    )
-    return (across, down), rows
-
-
-def _logo_top(rule: LogoRule, name: str, height: float, bar_height: float) -> float:
-    """Return how far below the top of the bar a logo of this height starts."""
-    if height <= rule.high:
-        return (bar_height - height) / 2
-    return min(rule.center[1] - _weigh(name)[0][1] * height, rule.top)
-
-
-def _logo_scale(rule: LogoRule, name: str, bar_height: float, room: float) -> float:
-    """Return how much to enlarge a logo with this room beside its center of gravity."""
-    logo = _open(name)
-    (across, _), rows = _weigh(name)
-    scale = min(
-        (rule.area / (logo.width * logo.height)) ** 0.5, rule.most_width / logo.width
-    )
-    places = _logo_top(rule, name, logo.height * scale, bar_height)
-    places += (np.arange(logo.height) + 0.5) * scale
-    shows = rows[(places > 0) & (places < bar_height)].sum() * scale**2
-    share = (rule.largest - shows) / (rule.largest - rule.smallest)
-    larger = scale * (1 + rule.growth * min(max(share, 0), 1))
-    # The same on both sides, where the logo's longer or its shorter part is at the
-    # name. It never gets smaller here.
-    return max(scale, min(larger, room / (max(across, 1 - across) * logo.width)))
-
-
 def _scale_all(part: float) -> list[int]:
     """Return what every shade becomes when only this part of it is left."""
     return [round(value * part) for value in range(256)]
+
+
+# How much each solidity of a helmet or logo with what is around it is of itself.
+_LOGO_ITSELF = [
+    round(max(value - 255 * LOGO_OPACITY, 0) / (1 - LOGO_OPACITY))
+    for value in range(256)
+]
 
 
 def _widen(shape: Image.Image) -> Image.Image:
@@ -955,6 +1084,15 @@ def _pull(
     ]
 
 
+def _letter_font(
+    font: ImageFont.FreeTypeFont, words: Words, letter: str, height: float
+) -> ImageFont.FreeTypeFont:
+    """Return the font that a letter of a text is written in."""
+    if letter == "-" and words.dash is not None:
+        return _font(words.dash, round(height, 1))
+    return font
+
+
 def _letters(
     font: ImageFont.FreeTypeFont, words: Words, text: str, height: float
 ) -> tuple[list[float], float]:
@@ -962,6 +1100,13 @@ def _letters(
 
     A text is in one place, unless its letters have a gap or closeness of their own.
     """
+    if words.dash is not None:
+        places, x = [], 0.0
+        for letter in text:
+            places.append(x)
+            own = _letter_font(font, words, letter, height)
+            x += own.getlength(letter) - words.closer * height
+        return places, x + words.closer * height
     if words.gap is not None:
         return _spread(font, text, words.gap * height)
     if words.closer:
@@ -998,6 +1143,9 @@ def _paint_plate(
         teams = np.asarray(_open(f"bars/{bar.plate}_teams.png")).astype(np.float32)
         for channel, color in enumerate((away, home, box)):
             colors = _paint(colors, teams[..., channel, None] / 255, color)
+    if bar.gets_darker:
+        darker = _open(f"bars/{bar.plate}_darker.png").convert("L")
+        colors = np.maximum(colors - np.asarray(darker)[..., None], 0)
     image = Image.fromarray(np.dstack([colors.astype(np.uint8), plate[..., 3]]))
     if bar.away_down is None or not _is_box_there(bar, display, has_text):
         return image
@@ -1039,6 +1187,9 @@ class _Canvas:
         )
         # How far from the middle of its text each letter is, of the usual.
         self.spread = 1.0
+        # Where the helmets and logos themselves are, without what is around them, on a
+        # bar that needs to know.
+        self.logos = Image.new("L", size)
 
     def bare(self, color: Color) -> "_Canvas":
         """Return one of the same size with nothing on it, for this color.
@@ -1050,45 +1201,19 @@ class _Canvas:
         canvas.draw = ImageDraw.Draw(canvas.image)
         return canvas
 
-    def modern_logo(self, name: str, side: Side, team: str) -> None:
-        """Draw a logo as the network does, partly cut off if it is a tall one."""
-        if self.bar.logo_rule is not None:
-            self._fitted_logo(self.bar.logo_rule, name, side, team)
-            return
-        size = self.bar.logo_size or (self.bar.emblem_width, side.helmet_height)
-        middle = side.logo or side.helmet
-        emblem = _open(name)
-        if side.logo_part is not None and emblem.width > emblem.height * 2.5:
-            # The Jets' is a word, which nobody can read without its first letter. So it
-            # shows whole, as on the networks.
-            left, _, right, _ = side.logo_part
-            size = (min(size[0], right - left - 8), size[1])
-            middle = ((left + right) / 2, middle[1])
-        self.emblem(name, middle, size[1], width=size[0], part=side.logo_part)
-
-    def _fitted_logo(self, rule: LogoRule, name: str, side: Side, team: str) -> None:
-        """Draw a logo with the size and place that the rule gives it."""
-        assert side.logo_part is not None and side.name is not None
-        left, top, right, bottom = side.logo_part
-        center = left + rule.center[0]
-        if side is self.bar.home:
-            center = right - rule.center[0]
-        words = side.name
-        written = _font(words.font or self.bar.font, words.height).getlength(team)
-        written = min(written, words.room)
-        starts = words.middle[0] - written * words.before
-        nearest = min(abs(starts - center), abs(starts + written - center))
-        scale = _logo_scale(rule, name, bottom - top, nearest - rule.gap)
-        logo = _open(name)
-        width, height = logo.width * scale, logo.height * scale
-        middle = (
-            center + (0.5 - _weigh(name)[0][0]) * width,
-            top + _logo_top(rule, name, height, bottom - top) + height / 2,
-        )
+    def modern_logo(self, name: str, side: Side) -> None:
+        """Draw a logo as large and where the network has it, partly cut off if it is a
+        large one."""
+        spot = LOGOS[self.bar.plate][Path(name).stem]
+        width, height = (most * spot.zoom for most in self.bar.logo_size)
+        column = spot.left if side is self.bar.away else spot.right
+        middle = column, spot.y
         plain = self.image.copy()
         self.emblem(name, middle, height, width=width, part=side.logo_part)
+        if self.bar.logo_edge is None:
+            return
         # The edge of the bar goes over the logo.
-        thick = 2 * round(rule.edge * self.scale) + 1
+        thick = 2 * round(self.bar.logo_edge * self.scale) + 1
         round_brush = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (thick, thick))
         solid = (np.asarray(self.outline) > 128).astype(np.uint8)
         edge = (solid - cv2.erode(solid, round_brush)) * 255
@@ -1116,13 +1241,11 @@ class _Canvas:
         ]
         emblem = emblem.resize((size[0], size[1]), Image.Resampling.LANCZOS)
         layer = Image.new("RGBA", self.image.size)
-        layer.paste(
-            emblem,
-            (
-                round(middle[0] * self.scale - size[0] / 2),
-                round(middle[1] * self.scale - size[1] / 2),
-            ),
-        )
+        place = [
+            round(at * self.scale - side / 2)
+            for at, side in zip(middle, size, strict=True)
+        ]
+        layer.paste(emblem, (place[0], place[1]))
         shape = layer.getchannel("A")
         if name.startswith("helmets/"):
             light = Image.new("RGBA", self.image.size, WHITE)
@@ -1141,7 +1264,7 @@ class _Canvas:
             light.putalpha(ImageChops.multiply(light.getchannel("A"), shown))
         elif part is not None:
             left, top, right, bottom = (round(value * self.scale) for value in part)
-            if self.bar.logo_rule is not None:
+            if self.bar.logo_edge is not None:
                 feet = light.getchannel("A")
                 feet.paste(0, (0, 0, feet.width, bottom))
                 feet = feet.filter(ImageFilter.GaussianBlur(2 * self.scale))
@@ -1153,6 +1276,9 @@ class _Canvas:
             shown = Image.new("RGBA", light.size)
             shown.paste(light.crop((left, top, right, bottom)), (left, top))
             light = shown
+        if self.bar.record_strip is not None:
+            itself = light.getchannel("A").point(_LOGO_ITSELF)
+            self.logos = ImageChops.lighter(self.logos, itself)
         self.image.alpha_composite(light)
         self.draw = ImageDraw.Draw(self.image)
 
@@ -1211,6 +1337,9 @@ class _Canvas:
         own on every bar, and "late" for the last seconds of a play clock whose digits
         change color.
         """
+        if words.squeeze:
+            self._squeezed_text(words, "".join(text for text, _ in parts))
+            return
         height, fonts, widths = self._fit(words, parts)
         x = words.middle[0] * self.scale - sum(widths) * words.before
         middle = x + sum(widths) / 2
@@ -1225,17 +1354,81 @@ class _Canvas:
             late = self.bar.late_digits if look == "late" else None
             # Their own color inside, which leaves an edge of the color they had.
             core = None if late is None else (late.color, late.edge * height)
+            if words.line is not None:
+                self._dark_line(words, text, words.line)
             places, _ = _letters(font, words, text, height)
             if self.spread != 1:
                 places = _pull(font, text, places, middle - x, self.spread)
             soft = self.bar.text_edge or words.fade or words.foot < 1
             if soft or core or len(places) > 1:
-                self._soft_text((x, y), text, font, color, words, places, core)
+                self._soft_text((x, y), text, font, color, words, places, height, core)
                 x += width
                 continue
             start = x + places[0]
             self.draw.text((start, y), text, font=font, fill=color, anchor="ls")
             x += width
+
+    def _finer(
+        self, words: Words, text: str, reach: float
+    ) -> tuple[np.ndarray, tuple[int, int]]:
+        """Return the shape of a text, FINER times as large, with this much around it.
+
+        And the pixel of the bar where that starts. It is cut off where the bar ends. A
+        text that is to be squeezed is as narrow as its room here.
+        """
+        scale = FINER * self.scale
+        height = words.height * scale
+        font = _font(words.font or self.bar.font, round(height, 1))
+        places, wide = _letters(font, words, text, height)
+        left = words.middle[0] * scale - wide * words.before
+        foot = words.middle[1] * scale + height / 2
+        # In whole pixels of the bar. Some letters reach a little above or below the
+        # digits.
+        room = height / 2 + reach * scale
+        x0, y0 = (
+            max(floor(edge / FINER), 0) for edge in (left - room, foot - height - room)
+        )
+        x1 = min(ceil((left + wide + room) / FINER), self.image.width)
+        y1 = min(ceil((foot + room) / FINER), self.image.height)
+        shape = Image.new("L", ((x1 - x0) * FINER, (y1 - y0) * FINER))
+        draw = ImageDraw.Draw(shape)
+        for x, letter in zip(places, text if len(places) > 1 else [text], strict=True):
+            place = (left + x - x0 * FINER, foot - y0 * FINER)
+            own = _letter_font(font, words, letter, height)
+            draw.text(place, letter, font=own, fill=255, anchor="ls")
+        finer = np.asarray(shape)
+        narrower = words.room * scale / wide
+        if words.squeeze and narrower < 1:
+            # Toward its place, which stays. The places are those of the middles of the
+            # pixels.
+            stays = words.middle[0] * scale - x0 * FINER - 0.5
+            matrix = np.array([[narrower, 0, stays * (1 - narrower)], [0, 1, 0]])
+            finer = cv2.warpAffine(finer, matrix, shape.size, flags=cv2.INTER_LINEAR)
+        return finer, (x0, y0)
+
+    def _squeezed_text(self, words: Words, text: str) -> None:
+        """Write a text that gets narrower where it is too long, and never lower.
+
+        At its exact place: by whole pixels, it would jump when its width changes.
+        """
+        shape, corner = self._finer(words, text, 0)
+        solid = Image.fromarray(_reduce(shape))
+        layer = Image.new("RGBA", solid.size, words.color or self.bar.white)
+        layer.putalpha(solid)
+        self.image.alpha_composite(layer, corner)
+        self.draw = ImageDraw.Draw(self.image)
+
+    def _dark_line(self, words: Words, text: str, line: tuple[float, float]) -> None:
+        """Lay a dark line around the letters of a text, before they are written."""
+        wide, dark = line
+        shape, corner = self._finer(words, text, wide)
+        reach = 2 * round(FINER * wide * self.scale) + 1
+        tip = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (reach, reach))
+        around = Image.fromarray(_reduce(cv2.dilate(shape, tip)))
+        layer = Image.new("RGBA", around.size, (0, 0, 0, 0))
+        layer.putalpha(around.point(_scale_all(dark)))
+        self.image.alpha_composite(layer, corner)
+        self.draw = ImageDraw.Draw(self.image)
 
     def _soft_text(
         self,
@@ -1245,6 +1438,7 @@ class _Canvas:
         color: Color,
         words: Words,
         places: list[float],
+        height: float,
         core: tuple[Color, float] | None = None,
     ) -> None:
         """Write a text that changes from its top to its foot, or has a dark edge.
@@ -1255,16 +1449,15 @@ class _Canvas:
         draw = ImageDraw.Draw(shape)
         # Letter by letter, or in one piece if there is only one place.
         for x, letter in zip(places, text if len(places) > 1 else [text], strict=False):
-            draw.text(
-                (place[0] + x, place[1]), letter, font=font, fill=255, anchor="ls"
-            )
+            own = _letter_font(font, words, letter, height)
+            draw.text((place[0] + x, place[1]), letter, font=own, fill=255, anchor="ls")
         blur = max(self.scale, 0.7)
         found = _crop_around(shape, ceil(3 * blur) + 4)
         if found is None:
             return
         shape, corner = found
         # A dark text on yellow stands out by itself.
-        if self.bar.text_edge and color != FLAG_INK:
+        if self.bar.text_edge and words.line is None and color != FLAG_INK:
             wide = _widen(shape)
             wide = wide.filter(ImageFilter.GaussianBlur(blur))
             edge = Image.new("RGBA", shape.size, (0, 0, 0, 0))
@@ -1289,6 +1482,72 @@ class _Canvas:
             inside = Image.new("RGBA", shape.size, (*core[0], 0))
             inside.putalpha(_inset(shape, core[1]))
             self.image.alpha_composite(inside, corner)
+        self.draw = ImageDraw.Draw(self.image)
+
+    def record(self, side: Side, text: str, color: Color) -> None:
+        """Write the record of a team of this color, if there is any."""
+        words = side.record
+        if words is None or not text:
+            return
+        self.record_ground(side, text, color)
+        tag, is_home = self.bar.record_tag, side is self.bar.home
+        if tag is not None and _is_wide(is_home, text):
+            x = tag.home_middle if is_home else tag.away_middle
+            words = replace(words, middle=(x, words.middle[1]))
+        if words.color is None:
+            words = replace(words, color=record_color(self.bar, color))
+        self.write(words, (text, "big"))
+
+    def record_ground(self, side: Side, text: str, color: Color) -> None:
+        """Draw what lies behind a record."""
+        if self.bar.record_tag is not None:
+            is_home = side is self.bar.home
+            tag = _draw_tag(self.bar, self.image.size, is_home, _is_wide(is_home, text))
+            self.image.alpha_composite(tag)
+            self.draw = ImageDraw.Draw(self.image)
+        if self.bar.record_strip is not None:
+            self._dark_strip(self.bar.record_strip, side is self.bar.home, color)
+
+    def _dark_strip(self, strip: RecordStrip, is_home: bool, color: Color) -> None:
+        """Lay a strip that gets darker outward on a corner of the bar, and its line."""
+        scale, width = self.scale, self.image.width
+        # Only the part of the bar with it, from the outer end.
+        wide = min(ceil(max(strip.end, strip.line[1]) * scale), width)
+        top = floor(strip.line_top * scale)
+        foot = min(ceil(strip.foot * scale), self.image.height)
+        left = width - wide if is_home else 0
+        box = (left, top, left + wide, foot)
+        part = np.asarray(self.image.crop(box)).astype(np.float32)
+        logo = np.asarray(self.logos.crop(box), np.float32) / 255
+        if is_home:
+            part, logo = part[:, ::-1], logo[:, ::-1]
+        x = (np.arange(wide) + 0.5) / scale
+
+        def cover(start: float, end: float, first: int, count: int) -> np.ndarray:
+            """Return how much of each pixel from the first on is between these."""
+            edges = np.arange(first, first + count)
+            inside = np.minimum(edges + 1, end * scale)
+            return np.clip(inside - np.maximum(edges, start * scale), 0, 1)
+
+        def fade(full: float, gone: float) -> np.ndarray:
+            """Return how much is left: all of it up to here, and nothing from there."""
+            return np.clip((gone - x) / (gone - full), 0, 1)
+
+        across = cover(strip.outer, strip.line[1], 0, wide) * strip.light
+        down = cover(strip.line_top, strip.line_foot, top, foot - top)[:, None]
+        free, over = (across * fade(*each) for each in (strip.line, strip.on_logo))
+        light = (down * (free * (1 - logo) + over * logo))[..., None]
+        shown = part[..., :3] / 255
+        lined = np.array(_color_at(self.bar, strip.color_at, color)) / 255
+        shown = shown + (1 - shown) * light * lined
+        across = cover(strip.outer, strip.end, 0, wide) * strip.dark
+        down = cover(strip.top, strip.foot, top, foot - top)[:, None]
+        dark = (down * across * fade(strip.outer, strip.end))[..., None]
+        shown = shown * (1 - dark) / (1 - strip.spare * dark * shown)
+        part[..., :3] = np.rint(np.clip(shown, 0, 1) * 255)
+        if is_home:
+            part = part[:, ::-1]
+        self.image.paste(Image.fromarray(part.astype(np.uint8)), box[:2])
         self.draw = ImageDraw.Draw(self.image)
 
     def count(self, number: int, rest: str, words: Words) -> None:
@@ -1504,6 +1763,151 @@ def _tint(color: Color) -> Color:
     return red, green, blue
 
 
+@lru_cache
+def _color_at(bar: Bar, place: tuple[int, int], color: Color) -> Color:
+    """Return the color of a place on the bar, for two teams of this color."""
+    plate = _paint_plate(bar, color, color, Display("", 0, "", 0))
+    red, green, blue = np.asarray(plate)[place[1], place[0], :3].tolist()
+    return red, green, blue
+
+
+def _luminance(color: Color | np.ndarray) -> float:
+    """Return how light a color is, up to 1, by the rules for texts on the web."""
+    parts = np.asarray(color, float) / 255
+    linear = np.where(parts <= 0.04045, parts / 12.92, ((parts + 0.055) / 1.055) ** 2.4)
+    return float(linear @ np.array([0.2126, 0.7152, 0.0722]))
+
+
+@lru_cache
+def _under_records(bar: Bar, color: Color) -> tuple[float, ...]:
+    """Return how light the bar of a team of this color is under each side's record."""
+    nobody = Display("", 0, "", 0)
+    plate = np.asarray(_paint_plate(bar, color, color, nobody))[..., :3]
+    return tuple(
+        _luminance(plate[top:foot, left:right].mean(axis=(0, 1)))
+        for left, top, right, foot in UNDER_RECORDS
+    )
+
+
+def _record_contrast(bar: Bar, ink: Color, color: Color) -> float:
+    """Return the contrast of a record to the bar of its team, by the rules of the web.
+
+    On the side with less of it, so that a team looks the same on both. 1 is none.
+    """
+    written = _luminance(ink)
+    return min(
+        (max(written, under) + 0.05) / (min(written, under) + 0.05)
+        for under in _under_records(bar, color)
+    )
+
+
+def _lighten(color: Color, by: int) -> Color:
+    """Return a color this much lighter in red, green and blue."""
+    red, green, blue = (min(value + by, 255) for value in color)
+    return red, green, blue
+
+
+@lru_cache
+def _faint_ink(bar: Bar, color: Color) -> Color:
+    """Return a color a little lighter than the team's, or light enough to be read."""
+    ink = _lighten(color, FAINT_LIGHTER)
+    if _record_contrast(bar, ink, color) >= LEAST_CONTRAST:
+        return ink
+    while ink != WHITE and _record_contrast(bar, ink, color) < GOOD_CONTRAST:
+        ink = _lighten(ink, 1)
+    return ink
+
+
+def _blend(white: Color, color: Color, share: float) -> Color:
+    """Return a white with this share of a color in it."""
+    red, green, blue = (
+        round(light + (part - light) * share)
+        for light, part in zip(white, color, strict=True)
+    )
+    return red, green, blue
+
+
+def record_color(bar: Bar, color: Color) -> Color:
+    """Return what the record of a team of this color is written in."""
+    match bar.record_ink:
+        case RecordInk.PLAIN:
+            return bar.white
+        case RecordInk.TINTED:
+            return _blend(bar.white, _tint(color), RECORD_TINT)
+        case RecordInk.SHADED:
+            return _blend(bar.white, color, RECORD_SHADE)
+        case RecordInk.FAINT:
+            return _faint_ink(bar, color)
+        case RecordInk.TEAM:
+            return color
+
+
+def _is_wide(is_home: bool, text: str) -> bool:
+    """Tell whether a record has the wide tag, as on Prime: 2-11 has it on the right."""
+    return len(text) > (3 if is_home else 4)
+
+
+@lru_cache(maxsize=4)
+def _score_line(plate: str, is_home: bool) -> np.poly1d:
+    """Return where the line between the logo and the score is on each row of a plate.
+
+    It is slanted and a little round. This is for its lower part, where a tag ends.
+    """
+    places = np.asarray(_open(f"bars/{plate}_logos.png").convert("L")) > 127
+    middle = places.shape[1] // 2
+    rows, columns = [], []
+    for row in range(TAG_ROWS, len(places)):
+        half = np.nonzero(places[row, middle:] if is_home else places[row, :middle])[0]
+        if len(half):
+            rows.append(row + 0.5)
+            columns.append(half[0] + middle if is_home else half[-1] + 1)
+    return np.poly1d(np.polyfit(rows, columns, 2))
+
+
+# A tag is the same for every team, and the bar is drawn again with every second.
+@lru_cache(maxsize=8)
+def _draw_tag(
+    bar: Bar, size: tuple[int, int], is_home: bool, is_wide: bool
+) -> Image.Image:
+    """Return the tag behind a record alone, on a bar of this size.
+
+    It is almost white. Near the score it gets darker, most of all at its top, and more
+    see-through. All numbers are measured on Prime's broadcasts.
+    """
+    tag = bar.record_tag
+    assert tag is not None
+    width, rows = size
+    places = _open(f"bars/{bar.plate}_logos.png").convert("L")
+    scale, middle = width / places.width, places.width / 2
+    top, foot = tag.home if is_home else tag.away
+    wider = (tag.wider if is_home else -tag.wider) if is_wide else 0
+    corners = (
+        (top + wider, tag.top),
+        (middle, tag.top),
+        (middle, tag.foot),
+        (foot + wider, tag.foot),
+    )
+    # Solid right up to the line, where the places of the logos are already fading.
+    places = places.point([min(2 * value, 255) for value in range(256)])
+    places = places.resize(size, Image.Resampling.LANCZOS)
+    shape = _fill_corners(bar.plate, corners, width, rows, False)
+    shape = shape * (np.asarray(places, np.float32) / 255)
+    # How far each pixel is from that line, and how far down on the tag.
+    x = (np.arange(width) + 0.5) / scale
+    y = ((np.arange(rows) + 0.5) / scale)[:, None]
+    line = _score_line(bar.plate, is_home)(y)
+    away_from_it = np.maximum(x - line if is_home else line - x, 0)
+    down = np.clip((y - tag.top) / (tag.foot - tag.top), 0, 1)
+    near = np.exp(-((away_from_it / 14) ** 1.75))
+    solid = 0.90 - 0.17 * near
+    # How light it looks there, and how light it is without what shines through.
+    seen = 233 - near * (92 - 52 * down)
+    light = (seen - (1 - solid) * (105 - 45 * near)) / solid
+    colors = np.clip(light[..., None] + np.array([-1, -0.3, 2.5]), 0, 255)
+    picture = np.dstack([colors, shape * solid * 255])
+    return Image.fromarray(np.rint(picture).astype(np.uint8))
+
+
 def bar_height(bar: Bar, width: float) -> float:
     """Return how high the bar is at this width."""
     plate = _open(f"bars/{bar.plate}.png")
@@ -1570,6 +1974,13 @@ def lay_on_ground(bar: Bar, picture: np.ndarray) -> np.ndarray:
     field.alpha_composite(Image.fromarray(laid[-rows:]))
     laid[-rows:] = np.asarray(field)
     return laid
+
+
+def _reduce(shape: np.ndarray) -> np.ndarray:
+    """Return a shape that is FINER times as large at its own size."""
+    high, wide = shape.shape
+    size = wide // FINER, high // FINER
+    return cv2.resize(shape, size, interpolation=cv2.INTER_AREA)
 
 
 def _inset(shape: Image.Image, by: float) -> Image.Image:
@@ -1761,6 +2172,7 @@ class Layers:
     ground: np.ndarray
     _write: Callable[[float], np.ndarray]
     _mark: Callable[[], np.ndarray]
+    _count: Callable[[], np.ndarray]
 
     @cached_property
     def text(self) -> np.ndarray:
@@ -1779,6 +2191,11 @@ class Layers:
     def marks(self) -> np.ndarray:
         """Only the two arrows beside the down, which NBC has."""
         return self._mark()
+
+    @cached_property
+    def play_clock(self) -> np.ndarray:
+        """Only the play clock, on a bar that has it in the box for the down."""
+        return self._count()
 
 
 @dataclass(frozen=True)
@@ -1925,9 +2342,11 @@ def draw_layers(bar: Bar, display: Display, width: int, art: str = "helmet") -> 
         if emblem is None:
             continue
         if art == "modern" and emblem.startswith("logos/modern/"):
-            canvas.modern_logo(emblem, side, team.short)
+            canvas.modern_logo(emblem, side)
         else:
             canvas.emblem(emblem, side.helmet, side.helmet_height)
+    canvas.record(bar.away, display.away_record, away_color)
+    canvas.record(bar.home, display.home_record, home_color)
     for side, team, points, timeouts in (
         (bar.away, away, display.away_points, display.away_timeouts),
         (bar.home, home, display.home_points, display.home_timeouts),
@@ -1966,23 +2385,28 @@ def draw_layers(bar: Bar, display: Display, width: int, art: str = "helmet") -> 
         if bar.bare_seconds and not minutes:
             time_left = f":{seconds:02}"
         canvas.write(bar.clock, (time_left, "big"))
-    if display.play_clock is not None:
-        box = bar.last_seconds
+
+    def write_play_clock(canvas: _Canvas) -> None:
+        if display.play_clock is None:
+            return
+        words, box = play_clock, bar.last_seconds
         if box is not None and display.play_clock <= box.start:
             if bar.copied:
                 canvas.fill("last_seconds", box.color)
             else:
                 canvas.box(box, box.color)
-            play_clock = replace(play_clock, color=None)
+            words = replace(words, color=None)
         digits = 1 if bar.short_play_clock else 2
         number = f"{display.play_clock:0{digits}}"
         late = bar.late_digits
         if late is None:
-            canvas.write(play_clock, (f"{bar.play_clock_mark}{number}", "big"))
+            canvas.write(words, (f"{bar.play_clock_mark}{number}", "big"))
         else:
             # The mark before the digits stays as it is.
             look = "late" if display.play_clock <= late.start else "big"
-            canvas.write(play_clock, (bar.play_clock_mark, "big"), (number, look))
+            canvas.write(words, (bar.play_clock_mark, "big"), (number, look))
+
+    write_play_clock(canvas)
     # The rest is in the down's place, and is drawn on nothing as well when asked for.
     empty = np.asarray(canvas.image)
     bare = canvas.bare
@@ -2010,7 +2434,13 @@ def draw_layers(bar: Bar, display: Display, width: int, art: str = "helmet") -> 
         down.mark(layer, ball_color)
         return _raise(layer.image, above)
 
-    return Layers(whole, empty, ground, write, mark)
+    def count() -> np.ndarray:
+        layer = bare(play_clock.color or bar.white)
+        if bar.away_play_clock is not None:
+            write_play_clock(layer)
+        return _raise(layer.image, above)
+
+    return Layers(whole, empty, ground, write, mark, count)
 
 
 def _raise(layer: Image.Image, above: int) -> np.ndarray:
@@ -2160,9 +2590,8 @@ def _colored_tab(
     shape = np.asarray(large.resize(size, Image.Resampling.LANCZOS))
     # The team's color, as dark as the bar has it at one place.
     across, down = (round(value) for value in tab.shade_at)
-    plate = np.asarray(_open(f"bars/{bar.plate}.png"))
-    shade = int(plate[down, across, 0]) / PLAIN_SHADE
-    colors = np.minimum(np.array(color) * shade, 255) * np.ones((height, width, 1))
+    shaded = _color_at(bar, (across, down), color)
+    colors = np.array(shaded) * np.ones((height, width, 1))
     picture = Image.fromarray(np.dstack([colors, shape]).round().astype(np.uint8))
     letters = tab.letters
     high = letters.height * scale

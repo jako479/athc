@@ -18,7 +18,10 @@ GREEN = (10, 86, 22)
 DARK = (24, 27, 34)
 GRAY = (160, 170, 185)
 # --- play clock
-d = Display("New York", 7, "Jacksonville", 6, 3, 703, 3, 2, 3, 1, 8, True)
+d = Display(
+    "New York", 7, "Jacksonville", 6, 3, 703, 3, 2, 3, 1, 8, True,
+    away_record="11-2", home_record="8-4-1",
+)
 W = 760
 parts = []
 for n in [each for each in BARS if not each.endswith("_pnfl")]:

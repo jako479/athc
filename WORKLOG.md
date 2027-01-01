@@ -4,6 +4,20 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-31 — **scorebug**: one rule placed all modern logos of a network, and
+  on Prime, NBC and CBS many were far from the real ones: the networks place
+  them by hand. So each was measured by its edges on the real score bugs, and
+  now has a size and a place of its own, hard-coded, for both sides. The old
+  rules are gone, the one for the Jets' word too. The highest logos on FOX
+  reach below its bar, so the bar got a few rows more at its foot.
+  The backgrounds were compared week by week as well: CBS had changed its
+  own in week 12, and ours still had the earlier one.
+- 2026-12-31 — **scorebug**: the networks show each team's record on the score
+  bug, and ours did not. All seven were measured on real 2026 broadcasts and
+  drawn beside them first; each bar now has its network's own place, size and
+  color for a record. Helmets and 1998 logos are left for later. A bar looks
+  the same with or without a record, so nothing jumps when one comes. Finding
+  out a team's record is work of its own: until then none shows.
 - 2026-12-31 — **scorebug**: one timer ran every 15 ms and did everything: it
   read the window's title, moved the clocks, looked for windows in the way and
   drew the fades. Nearly all of that was needed far less often, and the fades

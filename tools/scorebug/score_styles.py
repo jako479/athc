@@ -28,7 +28,7 @@ def read(name):
     a, b = clocks(im); print("frame", name, "clock", a, "play clock", b); return im, a, b
 LOOKS = [("CBS", "cbs", "B", (15, 6, 4, 3, 3, 3, 3, True)), ("FOX", "fox", "A", (28, 6, 3, 3, 2, 1, 10, False)), ("NBC", "nbc", "B", (7, 6, 3, 3, 2, 3, 1, True)), ("Prime", "prime", "A", (28, 14, 4, 2, 3, 4, 8, False)), ("ESPN", "espn", "B", (0, 3, 2, 3, 3, 1, 10, True)), ("Netflix", "netflix", "A", (21, 3, 2, 3, 3, 1, 10, False)), ("World", "world", "B", (18, 6, 4, 3, 1, 2, 9, False)), ("Basic", None, "A", (14, 3, 2, 3, 3, 1, 10, True))]
 found = [read(title.lower()) for title, *_ in LOOKS]
-def show(g, v, a, b): return Display(V[g][1], v[0], V[g][2], v[1], v[2], a, v[3], v[4], v[5], v[6], b, v[7])
+def show(g, v, a, b): return Display(V[g][1], v[0], V[g][2], v[1], v[2], a, v[3], v[4], v[5], v[6], b, v[7], away_record="11-2", home_record="8-4-1")
 def game(im): return Image.fromarray(cv2.cvtColor(im, cv2.COLOR_BGR2RGB)).crop((0, 0, 616, 480)).resize((round(616 * Z), round(480 * Z)), Image.LANCZOS)
 def put(im, style, d, art="helmet"):
     p = game(im); bar = BARS[style]; w = round(bar.width * Z); pic = draw_bar(bar, d, w, art); p.paste(pic, (round(bar.center_x * Z - w / 2), round(bar.bottom * Z) - pic.height), pic); return p

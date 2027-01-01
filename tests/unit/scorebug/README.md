@@ -2,7 +2,7 @@
 
 Cases covered for the scorebug, `src/athc/scorebug`. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; the three that are new here, the messages, the template matching and what wakes the app, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 3902 passing.
+The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; the three that are new here, the messages, the template matching and what wakes the app, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 4051 passing.
 
 The command itself, with the tool stubbed: [tests/integration/README.md](../../integration/README.md#athc-scorebug). The scorebug on real games and real videos is not tested here: [tests/ai_driven](../../ai_driven/README.md) is run by hand.
 
@@ -81,9 +81,9 @@ Each runs the main loop of a real hidden Tk window.
 | File | What it covers | Input | Tests |
 |---|---|---|---:|
 | `test_app.py` | `run` and `App`: which windows get a scorebug, the shortcuts and the active window, the look that is saved, when the score bug shows, hides, fades and is covered, the notices, the game itself beside videos, its full screen and its message boxes, every line that is said, errors in one window | stand-ins for the windows, the overlays and the watcher; real clips | 347 |
-| `test_bars.py` | Every network's bar drawn: its texts, colors, logos, timeouts, play clock, kickoffs, tries, overtime, its straight edges; the pictures and fonts that come with the program | the package's pictures | 604 |
-| `test_changes.py` | How each network brings in a new down, picture by picture | the package's pictures | 190 |
-| `test_bar_overlay.py` | A bar at its place in the one window, at every size and place, with its changes running | `Drawing` | 223 |
+| `test_bars.py` | Every network's bar drawn: its texts, colors, timeouts, each modern logo's own size and place, play clock, kickoffs, tries, overtime, its straight edges; the teams' records, where each network has them, in what color, what lies behind them and what they stay off; the pictures and fonts that come with the program | the package's pictures | 747 |
+| `test_changes.py` | How each network brings in a new down, picture by picture | the package's pictures | 195 |
+| `test_bar_overlay.py` | A bar at its place in the one window, at every size and place, with its changes running | `Drawing` | 224 |
 | `test_overlay.py`, `test_notice.py`, `test_letters.py` | The plain text style, the notices, and their letters | `Drawing` | 69 |
 | `test_sheet.py` | The one see-through window: what it keeps, where it lies, what it hands Windows | a real window | 89 |
 | `test_settings.py` | The settings file, `scorebug.toml`: made with the usual shortcuts, the user's shortcuts, the missing ones added, those of earlier versions ignored, every mistake told at once and the file left as it is, the look kept and the rest left alone, a save that is refused | a file in the test's own folder | 27 |

@@ -114,7 +114,7 @@ w15Bengals@Panthers_185 7 7 1 4:31 3 3 2 8 14 H
 w15Broncos@Raiders_100 3 0 1 7:39 3 3 2 7 - A
 w15Cowboys@Rams_100 0 0 1 8:31 3 3 2 15 - H
 w15Jaguars@Texans_60 0 0 1 11:57 3 3 2 14 - A
-w15Lions@Vikings_275 10 7 2 1:34 2 3 2 4 27 H
+w15Lions@Vikings_275 10 7 2 1:34 3 3 2 4 27 H
 w15Seahawks@Eagles_100 0 3 1 6:49 3 3 2 10 6 A
 w10Chiefs@Falcons_230 7 3 2 0:58 3 2 2 10 - A
 w11Colts@Texans_230 3 7 2 14:52 3 3 3 19 - A
@@ -229,6 +229,50 @@ Two-point play | w6Seahawks@Broncos_9103 9 14 4 5:41 3 3 - - 3 A T 32
 Two-point play | w5Ravens@Falcons_9104 15 17 3 6:53 3 3 - - 11 A T 32
 Two-point play by the right team | w6Seahawks@Broncos_9113 9 14 4 5:41 3 3 - - 3 H T
 """
+# Each team's record in a game, as the real bar shows it: the left team's, then the right
+# one's. A game that is not here has none: in week 1 the networks show none either.
+RECORDS = """
+c10Seahawks@Raiders 5-4 4-5 | c11Cardinals@Chiefs 3-7 7-2 | c11Steelers@Eagles 6-3 2-7
+c12Jets@Dolphins 3-8 1-9 | c13Bengals@Browns 8-3 6-5 | c13Bills@Patriots 10-1 6-5
+c13Chargers@Buccaneers 1-10 3-8 | c13Lions@Falcons 8-3 3-8 | c14Broncos@Jets 9-3 4-8
+c14Saints@Panthers 3-9 6-6 | c14Texans@Commanders 5-7 5-6-1 | c15Bears@Bills 11-2 11-2
+c15Broncos@Raiders 10-3 5-8 | c15Browns@Giants 8-5 7-5-1 | c15Colts@Titans 4-9 2-11
+c15Cowboys@Rams 5-8 7-6 | c15Jaguars@Texans 9-4 5-8 | c15Ravens@Steelers 4-9 8-5
+c3Ravens@Cowboys 1-1 1-1 | c4Broncos@49ers 2-1 3-0
+e10Chargers@Ravens 0-8 4-5 | e11Bengals@Commanders 7-2 3-5-1 | e12Panthers@Buccaneers 5-5 3-7
+e13Cowboys@Seahawks 5-7 6-5 | e14Steelers@Jaguars 8-4 8-4 | e15Patriots@Chiefs 7-6 9-4
+e2Giants@Rams 1-0 0-1 | e3Eagles@Bears 2-0 1-1 | e4Colts@Commanders 1-2 1-2
+e4Falcons@Saints 1-2 1-2 | e5Bills@Rams 3-1 2-2 | e6Commanders@49ers 1-3-1 5-0
+e6Texans@Jaguars 1-4 4-1 | e9Bills@Vikings 6-1 6-1
+f1049ers@Cowboys 7-1 4-5 | f10Patriots@Lions 5-4 6-2 | f10Texans@Browns 3-5 5-4
+f12Eagles@Cowboys 3-7 5-6 | f12Falcons@Vikings 3-7 7-3 | f12Giants@Colts 6-3-1 3-8
+f13Dolphins@Broncos 1-10 8-3 | f13Jaguars@Bears 8-3 9-2 | f14Buccaneers@Ravens 4-8 4-8
+f14Chiefs@Bengals 9-3 8-4 | f14Rams@49ers 7-5 11-1 | f14Titans@Lions 2-10 9-3
+f15Bengals@Panthers 9-4 7-6 | f15Dolphins@Packers 1-12 7-6 | f15Falcons@Commanders 3-10 6-6-1
+f15Jets@Cardinals 4-9 4-9 | f15Saints@Buccaneers 3-10 5-8 | f15Seahawks@Eagles 8-5 4-9
+f2Packers@Jets 0-1 1-0 | f3Chargers@Bills 0-2 2-0 | f9Raiders@49ers 4-4 6-1
+n10Steelers@Bengals 6-2 6-2 | n11Vikings@49ers 7-2 8-1 | n12Raiders@Browns 4-7 6-4
+n13Texans@Steelers 5-6 7-4 | n14Bills@Packers 10-2 7-5 | n15Lions@Vikings 10-3 10-3
+n2Colts@Chiefs 0-1 1-0 | n3Rams@Broncos 1-1 1-1 | n4Lions@Panthers 2-1 1-2
+n5Ravens@Falcons 3-1 2-2 | n7Chiefs@Seahawks 5-0 3-3 | n8Eagles@Commanders 2-5 1-4-1
+n9Buccaneers@Bears 3-5 6-2
+p10Commanders@Giants 2-5-1 5-2-1 | p11Colts@Texans 3-7 3-6 | p12Broncos@Steelers 8-2 6-4
+p13Chiefs@Rams 8-3 7-4 | p14Vikings@Patriots 9-3 7-5 | p1549ers@Chargers 12-1 2-11
+p2Lions@Bills 1-0 1-0 | p3Falcons@Packers 0-2 1-1 | p4Steelers@Browns 2-1 2-1
+p5Buccaneers@Cowboys 0-4 2-2 | p6Seahawks@Broncos 3-2 3-2 | p7Patriots@Bears 4-2 4-2
+p8Panthers@Packers 3-3 4-3 | p9Jaguars@Ravens 5-2 4-4
+w10Chiefs@Falcons 6-2 3-6 | w11Colts@Texans 3-7 3-6 | w12Commanders@Cardinals 4-5-1 3-8
+w12Saints@Bengals 3-7 7-3 | w13Bengals@Browns 8-3 6-5 | w13Bills@Patriots 10-1 6-5
+w13Texans@Steelers 5-6 7-4 | w14Bills@Packers 10-2 7-5 | w14Giants@Seahawks 7-4-1 7-5
+w14Texans@Commanders 5-7 5-6-1 | w1549ers@Chargers 12-1 2-11 | w15Bengals@Panthers 9-4 7-6
+w15Broncos@Raiders 10-3 5-8 | w15Cowboys@Rams 5-8 7-6 | w15Jaguars@Texans 9-4 5-8
+w15Lions@Vikings 10-3 10-3 | w15Seahawks@Eagles 8-5 4-9 | w2Colts@Chiefs 0-1 1-0
+w5Ravens@Falcons 3-1 2-2 | w6Seahawks@Broncos 3-2 3-2 | w8Patriots@Dolphins 4-3 1-5
+w9Buccaneers@Bears 3-5 6-2 | w9Jaguars@Ravens 5-2 4-4 | w9Jets@Chiefs 2-6 5-2
+x12Packers@Rams 6-4 6-4
+"""
+
+
 NOTES = {
     "e4Colts@Commanders": "on NFL Network, with the same score bug",
     "e6Texans@Jaguars": "on NFL Network, with the same score bug",
@@ -257,6 +301,18 @@ def number(text: str) -> int | None:
     return None if text == "-" else int(text)
 
 
+@cache
+def all_records() -> dict[str, tuple[str, str]]:
+    parts = [each.split() for line in RECORDS.strip().splitlines() for each in line.split(" | ")]
+    return {game: (away, home) for game, away, home in parts}
+
+
+def records(game: str) -> dict[str, str]:
+    """The records of a game as a Display takes them, by its file's name without the number."""
+    away, home = all_records().get(game, ("", ""))
+    return {"away_record": away, "home_record": home}
+
+
 class Game:
     def __init__(self, line: str) -> None:
         self.label, _, values = line.rpartition(" | ")
@@ -278,7 +334,7 @@ class Game:
             int(quarter), int(minutes) * 60 + int(seconds), number(out_a), number(out_h),
             number(down), number(to_go), number(play), None if ball == "-" else ball == "A",
             self.week if self.net == "w" else None, self.away.lower(), self.home.lower(),
-            kick,
+            kick, **records(name),
         )
         self.note = NOTES.get(name, "")
         self.made_up = False
@@ -462,6 +518,7 @@ WHITE = (255, 255, 255)
 # of the first picture: the real picture among the earlier cut-outs, and the left and right
 # edge of its bar in it, as the first picture had them.
 VERSUS_AGAIN = {
+    "cbs": ("c15Bears@Bills_140", 8, 822),
     "fox": ("f15Falcons@Commanders_185", 4, 875),
     # The first picture had a game of week 1, before the teams had records.
     "netflix": ("x12Packers@Rams_100", 13, 886.5),
@@ -469,13 +526,13 @@ VERSUS_AGAIN = {
 # Of these networks only ours is drawn again, for the game the first picture shows; the
 # real one above it stays as the first picture has it.
 VERSUS_OURS = {
-    "nbc": Display("Detroit", 10, "Minnesota", 7, 2, 603, 3, 3, 3, 5, 4, True, None, "lions", "vikings"),
-    "world": Display("New York", 0, "Kansas City", 0, 1, 410, 2, 3, 4, 0, None, True, None, "jets", "chiefs"),
+    "nbc": Display("Detroit", 10, "Minnesota", 7, 2, 603, 3, 3, 3, 5, 4, True, None, "lions", "vikings", **records("n15Lions@Vikings")),
+    "world": Display("New York", 0, "Kansas City", 0, 1, 410, 2, 3, 4, 0, None, True, None, "jets", "chiefs", **records("w9Jets@Chiefs")),
     # Added on 2026-12-29: the first pairs of these two were still cut out of the first
     # picture, with ours in the one color of then. Their games are those of compare.py,
     # which drew the first picture.
-    "prime": Display("San Francisco", 21, "Los Angeles", 7, 2, 118, 3, 3, 1, 10, 40, False, None, "49ers", "chargers"),
-    "espn": Display("Atlanta", 7, "New Orleans", 0, 1, 719, 3, 3, 2, 1, 2, True, None, "falcons", "saints"),
+    "prime": Display("San Francisco", 21, "Los Angeles", 7, 2, 118, 3, 3, 1, 10, 40, False, None, "49ers", "chargers", **records("p1549ers@Chargers")),
+    "espn": Display("Atlanta", 7, "New Orleans", 0, 1, 719, 3, 3, 2, 1, 2, True, None, "falcons", "saints", **records("e4Falcons@Saints")),
 }
 
 

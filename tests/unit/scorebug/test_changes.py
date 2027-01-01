@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import pytest
 
-from athc.scorebug import changes
+from athc.scorebug import bars, changes
 from athc.scorebug.bars import (
     BARS,
     PRIME,
@@ -141,7 +141,9 @@ def without_text(layers: Layers) -> Layers:
     """Return a bar with nothing written in the down's place."""
     nothing, marks = np.zeros_like(layers.text), layers.marks
     empty = layers.empty
-    return Layers(empty, empty, layers.ground, lambda _: nothing, lambda: marks)
+    return Layers(
+        empty, empty, layers.ground, lambda _: nothing, lambda: marks, lambda: nothing
+    )
 
 
 def seen(picture: np.ndarray) -> np.ndarray:
@@ -629,21 +631,47 @@ def test_foxs_box_closes_on_one_side_and_opens_on_the_other(turn):
     assert fox_ends(scene, opens, was) == (-20, -20)
 
 
-def test_foxs_logos_stay_while_its_box_goes():
-    names = {"away_name": "Indianapolis", "home_name": "Pittsburgh"}
-    before, then = (after(each, **names) for each in PAIRS["the other team"])
+def fox_scene(names: dict[str, str], turn: str) -> tuple[Change, Scene]:
+    """Return FOX's change between two teams with modern logos."""
+    before, then = (after(each, **names) for each in PAIRS[turn])
     bar = BARS["fox"]
     old, new = (draw_layers(bar, each, 871, "modern") for each in (before, then))
-    scene = Scene(bar, 871, "modern", before, then, old, new, new.whole)
     change = pick(bar, before, then)
     assert change is not None
-    # The logo of the visitors, below the box and in its lowest rows.
-    logo = scene.now[36:60, 60:160]
-    solid = logo[..., 3] == 255
-    assert solid[:6].any()
-    for seconds in np.linspace(0.05, 0.6, 12):
-        painted = change.paint(scene, float(seconds))[36:60, 60:160].astype(int)
-        assert np.abs(painted - logo)[solid].max() <= 1
+    return change, Scene(bar, 871, "modern", before, then, old, new, new.whole)
+
+
+@pytest.mark.parametrize("turn", ["the other team", "back to the visitors"])
+@pytest.mark.parametrize(
+    ("away", "home"),
+    [
+        ("Indianapolis", "Pittsburgh"),
+        # The two highest logos, which reach far into the box.
+        ("New Orleans", "Minnesota"),
+        ("Minnesota", "New Orleans"),
+    ],
+)
+def test_foxs_logos_stay_while_its_box_goes(away, home, turn, monkeypatch):
+    names = {"away_name": away, "home_name": home}
+    change, scene = fox_scene(names, turn)
+    with monkeypatch.context() as patch:
+        patch.setattr(bars, "find_emblem", lambda *_: None)
+        _, without = fox_scene(names, turn)
+    # Where neither logo is, the box goes as if there were none: it takes no piece along.
+    free = np.logical_and(
+        (scene.old.whole == without.old.whole).all(axis=2),
+        (scene.new.whole == without.new.whole).all(axis=2),
+    )
+    # And where one is solid with no box behind it, it stays as it is.
+    solid = np.logical_and(
+        scene.old.whole[..., 3] == 255, (scene.old.whole == scene.now).all(axis=2)
+    )
+    assert solid[36:60, 60:160].any() and solid[36:60, 720:810].any()
+    for seconds in np.linspace(0.05, 1.1, 12):
+        painted = change.paint(scene, float(seconds)).astype(int)
+        plain = change.paint(without, float(seconds)).astype(int)
+        assert np.abs(painted - plain)[free].max() <= 1
+        assert np.abs(painted - scene.now)[solid].max() <= 1
 
 
 @pytest.mark.parametrize("turn", ["the other team", "back to the visitors"])

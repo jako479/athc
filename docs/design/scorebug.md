@@ -438,12 +438,12 @@ The steps below are the same for each of them.
    - **Its area** is the game's picture with the room above it and the room under it, so
      it holds all three places and never moves or changes its size for one. Each room is
      as high as the tallest style is there at the largest size, and one pixel more for the
-     rounding. That style is FOX's bar with its 2 pixels: 138 pixels beside the game at its
+     rounding. That style is FOX's bar with its 2 pixels: 151 pixels beside the game at its
      real size, above and under. The room above starts where the picture does below its
      title bar, and also holds what a two-point play has above a bar. At each side the
      window is 5 pixels of the game wider than the picture, for the plain text with the two
-     longest names at the largest size. Beside the game at its real size it is 656 x 758
-     pixels: it starts 113 pixels above the game's window and ends 138 under it.
+     longest names at the largest size. Beside the game at its real size it is 656 x 784
+     pixels: it starts 126 pixels above the game's window and ends 151 under it.
    - **It stays on the screen** from when the picture's place is first known until the
      watched window closes, also while that one is minimized. Where the score bug hides,
      the window is painted empty.
@@ -467,6 +467,11 @@ The steps below are the same for each of them.
    team logos and texts taken out. The team colors, helmets or logos, and texts are drawn on
    it. The helmets and 1998 logos are from the game's `boa` files; the modern logos are
    the teams' own.
+   The backgrounds are those of the last weeks of 2026: CBS changed its own in week 12,
+   from fine dots to large soft ones. The dots of CBS and Prime are drawn from their
+   measured size and place, not copied, so they have no noise of the video. In the lower
+   half of a team's part the world feed takes the same amount from every color, which keeps
+   it strong; a picture tells how much (`gets_darker`).
    Two bars come in two versions, one right after the other: Prime's and the world
    feed's as the NFL has them, and each in the PNFL's own version. The two of a pair
    are the same bar but for the league's marks. The world feed has the NFL's shield,
@@ -475,11 +480,47 @@ The steps below are the same for each of them.
    its mark TNF; the PNFL version has FNL, made from Prime's own letters.
    The timeouts are the network's own as well: the bar shows them used, and a second
    picture lights up the ones that are left.
-   The modern logos are as big as on that network and cut off by the bar where theirs are.
-   Each network has one rule for all teams: one size, or on NBC, the same area for every
-   shape, and a little more for a logo that shows little, like a star.
-   The world feed has a team's record before its name. Ours has none, so the name and the
-   timeouts are closer together.
+   The modern logos are as big as on that network, in the same place, and cut off by the
+   bar where theirs are. The networks place them by hand, so no rule gives all of them:
+   `logos.py` has a size and a place for every team on every network, one size and one
+   height for both sides, and a place across for each side. They were measured on the
+   broadcasts of 2026. The numbers are part of the program, not a setting.
+   - **Seen on one side only:** the other side has the place that the network's other
+     teams suggest. On NBC and Prime, whose two sides differ, it is a guess, a little
+     nearer to the middle where a face would be cut off.
+   - **Never seen on a network,** or only with another logo: the size and place that are
+     usual there. The comments in `logos.py` name these teams.
+   - **The Jets' logo** is a word, and shows whole everywhere.
+   - **FOX** shows all of every logo. Its bar has 17 empty rows at its foot, which only the
+     highest ones reach. So it stands about 4 pixels of the game higher on the picture than
+     it would without them, and beside the picture it needs about 7 more.
+
+   [Every modern logo beside the network's own](../images/scorebug/modern-logos/) has a
+   picture for each network.
+   Every network has each team's record, such as 11-2, or 5-6-1 with a tie. Each bar has a
+   place for it where its network has it, in its network's size, font and color. The
+   drawing is fed the records like the score and the week, as two texts of `Display`.
+   Nothing fills them in yet, so none shows. Without a record its place stays empty: what
+   lies behind it is not there either, and nothing moves. The names and the timeouts always
+   leave the room for it. A logo can reach under it, as on the networks.
+   - **CBS:** white, in the bottom outer corner.
+   - **FOX:** in the row of the timeouts, between them and the logo, with a thin dark line
+     around its letters.
+   - **NBC:** under the name, in white with a little of the team's color.
+   - **Prime:** in the team's color, on a slanted, almost white tag that lies on the logo
+     beside the score. The tag has two widths, and a long record has the wide one.
+   - **ESPN:** white, in the bottom outer corner, on a see-through dark strip that fades
+     out toward the middle. A line of light in the team's color runs along its top.
+   - **Netflix:** between the logo and the score, a little lighter than the team's color.
+     Where its contrast to the bar is below 2, by the rules for texts on the web, it gets
+     lighter until that is 2.6, as on Netflix's own.
+   - **World feed:** between the logo and the name, a little smaller than the feed's own
+     and with a fifth of the team's color in its white, so that it does not outshine the
+     name.
+
+   On Netflix and the world feed a record too wide for its place gets narrower and keeps
+   its height, and so does a name on the world feed.
+   Helmets and 1998 logos stay as they are, so a record can lie on them.
    Every team has three pairs of colors, one for each kind of logo, and every bar uses the
    same ones. A pair is a primary and an alternate color, and the bars draw with the
    primary. The pairs are worked out from four lists in `teams.py`, one for each place the
@@ -1008,6 +1049,7 @@ src/athc/scorebug/
 ├── look.py          # the look in use: style, size, place, logos
 ├── display.py       # what the reading tells the display
 ├── bars.py  changes.py  teams.py            # the networks' bars, their changes, the teams
+├── logos.py         # the size and place of every modern logo on every network's bar
 ├── sheet.py  bar_overlay.py  overlay.py  notice.py  letters.py  picture.py   # drawing
 ├── sources.py  windows.py  window_events.py # the windows of the desktop
 ├── video/           # reading the picture of a window
@@ -1038,6 +1080,7 @@ tools/scorebug/            # the tools that draw docs/images/scorebug
 | `display.py` | What the reading tells the display |
 | `bars.py` | Draws a network's bar, whole or in layers |
 | `changes.py` | How each network brings in a new down |
+| `logos.py` | How large each team's modern logo is on each network's bar, and where |
 | `teams.py` | The teams: the names that can be read, their cities, short names, colors and pictures |
 | `picture.py` | Where the game's picture is in a window, and how to cut from it |
 | `sources.py` | Which windows can show a game, and what plays in them |
@@ -1295,6 +1338,18 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
   two-point play is taken for a kickoff there. This is open.
 - A two-point play is known once the team with the ball has pressed its button, and was
   checked on the nine tries of two recordings. Until then it looks like an extra point.
+- No record shows yet, as nothing finds out what a team's is.
+- Without a record NBC's own names go back to the middle of the bar, and FOX's timeouts
+  move under the score. Ours stay.
+- On CBS a record lies on nearly every helmet and on many 1998 logos. On the world feed
+  one with 10 wins or a tie touches the widest modern logos, as on the feed.
+- Some teams were never seen with today's logo on a network: 30 on Netflix, ten on Prime,
+  six each on NBC and ESPN, and one each on FOX and the world feed. Their places there are
+  guesses.
+- On FOX the Jets have their word, and not the green oval that FOX shows.
+- On Prime a few light team colors are hard to read on the tag, and the Saints' gold
+  cannot be read.
+- In the records of FOX and NBC our "1" is a little wider than the network's own.
 - Netflix's two-point play is not from a real picture.
 - NBC's arrows move apart for a two-point play only. On TV they also do around a long
   down, such as 3RD DOWN. A down too wide for the room between them, such as 4TH & GOAL,

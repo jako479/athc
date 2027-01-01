@@ -75,6 +75,10 @@ class Display:
     down_alone: bool = False
     # Whether FLAG shows in place of the down: a penalty was called.
     flag: bool = False
+    # Each team's wins and losses, such as "11-2", or "5-6-1" with a tie; empty if there
+    # is none to show.
+    away_record: str = ""
+    home_record: str = ""
 
     @property
     def down_text(self) -> str:

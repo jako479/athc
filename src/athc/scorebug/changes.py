@@ -816,13 +816,11 @@ def _close(scene: Scene, layers: Layers, over_away: bool, seconds: float) -> np.
 def _take_box(scene: Scene, layers: Layers, over_away: bool) -> np.ndarray:
     """Return FOX's box with its play clock, but without its text and without the logo.
 
-    That one reaches into its lowest rows, and stays while the box moves.
+    A high one reaches into the box, and stays while that moves.
     """
     place = scene.find_fox_box(over_away)
-    box = scene.cut(layers.ground, place).copy()
-    above = slice(0, int(np.ceil(FOX_LOGO * scene.scale)))
-    box[above] = scene.cut(layers.empty, place)[above]
-    return box
+    box, clock = (scene.cut(each, place) for each in (layers.ground, layers.play_clock))
+    return _lay_under(clock, box)
 
 
 def _lay_under(picture: np.ndarray, layer: np.ndarray) -> np.ndarray:
@@ -1653,8 +1651,6 @@ FOX_SLIDES: Table = (
     (0.467, -56),
 )
 FOX_EDGE: Color = (247, 249, 246)
-# The first row that a logo can reach, with its soft edge.
-FOX_LOGO = 36
 # The game clock is not in the box, but the play clock is.
 FOX_UNSEEN = ("seconds_left",)
 

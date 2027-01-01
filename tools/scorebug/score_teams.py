@@ -43,7 +43,10 @@ assert len(names) == 34 and all(n in cities and cities[n].name == n for n in nam
 
 
 def draw(a, b, art, ball):
-    return bars.draw_bar(B, Display(a, 24, b, 17, 3, 527, 3, 2, 2, 7, 12, ball), W, art)
+    display = Display(
+        a, 24, b, 17, 3, 527, 3, 2, 2, 7, 12, ball, away_record="11-2", home_record="8-4-1"
+    )
+    return bars.draw_bar(B, display, W, art)
 
 
 h = draw("bears", "bills", "helmet", True).height

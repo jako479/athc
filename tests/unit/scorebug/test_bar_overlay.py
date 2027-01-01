@@ -910,6 +910,22 @@ def test_a_clock_goes_on_without_a_stop(bar, frames, monkeypatch, style, after):
     assert not worker.waiting
 
 
+def test_a_record_that_comes_during_a_change_is_just_there(bar, frames):
+    change = find_change("cbs", FIRST, SECOND)
+    frames.show(FIRST, 0)
+    frames.show(SECOND, 0)
+    records = {"away_record": "8-5", "home_record": "10-3-1"}
+    before, after = (dataclasses.replace(each, **records) for each in (FIRST, SECOND))
+    # In the next picture, and the change goes on from where it is.
+    for at in (change.gone / 2, change.readable):
+        shown = frames.show(after, at)
+        assert is_like(shown, changing("cbs", before, after, at))
+        assert not is_like(shown, changing("cbs", FIRST, SECOND, at))
+    frames.show(after, change.lasts + 0.001)
+    assert not bar.is_changing
+    assert np.array_equal(frames.show(after, 5), drawn("cbs", after))
+
+
 def test_a_clock_that_is_still_being_drawn_at_the_end_is_there(bar, frames):
     bar.change("world", "helmet", 1)
     bar.worker = Later()

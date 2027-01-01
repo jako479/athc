@@ -27,6 +27,8 @@ IMAGES = ROOT / "docs" / "images" / "scorebug"
 # Their documents go into the season's folder, as to_jpg.py expects them there.
 NETWORKS = ("cbs", "espn", "fox", "nbc", "netflix", "prime", "world")
 SEASON = "2026"
+# These have a folder of their own, which to_jpg.py knows as well.
+MODERN = "modern-logos"
 
 
 def runs(work: Path) -> dict[str, list[list[str | Path]]]:
@@ -50,6 +52,7 @@ def runs(work: Path) -> dict[str, list[list[str | Path]]]:
             documents,
             [*documents, "versus", IN / "nodown" / "versus-top.png"],
         ],
+        "modern_logos": [documents],
         "score_possession": [[work]],
         "score_play_clock": [[work]],
         # Its first argument is where plaintext.py is.
@@ -78,6 +81,9 @@ def main() -> None:
         start("to_jpg", [work, work / "jpg", IMAGES, work / "diff"])
         for picture in sorted((work / "jpg").iterdir()):
             target = IMAGES / SEASON if picture.stem in NETWORKS else IMAGES
+            if picture.stem.startswith(MODERN):
+                target = IMAGES / MODERN
+            target.mkdir(exist_ok=True)
             shutil.copyfile(picture, target / picture.name)
             print("wrote", (target / picture.name).relative_to(ROOT).as_posix())
 

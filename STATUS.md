@@ -56,6 +56,16 @@ athc standings                  DONE
   of the active window's. It runs until Ctrl+C, which ends it with exit code 0.
   It was built as a program of its own and came into athc whole: code,
   pictures, fonts, tests, picture tools and documents.
+- Modern logos (2026-12-31): every team's has its own size and place on every
+  network's bar, in `logos.py`, measured on the real score bugs. What was not
+  seen there is a guess, and the comments say where. Every one is beside the
+  network's own in `docs/images/scorebug/modern-logos`.
+- Backgrounds (2026-12-31): as the networks have them at the end of the
+  season, with CBS's large soft dots and Prime's dark ones.
+- Team records (2026-12-31): every network's bar has a place for each team's
+  record, where its network has it, and the names and the timeouts make the
+  room for it. The drawing is fed them as two new texts of
+  `Display`. Nothing fills them in yet, so no score bug shows one.
 - When things run (2026-12-31): the 15 ms loop is gone. Windows' events, the
   pictures, Chrome and the shortcuts wake the app; one timer is set for the
   next change of a clock or a text; fades and animations step at the speed of
@@ -81,7 +91,7 @@ athc standings                  DONE
   `src/athc/cli/scorebug.py`, the tests in `tests/unit/scorebug/` with their
   frames and clips in `data/`, the picture tools in
   `tools/scorebug/` and their pictures in `docs/images/scorebug/`.
-- Tests: `tests/unit/scorebug` (3,902), `tests/integration/test_scorebug.py`
+- Tests: `tests/unit/scorebug` (4,051), `tests/integration/test_scorebug.py`
   for the command, and `tests/ai_driven`, a test on two games and two
   YouTube videos that is run by hand. The hand-run test passed on
   2026-12-31, before the game's own window was read by its picture: that has

@@ -7,6 +7,7 @@ from io import BytesIO
 from math import ceil, floor
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 from PIL import Image
@@ -16,6 +17,7 @@ from athc.scorebug.bar_overlay import LEAST_WIDTH
 from athc.scorebug.bars import (
     ARTS,
     BARS,
+    CBS_RECORD,
     DARK,
     FLEX,
     FLEX_WIDE,
@@ -26,10 +28,9 @@ from athc.scorebug.bars import (
     TINT_LIGHT,
     WIDE,
     WORLD,
+    WORLD_PNFL,
     Words,
     _font,
-    _logo_scale,
-    _logo_top,
     _open,
     _tint,
     bar_height,
@@ -38,10 +39,12 @@ from athc.scorebug.bars import (
     draw_layers,
     lay_on_ground,
     picture_rows,
+    record_color,
     straight_rows,
     team_color,
 )
 from athc.scorebug.display import OVERTIME, Display, Play, ordinal
+from athc.scorebug.logos import LOGOS
 from athc.scorebug.look import MOST, SMALLEST_SHARE, Look
 from athc.scorebug.picture import GAME_WIDTH
 from athc.scorebug.teams import (
@@ -363,7 +366,8 @@ def test_the_downs_box_moves_to_the_team_with_the_ball(style):
 def test_own_fonts_come_with_the_program(name):
     font = _font(name, 40)
     _, top, _, bottom = font.getbbox("0")
-    assert bottom - top == pytest.approx(40, abs=1.5)
+    # That of CBS's records takes up a part of one more row at its top and at its foot.
+    assert bottom - top == pytest.approx(40, abs=2 if name == CBS_RECORD else 1.5)
     # Its license has to come along.
     family = "RobotoFlex" if name != WIDE else "EncodeSansExpanded"
     license = files("athc.scorebug").joinpath("fonts", f"{family}-OFL.txt")
@@ -775,7 +779,7 @@ def test_no_tab_stands_above_the_bar_on_any_other_play(style):
 def test_the_bar_below_a_tab_is_as_without_it(style):
     bar = BARS[style]
     plain = dataclasses.replace(bar, two_point_tab=None)
-    display = no_down(Play.TWO_POINT)
+    display = no_down(Play.TWO_POINT, away_record="12-1", home_record="5-6-1")
     for width in (LEAST_WIDTH, 61, 200, WIDTH, _plate_width(style), 1400):
         with_tab, without = (
             np.asarray(draw_bar(each, display, width)) for each in (bar, plain)
@@ -1034,6 +1038,14 @@ def test_prime_puts_the_score_on_the_color_of_its_team(team, place):
     assert np.corrcoef(shown, np.array(color_of("fox", city)))[0, 1] > 0.98
 
 
+@pytest.mark.parametrize("color", [(0, 0, 0), (0, 34, 68), (255, 79, 0)])
+def test_prime_shows_its_dark_dots_behind_the_logo_of_every_team(color):
+    plate = bars._paint_plate(BARS[PRIME], color, color, Display("", 0, "", 0))
+    # The corner beside the logo of the home team.
+    corner = np.asarray(plate.convert("L")).astype(int)[16:32, 846:866]
+    assert np.ptp(corner) >= 15
+
+
 def test_prime_lets_the_bar_show_through_the_foot_of_its_digits():
     bar, scale = BARS["prime"], 4
     # Ones, as they are all stroke, on the red of the 49ers.
@@ -1143,6 +1155,7 @@ def test_uses_only_fonts_that_everybody_has(style):
     bar = BARS[style]
     parts = [getattr(bar, each.name) for each in dataclasses.fields(bar)]
     parts += [bar.away.score, bar.home.score, bar.away.name, bar.home.name]
+    parts += [bar.away.record, bar.home.record]
     fonts = {part.font for part in parts if isinstance(part, Words)}
     assert (fonts | {bar.font}) - {None} <= everywhere
 
@@ -1158,6 +1171,17 @@ def test_world_feed_never_changes_the_color_of_its_boxes():
         red, green, blue = image[row, left_of_down]
         assert red < 40 and green < 60 and blue > red + 20
         assert image[above_clock].min() > 230
+
+
+@pytest.mark.parametrize(
+    "color",
+    # On a bright one it takes 40 from each part, and a part that has less ends at 0.
+    [(255, 79, 0), (40, 41, 39), (0, 0, 0)],
+)
+def test_world_feed_keeps_a_color_strong_in_its_darker_half(color):
+    assert bars._color_at(BARS["world"], (312, 55), color) == tuple(
+        max(part - 40, 0) for part in color
+    )
 
 
 def test_world_feed_shows_the_week_when_there_is_no_down():
@@ -1196,17 +1220,17 @@ def test_world_feed_writes_the_league_when_the_week_is_not_known():
     assert not rest[:, : x - 150].any()
 
 
-@pytest.mark.parametrize("team", ["away", "home"])
-def test_world_feed_has_the_timeouts_right_below_the_name(team):
-    side = getattr(BARS["world"], team)
+def test_world_feed_has_its_timeouts_where_the_feed_has_them():
+    # Under the record and the name together.
     lit = np.asarray(Image.open(_picture("world_timeouts")).convert("L")) > 128
-    first, last = side.timeouts[0][0], side.timeouts[-1][0]
-    last += BARS["world"].timeout_size[0]
     columns = np.nonzero(lit.any(axis=0))[0]
-    columns = columns[(columns >= first) & (columns < last)]
-    assert (columns.min() + columns.max()) / 2 == pytest.approx(
-        side.name.middle[0], abs=1
-    )
+    assert (columns.min(), columns.max()) == pytest.approx((283, 727), abs=1)
+    # And each team's are inside their places, or they would be cut off.
+    for side in (BARS["world"].away, BARS["world"].home):
+        first = side.timeouts[0][0]
+        last = side.timeouts[-1][0] + BARS["world"].timeout_size[0]
+        own = columns[(columns >= first - 20) & (columns < last + 20)]
+        assert first <= own.min() < own.max() <= last
 
 
 def test_a_1998_logo_among_modern_ones_keeps_its_size():
@@ -1319,33 +1343,6 @@ def _logo_area(style: str, team: str, monkeypatch) -> tuple[int, int, int, int]:
     return left, top, right, bottom
 
 
-@pytest.mark.parametrize(
-    ("style", "team"),
-    [
-        # It has a size of its own for each logo.
-        *(("nbc", team) for team in CITY),
-        # A wide logo, which fills all the room that there is.
-        *((style, "patriots") for style in NETWORKS if style != "nbc"),
-    ],
-)
-def test_modern_logos_stay_off_the_texts(style, team, monkeypatch):
-    bar = BARS[style]
-    left, _, right, _ = _logo_area(style, team, monkeypatch)
-    edges = [bar.away.score.middle[0] - bar.away.score.room / 2]
-    if bar.away.name is not None:
-        name = bar.away.name
-        room = name.room
-        if bar.logo_rule is not None:
-            # Its logos may use the room that a short name leaves.
-            font = _font(name.font or bar.font, name.height)
-            room = min(font.getlength(find_team(CITY[team], team).short), room)
-        edges.append(name.middle[0] - room * name.before)
-    if bar.away.logo_part is not None and not bar.logo_places:
-        assert left >= bar.away.logo_part[0] - 1
-        edges.append(bar.away.logo_part[2] + 1)
-    assert right <= min(edges)
-
-
 @pytest.mark.parametrize("art", ["helmet", "modern"])
 def test_prime_cuts_logos_off_along_its_curved_lines(art, monkeypatch):
     # The Panthers' logo is a wide one that reaches the lines on both sides.
@@ -1366,30 +1363,9 @@ def test_prime_cuts_logos_off_along_its_curved_lines(art, monkeypatch):
     assert ends[0] + 5 < ends[1] < ends[2] - 5
 
 
-@pytest.mark.parametrize("style", ["world", "espn", "netflix", "prime"])
-def test_the_jets_logo_shows_whole(style, monkeypatch):
-    # It is a word, so its first and last letter may not be cut off.
-    part = BARS[style].away.logo_part
-    assert part is not None
-    left, _, right, _ = _logo_area(style, "jets", monkeypatch)
-    assert part[0] < left
-    assert right < part[2]
-
-
-def test_modern_logos_have_the_same_room_whatever_their_shape(monkeypatch):
-    # FOX shows them whole: a wide one is as wide as it may be, a tall one as high.
-    size = BARS["fox"].logo_size
-    assert size is not None
-    left, _, right, _ = _logo_area("fox", "patriots", monkeypatch)
-    # Its light edge comes on top.
-    assert size[0] <= right - left <= size[0] + 8
-    _, top, _, bottom = _logo_area("fox", "vikings", monkeypatch)
-    assert size[1] <= bottom - top <= size[1] + 8
-
-
 @pytest.mark.parametrize("style", NETWORKS)
 def test_only_modern_logos_have_the_size_of_the_network(style):
-    bar = dataclasses.replace(BARS[style], logo_size=(30, 30), logo_rule=None)
+    bar = dataclasses.replace(BARS[style], logo_size=(30, 30))
     # The Oilers have no modern logo, so theirs is from 1998.
     oilers = dataclasses.replace(FULL, away_name="Houston", home_name="Houston")
     for display, art, same in (
@@ -1410,7 +1386,6 @@ def test_both_sides_mirror_each_other(style):
     for away, home in (
         (bar.away.score.middle, bar.home.score.middle),
         (bar.away.helmet, bar.home.helmet),
-        (bar.away.logo or bar.away.helmet, bar.home.logo or bar.home.helmet),
     ):
         assert away[0] + home[0] == pytest.approx(width, abs=2 * slack)
         assert away[1] == home[1]
@@ -1508,59 +1483,6 @@ def test_logos_have_a_shadow_and_no_light_edge(art, monkeypatch):
     assert len(rows) > 50
     ends = [left[row][np.nonzero(np.abs(left[row]) > 12)[0][-1]] for row in rows]
     assert np.median(ends) < 0
-
-
-# The bars that give every logo its own size.
-RULED = [style for style, bar in BARS.items() if bar.logo_rule is not None]
-
-
-def _rule(style: str) -> tuple[bars.LogoRule, float]:
-    """Return the bar's rule for logos, and how high it is where they show."""
-    rule, part = BARS[style].logo_rule, BARS[style].away.logo_part
-    assert rule is not None
-    assert part is not None
-    return rule, part[3] - part[1]
-
-
-def _first_scale(rule: bars.LogoRule, name: str) -> float:
-    """Return how much a logo is enlarged before the smallest ones get larger."""
-    width, height = _open(name).size
-    return min((rule.area / (width * height)) ** 0.5, rule.most_width / width)
-
-
-@pytest.mark.parametrize(("style", "smallest", "largest"), [("nbc", "jets", "49ers")])
-def test_the_smallest_logos_get_larger(style, smallest, largest):
-    rule, high = _rule(style)
-    larger = {}
-    for team in NFL_MODERN_COLORS:
-        name = f"logos/modern/{team}.png"
-        scale = _logo_scale(rule, name, high, 1000)
-        larger[team] = scale / _first_scale(rule, name) - 1
-    assert min(larger.values()) >= 0
-    assert max(larger.values()) <= rule.growth + 1e-6
-    assert larger[smallest] == pytest.approx(rule.growth, abs=0.005)
-    assert larger[largest] == pytest.approx(0, abs=0.005)
-
-
-@pytest.mark.parametrize("style", RULED)
-@pytest.mark.parametrize(("room", "grows"), [(20, False), (50, False), (90, True)])
-def test_logos_stop_growing_at_the_name_but_never_shrink(style, room, grows):
-    rule, high = _rule(style)
-    name = "logos/modern/panthers.png"
-    scale = _logo_scale(rule, name, high, room)
-    assert (scale > _first_scale(rule, name)) == grows
-
-
-@pytest.mark.parametrize("style", RULED)
-@pytest.mark.parametrize(
-    ("beyond", "in_the_middle"), [(-1, True), (0, True), (1, False)]
-)
-def test_only_high_logos_move_up(style, beyond, in_the_middle):
-    rule, high = _rule(style)
-    height = rule.high + beyond
-    top = _logo_top(rule, "logos/modern/steelers.png", height, high)
-    assert (top == (high - height) / 2) == in_the_middle
-    assert in_the_middle or top <= rule.top
 
 
 def test_nbc_shows_the_heads_and_cuts_off_the_feet(monkeypatch):
@@ -1893,3 +1815,669 @@ def test_tells_the_height_without_drawing(style, width):
             having = dataclasses.replace(display, away_has_ball=away_has_ball)
             drawn = np.asarray(draw_bar(bar, having, width))
             assert picture_rows(bar, having, width) == len(drawn)
+
+
+# The networks whose record has its place.
+RECORDED = [style for style in NETWORKS if BARS[style].away.record]
+MODERN_TEAMS = sorted(
+    file.stem
+    for file in Path(bars.__file__).with_name("images").glob("logos/modern/*.png")
+)
+# Where each network has its record: the edge that stays, and the rows. "left" is where it
+# starts, "right" where it ends, "middle" that it grows to both sides.
+RECORD_PLACES = [
+    ("cbs", "away", "8-5", "left", 13.4, 92.85, 107.45),
+    ("cbs", "home", "8-5", "right", 801.75, 92.85, 107.45),
+    ("fox", "away", "9-4", "middle", 224.5, 149, 163),
+    ("fox", "home", "7-6", "middle", 646, 149, 163),
+    ("nbc", "away", "8-5", "right", 273, 78, 91.75),
+    ("nbc", "home", "8-5", "left", 691, 78, 91.75),
+    ("netflix", "away", "6-4", "middle", 166.2, 37.4, 54),
+    ("netflix", "home", "6-4", "middle", 723.1, 37.4, 54),
+    ("world", "away", "8-5", "middle", 292.8, 33.3, 49.8),
+    ("world", "home", "8-5", "middle", 647.8, 33.3, 49.8),
+    ("prime", "away", "3-2", "middle", 156.5, 68.9, 81.8),
+    ("prime", "home", "3-2", "middle", 737.5, 68.9, 81.8),
+    # The ones on the wide tag.
+    ("prime", "away", "5-2-1", "middle", 147.6, 68.9, 81.8),
+    ("prime", "home", "5-2-1", "middle", 744.5, 68.9, 81.8),
+    ("espn", "away", "8-5", "left", 15.2, 81.5, 95),
+    ("espn", "home", "8-5", "right", 973, 81.5, 95),
+]
+# Where a record that is too wide gets narrower.
+SQUEEZED = ["netflix", "world"]
+
+
+def city_of(name: str) -> str:
+    """Return where a team plays today."""
+    cities = [city for city, (_, *names) in teams.CITIES.items() if name in names]
+    return "Indianapolis" if name == "colts" else cities[0]
+
+
+def on_black(image: np.ndarray) -> np.ndarray:
+    """Return a bar's colors as they are with nothing but black behind it."""
+    return image[..., :3] * (image[..., 3:] / 255)
+
+
+def edges_of(shape: np.ndarray, scale: float) -> tuple[float, float, float, float]:
+    """Return the left, top, right and foot of a shape, in plate pixels."""
+    rows, columns = np.nonzero(shape)
+    left, top, right, foot = (
+        float(edge) / scale
+        for edge in (columns.min(), rows.min(), columns.max() + 1, rows.max() + 1)
+    )
+    return left, top, right, foot
+
+
+def record_area(style: str, team: str, text: str) -> tuple[float, float, float, float]:
+    """Return where the letters of a record are, without what lies behind them.
+
+    All in white, as Prime's have the color of the bar itself. A dark line around the
+    letters does not count.
+    """
+    # Teams without a helmet, which would lie under it.
+    plain = dataclasses.replace(FULL, away_name="Toledo", home_name="Boise")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(bars._Canvas, "record_ground", lambda *_: None)
+        patch.setattr(bars, "record_color", lambda *_: bars.WHITE)
+        without, with_it = (
+            on_black(
+                pixels(
+                    style,
+                    dataclasses.replace(plain, **{f"{team}_record": each}),
+                    4 * _plate_width(style),
+                )
+            )
+            for each in ("", text)
+        )
+    differs = np.abs(with_it - without).max(axis=2)
+    return edges_of(differs > differs.max() / 2, 4)
+
+
+def empty_canvas(style: str, width: int) -> bars._Canvas:
+    """Return a bar of this width with nothing on it, not even its plate."""
+    plate = _open(f"bars/{BARS[style].plate}.png")
+    return bars._Canvas(BARS[style], plate, width).bare((0, 0, 0))
+
+
+def logo_shape(style: str, name: str, team: str, width: int) -> np.ndarray:
+    """Return where a modern logo itself lies, without its shadow."""
+    canvas = empty_canvas(style, width)
+    side = getattr(BARS[style], team)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            bars._Canvas, "_shadow", lambda _, shape: Image.new("L", shape.size)
+        )
+        canvas.modern_logo(f"logos/modern/{name}.png", side)
+    return np.asarray(canvas.image)[..., 3] > 128
+
+
+def letters_shape(style: str, team: str, text: str, width: int) -> np.ndarray:
+    """Return where the letters of a record lie, without a line around them."""
+    canvas = empty_canvas(style, width)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(bars._Canvas, "record_ground", lambda *_: None)
+        canvas.record(getattr(BARS[style], team), text, (0, 0, 0))
+    return on_black(np.asarray(canvas.image)).max(axis=2) > 128
+
+
+def meets_logo(style: str, name: str, team: str, text: str) -> bool:
+    """Tell whether a letter of a record lies on a modern logo itself."""
+    width = _plate_width(style)
+    logo = logo_shape(style, name, team, width)
+    return bool((logo & letters_shape(style, team, text, width)).any())
+
+
+@pytest.mark.parametrize(
+    ("style", "team", "text", "edge", "x", "top", "foot"), RECORD_PLACES
+)
+def test_a_record_is_where_the_network_has_it(style, team, text, edge, x, top, foot):
+    left, first, right, last = record_area(style, team, text)
+    at = {"left": left, "right": right, "middle": (left + right) / 2}[edge]
+    assert at == pytest.approx(x, abs=1)
+    assert (first, last) == pytest.approx((top, foot), abs=1)
+
+
+@pytest.mark.parametrize("style", RECORDED)
+@pytest.mark.parametrize("team", ["away", "home"])
+def test_one_record_alone_changes_only_its_own_side(style, team):
+    # asarray changes nothing: it tells the type checker that this is an array.
+    record = {f"{team}_record": "10-3-1"}
+    shows = np.asarray(changed(style, **record).any(axis=0))
+    half = len(shows) // 2 if style != WORLD else round(len(shows) * 490 / 1475)
+    assert shows[:half].any() == (team == "away")
+    assert shows[half:].any() == (team == "home")
+
+
+@pytest.mark.parametrize("style", RECORDED)
+@pytest.mark.parametrize("team", ["away", "home"])
+def test_the_longest_record_stays_off_the_score_and_the_timeouts(style, team):
+    score = getattr(BARS[style], team).score
+    left, top, right, foot = record_area(style, team, "10-3-1")
+    room = score.room / 2
+    is_beside = right <= score.middle[0] - room or left >= score.middle[0] + room
+    assert is_beside or top >= score.middle[1] + score.height / 2
+    picture = Image.open(_picture(f"{BARS[style].plate}_timeouts")).convert("L")
+    lit = np.asarray(picture) > 128
+    assert not lit[round(top) : round(foot), round(left) : round(right)].any()
+
+
+@pytest.mark.parametrize("style", RECORDED)
+def test_a_record_draws_at_the_smallest_size(style):
+    both = dataclasses.replace(FULL, away_record="10-3-1", home_record="0-17")
+    assert pixels(style, both, LEAST_WIDTH).shape[1] == LEAST_WIDTH
+
+
+@pytest.mark.parametrize("style", NETWORKS)
+def test_every_modern_logo_has_its_own_place_on_every_network(style):
+    assert sorted(LOGOS[BARS[style].plate]) == MODERN_TEAMS
+
+
+def whole_logo(
+    style: str, name: str, zoom: float, x: float, y: float
+) -> tuple[float, float, float, float]:
+    """Return the edges of a modern logo of this size in this place, if nothing of it is
+    cut off."""
+    picture = _open(f"logos/modern/{name}.png")
+    wide, high = BARS[style].logo_size
+    fit = min(wide / picture.width, high / picture.height) * zoom
+    # Without the empty room of the picture around the logo.
+    box = picture.getchannel("A").point([255 * (a > 128) for a in range(256)]).getbbox()
+    assert box is not None
+    left, top = x - picture.width * fit / 2, y - picture.height * fit / 2
+    return (
+        left + box[0] * fit,
+        top + box[1] * fit,
+        left + box[2] * fit,
+        top + box[3] * fit,
+    )
+
+
+@pytest.mark.parametrize(
+    ("style", "name", "team", "zoom", "x", "y"),
+    [
+        ("cbs", "giants", "away", 0.82, 75.2, 48.5),
+        ("cbs", "dolphins", "home", 1.07, 737.4, 48.6),
+        ("fox", "rams", "away", 0.81, 106.8, 111.9),
+        # The highest, which reaches the last rows of the bar.
+        ("fox", "saints", "home", 1.2, 765.0, 113.5),
+    ],
+)
+def test_a_modern_logo_is_as_large_and_where_its_network_has_it(
+    style, name, team, zoom, x, y
+):
+    shape = logo_shape(style, name, team, 4 * _plate_width(style))
+    expected = whole_logo(style, name, zoom, x, y)
+    assert edges_of(shape, 4) == pytest.approx(expected, abs=0.6)
+
+
+@pytest.mark.parametrize("style", NETWORKS)
+@pytest.mark.parametrize("team", ["away", "home"])
+def test_the_jets_logo_shows_whole(style, team):
+    # It is a word, so its first and last letter may not be cut off.
+    spot = LOGOS[BARS[style].plate]["jets"]
+    x = spot.left if team == "away" else spot.right
+    shape = logo_shape(style, "jets", team, 4 * _plate_width(style))
+    expected = whole_logo(style, "jets", spot.zoom, x, spot.y)
+    assert edges_of(shape, 4) == pytest.approx(expected, abs=0.6)
+
+
+@pytest.mark.parametrize("style", NETWORKS)
+@pytest.mark.parametrize("team", ["away", "home"])
+def test_no_modern_logo_reaches_the_score_or_the_name(style, team):
+    side, width = getattr(BARS[style], team), _plate_width(style)
+    for name in MODERN_TEAMS:
+        canvas = empty_canvas(style, width)
+        # As wide as a score can be.
+        canvas.write(side.score, ("88", "big"))
+        if side.name is not None:
+            short = find_team(city_of(name), name).short
+            canvas.write(side.name, (short, "big"))
+        texts = np.asarray(canvas.image)[..., 3] > 128
+        assert not (logo_shape(style, name, team, width) & texts).any(), name
+
+
+@pytest.mark.parametrize("team", ["away", "home"])
+def test_no_modern_logo_on_cbs_lies_under_a_record(team):
+    width = _plate_width("cbs")
+    letters = letters_shape("cbs", team, "10-3-1", width)
+    for name in MODERN_TEAMS:
+        met = (logo_shape("cbs", name, team, width) & letters).sum()
+        # The dark edge of the Cowboys' star just touches it, as on CBS.
+        assert met <= letters.sum() * 0.03, name
+
+
+@pytest.mark.parametrize("team", ["away", "home"])
+def test_a_record_on_fox_touches_no_modern_logo(team):
+    # The Chargers on the right come closest to the longest one.
+    met = [name for name in MODERN_TEAMS if meets_logo("fox", name, team, "10-3-1")]
+    assert met == []
+
+
+def test_fox_keeps_its_two_timeouts_in_overtime():
+    bar = BARS["fox"]
+    assert len(bar.away.overtime_timeouts) == len(bar.home.overtime_timeouts) == 2
+    # And the record stays where it is then.
+    usual, overtime = (
+        changed(
+            "fox", dataclasses.replace(FULL, quarter=quarter), 871, away_record="9-4"
+        )
+        for quarter in (4, OVERTIME)
+    )
+    assert usual.any()
+    assert (usual == overtime).all()
+
+
+def test_a_record_on_fox_has_a_thin_dark_line_and_no_soft_edge():
+    bar, scale = BARS["fox"], 4
+    canvas = empty_canvas("fox", scale * _plate_width("fox"))
+    canvas.record(bar.away, "9-4", (0, 0, 0))
+    solid = np.asarray(canvas.image)[..., 3] / 255
+    letters = letters_shape("fox", "away", "9-4", scale * _plate_width("fox"))
+    # A pixel and a half around them, and right at them.
+    far, near = (
+        cv2.dilate(
+            letters.astype(np.uint8),
+            cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (reach, reach)),
+        )
+        > 0
+        for reach in (2 * 6 + 1, 2 * 2 + 1)
+    )
+    assert not solid[~far].any()
+    assert solid[near & ~letters].min() == pytest.approx(0.73, abs=0.01)
+
+
+def test_nbc_raises_its_names_with_or_without_a_record():
+    for side in (BARS["nbc"].away, BARS["nbc"].home):
+        assert side.name is not None
+        assert side.name.middle[1] == 60
+        assert side.name.height == 28
+
+
+@pytest.mark.parametrize("color", [(0, 53, 148), (211, 188, 141), (0, 0, 0)])
+def test_nbc_writes_a_record_in_white_with_a_little_of_the_teams_color(color):
+    # 28 percent of the tint that its arrows have.
+    bar = BARS["nbc"]
+    mixed = tuple(
+        round(0.72 * white + 0.28 * tint)
+        for white, tint in zip(bar.white, _tint(color), strict=True)
+    )
+    assert record_color(bar, color) == mixed
+
+
+@pytest.mark.parametrize("team", ["away", "home"])
+def test_a_record_on_nbc_stays_off_the_logo_the_arrow_and_the_down(team):
+    # The Jets on the right come closest to the longest one.
+    met = [name for name in MODERN_TEAMS if meets_logo("nbc", name, team, "10-3-1")]
+    assert met == []
+    bar, width = BARS["nbc"], _plate_width("nbc")
+    display = dataclasses.replace(FULL, away_has_ball=team == "away")
+    shows = changed("nbc", display, width, **{f"{team}_record": "10-3-1"})
+    assert shows.any()
+    assert not shows[bars.down_shape(bar, display, width) > 0].any()
+    # The arrow beside the name is the part of this picture above those of the down.
+    arrow = np.asarray(Image.open(_picture("nbc_arrows")).convert("L")) > 20
+    arrow[floor(bar.down.middle[1] - bar.down.height) :] = False
+    assert arrow.any()
+    assert not shows[arrow[:, ::-1] if team == "away" else arrow].any()
+
+
+@pytest.mark.parametrize("style", SQUEEZED)
+@pytest.mark.parametrize("team", ["away", "home"])
+def test_a_long_record_gets_narrower_and_never_lower(style, team):
+    _, top, _, foot = record_area(style, team, "6-4")
+    left, first, right, last = record_area(style, team, "10-3-1")
+    assert right - left <= getattr(BARS[style], team).record.room + 1
+    assert (first, last) == pytest.approx((top, foot), abs=0.5)
+
+
+def written_wide(words: Words, text: str) -> float:
+    """Return how wide a text is written on Netflix's bar, in plate pixels."""
+    canvas = empty_canvas("netflix", 4 * _plate_width("netflix"))
+    canvas.write(words, (text, "big"))
+    left, _, right, _ = edges_of(np.asarray(canvas.image)[..., 3] > 128, 4)
+    return right - left
+
+
+@pytest.mark.parametrize(
+    ("less", "is_narrower"), [(-5, False), (0, False), (1, True), (20, True)]
+)
+def test_a_text_is_squeezed_only_if_it_is_wider_than_its_room(less, is_narrower):
+    font = _font(FLEX, 4 * 20)
+    wide = font.getlength("12-2") / 4
+    words = Words((443, 56), 20, font=FLEX, squeeze=True)
+    usual = written_wide(words, "12-2")
+    squeezed = written_wide(dataclasses.replace(words, room=wide - less), "12-2")
+    share = (wide - less) / wide if is_narrower else 1
+    assert squeezed == pytest.approx(usual * share, abs=0.3)
+
+
+def _luminance(color) -> float:
+    """Return how light a color is, as the rules for texts on the web have it."""
+    parts = np.asarray(color, float) / 255
+    linear = np.where(parts <= 0.04045, parts / 12.92, ((parts + 0.055) / 1.055) ** 2.4)
+    return float(linear @ [0.2126, 0.7152, 0.0722])
+
+
+def netflix_contrast(ink: Color, color: Color) -> float:
+    """Return how well this ink can be read on the bar of a team of this color.
+
+    On the side where that is harder.
+    """
+    nobody = Display("", 0, "", 0)
+    plate = np.asarray(bars._paint_plate(BARS["netflix"], color, color, nobody))
+    contrasts = []
+    for columns in (slice(145, 189), slice(702, 746)):
+        under = plate[38:54, columns, :3].reshape(-1, 3).mean(axis=0)
+        darker, lighter = sorted((_luminance(ink), _luminance(under)))
+        contrasts.append((lighter + 0.05) / (darker + 0.05))
+    return min(contrasts)
+
+
+@pytest.mark.parametrize(
+    ("color", "written"),
+    [
+        # Usually 40 lighter than the team.
+        ((0, 53, 148), (40, 93, 188)),
+        ((32, 55, 49), (72, 95, 89)),
+        ((252, 76, 2), (255, 116, 42)),
+        # Black cannot be read so: it gets lighter until it can.
+        ((0, 0, 0), (83, 83, 83)),
+    ],
+)
+def test_netflix_writes_a_record_faintly_but_to_be_read(color, written):
+    assert record_color(BARS["netflix"], color) == written
+
+
+def test_every_record_on_netflix_can_be_read():
+    for pair in (
+        *PNFL_COLORS.values(),
+        *NFL_CLASSIC_COLORS.values(),
+        *NFL_MODERN_COLORS.values(),
+    ):
+        color = pair.primary
+        written = record_color(BARS["netflix"], color)
+        red, green, blue = (min(part + 40, 255) for part in color)
+        usual = red, green, blue
+        # At the limit it stays as it is; below it, it gets lighter than Netflix's own.
+        assert (written == usual) == (netflix_contrast(usual, color) >= 2.0)
+        least = 2.0 if written == usual else 2.6
+        assert netflix_contrast(written, color) >= least
+
+
+def gray(level: int) -> Color:
+    return level, level, level
+
+
+def test_a_record_on_netflix_gets_lighter_right_below_the_limit():
+    # The darkest gray that it can be read on, and the one before.
+    bar = BARS["netflix"]
+    light = next(
+        level
+        for level in range(256)
+        if netflix_contrast(gray(level + 40), gray(level)) >= 2.0
+    )
+    dark = light - 1
+    assert record_color(bar, gray(light)) == gray(light + 40)
+    lighter = record_color(bar, gray(dark))
+    assert lighter[0] > dark + 40
+    # And only as much as it has to.
+    assert netflix_contrast(lighter, gray(dark)) >= 2.6
+    assert netflix_contrast(gray(lighter[0] - 1), gray(dark)) < 2.6
+
+
+@pytest.mark.parametrize(
+    ("color", "written"),
+    [
+        ((0, 0, 0), (200, 200, 200)),
+        ((0, 103, 120), (200, 221, 224)),
+        ((255, 79, 0), (251, 216, 200)),
+    ],
+)
+def test_world_feed_writes_a_record_dimmer_than_the_name(color, written):
+    # A fifth of it is the team's own color, so that it does not outshine the name.
+    for style in (WORLD, WORLD_PNFL):
+        assert record_color(BARS[style], color) == written
+
+
+@pytest.mark.parametrize(("team", "right"), [("away", 0), ("home", 355)])
+def test_world_feed_makes_room_for_the_record(team, right):
+    side = getattr(BARS["world"], team)
+    assert side.name.middle[0] == 354 + right
+    assert (side.name.height, side.name.room) == (30.5, 72.5)
+    assert side.timeouts[0][0] == 278 + right
+    # And so does the league's own version.
+    assert getattr(BARS[WORLD_PNFL], team) == side
+
+
+def name_area(team: str, name: str) -> tuple[float, float, float, float]:
+    """Return where a short name is on the world feed, in plate pixels."""
+    canvas = empty_canvas("world", 4 * _plate_width("world"))
+    canvas.write(getattr(BARS["world"], team).name, (name, "big"))
+    return edges_of(np.asarray(canvas.image)[..., 3] > 128, 4)
+
+
+def test_world_feed_makes_a_long_name_narrower_and_never_lower():
+    left, top, right, foot = name_area("away", "WAS")
+    assert right - left <= 72.5
+    _, usual_top, _, usual_foot = name_area("away", "SEA")
+    assert (top, foot) == (usual_top, usual_foot)
+
+
+@pytest.mark.parametrize("name", ["NY", "KC", "SEA", "WAS"])
+@pytest.mark.parametrize(("team", "middle"), [("away", 354), ("home", 709)])
+def test_world_feed_centers_every_name_on_one_place(name, team, middle):
+    words = getattr(BARS["world"], team).name
+    font = _font(words.font, 4 * words.height)
+    # With the room that the font leaves beside the letters, which is not the same on
+    # both sides of NY.
+    wide, (start, end) = font.getlength(name), bars._ink(font, name)
+    aside = (start + end - wide) / 2 * min(words.room / wide, 1 / 4)
+    left, _, right, _ = name_area(team, name)
+    assert (left + right) / 2 == pytest.approx(middle + aside, abs=0.5)
+
+
+@pytest.mark.parametrize(("team", "right"), [("away", 0), ("home", 355)])
+def test_world_feed_starts_a_word_logo_at_the_edge_of_its_team(team, right):
+    shape = logo_shape("world", "jets", team, 4 * _plate_width("world"))
+    left, top, end, foot = edges_of(shape, 4)
+    assert left == pytest.approx(135 + right, abs=1)
+    assert end - left == pytest.approx(137.4, abs=1)
+    assert (top + foot) / 2 == pytest.approx(35, abs=1)
+
+
+def tag_edges(team: str, text: str) -> tuple[float, float]:
+    """Return the outer edge of Prime's tag near its top and near its foot.
+
+    In plate pixels: its left edge for the visitors, its right one for the home team.
+    """
+    canvas = empty_canvas(PRIME, 4 * _plate_width(PRIME))
+    canvas.record_ground(getattr(BARS[PRIME], team), text, (0, 0, 0))
+    solid = np.asarray(canvas.image)[..., 3] > 128
+    top, foot = (np.nonzero(solid[4 * row + 2])[0] for row in (64, 85))
+    if team == "away":
+        return top.min() / 4, foot.min() / 4
+    return (top.max() + 1) / 4, (foot.max() + 1) / 4
+
+
+@pytest.mark.parametrize(
+    ("team", "text", "edges"),
+    [
+        ("away", "3-2", (130.0, 138.7)),
+        ("away", "12-1", (130.0, 138.7)),
+        ("away", "5-2-1", (114.0, 122.7)),
+        ("home", "3-2", (762.7, 753.9)),
+        ("home", "2-11", (778.7, 769.9)),
+        ("home", "5-2-1", (778.7, 769.9)),
+    ],
+)
+def test_prime_has_a_slanted_tag_of_two_widths(team, text, edges):
+    assert tag_edges(team, text) == pytest.approx(edges, abs=1.5)
+
+
+@pytest.mark.parametrize("team", ["away", "home"])
+def test_primes_tag_reaches_to_the_score_and_gets_darker_there(team):
+    width = _plate_width(PRIME)
+    canvas = empty_canvas(PRIME, width)
+    canvas.record_ground(getattr(BARS[PRIME], team), "3-2", (0, 0, 0))
+    tag = np.asarray(canvas.image).astype(int)
+    places = np.asarray(Image.open(_picture("prime_logos")).convert("L"))
+    if team == "home":
+        tag, places = tag[:, ::-1], places[:, ::-1]
+    # Only from its top to its foot, and only where there are logos.
+    assert not tag[:62, :, 3].any() and not tag[87:, :, 3].any()
+    assert not tag[places == 0][:, 3].any()
+    row = tag[75]
+    line = np.nonzero(places[75, : width // 2] > 128)[0].max()
+    assert row[line - 2, 3] > 128
+    # Almost white and almost solid far from the score, less so at it.
+    far, near = row[line - 34], row[line - 2]
+    assert far[:3].min() > 220
+    assert far[3] == pytest.approx(0.90 * 255, abs=4)
+    assert near[:3].max() < far[:3].min() - 20
+    assert near[3] == pytest.approx(0.73 * 255, abs=8)
+    # And darker at its top than at its foot.
+    upper = np.nonzero(places[64, : width // 2] > 128)[0].max()
+    lower = np.nonzero(places[84, : width // 2] > 128)[0].max()
+    assert tag[64, upper - 3, 0] < tag[84, lower - 3, 0] - 10
+
+
+def test_primes_tag_lies_on_the_logo():
+    # The Giants' logo is under it on the left.
+    giants = {"away_name": CITY["giants"], "away_nickname": "giants"}
+    width = _plate_width(PRIME)
+    bare, tagged = (
+        pixels(
+            PRIME,
+            dataclasses.replace(FULL, away_record=text, **giants),
+            width,
+            "modern",
+        )[64:68, 119:145, :3]
+        for text in ("", "10-3-1")
+    )
+    # Above the letters of the record, and far enough from the score.
+    assert bare.min() < 100
+    assert tagged.min() > 200
+
+
+@pytest.mark.parametrize("art", ARTS)
+@pytest.mark.parametrize("name", ["saints", "giants"])
+def test_prime_writes_a_record_in_the_color_of_its_team(art, name):
+    bar = BARS[PRIME]
+    color = team_color(bar, find_team(CITY[name], name), art)
+    assert record_color(bar, color) == color
+
+
+def test_prime_has_no_tag_without_a_record():
+    bar, width = BARS[PRIME], _plate_width(PRIME)
+    plain = np.asarray(draw_bar(dataclasses.replace(bar, record_tag=None), FULL, width))
+    assert (pixels(PRIME, FULL, width) == plain).all()
+    # Nor behind the other team's.
+    one = changed(PRIME, FULL, width, away_record="3-2")
+    assert one[:, : width // 2].any() and not one[:, width // 2 :].any()
+
+
+def test_the_leagues_own_version_of_prime_has_its_records_too():
+    bar, league = BARS[PRIME], BARS[PRIME_PNFL]
+    for name in ("away", "home", "record_tag", "record_ink", "logo_size"):
+        assert getattr(league, name) == getattr(bar, name)
+
+
+def with_and_without(
+    team: str, text: str, art: str = "helmet", **names
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return ESPN's bar without a record and with it, both from the team's outer end."""
+    plain = dataclasses.replace(FULL, away_name="Toledo", home_name="Boise")
+    plain = dataclasses.replace(plain, **names)
+    both = (
+        pixels(
+            "espn",
+            dataclasses.replace(plain, **{f"{team}_record": each}),
+            _plate_width("espn"),
+            art,
+        )[..., :3]
+        for each in ("", text)
+    )
+    before, after = (each[:, ::-1] if team == "home" else each for each in both)
+    return before, after
+
+
+def strip_share(team: str, text: str) -> np.ndarray:
+    """Return how much light is left behind a record, by the distance to the outer end.
+
+    Inside the rectangle, above the letters.
+    """
+    before, after = with_and_without(team, text)
+    return after[80].sum(axis=1) / before[80].sum(axis=1)
+
+
+@pytest.mark.parametrize("team", ["away", "home"])
+def test_espn_darkens_the_corner_under_a_record_and_fades_out(team):
+    share = strip_share(team, "8-5")
+    assert share[10] == pytest.approx(0.25, abs=0.08)
+    assert share[20] < share[60] < share[95] < 1
+    assert share[106] == pytest.approx(1, abs=0.02)
+    # It starts a little inside the bar, and ends above its lower edge.
+    assert share[5] == 1
+    before, after = with_and_without(team, "8-5")
+    assert (after[70:75] == before[70:75]).all()
+    assert (after[100:] == before[100:]).all()
+
+
+@pytest.mark.parametrize("team", ["away", "home"])
+def test_espns_rectangle_is_as_long_for_every_record(team):
+    assert (strip_share(team, "8-5") == strip_share(team, "10-3-1")).all()
+
+
+@pytest.mark.parametrize("team", ["away", "home"])
+def test_espn_has_a_line_in_the_teams_color_on_the_rectangle(team):
+    before, after = with_and_without(team, "8-5", **{f"{team}_name": "Green Bay"})
+    # Outside the helmet.
+    row, column = 76, 30
+    assert after[row, column, 1] - before[row, column, 1] > 20
+    assert after[row, column, 1] > after[row, column, 0]
+    # It gets weaker from 40 on.
+    plain, lined = with_and_without(team, "8-5")
+    light = (lined - plain)[row].sum(axis=1)
+    assert light[39] > light[70] > light[100] > 0
+    assert light[107] == light[5] == 0
+
+
+@pytest.mark.parametrize("team", ["away", "home"])
+@pytest.mark.parametrize(("name", "goes_on"), [("bengals", False), ("patriots", True)])
+def test_the_line_on_espn_ends_sooner_on_a_logo(name, goes_on, team):
+    # The Bengals' logo is there on this row, and the Patriots' is above it.
+    row, beyond = 76, slice(83, 104)
+    logo = logo_shape("espn", name, team, _plate_width("espn"))
+    logo = logo[:, ::-1] if team == "home" else logo
+    assert (logo[row, beyond] != goes_on).all()
+    names = {f"{team}_name": CITY[name], f"{team}_nickname": name}
+    before, after = with_and_without(team, "8-5", "modern", **names)
+    light = (after - before)[row, beyond].sum(axis=1)
+    assert ((light > 0) == goes_on).all()
+
+
+def test_espn_has_no_rectangle_and_no_line_without_a_record():
+    bar, width = BARS["espn"], _plate_width("espn")
+    plain = dataclasses.replace(bar, record_strip=None)
+    assert (
+        pixels("espn", FULL, width) == np.asarray(draw_bar(plain, FULL, width))
+    ).all()
+
+
+def test_espn_takes_the_dash_of_a_record_from_a_font_with_a_shorter_one():
+    canvas = empty_canvas("espn", 4 * _plate_width("espn"))
+    words = BARS["espn"].away.record
+    assert words is not None
+    canvas.write(words, ("8-5", "big"))
+    solid = np.asarray(canvas.image)[..., 3] > 128
+    # Between the two digits, on the row of the dash.
+    edges = np.flatnonzero(np.diff(solid.any(axis=0).astype(int)))
+    (_, _), (start, end), (_, _) = edges.reshape(-1, 2)
+    short, long = (
+        last - first
+        for font in (FLEX, WIDE)
+        for first, last in [bars._ink(_font(font, 4 * words.height), "-")]
+    )
+    assert end - start == pytest.approx(short, abs=1.5)
+    assert end - start < long - 4
