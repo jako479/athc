@@ -1,7 +1,6 @@
 """The scorebug of one window: what tells the score, its look and its messages."""
 
 import dataclasses
-import re
 import time
 import tkinter as tk
 from collections.abc import Callable
@@ -9,13 +8,20 @@ from typing import Protocol
 
 from athc.scorebug import keys, messages, windows
 from athc.scorebug.bar_overlay import BarOverlay
-from athc.scorebug.display import INJURY_LEFT, Cover, Display
+from athc.scorebug.display import INJURY_LEFT, Cover, Display, Record
+from athc.scorebug.league import LeagueRecords, TeamName
 from athc.scorebug.look import BASIC, GONE, Look
 from athc.scorebug.notice import Notice
 from athc.scorebug.overlay import Overlay
 from athc.scorebug.picture import ABOVE, ON, UNDER, Picture
 from athc.scorebug.sheet import Sheet, find_area
-from athc.scorebug.sources import GAME, is_youtube_in_chrome, whats_on
+from athc.scorebug.sources import (
+    GAME,
+    find_season,
+    find_week,
+    is_youtube_in_chrome,
+    whats_on,
+)
 from athc.scorebug.teams import find_nicknames
 from athc.scorebug.video.chrome import ChromeVideos, ChromeWatcher
 from athc.scorebug.video.own_window import OwnWindowWatcher, is_game_itself
@@ -56,12 +62,6 @@ SOLID = GONE
 FADE_FOR = 0.25
 # Seconds that the league's name and the week each stay, where they take turns.
 TURN = 4
-
-
-def find_week(video: str) -> int | None:
-    """Return the week in a title such as "49W16 Dolphins@Chargers"."""
-    week = re.search(r"\d+W(\d{1,2})\b", video)
-    return int(week[1]) if week else None
 
 
 def is_leagues_turn(now: float) -> bool:
@@ -128,6 +128,7 @@ class Scorebug:
         events: WindowEvents,
         videos: ChromeVideos | None = None,
         on_news: Callable[[], None] = lambda: None,
+        league: LeagueRecords | None = None,
     ) -> None:
         self.handle = handle
         # What its watcher calls when there is something new, on any thread.
@@ -141,6 +142,8 @@ class Scorebug:
         # What tells where the videos are in Chrome. Without it, Chrome's windows are
         # searched like all others.
         self._videos = videos
+        # What knows the teams' records from the league file, None without a league.
+        self.league = league
         # What the log calls the window. Two windows of one browser have one process.
         self.tag = f"{number}, process {windows.get_process(handle)}"
         self.look = look
@@ -299,7 +302,8 @@ class Scorebug:
     def _keep_game(self, watcher: Watcher) -> None:
         """Hand over a game for when its video is back, and forget its downs here."""
         self.last_down = self.alone_since = None
-        if watcher.display is not None:
+        # Between the stadium screen and the coin toss a game has no score yet.
+        if watcher.display is not None or watcher.has_record:
             self._games.remember(watcher.video, watcher.game)
 
     def _attach(self, area: windows.Rect) -> None:
@@ -563,6 +567,12 @@ class Scorebug:
                 shows_league=is_leagues_turn(now),
                 down_alone=down_alone,
             )
+            records = self._find_league_records(source, display)
+            if records is not None:
+                # They come before those of the stadium screen.
+                display = dataclasses.replace(
+                    display, away_record=str(records[0]), home_record=str(records[1])
+                )
         if not is_beside and isinstance(source, ChromeWatcher) and source.has_strip:
             # The score would cover it.
             if display is not None and shown:
@@ -602,6 +612,28 @@ class Scorebug:
         if news or (display is not None and shown):
             self._is_shown = True
             windows.keep_above(self.sheet.handle, self.handle)
+
+    def _find_league_records(
+        self, source: Watcher, display: Display
+    ) -> tuple[Record, Record] | None:
+        """Return both teams' records from the league file, None if it has none.
+
+        It is asked once for each game and its two teams, and the game keeps the answer:
+        the file gets the game's result while its score still shows.
+        """
+        if self.league is None:
+            return None
+        about = (
+            TeamName(display.away_name, display.away_nickname),
+            TeamName(display.home_name, display.home_nickname),
+            find_season(source.video),
+            find_week(source.video),
+        )
+        game = source.game
+        if game.league_asked != about:
+            game.league_asked = about
+            game.league_records = self.league.find_records(*about)
+        return game.league_records
 
     def _is_on_page(
         self,

@@ -39,7 +39,8 @@ What to do for a new season and for a new color:
 | A video of one of our games | YouTube in Chrome |
 | A video of one of our games | A stream in Discord |
 
-All three are read from the picture of the window.
+All three are read from the picture of the window. Only the teams' records come from the
+league file, where athc is set to a league.
 
 Nothing else is supported:
 
@@ -240,7 +241,8 @@ The steps below are the same for each of them.
    time, also behind others. Only one that is minimized or has another tab in front rests,
    and one of Chrome that others cover completely.
    Of the windows without a game, at most four are searched for one at a time, the
-   frontmost ones; the rest wait. Every game's score is kept for when its video is back.
+   frontmost ones; the rest wait. Every game with a score or a record is kept for when its
+   video is back.
 2. **Find the game.** In Chrome and in the game's own window this goes another way: see
    [A video in Chrome](#a-video-in-chrome) and [The game itself](#the-game-itself). In
    every other window the first
@@ -433,6 +435,8 @@ The steps below are the same for each of them.
    Where a city can have two teams, the nicknames in the video's title decide, and those of
    the stadium screen where the title names none. `New York A` and `New York N`, as the PNFL
    wrote them until 2046, show as New York, and tell the Jets from the Giants.
+   The stadium screen also has both teams' records: see
+   [The teams' records](#the-teams-records).
 8. **Show it.** Every watched window has one see-through window of ours on top of it,
    called `ATHC Scorebug`. The score bug, in any style, and the notices are drawn in it:
    - **Its area** is the game's picture with the room above it and the room under it, so
@@ -500,9 +504,9 @@ The steps below are the same for each of them.
    Every network has each team's record, such as 11-2, or 5-6-1 with a tie. Each bar has a
    place for it where its network has it, in its network's size, font and color. The
    drawing is fed the records like the score and the week, as two texts of `Display`.
-   Nothing fills them in yet, so none shows. Without a record its place stays empty: what
-   lies behind it is not there either, and nothing moves. The names and the timeouts always
-   leave the room for it. A logo can reach under it, as on the networks.
+   Where they come from: [The teams' records](#the-teams-records). Without one its place
+   stays empty: what lies behind it is not there either, and nothing moves. The names and
+   the timeouts always leave the room for it. A logo can reach under it, as on the networks.
    - **CBS:** white, in the bottom outer corner.
    - **FOX:** in the row of the timeouts, between them and the logo, with a thin dark line
      around its letters.
@@ -696,7 +700,7 @@ The steps below are the same for each of them.
    was read ends the halftime break, so the score bug shows for the kickoff. A single
    black frame does not hide it.
    On the game's main menu, known by its label, it hides and the game that was left is
-   forgotten: score, teams, quarter, clock and down. The next game starts clean, and a
+   forgotten: score, teams, records, quarter, clock and down. The next game starts clean, and a
    game that is resumed shows its score from its first score screen.
    Two shortcuts say what they changed, because that may not show by itself: the one for
    when the score bug hides, and the one for the transparency over the scoreboard. The one
@@ -710,6 +714,54 @@ The steps below are the same for each of them.
    and above and under the picture, to see what it looks like. It takes each new number at
    once, without a fade, so it changes along while the key is held down.
 
+### The teams' records
+
+Each team's wins, losses and ties before the game that shows are filled into the `Display`, as
+text such as `9-2` or `7-6-1`. One that is not known is empty there and `None` everywhere else,
+never 0-0, as 0-0 is a record like any other.
+
+**The league file comes first,** the `.lge` of the league that `athc.toml` names, in the folder
+that its `league.toml` names, as for `athc standings`. It always wins over the stadium screen.
+`--league NAME` takes another league from the settings, and `FILE` any `.lge`, such as an
+earlier season's for its videos.
+`league.py` finds the game in it, and the standings library counts: `weekly_standings` gives
+every team's record as the standings stood after the week before.
+
+- **With a title such as `47W15 Broncos@Steelers`** the season must be the file's, and the two
+  teams must meet in that week, whoever is at home. The playoffs are the weeks after the
+  regular season, 17 to 19, and there the records are the whole regular season's.
+- **Without a week in the title,** as for the game itself or a stream, it is the two teams' next
+  game that is not played yet, or else their last one. Only games with the same team at home
+  count, as two teams can meet twice in a season, once at each place. If they never meet
+  there, the other place counts.
+- **A team is known by its nickname,** from the title or the stadium screen, and without one by
+  its city, if only one team of the league has it.
+- **Both teams get a record from it, or neither does.** It has none if the season is another
+  one, if the two teams do not meet, or if a game of an earlier week is not played yet in it:
+  what it has would be too low.
+- **It is read anew for each game,** as soon as the teams are known, and once more if a name
+  changes. The game keeps the answer, also while another video plays, so nothing changes when
+  the file gets the game's result.
+
+**The stadium screen** counts where the league file has no answer. Each record is cut from its
+box, the visitors' at the top right and the home team's at the bottom left, and read by template
+matching as the names are: every record with up to 15 games and two ties, 361 of them, is put
+together from the game's own digits and compared.
+
+- **The two are read together.** There are no weeks off, so both teams have played as many games,
+  and only pairs of records with the same number count. Both must be alike enough and clearly
+  ahead of the next one, or neither is read.
+- **The week of the title,** from 1 to 16, tells that number: one less than the week. Each record
+  then counts by itself. If the pair clearly has another number of games, the picture counts and
+  not the title.
+- **In the playoffs** the game shows 0-0 for every team, so with a title of week 17 to 19 nothing
+  is read.
+- **A record stays until another one is read.** A screen that is not clear takes nothing back.
+  The stadium screen after halftime shows the records again.
+
+Both belong to the game. They are still there when its video is back, also if it was left before
+the coin toss, and the main menu forgets them with the rest of the game.
+
 ## What runs when
 
 Nothing runs all the time. Each thing runs when it has a reason to:
@@ -718,6 +770,7 @@ Nothing runs all the time. Each thing runs when it has a reason to:
 | :--- | :--- |
 | Another video or tab | When Windows reports a new title |
 | A new score, down, snap or scoreboard | When a picture of the window brings it |
+| Both teams' records, from the league file | Once for each game, and again if a team's name changes |
 | Pause, scrolling and the video's place in Chrome | When Chrome tells of a change |
 | The watched window moves, changes its size or closes | When Windows reports it |
 | A keyboard shortcut | When it is pressed |
@@ -749,7 +802,7 @@ Nothing runs all the time. Each thing runs when it has a reason to:
   every picture sets ours anew.
 - **Another video:** the title is read once, at the event. Another count of notifications in
   front of it is no new video. The score bug is gone at once, and the game starts over: teams,
-  score, clocks and downs. The last game stays in memory until the scorebug closes, and goes
+  records, score, clocks and downs. The last game stays in memory until the scorebug closes, and goes
   on when its video is back.
 - **Another tab:** the score bug is gone at once as well, and fades in again with the video.
 - **A fade or an animation** is drawn in steps, as many each second as the monitor shows
@@ -967,6 +1020,8 @@ it nobody listens, so a thread that still speaks at the end is not heard.
 | Ctrl+C before it runs | `FAIL Interrupted.` | It ends with exit code 130 |
 | A mistake of its own, at the start | athc's `Unexpected error` line | It ends with exit code 2 |
 | A shortcut is already in use | `WARN Failed to register shortcut <shortcut>: It is already in use.` | It goes on without that one |
+| The league that the command names, by `FILE` or `--league`, cannot be read | athc's `FAIL` line for it | It ends with exit code 2, before anything else |
+| The league's settings or its file cannot be read | `WARN <path>: <reason>`, once for each problem | The records come from the stadium screen |
 | The look cannot be saved | `WARN Failed to save <what>: <path>: <reason>`, once for each problem | It goes on |
 | Windows does not let a window be captured | `WARN Failed to retrieve screenshot: <reason>. Restart athc scorebug.` | That window gets no score bug |
 | A mistake of its own, later | `WARN`, once for each | It tries again |
@@ -974,8 +1029,11 @@ it nobody listens, so a thread that still speaks at the end is not heard.
 - Ctrl+C while it runs is its usual end: it says `Ctrl+C pressed.`, the command says
   `Stopped.`, and the exit code is 0.
 - `scorebug.toml` is made if it is missing, and a shortcut that is not in it is added with
-  its usual keys. A file that has to be put right first is left as it is. `athc.toml` is
-  never read or written for the scorebug.
+  its usual keys. A file that has to be put right first is left as it is. `athc.toml` and
+  the league's `league.toml` are only read, for the teams' records, and never written.
+- Trouble with either of them, or with the league file, never ends the scorebug and changes no
+  exit code, unless the command names the league: whoever does wants that one. The line is as athc words it for every command. It is about no window, so it has
+  no number.
 - A look in it that makes no sense is no reason to stop: it counts as the usual one. A look
   that cannot be saved, as while the user is in the middle of changing the file, is a
   `WARN`, and the next change saves again.
@@ -1014,6 +1072,8 @@ It also says how it started, why a score bug went away, and when it is back:
 | Line | When |
 | :--- | :--- |
 | `Shortcuts (change them in <scorebug.toml>):` | At the start, then a line for each shortcut and `Press Ctrl+C in this window to stop.` |
+| `Team records: <path of the .lge>` | At the start, after the shortcuts, with a league |
+| `Team records: from the stadium screen, as no league is set.` | The same without one |
 | `Its terminal was closed.` | That ends the scorebug |
 | `Hidden: chrome.exe is in front.` | A window lies over the score bug; without a name, `another window` |
 | `Hidden: its shortcut was pressed.` | The look is the hidden one |
@@ -1048,6 +1108,7 @@ src/athc/scorebug/
 ├── keys.py          # the shortcuts, as Windows hotkeys
 ├── look.py          # the look in use: style, size, place, logos
 ├── display.py       # what the reading tells the display
+├── league.py        # the teams' records from the league file
 ├── bars.py  changes.py  teams.py            # the networks' bars, their changes, the teams
 ├── logos.py         # the size and place of every modern logo on every network's bar
 ├── sheet.py  bar_overlay.py  overlay.py  notice.py  letters.py  picture.py   # drawing
@@ -1055,8 +1116,8 @@ src/athc/scorebug/
 ├── video/           # reading the picture of a window
 │   └── watcher.py  own_window.py  reader.py  locate.py  chrome.py  game_in_video.py
 │       scoreboard.py
-│       digits.py  template_matching.py  names.py  situation.py  screens.py  toss.py
-│       pause.py  clock.py
+│       digits.py  template_matching.py  names.py  records.py  situation.py  screens.py
+│       toss.py  pause.py  clock.py
 ├── data/            # package data: the team names, and the templates of the game's letters
 ├── images/          # package data: bars, helmets, logos, and what the game's screens are known by
 └── fonts/           # package data: the bars' two fonts, each with its license
@@ -1077,13 +1138,14 @@ tools/scorebug/            # the tools that draw docs/images/scorebug
 | `messages.py` | Hands every line to the callbacks of `run`, with the window's tag |
 | `settings.py` | The settings file, `scorebug.toml`: makes it, reads the shortcuts, adds the missing ones, and keeps the look used last |
 | `keys.py`, `look.py` | The shortcuts and what they do; the look in use and how it changes |
-| `display.py` | What the reading tells the display |
+| `display.py` | What the reading tells the display, and a team's record |
+| `league.py` | Finds the game in the league file and asks the standings library for both teams' records. Nothing else here knows of league files |
 | `bars.py` | Draws a network's bar, whole or in layers |
 | `changes.py` | How each network brings in a new down |
 | `logos.py` | How large each team's modern logo is on each network's bar, and where |
 | `teams.py` | The teams: the names that can be read, their cities, short names, colors and pictures |
 | `picture.py` | Where the game's picture is in a window, and how to cut from it |
-| `sources.py` | Which windows can show a game, and what plays in them |
+| `sources.py` | Which windows can show a game, what plays in them, and the season and the week in a video's title |
 | `sheet.py` | The one see-through window of a watched window: keeps its picture, lays the score bug and the notice into it, and hands Windows what changed |
 | `bar_overlay.py` | Draws a bar at its place in that window, and runs its changes |
 | `overlay.py`, `notice.py` | Draw the plain text style and the notices in it |
@@ -1102,7 +1164,8 @@ What reads the picture of a window is in `video/`:
 | `chrome.py` | Asks Chrome where the video is and what it does, and listens to the events. Its `ChromeWatcher` is the same driver, only that it does not search |
 | `game_in_video.py` | Finds the game in a video at a scoreboard, and works out its place from then on |
 | `scoreboard.py`, `digits.py`, `names.py`, `situation.py` | Read the scoreboard: the points, the teams, the quarter, the time and the down |
-| `template_matching.py` | Puts words together from the game's letters, and says how alike one and a picture are. `names.py` and `toss.py` read with it |
+| `template_matching.py` | Puts words together from the game's letters, and says how alike one and a picture are. `names.py`, `records.py` and `toss.py` read with it |
+| `records.py` | Reads both teams' records from the stadium screen |
 | `screens.py`, `toss.py`, `pause.py` | Know the game's other screens |
 | `clock.py` | Runs our two clocks, and knows when each shows its next number |
 
@@ -1125,18 +1188,21 @@ a second one finds taken. Windows frees the name when the process ends, even aft
 
 - **Windows only,** 10 or newer: it captures windows, listens to Windows' events and asks
   Chrome through UI Automation.
-- **No options.** Everything has a shortcut, and the shortcuts are settings.
+- **One argument and one option,** `FILE` and `--league NAME`, for the league of the teams'
+  records, and never both. Everything else has a shortcut, and the shortcuts are settings.
 - **No `--config` flag.** All of its settings are in `config_dir()/scorebug.toml`
   (`ATHC_CONFIG_DIR`), a file of its own that it makes itself. Tests isolate it by setting
   that variable.
 - **Not an athc config file.** Nothing of the scorebug is in `athc.toml`, `athc.config`
-  knows none of its names, and `athc config` neither shows nor changes the file.
-- **The shortcuts are read once,** at the start. A change counts from the next start.
+  knows none of its names, and `athc config` neither shows nor changes the file. From
+  athc's own settings it only reads which league is set and where that league's files are.
+- **The shortcuts and the league are read once,** at the start. A change counts from the
+  next start. The league file itself is read anew for each game.
 - **One at a time.** A second `athc scorebug` ends at once. The standalone scorebug that
   came before this command claims the same name, so the two never run together either.
 - **Ctrl+C is its normal end,** with exit code 0, as for `athc autocontinue`.
-- **The game is only looked at.** Nothing is read from the game's program or its files,
-  and nothing is ever written to them.
+- **The game is only looked at.** Nothing is read from its program. Of its files only the
+  league's `.lge` is read, and nothing is ever written to any of them.
 - **OpenCV, Pillow, numpy, comtypes and windows-capture are required dependencies,** but
   the command lazy-imports `app`, so discovery and `--help` work on a broken install;
   running without one of them prints `FAIL Missing <module>. Reinstall athc.` and exits 2.
@@ -1175,8 +1241,9 @@ Nearly every picture was read before the next one came. But Python mostly uses o
 processor at a time, so with more than four videos the reading would fall behind. The
 capture itself and the drawing of the score bug are not in these numbers.
 
-A name takes about 7 ms on the scoreboard and 3 ms at the coin toss, and a team 75 ms on
-the stadium screen, each only when its picture changes.
+A name takes about 7 ms on the scoreboard and 3 ms at the coin toss, and on the stadium
+screen a team 75 ms and a record 60 ms, each only when its picture changes. The league file
+takes 4 to 8 ms, once for each game.
 
 The table is from before the scorebug asked Chrome. In a video in Chrome, looking for the first
 scoreboard takes 0.4 seconds of processor time every 1.4 seconds, until it is found.
@@ -1328,6 +1395,22 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
   kicks. None was seen. Two teams of one city cannot be told apart in the box.
 - A team that is not in `data/teams.txt` shows as `Visitor` or `Home`, or is taken for one
   that looks alike, such as Orlando for Arizona. A new team is a new line there.
+- The league file has one season. A video of another one has records only from its stadium
+  screen, and none if it is started after that, unless the command names that season's file.
+- In the playoffs the stadium screen says 0-0 for both teams. Without a league file and without
+  a week in the title nothing tells that from week 1, and 0-0 is taken for their record.
+- In a video at 144p without a week in its title, the records on the stadium screen are often
+  not read: on 4 of 8 real ones. With the week all 8 were. Made worse on purpose, 4 of 240
+  records at 180p and 144p were read wrong without the week, and none with it.
+- Without a season in the title, two teams that meet in the league file are taken for that game,
+  whatever season the video is from.
+- Without a week in the title, two teams that meet again at the same place in the playoffs are
+  taken for the later game: 6 of the 151 games of 2047.
+- Reading the records was checked on real videos on YouTube, and not on a stream in Discord or
+  on the game's own window.
+- In a window that is searched for the game, the stadium screen is not found at every size: that
+  of 47W15 Broncos @ Steelers was missed at three of six. Its names and records are then read
+  only if the picture was found before.
 - In a very bad stream a name is only blocks at first, and is not read until it gets clearer.
 - Reading the names was not tried on a real stream in Discord, only on recordings squeezed
   like one.
@@ -1338,7 +1421,6 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
   two-point play is taken for a kickoff there. This is open.
 - A two-point play is known once the team with the ball has pressed its button, and was
   checked on the nine tries of two recordings. Until then it looks like an extra point.
-- No record shows yet, as nothing finds out what a team's is.
 - Without a record NBC's own names go back to the middle of the bar, and FOX's timeouts
   move under the score. Ours stay.
 - On CBS a record lies on nearly every helmet and on many 1998 logos. On the world feed

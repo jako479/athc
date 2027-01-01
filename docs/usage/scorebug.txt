@@ -9,7 +9,7 @@ watch the game on YouTube or in Discord, or play it.
 USAGE
 -----
 
-   athc scorebug [OPTIONS]
+   athc scorebug [OPTIONS] [FILE]
 
 
 DESCRIPTION
@@ -23,8 +23,8 @@ DESCRIPTION
 
 3. Press Ctrl+C in that window to stop.
 
-It has no options but the help: everything has a shortcut. It lists them
-when it starts.
+Everything about the score bug has a shortcut. It lists them when it
+starts.
 
 Every window with a game has a score bug of its own, all at the same time:
 a video, a stream and the game itself. Start it only once.
@@ -37,16 +37,32 @@ end of the game, and on the game's main menu, where it forgets the game
 you left.
 
 
+ARGUMENTS
+---------
+
+   FILE   your league's .lge file, for the teams' records (default: the
+          league's .lge in "path" in league.toml)
+
+
 OPTIONS
 -------
 
-   -h, --help   show the help
+   --league NAME   league to use (default: the one set with "athc config
+                   set league"); not together with FILE
+   -h, --help      show the help
 
 
 EXAMPLES
 --------
 
-   athc scorebug   put a score bug on every window with a game
+   athc scorebug
+      put a score bug on every window with a game
+
+   athc scorebug E:\PNFL\2047\PNFL.lge
+      the same, with the teams' records of the 2047 season, for its videos
+
+   athc scorebug --league PCFL
+      the same, with the records of another league
 
 
 PICK A LOOK
@@ -153,13 +169,37 @@ want the score bug. It is on the picture then:
 The other shortcuts say nothing: you see what they change.
 
 
+THE TEAMS' RECORDS
+------------------
+
+The scorebug knows each team's wins, losses and ties before the game you
+watch.
+
+They come from your league's .lge file, if athc is set to a league:
+
+   athc config set league PNFL
+   athc config set path C:\SIERRA\FBPRO98
+
+- For a video, the season and the week come from its title:
+  47W15 Broncos@Steelers. The file has one season, so for a video of
+  another season name that season's file: athc scorebug FILE.
+- For the game itself, a stream, or a title without them, it takes the two
+  teams' next game at that place that is not played yet, or else their last
+  one there.
+- The file has to have every game of the weeks before.
+
+Where the file cannot tell, the scorebug reads the records from the stadium
+screen before the coin toss. In the playoffs the game has none there.
+
+
 WHAT IT PRINTS
 --------------
 
 The window you started it from shows what happens, and the run log,
-athc.log, has the same lines: the shortcuts, the games you watched, their
-scores, when and why a score bug hid, other than for gameplay, and clocks
-that were hard to read. Pages and videos without a game are not in it.
+athc.log, has the same lines: the shortcuts, where the teams' records come
+from, the games you watched, their scores, when and why a score bug hid,
+other than for gameplay, and clocks that were hard to read. Pages and
+videos without a game are not in it.
 
 A line about a window starts with the window's number and its process ID,
 as Task Manager shows it. The number counts up from 1 with each new
@@ -274,6 +314,12 @@ No score bug shows
    Another program has that shortcut, or two shortcuts in scorebug.toml
    have the same keys. Give it other keys there and start the scorebug
    again.
+
+"...athc.toml: ...", "...league.toml: ..." or "...lge: ..."
+   WARN with one of these means that the teams' records come from the
+   stadium screen alone. Fix what the line says and start the scorebug
+   again. A .lge that the game was just writing is read again at the next
+   game.
 
 "Failed to save ...: ..."
    The line names what you were changing, such as the style or the size,

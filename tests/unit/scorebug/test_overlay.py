@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from athc.scorebug import windows
-from athc.scorebug.display import OVERTIME, Display
+from athc.scorebug.display import OVERTIME, Display, Record
 from athc.scorebug.letters import BOLD, SEMIBOLD, Letters, measure
 from athc.scorebug.look import LEAST, MOST, USUAL, Look
 from athc.scorebug.notice import Notice
@@ -385,6 +385,14 @@ def test_a_dot_has_a_dark_edge(overlay):
 def test_the_down_can_come_without_the_distance(to_go, text):
     display = Display("A", 0, "B", 0, down=3, to_go=to_go, down_alone=True)
     assert display.down_text == text
+
+
+@pytest.mark.parametrize(
+    ("record", "text"),
+    [(Record(0, 0), "0-0"), (Record(9, 2), "9-2"), (Record(7, 6, 1), "7-6-1")],
+)
+def test_a_record_reads_as_the_game_writes_it(record, text):
+    assert str(record) == text
 
 
 def test_a_penalty_is_black_on_yellow(overlay):

@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from athc.scorebug import windows
-from athc.scorebug.display import Cover
+from athc.scorebug.display import Cover, Record
 from athc.scorebug.picture import Image, Picture
 from athc.scorebug.video import chrome
 from athc.scorebug.video import watcher as driver
@@ -742,6 +742,23 @@ def test_the_stadium_screen_places_the_game_before_the_first_scoreboard(
     display = watcher.display
     assert display is not None
     assert (display.away_points, display.home_points) == (7, 0)
+
+
+@pytest.mark.parametrize(
+    ("video", "records"),
+    [
+        ("47W15 Broncos@Steelers", (Record(8, 5, 1), Record(5, 8, 1))),
+        # The playoffs, where the game has no records.
+        ("47W17 Broncos@Dolphins", (None, None)),
+    ],
+)
+def test_the_search_knows_the_week_of_the_title(
+    watcher: FedWatcher, in_window: InWindow, video, records
+):
+    watcher.video = video
+    watcher.search(in_window("stadium_ties", *NORMAL[1]))
+    assert watcher.picture is not None
+    assert (watcher.game.away_record, watcher.game.home_record) == records
 
 
 def test_a_new_title_asks_chrome_at_once(known: FedWatcher, videos: StandIn):

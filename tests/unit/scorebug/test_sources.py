@@ -3,7 +3,15 @@
 import pytest
 
 from athc.scorebug import windows
-from athc.scorebug.sources import DISCORD, GAME, find_sources, video_title, whats_on
+from athc.scorebug.sources import (
+    DISCORD,
+    GAME,
+    find_season,
+    find_sources,
+    find_week,
+    video_title,
+    whats_on,
+)
 
 
 @pytest.fixture
@@ -47,3 +55,32 @@ def test_finds_all_of_them_the_one_used_last_first(opened):
 
 def test_video_title_ignores_browser_and_notifications():
     assert video_title("(99+) 48W1 Broncos - YouTube") == "48W1 Broncos"
+
+
+@pytest.mark.parametrize(
+    ("video", "week"),
+    [
+        ("49W16 Dolphins@Chargers", 16),
+        ("48W1 Broncos @ Vikings", 1),
+        ("Broncos @ Vikings", None),
+        ("49W123 Broncos", None),
+    ],
+)
+def test_finds_the_week_in_the_title(video, week):
+    assert find_week(video) == week
+
+
+@pytest.mark.parametrize(
+    ("video", "season"),
+    [
+        ("47W15 Broncos@Steelers", 47),
+        ("48W19-Dolphins@Cardinals", 48),
+        # A title can have the season and no week.
+        ("45W Vikings@Cardinals", 45),
+        ("Broncos @ Vikings", None),
+        ("49W123 Broncos", None),
+        (GAME, None),
+    ],
+)
+def test_finds_the_season_in_the_title(video, season):
+    assert find_season(video) == season

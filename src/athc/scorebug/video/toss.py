@@ -86,6 +86,12 @@ TEAM_WORDS = (
 # stadiums are at 0.80 or more at every player size and in a bad stream with anything
 # from 60 to 100 here, at 0.73 without it, and at 0.69 with 140.
 PHOTO_GRAY = 100
+# Each team's record, below its box's label RECORD: the visitors', then the home team's,
+# as x, y, width and height in the game's own pixels.
+RECORD_PLACES = ((516, 76, 88, 24), (37, 397, 88, 24))
+# What is darker than this is raised to it, as for the words. Theirs would cut parts of
+# these thinner digits away in a small video.
+RECORD_GRAY = 50
 
 
 def _match(frame: Image, picture: Picture, name: str, x: int, y: int) -> float:
@@ -120,6 +126,15 @@ def cut_teams(frame: Image, picture: Picture) -> tuple[Image, Image, Image, Imag
         np.maximum(pixels.cut(frame, *area), PHOTO_GRAY) for area in TEAM_WORDS
     )
     return away_city, away_nickname, home_city, home_nickname
+
+
+def cut_records(frame: Image, picture: Picture) -> tuple[Image, Image]:
+    """Cut the visitors' record, then the home team's, as `cut_teams` cuts the names."""
+    pixels = picture.in_game_pixels()
+    away, home = (
+        np.maximum(pixels.cut(frame, *place), RECORD_GRAY) for place in RECORD_PLACES
+    )
+    return away, home
 
 
 # The coin toss's own parts, in game coordinates: x, y, width and height. How much of

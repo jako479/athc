@@ -132,6 +132,19 @@ def test_record_totals(
     assert totals.point_differential == point_differential
 
 
+@pytest.mark.parametrize(
+    ("scores", "record"),
+    [
+        ([], (0, 0, 0, 0, 0)),
+        ([(24, 24), (10, 3), (0, 7)], (1, 1, 1, 34, 34)),
+    ],
+)
+def test_record_of_scores(
+    scores: list[tuple[int, int]], record: tuple[int, int, int, int, int]
+):
+    assert Record.of(scores) == Record(*record)
+
+
 def _one_game() -> tuple[LgeFile, Team, Team]:
     """Two teams, one game played and one week recorded: the loser is listed
     first in the file."""

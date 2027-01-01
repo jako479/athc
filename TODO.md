@@ -9,7 +9,6 @@
 ## 1.0.0
 
 - [ ] scorebug: PCFL teams' short names, colors, logos, video titles
-- [ ] scorebug: standings from the stadium screen, by template matching
 - [ ] scorebug: highlight penalties in video processing
 - [ ] scorebug: record the score bug with OBS, as a source of its own beside the game; see [docs/design/TODO/scorebug-obs-support.md](docs/design/TODO/scorebug-obs-support.md)
 - [ ] scorebug: on Prime, write the down in a team's alternate color when its own reads as black or the two teams look alike
@@ -20,7 +19,7 @@
 - [ ] scorebug: style images in a folder per season, starting with 2026
 - [ ] scorebug: modern icons for each team, by broadcaster and season
 - [ ] scorebug: shortcut to cycle each team's icons
-- [ ] scorebug: standings and playoff seed from the league files
+- [ ] scorebug: playoff seed from the league files
 - [ ] scorebug: down and distance from the play results text
 - [ ] scorebug: try it on a Discord stream; its window may not have "Discord" in the title
 - [ ] scorebug: swap the modern logos for ones cut from real broadcasts

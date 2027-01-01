@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from athc.log import log_path
-from athc.scorebug.display import Cover
+from athc.scorebug.display import Cover, Record
 from athc.scorebug.picture import Picture
 from athc.scorebug.sources import DISCORD, GAME
 from athc.scorebug.video import watcher as watching
@@ -453,6 +453,73 @@ def test_the_speed_is_only_measured_on_a_video(in_window, video, measures):
     located(watcher, window)
     watcher.take(window)
     assert watcher.game.clock.measures is measures
+    # The same where the search reads the frame that it found the picture in.
+    watcher = Watcher()
+    watcher.video = video
+    watcher.take(window)
+    watcher.find_and_read(window)
+    assert str(watcher.display) == "Denver 28, Minnesota 14"
+    assert watcher.game.clock.measures is measures
+
+
+# Of 48W12 Cardinals @ 49ers.
+RECORDS = Record(9, 2), Record(6, 5)
+
+
+def records_of(watcher: Watcher) -> tuple[Record | None, Record | None]:
+    """Return both records of the game in the window."""
+    return watcher.game.away_record, watcher.game.home_record
+
+
+@pytest.mark.parametrize(
+    ("video", "records"),
+    [
+        ("48W12 Cardinals@49ers", RECORDS),
+        # The playoffs, where the game has no records.
+        ("48W17 Cardinals@49ers", (None, None)),
+        ("Cardinals@49ers", RECORDS),
+    ],
+)
+def test_the_week_of_the_title_tells_what_the_records_can_be(in_window, video, records):
+    stadium = in_window("stadium_3com", *PLACE)
+    # In a frame as it comes.
+    watcher = Watcher()
+    watcher.video = video
+    located(watcher, stadium)
+    assert records_of(watcher) == (None, None)
+    watcher.take(stadium)
+    assert records_of(watcher) == records
+    assert watcher.has_record is (records != (None, None))
+    # In the one that the picture was found in.
+    watcher = Watcher()
+    watcher.video = video
+    watcher.take(stadium)
+    watcher.find_and_read(stadium)
+    assert records_of(watcher) == records
+
+
+def test_the_main_menu_forgets_the_records(in_window):
+    watcher = Watcher()
+    located(watcher, in_window("stadium_3com", *PLACE))
+    watcher.take(in_window("stadium_3com", *PLACE))
+    assert watcher.has_record
+    watcher.take(in_window("main_menu", *PLACE))
+    assert not watcher.has_record
+
+
+def test_a_game_from_before_still_has_its_records(in_window):
+    watcher = Watcher()
+    located(watcher, in_window("stadium_3com", *PLACE))
+    watcher.take(in_window("stadium_3com", *PLACE))
+    before = watcher.game
+    watcher.new_game()
+    assert not watcher.has_record
+    watcher.new_game(before)
+    assert watcher.has_record
+    watcher.take(in_window("one_frame_7_0", *PLACE))
+    display = watcher.display
+    assert display is not None
+    assert (display.away_record, display.home_record) == ("9-2", "6-5")
 
 
 def test_a_window_that_was_out_of_sight_starts_comparing_over(in_window, monkeypatch):
@@ -598,9 +665,11 @@ def test_the_question_whether_to_save_ends_the_game(play, frame, video):
     # In between the field shows again, for a single frame.
     window.show(1750)
     assert window.watcher.display is not None
+    window.watcher.game.away_record = Record(9, 2)
     for _ in range(2):
         window.show(1750, message="save_question")
         assert window.watcher.display is None
+        assert not window.watcher.has_record
     # The field shows once more before the game leaves.
     window.show(1750)
     assert window.watcher.display is None

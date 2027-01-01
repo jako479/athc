@@ -4,18 +4,20 @@ import dataclasses
 import re
 from collections.abc import Iterator
 from functools import partial
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
 
-from athc.errors import AthcError, ConfigFileError
+from athc.errors import AthcError, ConfigFileError, LeagueError
 from athc.log import log_path
 from athc.scorebug import app, bar_overlay, keys, messages, scorebug, windows
 from athc.scorebug.bar_overlay import BarOverlay
 from athc.scorebug.bars import draw_layers
-from athc.scorebug.display import INJURY_LEFT, Cover, Display
+from athc.scorebug.display import INJURY_LEFT, Cover, Display, Record
+from athc.scorebug.league import LeagueRecords, TeamName
 from athc.scorebug.look import STYLES, Look, load_look
 from athc.scorebug.notice import Notice
 from athc.scorebug.overlay import Overlay
@@ -24,7 +26,6 @@ from athc.scorebug.scorebug import (
     FADE_FOR,
     NOTICE_FOR,
     Scorebug,
-    find_week,
     is_leagues_turn,
 )
 from athc.scorebug.sheet import NOTICE as NOTICE_LAYER
@@ -34,6 +35,7 @@ from athc.scorebug.sources import GAME
 from athc.scorebug.video.own_window import PROGRAM
 from athc.scorebug.video.watcher import Watcher
 from athc.scorebug.windows import Rect
+from tests.conftest import athc_toml
 from tests.unit.scorebug.conftest import (
     CLIP_FRAME,
     CLIP_PLACES,
@@ -42,6 +44,7 @@ from tests.unit.scorebug.conftest import (
 )
 
 SCORE = Display("Denver", 7, "Minnesota", 0)
+LGE_DATA = Path(__file__).parents[1] / "fbpro98_lge" / "data"
 # The real one, which the tests do not use otherwise.
 OPEN_ROOT = app.open_root
 
@@ -166,6 +169,13 @@ class FakeNotice:
         self.visible = False
 
 
+class FakeGame:
+    """A game, with only what the league file said of it."""
+
+    league_asked = None
+    league_records = None
+
+
 class FakeWatcher:
     def __init__(self):
         self.closed = SimpleNamespace(is_set=lambda: self.is_closed)
@@ -182,8 +192,9 @@ class FakeWatcher:
         self.after_snap = False
         self.report_up = False
         self.injury_up = False
+        self.has_record = False
         self.new_games = 0
-        self.game = object()
+        self.game = FakeGame()
         self.in_front = None
         # In how many seconds something changes by itself.
         self.due = None
@@ -206,7 +217,7 @@ class FakeWatcher:
 
     def new_game(self, game=None):
         self.new_games += 1
-        self.game = game or object()
+        self.game = game or FakeGame()
 
 
 class FakeOwnWatcher(FakeWatcher):
@@ -407,19 +418,6 @@ def test_hides_while_the_video_is_out_of_sight(desktop, running, change):
     assert one(running).overlay.visible
     assert one(running).watcher is watcher
     assert watcher.new_games == 0
-
-
-@pytest.mark.parametrize(
-    ("video", "week"),
-    [
-        ("49W16 Dolphins@Chargers", 16),
-        ("48W1 Broncos @ Vikings", 1),
-        ("Broncos @ Vikings", None),
-        ("49W123 Broncos", None),
-    ],
-)
-def test_finds_the_week_in_the_title(video, week):
-    assert find_week(video) == week
 
 
 @pytest.mark.parametrize(
@@ -1346,6 +1344,28 @@ def test_a_second_one_does_not_start(run_only, monkeypatch, said):
     assert taken == {"scorebug"}
 
 
+def test_the_league_file_that_is_named_reaches_the_app(run_only, monkeypatch):
+    ran = []
+    monkeypatch.setattr(app.App, "run", lambda self: ran.append(self.league))
+    file = LGE_DATA / "PNFL-after-super-bowl.lge"
+    app.run(league_file=file)
+    app.run()
+    assert [each and each.file for each in ran] == [file, None]
+
+
+@pytest.mark.parametrize("named", [{"league_file": Path("no.lge")}, {"league": "NOPE"}])
+def test_a_league_that_cannot_be_read_ends_the_start(
+    run_only, monkeypatch, said, named
+):
+    """First of all, so nothing was claimed or shown by then."""
+    claimed = []
+    monkeypatch.setattr(windows, "claim", claimed.append)
+    with pytest.raises((FileNotFoundError, LeagueError)):
+        app.run(**named, **said.callbacks)
+    assert claimed == []
+    assert said.lines == []
+
+
 def test_what_is_wrong_with_the_settings_ends_the_start(run_only, monkeypatch, said):
     def fail(_):
         raise ConfigFileError(["One.", "Two."], "a.toml")
@@ -1934,6 +1954,210 @@ def test_going_back_to_a_video_brings_its_game_back(desktop, running):
     desktop.title = "Next game - YouTube"
     running._follow()
     assert one(running).watcher.game is second
+
+
+def test_a_game_with_a_record_and_no_score_is_kept_too(desktop, running):
+    """As between the stadium screen and the coin toss."""
+    watcher = one(running).watcher
+    first = watcher.game
+    watcher.display, watcher.has_record = None, True
+    desktop.title = "Next game - YouTube"
+    running._follow()
+    second = watcher.game
+    assert second is not first
+    # That one had neither, so there is nothing to keep of it.
+    watcher.has_record = False
+    desktop.title = "Game - YouTube"
+    running._follow()
+    assert watcher.game is first
+    assert "Next game" not in running.games
+
+
+# What the league file says, the same as the display has it, and what the stadium screen
+# said.
+IN_LEAGUE = Record(9, 2), Record(6, 5)
+LEAGUES = "9-2", "6-5"
+ON_SCREEN = "8-3", "5-6"
+
+
+class FakeLeague:
+    """In place of the league file: its answer, and what it was asked."""
+
+    def __init__(self, answer=IN_LEAGUE):
+        self.answer = answer
+        self.asked = []
+
+    def find_records(self, *about):
+        self.asked.append(about)
+        return self.answer
+
+
+@pytest.fixture
+def with_league(desktop):
+    """Start the scorebug with a league, None for none, on a game whose stadium screen
+    had other records."""
+
+    def start(league, title="48W12 Cardinals@49ers - YouTube", on_screen=ON_SCREEN):
+        desktop.title = title
+        started = app.App()
+        started.league = league
+        started._follow()
+        one(started).watcher.display = dataclasses.replace(
+            SCORE, away_record=on_screen[0], home_record=on_screen[1]
+        )
+        started._follow()
+        return started
+
+    return start
+
+
+def shown_records(running, handle=1) -> tuple[str, str]:
+    display = one(running, handle).overlay.display
+    return display.away_record, display.home_record
+
+
+@pytest.mark.parametrize(
+    ("league", "records"),
+    [
+        (FakeLeague(), LEAGUES),
+        (FakeLeague(None), ON_SCREEN),
+        (None, ON_SCREEN),
+        # A record like any other.
+        (FakeLeague((Record(0, 0), Record(0, 0))), ("0-0", "0-0")),
+        (FakeLeague((Record(7, 6, 1), Record(10, 4))), ("7-6-1", "10-4")),
+    ],
+    ids=["the league's", "the league has no answer", "no league", "0-0", "a tie"],
+)
+def test_the_leagues_records_come_before_the_screens(with_league, league, records):
+    assert shown_records(with_league(league)) == records
+
+
+@pytest.mark.parametrize("on_screen", [("", ""), ("8-3", ""), ("", "0-0")])
+def test_a_record_that_nobody_knows_is_an_empty_text(with_league, on_screen):
+    for league in (FakeLeague(None), None):
+        assert shown_records(with_league(league, on_screen=on_screen)) == on_screen
+
+
+def test_the_league_gets_both_teams_and_what_the_title_tells(with_league):
+    league = FakeLeague()
+    with_league(league)
+    away, home = TeamName("Denver", "cardinals"), TeamName("Minnesota", "49ers")
+    assert league.asked == [(away, home, 48, 12)]
+
+
+def test_the_league_is_asked_once_for_a_game(with_league):
+    league = FakeLeague(None)
+    started = with_league(league)
+    for _ in range(200):
+        started._follow()
+    assert len(league.asked) == 1
+
+
+def test_the_league_is_asked_again_for_another_game(desktop, with_league):
+    league = FakeLeague()
+    started = with_league(league, "Game - YouTube")
+    assert len(league.asked) == 1
+    # Another game in the same window, as after the main menu.
+    one(started).watcher.game = FakeGame()
+    started._follow()
+    assert len(league.asked) == 2
+    # Another video.
+    desktop.title = "Next game - YouTube"
+    started._follow()
+    assert len(league.asked) == 3
+    # The stadium screen tells a nickname.
+    watcher = one(started).watcher
+    watcher.display = dataclasses.replace(watcher.display, away_nickname="broncos")
+    started._follow()
+    started._follow()
+    assert len(league.asked) == 4
+    assert league.asked[-1][0] == TeamName("Denver", "broncos")
+
+
+def test_the_records_stay_when_the_league_file_gets_the_result(with_league):
+    league = FakeLeague()
+    started = with_league(league)
+    league.answer = Record(10, 2), Record(6, 6)
+    # Also while the score and everything else of the game goes on.
+    one(started).watcher.display = Display("Denver", 14, "Minnesota", 0)
+    started._follow()
+    assert shown_records(started) == LEAGUES
+
+
+def test_the_leagues_records_are_still_there_when_a_video_is_back(desktop, with_league):
+    """Also if the league file got the game's result meanwhile."""
+    league = FakeLeague()
+    started = with_league(league, "Game - YouTube")
+    desktop.title = "Next game - YouTube"
+    started._follow()
+    assert len(league.asked) == 2
+    league.answer = None
+    desktop.title = "Game - YouTube"
+    started._follow()
+    assert shown_records(started) == LEAGUES
+    assert len(league.asked) == 2
+
+
+def test_two_windows_have_their_own_records(two_windows, running):
+    class EachItsOwn(FakeLeague):
+        def find_records(self, *about):
+            *_, week = about
+            self.asked.append(week)
+            return Record(week - 1, 0), Record(0, week - 1)
+
+    league: Any = EachItsOwn()
+    two_windows.titles |= {
+        1: "48W3 Jets@Bills - YouTube",
+        2: "48W12 Cardinals@49ers - YouTube",
+    }
+    started = app.App()
+    started.league = league
+    for _ in range(3):
+        started._follow()
+    assert shown_records(started) == ("2-0", "0-2")
+    assert shown_records(started, 2) == ("11-0", "0-11")
+    assert sorted(league.asked) == [3, 12]
+
+
+SHORTCUTS_TOLD = "Press Ctrl+C in this window to stop."
+
+
+@pytest.mark.parametrize("settings", ["a league", "no league", "broken", "named"])
+def test_says_at_the_start_where_the_records_come_from(
+    desktop, monkeypatch, said, tmp_path, write_config, make_league, settings
+):
+    line = "INFO Team records: from the stadium screen, as no league is set."
+    if settings != "no league":
+        write_config(athc_toml("PNFL"))
+        toml = make_league("PNFL", f"[league]\npath = '{tmp_path}'\n") / "league.toml"
+        line = f"INFO Team records: {tmp_path / 'PNFL.lge'}"
+        if settings == "broken":
+            toml.write_text("[leagues]\n", encoding="utf-8")
+            line = f"WARNING {toml}: Unknown section 'leagues'."
+    named = None
+    if settings == "named":
+        # It comes before the one in the settings, which are not read.
+        named = LeagueRecords(tmp_path / "47" / "PNFL.lge")
+        line = f"INFO Team records: {named.file}"
+
+    class Root(FakeRoot):
+        def mainloop(self):
+            self.timers.popitem()[1][1]()
+
+    monkeypatch.setattr(app, "open_root", Root)
+    monkeypatch.setattr(
+        app.App, "_start_shortcuts", lambda _: messages.progress(SHORTCUTS_TOLD)
+    )
+    monkeypatch.setattr(app.signal, "signal", lambda *_: None)
+    started = app.App()
+    started.league = named
+    started.run()
+    assert said.lines[:2] == [f"INFO {SHORTCUTS_TOLD}", line]
+    assert (started.league is not None) is (settings in ("a league", "named"))
+    assert named is None or started.league is named
+    # It runs all the same, and its scorebugs know the league.
+    assert one(started).league is started.league
+    assert "INFO [1, process 35988] Watching: Game" in said.lines
 
 
 def look_around(running):
@@ -3874,6 +4098,7 @@ def test_the_log_says_when_a_window_closes(desktop, monkeypatch, said):
     app.run(**said.callbacks)
     lines = said.of("INFO")
     assert [line for line in lines if "picture" not in line] == [
+        "Team records: from the stadium screen, as no league is set.",
         "[1, process 35988] Watching: Game",
         "[1, process 35988] Score: Denver 7, Minnesota 0",
         "[1, process 35988] Closed.",

@@ -657,7 +657,7 @@ class ChromeWatcher(Watcher):
             if before is None:
                 # Its scoreboard may be gone already. This frame gets read before the
                 # live ones, which are newer, get their turn.
-                self.game.read(frame, picture)
+                self._read_game(frame, picture)
         self.follow()
 
     def _was_there(self, video: str, place: VideoPlace, taken: float) -> bool:

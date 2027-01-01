@@ -6,6 +6,7 @@ Library that ranks a Front Page Sports Football Pro '98 league's teams from its 
 
 - Division and conference standings, best first, by the manual's tie-breakers (page 129)
 - Any teams by record alone (no division winners first), and the tie-breaker that placed each seed
+- Every team's record as the standings stood after any week
 - Rankings: every team, 1 to N, in the league's order; or each place shown only once nothing left to play can change it
 - Net touchdowns from the `.dat`, the last tie-breaker before the coin toss
 - One season, or last season's results for this season's divisions and teams, with team moves for teams whose name changed
@@ -22,7 +23,13 @@ uv sync
 
 ```python
 from athc.fbpro98_lge import read_lge
-from athc.fbpro98_standings import PlayoffRace, Standings, bracket_of, touchdown_records
+from athc.fbpro98_standings import (
+    PlayoffRace,
+    Standings,
+    bracket_of,
+    touchdown_records,
+    weekly_standings,
+)
 from athc.fbpro98_stats import read_stats
 
 current = read_lge("PNFL", league_dir)
@@ -36,6 +43,7 @@ for conference in current.conferences:
 standings.by_record(current.teams)             # every team by record, no division winners first
 standings.rankings()                           # every team, 1 to N, as played so far
 standings.known_rankings()                     # 1 to N; None while a place is not known
+weekly_standings(current, 14)                  # every team's Record after week 14, by id(team)
 
 previous = read_lge("PNFL", previous_dir)
 standings = Standings(current, previous, {"Baltimore": "Los Angeles"}, seed=1)
@@ -57,6 +65,7 @@ race.chances([game.home for game in race.games])  # every team's Chances, by id(
 - `TeamTouchdownRecord(team_id, touchdowns_scored, touchdowns_allowed)`: a team's regular-season touchdowns, `team_id` its number in the ranked file (1 to N in file order); `net_touchdowns` is scored less allowed.
 - `bracket_of(lge)`: `Bracket(places, byes)` per conference, from the file's playoff games; `NoBracket(reason)` when there are none, the field or the byes do not split evenly between the conferences, or a conference has more divisions than places.
 - `PlayoffRace(lge, bracket, *, touchdowns=(), seed=None)`: the regular-season games not played yet (`games`, by week, then file order; `weeks`, each game's week). `chances(winners, conference=None)`: one winner per game; every team's `Chances(berth, division, bye)`, keyed by `id(team)`, or only `conference`'s. `named_field`: the playoff teams the file's playoff games name, by `id(team)`, once they name every one; else `None`. `seeding(winners, rng)`: one drawn order of the same imagined season, a `Seeding(conference, order, division_winners)` per conference in file order: `order` every team of the conference, best first; `division_winners` one per division with teams.
+- `weekly_standings(lge, week)`: every team's regular-season `Record` of `fbpro98_lge` as the standings stood after `week`, keyed by `id(team)`; `None` while a game up to that week is not played yet. Week 0 is before the first game, and a week past the regular season is the whole of it.
 - `playoff_rounds(lge)`: each playoff round's played and unplayed games, in file order.
 - `wlt_percentage(wins, ties, games)`: the W-L-T % of a record, exact (`Fraction`); 0 with no game. The one place that says what a tie is worth (`TIE_VALUE` in `steps.py`); the steps and the standings tool both use it.
 - `StandingsError`: the two files, the team moves and the touchdown records do not fit together: a record for a team the ranked file does not have, or a team repeated.
@@ -80,7 +89,7 @@ Tie-breaking is a game rule, not part of the file format, so it lives here. The 
 src/athc/fbpro98_standings/
 ├── __init__.py    # public API: Standings, StandingsError, TeamTouchdownRecord, touchdown_records,
 │                  #   TieBreak, StepName, Bracket, NoBracket, Chances, Seeding, PlayoffRace,
-│                  #   bracket_of, playoff_rounds, wlt_percentage
+│                  #   bracket_of, playoff_rounds, weekly_standings, wlt_percentage
 ├── standings.py   # Standings, TieBreak
 ├── ranker.py      # Ranker, the one ranking engine, in tiers
 ├── known.py       # known_places(): each place nothing left to play can change
@@ -90,6 +99,7 @@ src/athc/fbpro98_standings/
 ├── moves.py       # match the previous season's teams to the current season's
 ├── season.py      # one LgeFile as numbered teams, results, playoff facts and net touchdowns;
 │                  #   imagined games as open results
+├── weeks.py       # weekly_standings()
 ├── touchdowns.py  # TeamTouchdownRecord, touchdown_records(); the records checked against the ranked file
 └── errors.py      # StandingsError
 ```
@@ -150,4 +160,4 @@ Where a source is silent, athc chose:
 
 ### Testing
 
-- `tests/unit/fbpro98_standings/`: each step and each list on built leagues; every division and conference tie-breaker deciding a built league where the next step would have reversed it; the PNFL's real files (the season-end division standings of 2044, 2045, 2046 and 2048 as the game showed them, and of 2043 by the manual's steps; the 2046 and 2047 rankings as the league published them; the 2047 known places after week 16, each playoff round and the final), the PCFL's final worked by hand, two seasons, the touchdown records at their limits, every error; by record and the tie-break reasons (one team, several, a division winner, the coin, none); the open steps and tiers, the bracket's shapes and every reason it has none, and one imagined season's shares on built leagues and real files. Matrix: [tests/unit/fbpro98_standings/README.md](../../tests/unit/fbpro98_standings/README.md).
+- `tests/unit/fbpro98_standings/`: each step and each list on built leagues; every division and conference tie-breaker deciding a built league where the next step would have reversed it; the PNFL's real files (the season-end division standings of 2044, 2045, 2046 and 2048 as the game showed them, and of 2043 by the manual's steps; the 2046 and 2047 rankings as the league published them; the 2047 known places after week 16, each playoff round and the final), the PCFL's final worked by hand, two seasons, the records after each week of 2047 and of 2049 under way, the touchdown records at their limits, every error; by record and the tie-break reasons (one team, several, a division winner, the coin, none); the open steps and tiers, the bracket's shapes and every reason it has none, and one imagined season's shares on built leagues and real files. Matrix: [tests/unit/fbpro98_standings/README.md](../../tests/unit/fbpro98_standings/README.md).

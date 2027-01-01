@@ -7,13 +7,14 @@ from functools import partial
 
 import numpy as np
 
-from athc.scorebug.display import Display, Play
+from athc.scorebug.display import Display, Play, Record
 from athc.scorebug.picture import GAME_WIDTH, Image, Picture
 from athc.scorebug.teams import LETTERED_CITIES
 from athc.scorebug.video import scoreboard
 from athc.scorebug.video.clock import RunningClock
 from athc.scorebug.video.names import NameTracker, TextReader, read_team
 from athc.scorebug.video.pause import GameTime
+from athc.scorebug.video.records import read_records
 from athc.scorebug.video.scoreboard import Score
 from athc.scorebug.video.screens import (
     VIEW_AREA,
@@ -41,6 +42,7 @@ from athc.scorebug.video.toss import (
     Toss,
     away_kicks,
     cut_box,
+    cut_records,
     cut_teams,
     has_box,
     has_square,
@@ -119,7 +121,7 @@ class _Snap:
 
 @dataclass
 class GameReader:
-    """Follows one game's score, team names, clock and timeouts."""
+    """Follows one game's score, team names, records, clock and timeouts."""
 
     score: ScoreTracker = field(default_factory=ScoreTracker)
     away_name: NameTracker = field(default_factory=NameTracker)
@@ -178,6 +180,18 @@ class GameReader:
     # The teams' nicknames, from the stadium screen; empty if it was not seen.
     away_nickname: str = ""
     home_nickname: str = ""
+    # The week in the video's title, None without one. It tells how many games a record
+    # has.
+    week: int | None = None
+    # Each team's record before this game, from the stadium screen; None until one was
+    # read there.
+    away_record: Record | None = None
+    home_record: Record | None = None
+    # What the league file said of this game, for when its video is back: what it was
+    # asked about, and both records, None if it has none. Only the main thread has to do
+    # with these.
+    league_asked: tuple[object, ...] | None = None
+    league_records: tuple[Record, Record] | None = None
     # One reader for each team on the stadium screen, so that a still screen is read
     # once.
     _read_away: TextReader[tuple[str, str]] = field(
@@ -186,6 +200,9 @@ class GameReader:
     _read_home: TextReader[tuple[str, str]] = field(
         default_factory=lambda: TextReader(read_team)
     )
+    # The same for both records, with the week that they were read for.
+    _read_records: TextReader[tuple[Record | None, Record | None]] | None = None
+    _records_week: int | None = None
     # The same for the coin toss's sentence, with the teams that it was read for: the
     # same box says more once they are known.
     _read_box: TextReader[Toss | None] | None = None
@@ -199,6 +216,11 @@ class GameReader:
         if self._announced is Play.EXTRA_POINT and self._two_point:
             return Play.TWO_POINT
         return self._announced
+
+    @property
+    def has_record(self) -> bool:
+        """Tell whether a team's record was read."""
+        return self.away_record is not None or self.home_record is not None
 
     @property
     def is_playing(self) -> bool:
@@ -298,7 +320,8 @@ class GameReader:
         return False
 
     def _see_teams(self, frame: Image, picture: Picture) -> bool:
-        """Take both teams from the stadium screen; return True if a city changed."""
+        """Take both teams and their records from the stadium screen; return True if a
+        city changed."""
         away_city, away_nickname, home_city, home_nickname = cut_teams(frame, picture)
         away = self._read_away(away_city, away_nickname)
         home = self._read_home(home_city, home_nickname)
@@ -306,7 +329,20 @@ class GameReader:
             self.away_nickname = away[1]
         if any(home):
             self.home_nickname = home[1]
+        self._see_records(*cut_records(frame, picture))
         return self.away_name.settle(away[0]) | self.home_name.settle(home[0])
+
+    def _see_records(self, away: Image, home: Image) -> None:
+        """Take both records from their pictures. One that is not clear takes nothing
+        back."""
+        if self._read_records is None or self.week != self._records_week:
+            self._records_week = self.week
+            self._read_records = TextReader(partial(read_records, week=self.week))
+        away_record, home_record = self._read_records(away, home)
+        if away_record is not None:
+            self.away_record = away_record
+        if home_record is not None:
+            self.home_record = home_record
 
     def _read_sentence(self, box: Image) -> Toss | None:
         """Read what the coin toss's box says of this game's two teams."""
@@ -621,7 +657,14 @@ class GameReader:
             home_nickname=home_nickname,
             play=self.play,
             play_clock_in_play=self.play_clock_in_play,
+            away_record=_write_record(self.away_record),
+            home_record=_write_record(self.home_record),
         )
+
+
+def _write_record(record: Record | None) -> str:
+    """Return a record as the display has it: empty if it is not known."""
+    return "" if record is None else str(record)
 
 
 def _show_team(name: str | None, nickname: str) -> tuple[str | None, str]:

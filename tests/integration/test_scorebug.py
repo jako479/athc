@@ -17,24 +17,32 @@ import pytest
 from athc.cli import cli
 from athc.cli.scorebug import scorebug
 from athc.errors import AthcError, ConfigFileError
+from tests.conftest import FILE_NOT_FOUND
 from tests.integration.conftest import ATHC
 
 RUN = "athc.scorebug.app.run"
 HELP = """\
-Usage: athc scorebug [OPTIONS]
+Usage: athc scorebug [OPTIONS] [FILE]
 
   Show a network-style score bug over the game.
 
   Works on the game itself and on a video of a game on YouTube or in Discord.
-  It has no options: every change has a keyboard shortcut, listed when it
-  starts and set in scorebug.toml. Press Ctrl+C to stop.
+  Every change has a keyboard shortcut, listed when it starts and set in
+  scorebug.toml. Press Ctrl+C to stop.
+
+Positional arguments:
+  FILE  League's .lge file, for the teams' records (default: the league's .lge
+        in 'path' in league.toml).
 
 Options:
-  -h, --help  Show this message and exit.
+  --league NAME  League to use (default: the one set with 'athc config set
+                 league').
+  -h, --help     Show this message and exit.
 
   Examples:
 
     athc scorebug
+    athc scorebug E:\\PNFL\\2047\\PNFL.lge
 """
 
 
@@ -85,10 +93,17 @@ def test_help_does_not_start_the_scorebug(
     [
         (["--style", "fox"], "Error: No such option '--style'.\n"),
         (["-x"], "Error: No such option '-x'.\n"),
-        (["fox"], "Error: Got unexpected extra argument (fox).\n"),
+        (
+            ["PNFL.lge", "PCFL.lge"],
+            "Error: Got unexpected extra argument (PCFL.lge).\n",
+        ),
+        (
+            ["PNFL.lge", "--league", "PNFL"],
+            "Error: --league cannot be used with FILE.\n",
+        ),
     ],
 )
-def test_it_has_no_options_and_no_arguments(
+def test_it_has_no_other_options_and_arguments(
     runner, monkeypatch: pytest.MonkeyPatch, args: list[str], reason: str
 ) -> None:
     """Click's own usage error."""
@@ -96,10 +111,54 @@ def test_it_has_no_options_and_no_arguments(
     monkeypatch.setattr(RUN, lambda **options: ran.append(options))
     result = runner.invoke(scorebug, args)
     assert result.exit_code == 2
-    assert result.stderr.startswith("Usage: scorebug [OPTIONS]\n")
+    assert result.stderr.startswith("Usage: scorebug [OPTIONS] [FILE]\n")
     assert result.stderr.endswith(reason)
     assert result.stdout == ""
     assert ran == []
+
+
+# ── the league ────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("args", "file", "league"),
+    [
+        ([], None, None),
+        (["2047\\PNFL.lge"], Path("2047/PNFL.lge"), None),
+        (["--league", "PCFL"], None, "PCFL"),
+    ],
+)
+def test_the_league_that_is_named_reaches_the_scorebug(
+    runner,
+    monkeypatch: pytest.MonkeyPatch,
+    args: list[str],
+    file: Path | None,
+    league: str | None,
+) -> None:
+    ran: list[dict[str, object]] = []
+    monkeypatch.setattr(RUN, lambda **options: ran.append(options))
+    assert runner.invoke(scorebug, args).exit_code == 0
+    (options,) = ran
+    assert (options["league_file"], options["league"]) == (file, league)
+
+
+def test_a_league_file_that_is_not_there_fails_first(runner, tmp_path: Path) -> None:
+    """Not stubbed: also before it is seen that a scorebug runs already."""
+    file = tmp_path / "PNFL.lge"
+    result = runner.invoke(scorebug, [str(file)])
+    assert result.exit_code == 2
+    assert result.stderr == f"FAIL {file}: {FILE_NOT_FOUND}\n"
+    assert result.stdout == ""
+
+
+def test_a_file_that_is_no_league_file_fails(runner, tmp_path: Path) -> None:
+    file = tmp_path / "PNFL.lge"
+    file.write_bytes(b"")
+    result = runner.invoke(scorebug, [str(file)])
+    assert result.exit_code == 2
+    assert result.stderr.startswith(f"FAIL {file}: ")
+    assert result.stderr.count("\n") == 1
+    assert result.stdout == ""
 
 
 # ── the run ───────────────────────────────────────────────────────────────────
@@ -117,7 +176,7 @@ def test_a_run_that_ends_says_stopped(runner, monkeypatch: pytest.MonkeyPatch) -
 def test_what_it_says_goes_through_the_console(
     runner, monkeypatch: pytest.MonkeyPatch, log_dir: Path
 ) -> None:
-    def run(*, progress, warn, warn_traced, fail) -> None:
+    def run(*, progress, warn, warn_traced, fail, **_: object) -> None:
         progress("[1, process 35988] Score: Denver 7, Minnesota 0")
         warn("Failed to register shortcut Ctrl+Alt+S: It is already in use.")
         fail("[1, process 35988] Something does not work.")
@@ -380,7 +439,7 @@ def test_entry_point_subprocess(config_dir: Path, log_dir: Path) -> None:
         env=env,
     )
     assert result.returncode == 0
-    assert result.stdout.startswith("Usage: athc scorebug [OPTIONS]\n")
+    assert result.stdout.startswith("Usage: athc scorebug [OPTIONS] [FILE]\n")
     assert "Show a network-style score bug over the game." in result.stdout
-    assert result.stdout.rstrip().endswith("athc scorebug")
+    assert result.stdout.rstrip().endswith("athc scorebug E:\\PNFL\\2047\\PNFL.lge")
     assert result.stderr == ""

@@ -10,7 +10,7 @@ from athc.scorebug import messages
 from athc.scorebug.display import Cover, Display
 from athc.scorebug.messages import about_window
 from athc.scorebug.picture import GAME_HEIGHT, Image, Picture
-from athc.scorebug.sources import DISCORD, GAME
+from athc.scorebug.sources import DISCORD, GAME, find_week
 from athc.scorebug.video.locate import (
     cut_sides,
     find_picture,
@@ -157,6 +157,12 @@ class Watcher:
         """Return what to show, or None before the first good read."""
         with self._lock:
             return self.game.display
+
+    @property
+    def has_record(self) -> bool:
+        """Tell whether a team's record was read from the stadium screen."""
+        with self._lock:
+            return self.game.has_record
 
     def next_change(self) -> float | None:
         """Return in how many seconds something here changes if no other frame comes:
@@ -368,13 +374,11 @@ class Watcher:
                 self._forget_game()
                 return False
             self._catch_up()
-            # Beside the game's own window nothing is sped up or slowed down.
-            self.game.clock.measures = self.video != GAME
             self._look_for_screen(frame, picture)
             self._look_for_pause(frame, picture)
             if self._screen is not None:
                 return False  # nothing on it tells of the game
-            changed = self.game.read(frame, picture)
+            changed = self._read_game(frame, picture)
             at_break = is_break(frame, picture)
             # That scoreboard may be there for a single frame, which the browser can
             # skip. The field comes right after it.
@@ -382,6 +386,14 @@ class Watcher:
             is_seen = self.game.scoreboard_rendered or at_break
         self._check_place(frame, picture, is_seen)
         return changed
+
+    def _read_game(self, frame: Image, picture: Picture) -> bool:
+        """Have the game read a frame, with what is known of its video; return True if
+        the score or a name changed. Needs the lock."""
+        self.game.week = find_week(self.video)
+        # Beside the game's own window nothing is sped up or slowed down.
+        self.game.clock.measures = self.video != GAME
+        return self.game.read(frame, picture)
 
     def _find_place(self, frame: Image) -> Picture | None:
         """Return where the picture is in this frame, as far as that is known."""
@@ -460,7 +472,7 @@ class Watcher:
             # Another video may have started during the search. This frame gets read
             # before the live ones, which are newer, get their turn.
             if self.game is game and self._settle(frame, found):
-                self.game.read(frame, found)
+                self._read_game(frame, found)
 
     def _in_place(self, frame: Image, picture: Picture) -> bool:
         if still_there(frame, picture):

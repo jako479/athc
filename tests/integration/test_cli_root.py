@@ -33,6 +33,7 @@ from athc.cli.injuries import injuries
 from athc.cli.profile.check import check as profile_check
 from athc.cli.profile.copy import copy as profile_copy
 from athc.cli.profile.diff import diff as profile_diff
+from athc.cli.scorebug import scorebug
 from athc.cli.standings import standings
 from tests.conftest import LEAGUE, OTHER_LEAGUE, league_not_found, no_league_selected
 from tests.integration.conftest import DATA, GP_OFFENSE, OFF1, RULES_TOML
@@ -57,6 +58,7 @@ LEAGUE_COMMANDS = [
     injuries,
     standings,
     fpi,
+    scorebug,
 ]
 
 
@@ -131,7 +133,7 @@ def _unknown_league_args(command: click.Command, tmp_path: Path) -> list[str]:
         return [str(OFF1), str(GP_OFFENSE)]
     if command is convert_pdb:
         return [str(DATA / "48W17.pdb"), str(tmp_path / "out.xlsx")]
-    if command in (injuries, standings, fpi):
+    if command in (injuries, standings, fpi, scorebug):
         return []
     return ["--season", "2048", "--previous", str(tmp_path)]  # generate_schedule
 
@@ -297,7 +299,7 @@ USAGE_CASES = [
     (("profile", "diff"), "athc profile diff [OPTIONS] PROFILE1 PROFILE2"),
     (("generate-schedule",), "athc generate-schedule [OPTIONS] [OUTPUT_FOLDER]"),
     (("autocontinue",), "athc autocontinue [OPTIONS]"),
-    (("scorebug",), "athc scorebug [OPTIONS]"),
+    (("scorebug",), "athc scorebug [OPTIONS] [FILE]"),
     (("playpool",), "athc playpool [OPTIONS] COMMAND [ARGS]..."),
     (("playpool", "check"), "athc playpool check [OPTIONS] [FOLDER]"),
     (("check-ppp",), "athc check-ppp [OPTIONS] [FOLDER | FILE FILE]"),

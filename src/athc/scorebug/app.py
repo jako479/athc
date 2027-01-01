@@ -11,11 +11,13 @@ import time
 import tkinter as tk
 from collections.abc import Callable
 from functools import partial
+from pathlib import Path
 
 import cv2
 
 from athc.errors import AthcError, ConfigFileError
 from athc.scorebug import keys, messages, windows
+from athc.scorebug.league import LeagueRecords, find_league, open_league
 from athc.scorebug.look import Look, load_look
 from athc.scorebug.messages import Say, about_window
 from athc.scorebug.scorebug import Scorebug
@@ -66,6 +68,8 @@ class App:
         # What tells where the videos are in Chrome. Without it, Chrome's windows are
         # searched like all others.
         self.videos: ChromeVideos | None = None
+        # What knows the teams' records from the league file, None without a league.
+        self.league: LeagueRecords | None = None
         # What knows where the watched windows are, by Windows' events.
         self.events = WindowEvents()
         # What brings the news of all others to this thread.
@@ -93,6 +97,10 @@ class App:
         """Run until Ctrl+C."""
         # First, as a mistake in the settings file ends it before anything else starts.
         self._start_shortcuts()
+        # The one that the command names comes before the one in athc's settings.
+        self.league = self.league or open_league()
+        if self.league is not None:
+            messages.progress(f"Team records: {self.league.file}")
         self.wakeups.start()
         if self.videos is not None:
             self.videos.on_news = self.wakeups.wake
@@ -389,6 +397,7 @@ class App:
                 self.events,
                 self.videos,
                 self.wakeups.wake,
+                self.league,
             )
             self.scorebugs[handle], self.count = each, number
         each.waits = False
@@ -423,24 +432,31 @@ class App:
 
 def run(
     *,
+    league_file: Path | None = None,
+    league: str | None = None,
     progress: Say | None = None,
     warn: Say | None = None,
     warn_traced: Say | None = None,
     fail: Say | None = None,
 ) -> None:
-    """Run the scorebug until Ctrl+C. It has no options: everything has a shortcut.
+    """Run the scorebug until Ctrl+C. Everything that can be changed has a shortcut.
+
+    The teams' records are from `league_file`, or else from the file of `league`, a
+    league in athc's settings. With neither they are from the league set there.
 
     `progress` hears what happens, `warn` what is wrong while it goes on, and `fail`
     what does not work; `warn_traced` hears a warning about an error while that error
     is handled, so its caller can keep the traceback. Nothing is printed or logged
     here.
 
-    Raise AthcError if a scorebug is already running, and ConfigFileError if the
-    settings file is wrong, before it starts. Ctrl+C before it runs is the usual
+    Raise AthcError or OSError if the league that is named cannot be read, AthcError if
+    a scorebug is already running, and ConfigFileError if the settings file is wrong,
+    before it starts. Ctrl+C before it runs is the usual
     KeyboardInterrupt; once it runs, Ctrl+C is its usual end.
     """
     messages.connect(progress=progress, warn=warn, warn_traced=warn_traced, fail=fail)
     try:
+        records = find_league(league_file, league)
         if not windows.claim(ONLY_ONE):
             raise AthcError("Failed to start: athc scorebug is already running.")
         windows.use_real_pixels()
@@ -451,6 +467,7 @@ def run(
             partial(messages.progress, "Its terminal was closed.")
         )
         running = App(look)
+        running.league = records
         running.videos = ChromeVideos()
         running.run()
     finally:

@@ -110,6 +110,9 @@ Stadium. `stadium_3com` is the same screen of 48W12 Cardinals @ 49ers (16.67 s):
 stadium, and a city of two words. That recording leaves out the title bar of the game's
 window, so the top of the frame is black.
 
+`stadium_ties` is the stadium screen of 47W15 Broncos @ Steelers (14.00 s), where both teams have
+a tie in their records: 8-5-1 and 5-8-1. Its game is at 0.807, 0.724 and 0.9974 of its size.
+
 `toss_box_overtime` is the box before overtime in 48W2 (2676.50 s), with the coin, as at
 the start of the game. `toss_box_on_black` is the box at the start of 48W12 Cardinals @
 49ers (29.38 s): "CHICAGO: San Francisco chooses to receive. Choose goal to defend." That

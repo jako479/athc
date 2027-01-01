@@ -21,6 +21,19 @@ def video_title(window_title: str) -> str:
     return re.sub(r"^\(\d+\+?\) ", "", name)
 
 
+def find_week(video: str) -> int | None:
+    """Return the week in a title such as "49W16 Dolphins@Chargers"."""
+    week = re.search(r"\d+W(\d{1,2})\b", video)
+    return int(week[1]) if week else None
+
+
+def find_season(video: str) -> int | None:
+    """Return the season in a title such as "49W16 Dolphins@Chargers", also without a
+    week: 49 for the league's year 2049."""
+    season = re.search(r"(\d+)W(?:\d{1,2})?\b", video)
+    return int(season[1]) if season else None
+
+
 def whats_on(handle: int) -> str | None:
     """Return what a window shows, such as a video's name; None if it is no source."""
     title = windows.get_title(handle)

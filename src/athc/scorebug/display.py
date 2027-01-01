@@ -43,6 +43,20 @@ def ordinal(number: int) -> str:
     return f"{number}{ending}"
 
 
+@dataclass(frozen=True, slots=True)
+class Record:
+    """How many games a team has won, lost and tied."""
+
+    wins: int
+    losses: int
+    ties: int = 0
+
+    def __str__(self) -> str:
+        """Return it as the game writes it, such as "9-2", or "7-6-1" with a tie."""
+        ties = f"-{self.ties}" if self.ties else ""
+        return f"{self.wins}-{self.losses}{ties}"
+
+
 @dataclass(frozen=True)
 class Display:
     """What the overlay shows."""

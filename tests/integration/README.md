@@ -921,7 +921,9 @@ The command alone, in `test_scorebug.py`, with the tool's entry `athc.scorebug.a
 |---|---|---|---|---|
 | Help | `--help`, `-h`, 78 wide as an 80-column console | exit 0; stdout: the whole screen, the summary, the description and `Examples:` last | `test_help_has_the_summary_the_description_and_the_examples` `[P]` | ☑ |
 | Help starts nothing | `--help` | `run` not called | `test_help_does_not_start_the_scorebug` | ☑ |
-| No options, no arguments | `--style fox`, `-x`, `fox` | exit 2; stderr: Click's usage error; `run` not called | `test_it_has_no_options_and_no_arguments` `[P]` | ☑ |
+| No other options or arguments | `--style fox`, `-x`, two files, a file with `--league` | exit 2; stderr: Click's usage error, or `Error: --league cannot be used with FILE.`; `run` not called | `test_it_has_no_other_options_and_arguments` `[P]` | ☑ |
+| The league that is named | nothing; a file; `--league PCFL` | `run` gets neither; the file; the name | `test_the_league_that_is_named_reaches_the_scorebug` `[P]` | ☑ |
+| A league file that is not there; one that is empty | `run` not stubbed | exit 2; stderr: one `FAIL <file>: ...` line; stdout empty | `test_a_league_file_that_is_not_there_fails_first`, `test_a_file_that_is_no_league_file_fails` | ☑ |
 | The run ends (Ctrl+C while it runs) | `run` returns | exit 0; stdout: `Stopped.\n`; stderr empty | `test_a_run_that_ends_says_stopped` | ☑ |
 | The callbacks reach the console | `run` says a progress, a warning, a failure and a warning with its error | stderr: each line, `WARN` / `FAIL` labeled; stdout: `Stopped.\n`; the run log has each line with its level, and one traceback | `test_what_it_says_goes_through_the_console` | ☑ |
 | A title an old console cannot show | a progress line with `★`; standard output and standard error opened as cp1252, the way Python opens them | exit 0; stderr: the line with `\u2605` in the star's place; stdout: `Stopped.\n`; the title in the run log | `test_a_title_an_old_console_cannot_show_does_not_end_the_run` | ☑ |

@@ -46,6 +46,17 @@ athc standings                  DONE
 
 ## scorebug
 
+- Where team records come from (2026-12-31): each team's wins, losses and
+  ties before the game that shows come from the league's `.lge`, found by the
+  season and week of the video's title or else by the two teams and who is at
+  home, and counted by the standings library's `weekly_standings`. Where the
+  file has no answer they are read from the stadium screen by template
+  matching, both together, as both teams have played as many games. The file
+  wins where both have them. An unknown record is `None`, and an empty text
+  in `Display`. `athc.toml`, `league.toml` and the `.lge` are only read;
+  trouble with them is a `WARN`. Checked on real league files and on
+  YouTube's pictures from 144p to 1080p, not on a stream in Discord or on
+  the game's own window.
 - `athc scorebug` (2026-12-31): a network-style score bug over the game
   itself, or over a video of it on YouTube or in Discord: the score,
   quarter, time, timeouts, down and distance, in plain text or as the bar
@@ -77,10 +88,11 @@ athc standings                  DONE
   screen and at the coin toss. Every team of the NFL, the PNFL and the PCFL
   is a line of `data/teams.txt`; the templates of the game's letters are in
   `data/templates.npz`. Windows OCR and its seven `winrt` packages are gone.
-- As an athc tool: it has no options; its lines go through athc's console
-  and into the run log, with no log of its own; a second one, a wrong name
-  or value in its settings file and a missing module are a `FAIL` and exit
-  code 2. The package prints nothing itself: `run` takes callbacks and
+- As an athc tool: `FILE` or `--league NAME` picks the league for the teams'
+  records, and all else has a shortcut; its lines go through athc's console
+  and into the run log, with no log of its own; a second one, a league that
+  is named and cannot be read, a wrong name or value in its settings file and
+  a missing module are a `FAIL` and exit code 2. The package prints nothing itself: `run` takes callbacks and
   hands them to `messages.py`, which its modules and threads speak through.
 - Settings: all of them are in a file of its own, `scorebug.toml`, beside
   `athc.toml`: `[shortcuts]`, and the look used last under `[last_used]`.
@@ -91,13 +103,13 @@ athc standings                  DONE
   `src/athc/cli/scorebug.py`, the tests in `tests/unit/scorebug/` with their
   frames and clips in `data/`, the picture tools in
   `tools/scorebug/` and their pictures in `docs/images/scorebug/`.
-- Tests: `tests/unit/scorebug` (4,051), `tests/integration/test_scorebug.py`
+- Tests: `tests/unit/scorebug` (4,311), `tests/integration/test_scorebug.py`
   for the command, and `tests/ai_driven`, a test on two games and two
   YouTube videos that is run by hand. The hand-run test passed on
   2026-12-31, before the game's own window was read by its picture: that has
   not been tried on real windows. The installer's Sandbox test has not been
   run since the move.
-- Open: seventeen entries in [TODO.md](TODO.md), four with a design in
+- Open: sixteen entries in [TODO.md](TODO.md), four with a design in
   `docs/design/TODO/`.
 - Design: [docs/design/scorebug.md](docs/design/scorebug.md); a new season
   and a new color: [scorebug-new-season.md](docs/design/scorebug-new-season.md),
@@ -571,6 +583,8 @@ Reads conference, division and team names, rosters and the games from a
 league's `.lge`. Docs: [design](docs/design/fbpro98_lge.md),
 [spec](docs/formats/lge.md)
 
+- `Record.of` (2026-12-31): counts a record from a team's scores; the
+  reader and the standings library both use it.
 - Spec names (2026-12-18): a roster's 10 bytes at 0xBD are
   `draft_strategy_ranks` and its 60 bytes at 0x107 `rating_weights`, both
   still kept as read.
@@ -736,6 +750,9 @@ athc applies the rules, each step's arithmetic and the readings), the
 manual's rules in full in [fbpro98-tie-breaking.md](docs/specs/fbpro98-tie-breaking.md),
 other leagues' [side by side](docs/research/standings-tie-breakers.md).
 
+- Records by week (2026-12-31): `weekly_standings` gives every team's
+  regular-season record as the standings stood after a week, or `None`
+  while a game up to then is not played yet. `athc scorebug` uses it.
 - A drawn seeding (2026-12-18): `PlayoffRace.seeding` draws one of the
   orders an imagined season allows, each conference's teams best first with
   its division winners, as likely as `chances` counts it; `playoff_rounds`
@@ -771,8 +788,8 @@ other leagues' [side by side](docs/research/standings-tie-breakers.md).
   season-end standings of 2044, 2045, 2046 and 2048.
 - One season, or last season's results for this season's divisions and
   teams, with team moves for teams whose name changed; a seeded coin toss.
-- Library in, with unit tests. Used by `athc standings`, `athc fpi` and
-  `generate-schedule`.
+- Library in, with unit tests. Used by `athc standings`, `athc fpi`,
+  `athc scorebug` and `generate-schedule`.
 
 ## fbpro98_stats (library)
 

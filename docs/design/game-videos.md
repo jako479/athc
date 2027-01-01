@@ -75,6 +75,10 @@ Vikings@Cardinals` is from week 15, the only game of these two there that season
 | What shows | Video | Where |
 | :--- | :--- | :--- |
 | Stadium screen | [48W2 Redskins@Eagles](https://www.youtube.com/watch?v=5vBmvM3Si7Y) | 0:16, and 21:21 after halftime |
+| Stadium screen, records with a tie: 2-4-1 and 4-2-1 | [47W8 Steelers@Broncos](https://www.youtube.com/watch?v=kb5hOSgLXdU) | 0:12 |
+| Stadium screen, records with a tie: 8-5-1 and 5-8-1 | [47W15 Broncos@Steelers](https://www.youtube.com/watch?v=QuA9vPAIki8) | 0:12 |
+| Stadium screen in the playoffs, where every record is 0-0 | [47W17 Broncos@Dolphins](https://www.youtube.com/watch?v=BHFQnN8hwbE) | 0:12 |
+| Stadium screen with HOME at the top and VISITOR at the bottom | [48W19 Dolphins@Cardinals](https://www.youtube.com/watch?v=el4-p3_-2Es) | 0:14 |
 | Stadium screen, a city of two words | [48W12 Cardinals@49ers](https://www.youtube.com/watch?v=UqoF1EkVtFA) | 0:16 |
 | Coin toss: heads or tails, the menu, who chose | [48W2 Redskins@Eagles](https://www.youtube.com/watch?v=5vBmvM3Si7Y) | 0:19 to 0:28 |
 | Coin toss on black | [48W12 Cardinals@49ers](https://www.youtube.com/watch?v=UqoF1EkVtFA) | 0:29 |

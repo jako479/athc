@@ -2,7 +2,7 @@
 
 Cases covered for the standings library. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-One row per behavior. `[P]` = parametrized. Input: `built` = a league built in code (`leagues.py`), its games played or not, with touchdown records built in code where the row says so; `golden` = a real `.lge` from `tests/unit/fbpro98_lge/data/`, with the season's records from its `.dat` in `tests/unit/fbpro98_stats/data/` (`real_touchdowns`) where the row says so; `lists` = the tables in `rules.py`; `engine, made-up steps` = `Ranker` run with steps written in the test. A "decides" row holds one built league per step: the teams are level on every earlier step, the step decides them, and the next step would have reversed them; each order was worked by hand from `steps.py`, and the comment above each league gives the deciding values. Status: ☑ done. **Implemented** — `pytest tests/unit/fbpro98_standings` → 196 passing.
+One row per behavior. `[P]` = parametrized. Input: `built` = a league built in code (`leagues.py`), its games played or not, with touchdown records built in code where the row says so; `golden` = a real `.lge` from `tests/unit/fbpro98_lge/data/`, with the season's records from its `.dat` in `tests/unit/fbpro98_stats/data/` (`real_touchdowns`) where the row says so; `lists` = the tables in `rules.py`; `engine, made-up steps` = `Ranker` run with steps written in the test. A "decides" row holds one built league per step: the teams are level on every earlier step, the step decides them, and the next step would have reversed them; each order was worked by hand from `steps.py`, and the comment above each league gives the deciding values. Status: ☑ done. **Implemented** — `pytest tests/unit/fbpro98_standings` → 224 passing.
 
 ## touchdowns.py
 
@@ -29,6 +29,17 @@ One row per behavior. `[P]` = parametrized. Input: `built` = a league built in c
 | Net touchdowns by team number; none given | built | (0, 4, 0, 0); all 0 | `test_net_touchdowns_by_team_number`, `test_net_touchdowns_default_to_zero` | ☑ |
 | Imagined games: open results for both teams, after the played ones; the season they came from unchanged | built | results, `has_open` | `test_imagined_games_are_open_results_for_both_teams` | ☑ |
 | Real season after the final; after week 16 | golden | 18 teams, 16 games, Miami 4, Minnesota 3; the eight teams round 1 names | `test_real_season`, `test_real_season_between_the_regular_season_and_round_one` | ☑ |
+
+## weeks.py
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| Week 0 | golden, 2047 | 0-0 for all 18 teams | `test_week_0_is_before_the_first_game` | ☑ |
+| Week 14 | golden, 2047 | Broncos 8-5-1, Steelers 5-8-1, Ravens 12-2 | `test_a_week_in_the_middle` | ☑ |
+| The last week, one past it, and the last playoff round's | golden, 2047 | every `team.record`, without the playoffs; Broncos 9-6-1 | `test_the_last_week_and_any_later_one_are_the_whole_regular_season` `[P]` | ☑ |
+| Weeks 0 to 16 | golden, 2047 | as many games for each team as the week's number | `test_every_week_adds_one_game_for_each_team` `[P]` | ☑ |
+| The last week played; the two after it | golden, 2049 after week 14 | every `team.record`; None | `test_the_last_week_played_of_a_season_under_way` / `test_a_week_not_played_yet_has_no_standings` `[P]` | ☑ |
+| A week with one game left, and the one before it | built | None; records | `test_a_week_half_played_has_no_standings_and_the_one_before_it_does` | ☑ |
 
 ## steps.py and rules.py
 

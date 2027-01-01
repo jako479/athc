@@ -10,6 +10,7 @@ before a write or after an edit (the reader does not call it).
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from athc.fbpro98_lge.schema import (
@@ -39,6 +40,19 @@ class Record:
     ties: int
     points_for: int
     points_against: int
+
+    @classmethod
+    def of(cls, scores: Iterable[tuple[int, int]]) -> Record:
+        """The record of a team's games, each as what it scored and what it
+        allowed."""
+        games = list(scores)
+        return cls(
+            wins=sum(scored > allowed for scored, allowed in games),
+            losses=sum(scored < allowed for scored, allowed in games),
+            ties=sum(scored == allowed for scored, allowed in games),
+            points_for=sum(scored for scored, _ in games),
+            points_against=sum(allowed for _, allowed in games),
+        )
 
     @property
     def games(self) -> int:

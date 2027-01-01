@@ -319,7 +319,7 @@ def _records(weeks: list[list[_RawGame]], team_count: int) -> list[Record]:
         for home, home_score, away, away_score, _ in games:
             scores[home - 1].append((home_score, away_score))
             scores[away - 1].append((away_score, home_score))
-    return [_record(team_scores) for team_scores in scores]
+    return [Record.of(team_scores) for team_scores in scores]
 
 
 def _games(weeks: list[list[_RawGame]], teams: list[Team]) -> list[list[Game]]:
@@ -336,16 +336,6 @@ def _games(weeks: list[list[_RawGame]], teams: list[Team]) -> list[list[Game]]:
         ]
         for games in weeks
     ]
-
-
-def _record(scores: list[tuple[int, int]]) -> Record:
-    return Record(
-        wins=sum(scored > allowed for scored, allowed in scores),
-        losses=sum(scored < allowed for scored, allowed in scores),
-        ties=sum(scored == allowed for scored, allowed in scores),
-        points_for=sum(scored for scored, _ in scores),
-        points_against=sum(allowed for _, allowed in scores),
-    )
 
 
 def _build(

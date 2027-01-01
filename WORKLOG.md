@@ -4,6 +4,16 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-31 — **scorebug**: the networks show each team's record, and the
+  scorebug knew none. The stadium screen has it, but not in the playoffs, and
+  not for a video that is started later. The league file has every game by
+  week, so it comes first, and the stadium screen only fills in. What matters
+  is the record before the game that shows, not today's: the game is looked up
+  by the title's season and week, and the standings library got a function for
+  the standings after a week, so nothing is counted in two ways. On the
+  stadium screen single digits were too unsure in small videos. Both teams
+  have always played as many games, so the two records are read together, and
+  the week of the title says how many. The score bug could show them already.
 - 2026-12-31 — **scorebug**: one rule placed all modern logos of a network, and
   on Prime, NBC and CBS many were far from the real ones: the networks place
   them by hand. So each was measured by its edges on the real score bugs, and

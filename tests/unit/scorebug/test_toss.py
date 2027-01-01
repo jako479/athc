@@ -5,11 +5,12 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from athc.scorebug.display import Play
+from athc.scorebug.display import Play, Record
 from athc.scorebug.picture import Image, Picture
 from athc.scorebug.video import reader, toss
 from athc.scorebug.video.names import read_team
 from athc.scorebug.video.reader import GameReader
+from athc.scorebug.video.records import read_records
 from athc.scorebug.video.screens import cut_view
 from athc.scorebug.video.template_matching import Font, assemble, measure
 from athc.scorebug.video.toss import (
@@ -24,6 +25,7 @@ from athc.scorebug.video.toss import (
     MIN_HEADS_TAILS_MATCH,
     MIN_LEAD,
     MIN_STADIUM_MATCH,
+    RECORD_GRAY,
     SENTENCE_SURE,
     SQUARE_AREA,
     STADIUM_LABELS,
@@ -33,6 +35,7 @@ from athc.scorebug.video.toss import (
     _break_lines,
     away_kicks,
     cut_box,
+    cut_records,
     cut_teams,
     has_box,
     has_square,
@@ -227,6 +230,25 @@ def test_the_words_are_cut_without_the_photo_behind_them(frame):
         assert image.min() == 100
         assert image.max() > 200
         assert (image == 100).mean() > 0.6
+
+
+@pytest.mark.parametrize("scale", [0.7, 1, 1.5, 2.25])
+@pytest.mark.parametrize("name", [*STADIUMS, "stadium_ties"])
+def test_the_records_are_cut_without_the_photo_behind_them(in_window, name, scale):
+    window = in_window(name, scale, 100, 0)
+    for image in cut_records(window, Picture(100, 0, scale)):
+        assert image.shape == (24, 88)
+        assert image.dtype == np.uint8
+        assert image.min() == 50
+        assert image.max() > 200
+
+
+@pytest.mark.parametrize(("gray", "cut"), [(49, 50), (50, 50), (51, 51)])
+def test_the_photo_behind_a_record_is_a_gray_of_50_at_least(gray, cut):
+    assert RECORD_GRAY == 50
+    screen = np.full((480, 616, 3), gray, np.uint8)
+    for image in cut_records(screen, WHOLE):
+        assert (image == cut).all()
 
 
 @pytest.mark.parametrize(
@@ -693,6 +715,101 @@ def test_the_stadium_screen_names_the_teams_and_nothing_else(game):
     assert (seen.away_nickname, seen.home_nickname) == ("redskins", "eagles")
     assert seen.display is None
     assert seen.toss_up
+
+
+TIES = "8-5-1", "5-8-1"
+
+
+def records_of(game: Game) -> tuple[str, str]:
+    """Return both records as the display has them."""
+    display = game.reader.display
+    assert display is not None
+    return display.away_record, display.home_record
+
+
+def without_records(screen: Image) -> Image:
+    """Return a stadium screen with plain gray where its records were."""
+    screen[92:118, 490:582] = screen[398:424, 36:124] = 60
+    assert is_stadium(screen, WHOLE)
+    return screen
+
+
+def test_the_stadium_screen_tells_the_records(game):
+    assert not game.reader.has_record
+    game.show("stadium_ties")
+    assert game.reader.has_record
+    game.show("one_frame_7_0")
+    assert records_of(game) == TIES
+
+
+def test_without_a_stadium_screen_no_record_is_known(game):
+    game.show("one_frame_7_0")
+    assert records_of(game) == ("", "")
+    assert not game.reader.has_record
+
+
+def test_one_record_is_enough_to_have_one():
+    assert GameReader(away_record=Record(0, 0)).has_record
+    assert GameReader(home_record=Record(0, 0)).has_record
+
+
+def test_records_that_cannot_be_read_take_nothing_back(game, frame):
+    game.show("stadium_ties", "one_frame_7_0")
+    game.reader.read(without_records(frame("stadium_ties")), WHOLE)
+    assert records_of(game) == TIES
+    # Another one that is sure counts.
+    game.show("stadium_3com")
+    assert records_of(game) == ("9-2", "6-5")
+
+
+@pytest.mark.parametrize(
+    ("away", "home", "shown"),
+    [
+        (Record(9, 2), None, ("9-2", "")),
+        (None, Record(6, 5), ("", "6-5")),
+        # A record like any other, and not one that is not known.
+        (Record(0, 0), Record(0, 0), ("0-0", "0-0")),
+    ],
+)
+def test_the_display_has_each_record_as_text(game, away, home, shown):
+    game.show("one_frame_7_0")
+    game.reader.away_record, game.reader.home_record = away, home
+    assert records_of(game) == shown
+
+
+@pytest.fixture
+def record_reads(monkeypatch) -> list[int | None]:
+    """The week of each time that both records are read."""
+    weeks: list[int | None] = []
+
+    def count(away: Image, home: Image, week: int | None):
+        weeks.append(week)
+        return read_records(away, home, week)
+
+    monkeypatch.setattr(reader, "read_records", count)
+    return weeks
+
+
+def test_a_still_stadium_screen_is_read_once(game, frame, record_reads):
+    game.show("stadium_ties", "stadium_ties", "stadium_ties")
+    assert record_reads == [None]
+    # The 5 of the home team in place of the visitors' 8, and nothing else.
+    screen = frame("stadium_ties")
+    screen[93:116, 512:523] = screen[399:422, 55:66]
+    for _ in range(2):
+        game.reader.read(screen, WHOLE)
+    assert record_reads == [None, None]
+
+
+def test_the_week_of_the_title_counts_once_it_is_known(game, record_reads):
+    game.reader.week = 17
+    game.show("stadium_ties", "stadium_ties")
+    # The playoffs, where the game has no records.
+    assert not game.reader.has_record
+    game.reader.week = 15
+    game.show("stadium_ties", "stadium_ties", "one_frame_7_0")
+    assert record_reads == [17, 15]
+    assert records_of(game) == TIES
 
 
 def test_the_coin_toss_sets_the_game_up(game):
