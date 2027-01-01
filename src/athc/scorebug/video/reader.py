@@ -2,7 +2,7 @@
 
 import copy
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 
 import numpy as np
@@ -14,6 +14,8 @@ from athc.scorebug.video import scoreboard
 from athc.scorebug.video.clock import RunningClock
 from athc.scorebug.video.names import NameTracker, TextReader, read_team
 from athc.scorebug.video.pause import GameTime
+from athc.scorebug.video.penalty_box import PenaltyReader
+from athc.scorebug.video.play_results import NewDown, ResultsReader, is_away
 from athc.scorebug.video.records import read_records
 from athc.scorebug.video.scoreboard import Score
 from athc.scorebug.video.screens import (
@@ -22,6 +24,7 @@ from athc.scorebug.video.screens import (
     is_break,
     is_injury_up,
     is_kick,
+    is_penalty_up,
     is_referee_up,
     is_report_up,
     is_unrendered_scoreboard,
@@ -29,6 +32,7 @@ from athc.scorebug.video.screens import (
 from athc.scorebug.video.situation import (
     Situation,
     SituationTracker,
+    has_down,
     is_field_clock_gone,
     read_board_play_clock,
     read_call,
@@ -117,6 +121,8 @@ class _Snap:
     # As both were before.
     after_snap: bool
     report_was_up: bool
+    flag: bool
+    told: Situation | None
 
 
 @dataclass
@@ -141,6 +147,14 @@ class GameReader:
     after_snap: bool = False
     # Whether the last frame had an injury message, in the bottom right of the field.
     injury_up: bool = False
+    # Whether there was a penalty and the game has not gone on: no scoreboard, snap,
+    # kick, coin toss or break since.
+    flag: bool = False
+    # The last penalty, whether its box was up in the last frame, and how much wider
+    # than high the picture was at the last results of a play.
+    _penalty: PenaltyReader | None = None
+    _penalty_shows: bool = False
+    _stretch: float = 1.0
     # What was clear so far on the score screen that is showing.
     _board: Situation | None = None
     # Where its scoreboard last put the game; None if the last new strip had none, or
@@ -169,6 +183,16 @@ class GameReader:
     _report_shows: bool = False
     # Whether it showed and no scoreboard has followed yet.
     _report_was_up: bool = False
+    # What the results of a play are read with, None while none are up. What the last
+    # look at them said: the down, the yards to go and whether the visitors have the
+    # ball, None if that stays as it is. And whether their down was told.
+    _results: ResultsReader | None = None
+    _last_said: tuple[int, int, bool | None] | None = None
+    _results_told: bool = False
+    # The down and the ball that the results told since the last scoreboard or snap, and
+    # those that they had told when the scoreboard that is showing came up.
+    _told: Situation | None = None
+    _told_before_board: Situation | None = None
     # What the last score screen announced, and whether the team with the ball then
     # asked for its two-point plays. That makes a two-point play of an extra point.
     _announced: Play = Play.NORMAL
@@ -276,6 +300,7 @@ class GameReader:
         """
         self._clock_shows = False
         self._field_before = None
+        self._close_results()
 
     def move_camera(self) -> None:
         """Take note that the camera may stand elsewhere now, in the same play.
@@ -373,6 +398,7 @@ class GameReader:
         self._keep_time(now)
         self.clock.expect_kick()
         self.after_snap = self._report_shows = self._report_was_up = False
+        self.flag, self._told = False, None
         return starts
 
     def _read_field(
@@ -384,11 +410,20 @@ class GameReader:
         self._report_shows = is_report_up(frame, picture)
         if self._report_shows:
             self._report_was_up = True
-        is_over = (
-            self._report_shows
-            or is_referee_up(frame, picture)
-            or is_break(frame, picture)
-        )
+            self._read_results(frame, picture)
+        else:
+            self._close_results()
+        # Only one of the three shows, so the next is not looked for once one is known.
+        has_referee = not self._report_shows and is_referee_up(frame, picture)
+        on_break = not (self._report_shows or has_referee) and is_break(frame, picture)
+        is_over = self._report_shows or has_referee or on_break
+        if on_break:
+            self.flag = False
+        has_penalty = has_referee and is_penalty_up(frame, picture)
+        if has_penalty:
+            self.flag = True
+            self._read_penalty(frame, picture)
+        self._penalty_shows = has_penalty
         is_black, on_clock = is_dark(view), None
         if is_over or self.toss_up or (is_black and _is_toss(frame, picture)):
             self.leave_field()
@@ -419,7 +454,13 @@ class GameReader:
         snapped = shows_field and self._is_snap(on_clock, frame, picture)
         if snapped:
             without = copy.deepcopy(self.clock)
-            self._snap = _Snap(without, self.after_snap, self._report_was_up)
+            self._snap = _Snap(
+                without,
+                self.after_snap,
+                self._report_was_up,
+                self.flag,
+                self._told,
+            )
         seen = {
             "is_moving": is_moving,
             "is_over": is_over,
@@ -447,7 +488,66 @@ class GameReader:
             # The kick counts as the snap too.
             self.after_snap = True
             # The score screen in between can have been missed.
-            self._report_was_up = False
+            self._report_was_up = self.flag = False
+            self._told = None
+
+    def _read_penalty(self, frame: Image, picture: Picture) -> None:
+        """Take a look at the penalty that is up, until all of it is known."""
+        if self._penalty is None or not self._penalty_shows:
+            self._penalty = PenaltyReader()
+        away, home = self._find_cities()
+        # The box itself does not tell how wide the picture is, but the results of the
+        # plays before did.
+        picture = replace(picture, stretch=self._stretch)
+        self._penalty.read(frame, picture, away, home)
+
+    def _find_cities(self) -> tuple[str, str]:
+        """Return the cities of both teams as they show, empty if one is not known."""
+        away, _ = _show_team(self.away_name.name, "")
+        home, _ = _show_team(self.home_name.name, "")
+        return away or "", home or ""
+
+    def _read_results(self, frame: Image, picture: Picture) -> None:
+        """Take in the results of a play: their down counts once two looks in a row say
+        the same. Nothing changes before that, and they are not read again after it.
+
+        Before a score is known they may be of a game that was just quit.
+        """
+        if self.score.score is None or self._results_told:
+            return
+        if self._results is None:
+            self._results = ResultsReader()
+        said = self._find_new_down(self._results.read(frame, picture))
+        self._stretch = self._results.stretch or self._stretch
+        before, self._last_said = self._last_said, said
+        if said is None or said != before:
+            return
+        self._results_told = True
+        self.situation.see_results(*said)
+        self._told = Situation(
+            down=self.situation.down,
+            to_go=self.situation.to_go,
+            away_has_ball=self.situation.away_has_ball,
+        )
+        self._announced, self._two_point, self.flag = Play.NORMAL, False, False
+
+    def _close_results(self) -> None:
+        """Take note that no results are up: the next ones are of another play."""
+        self._results, self._last_said, self._results_told = None, None, False
+
+    def _find_new_down(
+        self, read: NewDown | None
+    ) -> tuple[int, int, bool | None] | None:
+        """Return the down, the yards to go and whether the visitors have the ball, None
+        if it stays where it is; nothing at all if it is not clear which team has it."""
+        if read is None:
+            return None
+        if not read.city:
+            return read.down, read.to_go, None
+        away_has_ball = is_away(read.city, *self._find_cities())
+        if away_has_ball is None:
+            return None
+        return read.down, read.to_go, away_has_ball
 
     def _see_field_clocks(
         self, seconds_left: int | None, frame: Image, picture: Picture, now: float
@@ -493,6 +593,7 @@ class GameReader:
             self.clock = snap.clock
             self.after_snap = snap.after_snap
             self._report_was_up = snap.report_was_up
+            self.flag, self._told = snap.flag, snap.told
 
     def _is_kick(self, view: Image, shows_field: bool) -> bool:
         """Tell whether the camera moved since the field frame right before this one.
@@ -540,11 +641,13 @@ class GameReader:
         # The game may draw it again, with a black frame in between.
         if not self.on_scoreboard:
             self._board = None
+            self._told_before_board, self._told = self._told, None
             self._has_called = False
             self.clock.open_scoreboard(now)
         self.play_calling = True
         self._tossed = False
         self._report_shows = self._report_was_up = False
+        self._close_results()
         self.injury_up = False
         if aligned is None:
             return False  # nothing on it can be read
@@ -556,7 +659,7 @@ class GameReader:
             return False
         # A score screen that stands still because of a pause has been read twice too.
         self._last_read, self._last_read_at = read, time.monotonic()
-        self.after_snap = False
+        self.after_snap = self.flag = False
         changed = self.score.update(read)
         away, home = scoreboard.cut_names(frame, aligned)
         changed |= self.away_name.update(away)
@@ -565,6 +668,9 @@ class GameReader:
             # The buttons of this score screen tell it anew.
             self._two_point = False
         self._board = read_situation(strip).filled_from(self._board)
+        if self._board.down is None and has_down(strip):
+            # It is there but not clear, as often on the first frame.
+            self._board = self._board.filled_from(self._told_before_board)
         # Whatever this score screen reads replaces our clocks. Where its clock is not
         # clear, the time we counted stays.
         self._keep_time(now)
@@ -659,6 +765,8 @@ class GameReader:
             play_clock_in_play=self.play_clock_in_play,
             away_record=_write_record(self.away_record),
             home_record=_write_record(self.home_record),
+            flag=self.flag,
+            penalty=self._penalty.penalty if self.flag and self._penalty else None,
         )
 
 

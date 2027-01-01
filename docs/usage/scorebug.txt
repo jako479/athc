@@ -30,11 +30,14 @@ Every window with a game has a score bug of its own, all at the same time:
 a video, a stream and the game itself. Start it only once.
 
 The score bug appears after the first score screen in the video, and
-keeps up with every new one. Dots or stripes are the timeouts each team
-has left. It stays up over the scoreboard, and Ctrl+Alt+T sets how
-transparent it is there. It hides at halftime, until the kickoff, at the
-end of the game, and on the game's main menu, where it forgets the game
-you left.
+keeps up with every new one. The new down and distance show as soon as
+the results of the play come up, and FLAG stands in their place after
+a penalty. The bars also name the penalty and the player, and
+highlight the guilty team; what cannot be read is left out. Dots or
+stripes are the timeouts each team has left. It stays up over the
+scoreboard, and Ctrl+Alt+T sets how transparent it is there. It hides
+at halftime, until the kickoff, at the end of the game, and on the
+game's main menu, where it forgets the game you left.
 
 
 ARGUMENTS
@@ -230,6 +233,7 @@ GOOD TO KNOW
   you pause it.
 - After you skip forward or back, an old score or down can show until the
   next score screen.
+- In a small or blurry video a new down can wait for the next score screen.
 - In Firefox, Edge and Discord the scorebug does not notice that a video is
   paused.
 - With hiding during gameplay on, the score bug can also hide while

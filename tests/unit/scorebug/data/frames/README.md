@@ -19,6 +19,22 @@ buttons look most like a report's and sit lower still. `end_line` has no report:
 end line of the end zone looks most like the buttons where a long report has them. All
 three are from Giants @ Jaguars.
 
+The `results` frames that have another word after it are the results of a play, for the down
+that comes next. From 48W1 Broncos @ Vikings: `results_interception` (1:19), `results_punt`
+(3:54) and `results_kickoff` (11:25) say "First down, Denver! First and 10 to go",
+`results_called_back` (17:29) "Fourth and 20 to go" after a penalty, and
+`results_touchdown` (4:51) and `results_field_goal` (11:09) no down. From 48W4 Giants @
+Jaguars: `results_goal` (29:43) says "First down, New York, on the penalty. First and goal",
+and `results_after_penalty` (22:47) the same of Jacksonville, with 10 to go. Of the older
+ones `play_report` says "Second and less than 3 to go", and `play_report_13_lines` and
+`controls_over_a_report` "First down, Jacksonville! First and 10 to go".
+
+Three more are kept at the size of their video. `results_1080` is from 48W15 Broncos @
+Steelers (8:35.50), without the black bars at its sides: "Second and just over 15 to go".
+`results_608` is from 48W2 Redskins @ Eagles (0:49.20), "Second and less than 5 to go", and
+`results_604` from 47W18 Vikings @ Cardinals (3:31.70), "Third and less than 8 to go". Both
+are half a percent wider than they should be, and only read well once that is known.
+
 The `injury` frames have an injury message in the bottom right corner: the name in blue
 for a player on offense, in red for one on defense. `injury_red` is from Broncos @
 Vikings, the others from Giants @ Jaguars. `injury_two_lines` is the shortest message in

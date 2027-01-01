@@ -151,10 +151,10 @@ MIN_BALL_LEAD = 0.20
 class Situation:
     """What a score screen tells besides the score; None where it is unclear."""
 
-    quarter: int | None
-    seconds_left: int | None
-    away_timeouts: int | None
-    home_timeouts: int | None
+    quarter: int | None = None
+    seconds_left: int | None = None
+    away_timeouts: int | None = None
+    home_timeouts: int | None = None
     down: int | None = None
     to_go: int | None = None
     away_has_ball: bool | None = None
@@ -239,6 +239,15 @@ class SituationTracker:
         if self._after_zero is not None:
             self.quarter = self._after_zero
         self.seconds_left = LONGEST_QUARTER
+
+    def see_results(self, down: int, to_go: int, away_has_ball: bool | None) -> None:
+        """Take in the new down that the results of a play tell.
+
+        None for the ball leaves it where it is.
+        """
+        self.down, self.to_go = down, to_go
+        if away_has_ball is not None:
+            self.away_has_ball = away_has_ball
 
     def start_after_toss(self, away_kicks: bool | None) -> None:
         """Take in a coin toss: three timeouts each, no down, the kicker's ball.
@@ -344,7 +353,7 @@ def _says_goal(strip: Image) -> bool:
     return int(letter.max()) - int(np.median(letter)) >= MIN_GOAL_CONTRAST
 
 
-def _has_down(strip: Image) -> bool:
+def has_down(strip: Image) -> bool:
     """Tell whether there is a down in its place, readable or not."""
     green = np.median(_cut(strip, *AROUND_DOWN))
     return bool(np.mean(_cut(strip, *DOWN_COLUMN)) - green >= MIN_DOWN_CONTRAST)
@@ -356,7 +365,7 @@ def read_play(strip: Image, down: int | None) -> Play:
     Kicks have no down, and an extra point is close enough to the end zone for GOAL.
     A down that is there but could not be read is no kick.
     """
-    if down is not None or _has_down(strip):
+    if down is not None or has_down(strip):
         return Play.NORMAL
     return Play.EXTRA_POINT if _says_goal(strip) else Play.KICKOFF
 

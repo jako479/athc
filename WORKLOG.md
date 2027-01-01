@@ -4,6 +4,24 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2027-01-01 — **scorebug**: the networks' flags could name the penalty, the
+  player and the guilty team, but only FLAG was read. Now the box below the
+  referee is read too, with the same letters as the results of a play. In
+  that font a B looks like a D and an H like two l, so a name only counts if
+  it is close to one in the lists of players, the guilty team's first. The
+  team is the one that is not asked to choose, which needs no guessing from
+  the words offense and defense.
+- 2027-01-01 — **scorebug**: FLAG was gone since the scorebug stopped reading
+  the game's memory, and a new down only came with the scoreboard. Both are
+  now read from the picture. A penalty is the referee with the words "please
+  choose:" below him. The down comes from the results of the play, whose text
+  is read with the letters that were trained in athc-experiments. That text
+  only reads well at its exact place, so it is lined up by the two buttons
+  below it first. Every size of video that the league has was checked. Three
+  of them are half a percent too wide, and there a 5 was read as a 3, so the
+  buttons tell the width as well now. A wrong down is worse than a late one,
+  so nothing is told where the mouse pointer covers it or the picture is too
+  blurry.
 - 2027-01-01 — **scorebug**: all bars had the same flag, a yellow box that was
   just there. The real networks each have their own, every one of them moves,
   and then they name the penalty and the player. So they were measured picture

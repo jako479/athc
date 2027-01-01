@@ -7,6 +7,9 @@ game's main menu has such a label too, cut from a screenshot of the game's own w
 A play ends with the referee's picture, or a report with two buttons below it. The image
 of the buttons comes from the game log creator.
 
+With a penalty to accept or decline there are words below the referee. Their image is
+cut from the test frame `penalty_choice`, of 48W4 Giants @ Jaguars.
+
 A scoreboard whose words and numbers did not render is known by its colors.
 
 An injury message is a dark box in the bottom right corner. The images of its two lower
@@ -50,6 +53,12 @@ REFEREE_SIDES = {
     "snow": ((192, 45), (376, 45)),
 }
 MIN_REFEREE_MATCH = 0.68
+# With a penalty the words "please choose:" are below him, after the team that chooses:
+# x, y, width and height of where they can be, as the team's name moves them sideways.
+# They match at 0.78 and up with all six penalties in 48W1 and 48W4, still at 0.71 with
+# two of them in a bad stream, and at 0.48 at most with any other picture of him.
+PENALTY_WORDS_AREA = 190, 318, 270, 25
+MIN_PENALTY_MATCH = 0.63
 # The field shows through between the buttons. They match at 0.79 and up, and anything
 # else at 0.69 at most, or 0.70 in a bad stream: the end line of an end zone.
 # The longer the report, the lower the buttons: they start at row 111 below five lines
@@ -172,6 +181,15 @@ def is_referee_up(frame: Image, picture: Picture) -> bool:
         ):
             return True
     return False
+
+
+def is_penalty_up(frame: Image, picture: Picture) -> bool:
+    """Tell whether the words of a penalty are below the referee.
+
+    Only the words, so this counts only while he is up: the coin toss has them too.
+    """
+    area = picture.cut(frame, *PENALTY_WORDS_AREA)
+    return best_match(area, load_image("please_choose.png"))[0] >= MIN_PENALTY_MATCH
 
 
 def is_report_up(frame: Image, picture: Picture) -> bool:

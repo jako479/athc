@@ -355,7 +355,8 @@ Check 'scorebug: made its settings file' (Test-Path (Join-Path $cfgDir 'scorebug
 # bundle's archive, or it would have said FAIL Missing.)
 foreach ($file in 'athc\scorebug\images\bars\cbs.png', 'athc\scorebug\fonts\RobotoFlex.ttf',
                   'athc\scorebug\fonts\RobotoFlex-OFL.txt', 'athc\scorebug\data\teams.txt',
-                  'athc\scorebug\data\templates.npz', 'windows_capture') {
+                  'athc\scorebug\data\templates.npz',
+                  'athc\scorebug\data\results-letters.npz', 'windows_capture') {
     Check "scorebug: $file bundled" (Test-Path (Join-Path $app "_internal\$file"))
 }
 

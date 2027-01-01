@@ -86,6 +86,17 @@ Vikings@Cardinals` is from week 15, the only game of these two there that season
 | Time-out | [48W7 Broncos@Jaguars](https://www.youtube.com/watch?v=6qItWmiD1Ss) | 17:37 |
 | Overtime, with its coin toss | [48W2 Redskins@Eagles](https://www.youtube.com/watch?v=5vBmvM3Si7Y) | 44:36 |
 | Overtime | [49W7 Redskins@Packers](https://www.youtube.com/watch?v=Q6Vt8IIEKL4) | The end of the game |
+| Penalty, 516 x 360, in the snow | [43W18 Redskins@Cardinals B](https://www.youtube.com/watch?v=NCROGGbbDM4) | 8:36, 13:00 and 14:39 |
+| Penalty, 604 x 480 | [47W18 Vikings@Cardinals](https://www.youtube.com/watch?v=Jy2S1xiq3Ac) | 7:07 and 14:43 |
+| Penalty, 606 x 480 | [35W14 Raiders@Seahawks](https://www.youtube.com/watch?v=PGhPCiY8ebc) | 6:52, 10:16 and 12:47 |
+| Penalty, 608 x 480 | [48W2 Redskins@Eagles](https://www.youtube.com/watch?v=5vBmvM3Si7Y) | 7:00 |
+| Penalty, 610 x 480 | [48W7 Broncos@Jaguars](https://www.youtube.com/watch?v=6qItWmiD1Ss) | 2:38, 5:49 and 14:18 |
+| Penalty, 612 x 480 | [36W1 Chiefs@Raiders](https://www.youtube.com/watch?v=Av4waCKyBWY) | 8:06, 9:20 and 29:40 |
+| Penalty, 614 x 480 | [45W4 Broncos@Patriots](https://www.youtube.com/watch?v=2-8eQH63aqU) | 4:01, 7:24 and 13:38 |
+| Penalty, 616 x 480 | [48W1 Broncos@Vikings](https://www.youtube.com/watch?v=OkAV5-gjMcY) | 1:59 |
+| Penalty, 852 x 480 | [43W19 Chiefs@Cardinals](https://www.youtube.com/watch?v=-2bv0rNApGI) | 7:52 |
+| Penalty, 1280 x 720 | [48W12 Cardinals@49ers](https://www.youtube.com/watch?v=UqoF1EkVtFA) | 9:49 and 10:20 |
+| Penalty, 1920 x 1080 | [49W12 Ravens@Chargers](https://www.youtube.com/watch?v=v24MrctDfkI) | 8:13, 11:18, 17:57, 29:39, 35:53 and 38:02 |
 | Kickoff in the snow | [48W15 Broncos@Steelers](https://www.youtube.com/watch?v=2kMbuSoSezE) | 0:31 |
 | The game without its title bar | [48W12 Cardinals@49ers](https://www.youtube.com/watch?v=UqoF1EkVtFA) | All of it |
 | The same, between black bars | [32W14 Jets@Chargers](https://www.youtube.com/watch?v=sA4OryPgiAo) | All of it |

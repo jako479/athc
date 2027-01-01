@@ -50,8 +50,7 @@ athc standings                  DONE
   way, then names the penalty and the player and highlights the guilty team,
   all animated as on TV. A caller sets `flag` and `penalty` on a `Display`,
   with whatever is known. Each network has a file of its own in
-  `src/athc/scorebug/penalty/`. Nothing sets them yet: a penalty is not read
-  from the picture, so no score bug shows one.
+  `src/athc/scorebug/penalty/`.
 - Where team records come from (2026-12-31): each team's wins, losses and
   ties before the game that shows come from the league's `.lge`, found by the
   season and week of the video's title or else by the two teams and who is at
@@ -73,6 +72,19 @@ athc standings                  DONE
   of the active window's. It runs until Ctrl+C, which ends it with exit code 0.
   It was built as a program of its own and came into athc whole: code,
   pictures, fonts, tests, picture tools and documents.
+- Penalties and the new down (2027-01-01): FLAG shows in place of the down
+  while the referee has a penalty up, known by the words "please choose:"
+  below him. The new down, and the team with the ball, show as soon as the
+  results of the play are up, mostly 0.8 seconds before the scoreboard. Their
+  text is read by template matching, with letters trained in athc-experiments
+  and lined up by the two buttons below it. Checked on videos of every size
+  that the league has: 707 of 720 plays told, none wrong. Where the mouse
+  pointer lies on the down or the picture is very blurry, the scoreboard
+  tells it as before. The penalty's name, the guilty team and the player are
+  read from the box below the referee, and the player's name and position
+  come from the two lists in `data/`; what is not clear is left out. Right on
+  all six penalties of 48W1 and 48W4. Not tried yet on the game itself or in
+  Discord.
 - Modern logos (2026-12-31): every team's has its own size and place on every
   network's bar, in `logos.py`, measured on the real score bugs. What was not
   seen there is a guess, and the comments say where. Every one is beside the
@@ -109,13 +121,13 @@ athc standings                  DONE
   `src/athc/cli/scorebug.py`, the tests in `tests/unit/scorebug/` with their
   frames and clips in `data/`, the picture tools in
   `tools/scorebug/` and their pictures in `docs/images/scorebug/`.
-- Tests: `tests/unit/scorebug` (4,583), `tests/integration/test_scorebug.py`
+- Tests: `tests/unit/scorebug` (4,979), `tests/integration/test_scorebug.py`
   for the command, and `tests/ai_driven`, a test on two games and two
   YouTube videos that is run by hand. The hand-run test passed on
   2026-12-31, before the game's own window was read by its picture: that has
   not been tried on real windows. The installer's Sandbox test has not been
   run since the move.
-- Open: sixteen entries in [TODO.md](TODO.md), four with a design in
+- Open: fourteen entries in [TODO.md](TODO.md), four with a design in
   `docs/design/TODO/`.
 - Design: [docs/design/scorebug.md](docs/design/scorebug.md); a new season
   and a new color: [scorebug-new-season.md](docs/design/scorebug-new-season.md),

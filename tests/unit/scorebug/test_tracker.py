@@ -1,9 +1,10 @@
-"""Keeping the last good score."""
+"""Keeping the last good score, and the down that the results of a play told."""
 
 import pytest
 
 from athc.scorebug.video.reader import ScoreTracker
 from athc.scorebug.video.scoreboard import Score
+from athc.scorebug.video.situation import SituationTracker
 
 
 def tracker_at(away: int, home: int) -> ScoreTracker:
@@ -49,3 +50,12 @@ def test_two_different_unlikely_scores_do_not_confirm_each_other():
     assert not tracker.update(Score(0, 0))
     assert not tracker.update(Score(30, 30))
     assert tracker.score == Score(7, 3)
+
+
+@pytest.mark.parametrize(
+    ("told", "has_ball"), [(True, True), (False, False), (None, True)]
+)
+def test_the_results_of_a_play_change_the_down_and_the_ball_alone(told, has_ball):
+    tracker = SituationTracker(3, 125, 2, 1, 3, 7, away_has_ball=True)
+    tracker.see_results(1, 10, told)
+    assert tracker == SituationTracker(3, 125, 2, 1, 1, 10, away_has_ball=has_ball)

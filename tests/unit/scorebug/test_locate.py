@@ -163,3 +163,41 @@ def test_a_broken_picture_is_an_error(monkeypatch):
     with pytest.raises(ValueError, match=r"unreadable image: halftime\.png"):
         # Not the one it may have kept.
         load_image.__wrapped__("halftime.png")
+
+
+def test_cuts_in_color():
+    """In the game's own pixels, and as blue, green and red whatever the window has."""
+    image = np.zeros((480, 616, 4), np.uint8)
+    image[100:200, 50:150] = 10, 20, 30, 255
+    picture = Picture(40, 90, 2)
+    area = picture.cut_color(image, 0, 0, 80, 70)
+    assert area.shape == (70, 80, 3)
+    assert (area[6:54, 6:54] == (10, 20, 30)).all()
+    assert not area[:4].any() and not area[:, :4].any()
+    assert not area[56:].any() and not area[:, 56:].any()
+    # It is the same place that the gray cut has.
+    gray = picture.cut(image, 0, 0, 80, 70)
+    assert ((area[..., 1] > 0) == (gray > 0)).all()
+    assert (picture.cut_color(image[..., :3], 0, 0, 80, 70) == area).all()
+
+
+@pytest.mark.parametrize("left", [-50, 616])
+def test_what_is_outside_of_the_window_is_black_in_color_too(left):
+    image = np.full((480, 616, 3), 200, np.uint8)
+    area = Picture(left, 0, 1).cut_color(image, 0, 0, 40, 30)
+    assert area.shape == (30, 40, 3)
+    assert not area.any()
+
+
+def test_cuts_a_picture_that_is_wider_than_it_should_be():
+    image = np.zeros((480, 616, 3), np.uint8)
+    image[100:200, 50:170] = 200
+    picture = Picture(50, 100, 2, stretch=1.2)
+    for place in (picture, picture.in_game_pixels()):
+        assert place.stretch == 1.2
+    assert picture.in_game_pixels().left == pytest.approx(50 + 2.968 * 2.4 / 1.04865)
+    color = picture.cut_color(image, 0, 0, 60, 60)
+    for area in (picture.cut(image, 0, 0, 60, 60), color[..., 0]):
+        # The edge is smoothed.
+        assert (area[:49, :49] >= 195).all()
+        assert not area[52:].any() and not area[:, 52:].any()

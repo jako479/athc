@@ -2,7 +2,7 @@
 
 Cases covered for the scorebug, `src/athc/scorebug`. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; the five that are new here, the messages, the template matching, what wakes the app and the teams' records from the league file and from the stadium screen, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 4311 passing.
+The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; those that are new here, the messages, the template matching, what wakes the app and the teams' records from the league file and from the stadium screen, a penalty, the results of a play and the new down, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 4615 passing.
 
 The command itself, with the tool stubbed: [tests/integration/README.md](../../integration/README.md#athc-scorebug). The scorebug on real games and real videos is not tested here: [tests/ai_driven](../../ai_driven/README.md) is run by hand.
 
@@ -78,6 +78,77 @@ Each runs the main loop of a real hidden Tk window.
 | An even area | gray 0, 100 and 255, every font | under 0.3 | `test_an_even_area_is_like_no_name` `[P]` | ☑ |
 | A template and its area | as large as the area; one row and one column larger | a likeness; -1 | `test_a_template_must_fit_into_the_area` `[P]` | ☑ |
 
+## video/screens.py and video/reader.py — FLAG while there is a penalty
+
+The words themselves are in `test_screens.py`, the rest in `test_penalty_reading.py`.
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| The words of a penalty | two penalties and five other pictures of the referee, at four sizes and in a bad stream | only the two | `test_knows_a_penalty` `[P]`, `test_knows_a_penalty_in_a_bad_stream` `[P]` | ☑ |
+| No other frame | every frame of `data/frames` | the referee and the words on those two alone | `test_no_other_frame_has_a_penalty` | ☑ |
+| How well they must match | at the limit, 0.01 below | a penalty, none | `test_a_penalty_needs_a_good_match` `[P]` | ☑ |
+| FLAG shows | a penalty; in a bad stream; another picture of the referee | FLAG; FLAG; none | `test_flag_shows_while_the_penalty_is_up`, `test_the_penalty_is_known_in_a_bad_stream`, `test_another_referee_is_no_penalty` | ☑ |
+| The words without the referee | him painted over; any screen without him | no FLAG; the words are not looked for | `test_without_the_referee_the_words_are_no_penalty`, `test_the_words_are_only_looked_for_below_the_referee` | ☑ |
+| Until the scoreboard | the field and a black frame, then a scoreboard; one that did not render | FLAG, then none; FLAG | `test_flag_stays_until_the_scoreboard`, `test_a_scoreboard_that_did_not_render_does_not_end_it` `[P]` | ☑ |
+| Until the game goes on | a snap, a kick, halftime, the results screen, a read coin toss | no FLAG | `test_flag_goes_at_the_snap`, `test_flag_goes_at_a_kick`, `test_flag_goes_at_halftime`, `test_flag_goes_at_the_end_of_the_game`, `test_flag_goes_at_a_read_coin_toss` | ☑ |
+| It was no snap | the clock is back on the same field, with a penalty before and without | FLAG again; none | `test_flag_is_back_if_it_was_no_snap`, `test_no_flag_comes_back_without_a_penalty` | ☑ |
+
+## video/penalty_box.py — the penalty, the guilty team and the player
+
+Three boxes cut from other videos are in `data/penalties`. The last three rows are in `test_penalty_reading.py`.
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| Real penalties | two, at four sizes; the picture 0.9 pixels off to each side; a box of 720 lines | all of it: name, team, player, position, number | `test_reads_all_of_a_penalty` `[P]`, `test_reads_it_where_the_picture_is_nearly_a_pixel_off` `[P]`, `test_a_box_of_a_video_of_720_lines` | ☑ |
+| Other boxes | a delay of game; pass interference, with the player in the second line | no player; the player | `test_a_penalty_without_a_player`, `test_a_player_in_the_second_line` | ☑ |
+| Not clear | two teams of one city; a bad stream; a black picture; a scale of 0.75 and 0.74 | no team; nothing wrong; nothing; read, nothing | `test_two_teams_of_one_city_leave_the_team_open`, `test_an_unread_city_is_nobody` `[P]`, `test_nothing_is_wrong_in_a_bad_stream` `[P]`, `test_a_black_picture_says_nothing`, `test_a_small_picture_is_not_read` `[P]` | ☑ |
+| The name of the penalty | the game's 17; wrong letters; none; at the limit and 0.01 below | as the networks write it; found; empty; found, empty | `test_knows_every_penalty_of_the_game` `[P]`, `test_finds_the_penalty` `[P]`, `test_a_penalty_must_be_close_enough` `[P]` | ☑ |
+| The player in the text | both lines; numbers 1, 99, 0, 100 and an unclear one; none | number and name; no number; nothing | `test_finds_the_player` `[P]` | ☑ |
+| The player in the lists | in the team, in another one, in none; both limits at and 0.01 past them | found, found, nobody; found, nobody | `test_knows_a_player` `[P]`, `test_a_player_in_no_list_is_nobody` `[P]`, `test_a_player_must_be_clear` `[P]` | ☑ |
+| A teammate and another player | the other one closer by the limit, by 0.01 less, and as close | the other; the teammate | `test_a_teammate_counts_unless_another_is_clearly_closer` `[P]` | ☑ |
+| First and last name | one, two and three words, initials, Jr. | split | `test_splits_a_name` `[P]` | ☑ |
+| Look by look | looks that each tell a part; looks that tell nothing | filled in, the number once two say the same; no look after the last part; six looks, no seventh | `test_a_later_look_fills_in_what_is_missing`, `test_it_is_not_read_again_once_nothing_is_missing`, `test_it_is_only_read_so_often` | ☑ |
+| With FLAG | a penalty, then the scoreboard | the penalty, then none | `test_the_penalty_comes_with_the_flag_and_goes_with_it` | ☑ |
+| Two in a row | another penalty while FLAG is still up | the second one | `test_the_next_penalty_is_read_anew` | ☑ |
+| The width | results of a play before the penalty | read as wide as those | `test_the_penalty_is_read_as_wide_as_the_last_results` | ☑ |
+
+## video/play_results.py — the down in the results of a play
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| The down in a text | every wording, as it should be and as really read; 1, 0, 99 and 100 yards; too little left of a word; no down | the down, the yards and the city, or none | `test_finds_the_down` `[P]` | ☑ |
+| How close the wording must be | 0.8, and just below | the down, none | `test_the_wording_must_be_close_enough` `[P]` | ☑ |
+| How clear the word for the down must be | 0.7 and 0.69 close, 0.2 and 0.19 ahead | the down, none | `test_the_word_for_the_down_must_be_clear` `[P]` | ☑ |
+| The team of a city | cities as really read, one city twice, two that are much alike; 0.6 and 0.59 close, 0.1 and 0.09 ahead | the visitors, the home team or neither | `test_tells_the_team_by_its_city` `[P]`, `test_the_team_must_be_close_enough_and_closer` `[P]` | ☑ |
+| Real results | ten frames at four sizes, each at the right place and a pixel off to each side | the right down and team, or none for those without | `test_reads_the_down_off_the_picture` `[P]` | ☑ |
+| Other recordings | one of 1080 lines; two that are half a percent too wide; text in the game's own sharp pixels | the right down | `test_reads_a_recording_of_1080_lines`, `test_reads_a_recording_that_is_too_wide` `[P]`, `test_reads_the_games_own_sharp_pixels` `[P]` | ☑ |
+| A blurry picture | a bad stream; ten frames at five sizes, squeezed twice; both limits, and one past each | right, or not told; read, not read | `test_in_a_bad_stream_the_down_is_right_or_not_told` `[P]`, `test_in_a_blurry_video_nothing_wrong_is_told` `[P]`, `test_a_blurry_text_that_fits_poorly_is_not_read` `[P]` | ☑ |
+| The mouse pointer on the text | every few pixels around the down of three frames; eight places that were read wrong before; on a button; between two words | right, or not told; the last one right | `test_under_the_mouse_pointer_the_down_is_right_or_not_told` `[P]`, `test_what_the_mouse_pointer_covers_is_not_guessed` `[P]`, `test_lines_up_with_the_mouse_pointer_on_a_button` `[P]`, `test_the_mouse_pointer_between_two_words_hides_nothing` | ☑ |
+| What the pointer covers | 39 and 41 % of a letter; two and three columns from a digit; a space; colors that are 54 and 56 off | known, unknown; unknown, known; a space; found, not found | `test_what_the_pointer_covers_is_unknown` `[P]`, `test_the_pointer_must_have_about_its_colors` `[P]` | ☑ |
+| The player's controls | over the field below the results, at four sizes | right, or not told | `test_under_the_players_controls_the_down_is_right_or_not_told` `[P]` | ☑ |
+| Nothing to read | the field, a black frame, a penalty; a picture of 0.74 and of 0.75; the buttons at the limit and 0.01 below | none; none, read; found, not found | `test_reads_nothing_without_the_buttons` `[P]`, `test_a_small_picture_is_not_read` `[P]`, `test_lining_up_needs_a_good_match` `[P]` | ☑ |
+| Lining up | a pixel off to each side; half a percent wider and narrower | the same place; that width | `test_lines_up_to_a_fraction_of_a_pixel` `[P]`, `test_lines_up_the_width_too` `[P]` | ☑ |
+| Which letters read | no down with the first set; with none; a text that is not clear; another text | the next set at the next look; given up; no other set; the first set again | `test_each_look_at_a_text_that_tells_no_down_tries_other_letters`, `test_a_text_that_no_letters_can_read_is_given_up`, `test_a_text_that_is_not_clear_is_not_tried_with_other_letters` `[P]` | ☑ |
+| How many texts are read | a down in the sixth one, and in the seventh | told, not told | `test_reads_six_times_for_one_report_at_most` `[P]` | ☑ |
+| Parts that do not go together | a first down without a team, with 10 yards and goal to go; with 5, 15, 20, 25, 4, 6 and 18 yards; a team with other yards or another down | told only with 5, 15, 20 and 25 yards | `test_a_first_down_that_names_no_team_is_not_told` `[P]`, `test_a_first_down_again_after_a_penalty_names_no_team` `[P]`, `test_what_does_not_go_with_a_new_first_down_is_not_told` `[P]` | ☑ |
+| The same text again | one picture three times, then another text; one digit that gets clear; a spot that changes by 15 and by 16 | read once, then again; read again; the same, another | `test_a_text_that_did_not_change_is_not_read_again`, `test_a_text_that_gets_clear_is_read_again`, `test_how_much_of_a_text_may_change` `[P]` | ☑ |
+
+## video/reader.py — the new down at the results of a play
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| The new down | five real results, twice each | the old down, then the new one and its team | `test_the_new_down_shows_with_the_second_frame_that_says_it` `[P]` | ☑ |
+| No team in the text | fourth and 20, either team with the ball | the ball stays | `test_a_down_without_a_team_leaves_the_ball` `[P]` | ☑ |
+| After a penalty | FLAG, then results | FLAG until the new down, never the old one | `test_from_flag_it_goes_straight_to_the_new_down` | ☑ |
+| After a kickoff and a two-point play | results with a down | an ordinary down; the clocks as they were | `test_after_a_kickoff_it_is_an_ordinary_down_again`, `test_after_a_two_point_play_it_is_an_ordinary_down_again` | ☑ |
+| Results that change nothing | a touchdown, a field goal; a first down of two teams of one city, or of none of the two; a single frame | the old down, or FLAG | `test_results_without_a_down_change_nothing` `[P]`, `test_a_first_down_whose_team_cannot_be_told_changes_nothing` `[P]`, `test_results_for_a_single_frame_change_nothing` `[P]` | ☑ |
+| Two looks in a row | different, none in between, the same; one city read in two ways | only the last two count; they agree | `test_two_looks_in_a_row_must_agree`, `test_the_team_counts_and_not_how_its_city_was_read` | ☑ |
+| How long it looks | a down that gets clear after 50 pictures; one that was told; no score yet | told; no more looks; none | `test_a_down_that_gets_clear_late_is_told`, `test_a_report_that_was_told_is_not_looked_at_again`, `test_before_a_score_is_known_no_results_are_read` | ☑ |
+| Another report | after the field, right after a scoreboard, and after the window was out of sight | looks again | `test_each_report_has_six_reads`, `test_after_a_scoreboard_a_report_is_a_new_one`, `test_what_was_out_of_sight_comes_back_with_a_new_report` | ☑ |
+| The next scoreboard | with a down, with goal to go, a kickoff | what it says | `test_the_next_scoreboard_has_the_last_word` `[P]` | ☑ |
+| A scoreboard whose down is not clear | right after the results; the next one; after a snap; after one that was none | the down of the results; none; none; that of the results | `test_a_scoreboard_whose_down_is_not_clear_keeps_that_of_the_results` `[P]`, `test_a_snap_forgets_what_the_results_said`, `test_no_snap_brings_back_what_the_results_said` | ☑ |
+| Hidden at the snap | a play, then results | back with the new down | `test_hidden_at_the_snap_it_is_back_with_the_new_down` | ☑ |
+
 ## league.py — the teams' records from the league file
 
 Each on a copy of a real file as `PNFL.lge`, in the test's own folder.
@@ -144,9 +215,9 @@ Each on a copy of a real file as `PNFL.lge`, in the test's own folder.
 | `test_keys.py` | Reading a shortcut; the hotkeys, asked of Windows for real | Windows | 19 |
 | `test_teams.py`, `test_names.py` | Which team a city and a title stand for, its colors and pictures; the list of teams; reading every team on the scoreboard and on the stadium screen, real names at every size and in bad videos; settling on the names | `data/names`, `data/frames` | 355 |
 | `test_sources.py`, `test_windows.py`, `test_window_events.py`, `test_capture.py` | Which windows can show a game; the season and the week in a title; what is asked of Windows about windows, screens and events; a real capture | real windows the tests open | 128 |
-| `test_scoreboard.py`, `test_situation.py`, `test_tracker.py` | Reading the score, the quarter, the time, the timeouts, the down and both clocks off real frames; keeping the last good score | `data/frames` | 403 |
-| `test_screens.py`, `test_toss.py`, `test_pause.py` | Knowing the game's other screens, at four sizes: halftime, results, menus, the referee, the report of a play, an injury, the stadium, its teams and the places of their records, the coin toss and who chose what, the pauses; a game that keeps its records | `data/frames` | 531 |
-| `test_locate.py`, `test_youtube.py`, `test_game_in_video.py` | Finding the game's picture in a window and in a video | `data/frames` | 123 |
+| `test_scoreboard.py`, `test_situation.py`, `test_tracker.py` | Reading the score, the quarter, the time, the timeouts, the down and both clocks off real frames; keeping the last good score, and the down of a play's results | `data/frames` | 406 |
+| `test_screens.py`, `test_toss.py`, `test_pause.py` | Knowing the game's other screens, at four sizes: halftime, results, menus, the referee, the report of a play, an injury, the stadium, its teams and the places of their records, the coin toss and who chose what, the pauses; a game that keeps its records | `data/frames` | 569 |
+| `test_locate.py`, `test_youtube.py`, `test_game_in_video.py` | Finding the game's picture in a window and in a video, and cutting from it | `data/frames` | 127 |
 | `test_clock.py`, `test_reader.py`, `test_field.py`, `test_snap.py` | Our own clocks between two score screens, the field, the snap and the kick, frame for frame; the names that show | `data/frames`, `data/clips` | 398 |
 | `test_watcher.py` | The driver: from captured frames to the display, its threads and its errors | `data/frames`, a stand-in for the capture | 101 |
 | `test_own_window.py` | The game's own window: known by its title and its program; where its picture is, worked out from the window; when the window is asked about; full screen and the small screen; frames read at that place, with no search; the game's own pixels | `data/frames`, a stand-in for Windows | 41 |

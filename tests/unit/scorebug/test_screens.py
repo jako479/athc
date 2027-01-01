@@ -18,11 +18,13 @@ from athc.scorebug.video.screens import (
     MIN_COLORED,
     MIN_INJURY_MATCH,
     MIN_MAIN_MENU_MATCH,
+    MIN_PENALTY_MATCH,
     cut_view,
     is_break,
     is_injury_up,
     is_kick,
     is_main_menu,
+    is_penalty_up,
     is_referee_up,
     is_report_up,
     is_unrendered_scoreboard,
@@ -85,6 +87,49 @@ def test_the_main_menu_needs_a_good_match(monkeypatch, frame, match, is_it):
 def test_knows_the_referee_on_black(in_window, scale):
     screen, picture = in_window("referee_on_black", scale, 100, 0), (100, 0, scale)
     assert is_referee_up(screen, Picture(*picture))
+
+
+# Both are a penalty to accept or decline. The others are the referee without one.
+PENALTIES = ["penalty_choice", "referee"]
+OTHER_REFEREES = [
+    "referee_arm_up",
+    "referee_turf",
+    "referee_rain",
+    "referee_snow",
+    "referee_on_black",
+]
+
+
+@pytest.mark.parametrize("name", [*PENALTIES, *OTHER_REFEREES])
+@pytest.mark.parametrize("scale", SIZES)
+def test_knows_a_penalty(in_window, name, scale):
+    screen, picture = in_window(name, scale, 100, 0), Picture(100, 0, scale)
+    assert is_penalty_up(screen, picture) is (name in PENALTIES)
+
+
+@pytest.mark.parametrize("name", [*PENALTIES, *OTHER_REFEREES])
+def test_knows_a_penalty_in_a_bad_stream(in_bad_stream, name):
+    screen, picture = in_bad_stream(name), Picture(0.15, 0.15, 1.3)
+    assert is_penalty_up(screen, picture) is (name in PENALTIES)
+
+
+def test_no_other_frame_has_a_penalty(frame):
+    names = [file.stem for file in FRAMES.glob("*.png")]
+    whole = [name for name in names if frame(name).shape[:2] == (480, 616)]
+    found = [
+        name
+        for name in whole
+        if is_referee_up(frame(name), WHOLE) and is_penalty_up(frame(name), WHOLE)
+    ]
+    assert sorted(found) == PENALTIES
+
+
+@pytest.mark.parametrize(
+    ("match", "is_up"), [(MIN_PENALTY_MATCH, True), (MIN_PENALTY_MATCH - 0.01, False)]
+)
+def test_a_penalty_needs_a_good_match(monkeypatch, frame, match, is_up):
+    monkeypatch.setattr(screens, "best_match", lambda *_: (match, 0, 0))
+    assert is_penalty_up(frame("gameplay"), WHOLE) is is_up
 
 
 # Every score screen in the test frames, also those that are half drawn or garbled.

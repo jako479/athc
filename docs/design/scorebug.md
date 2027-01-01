@@ -316,8 +316,8 @@ The steps below are the same for each of them.
    Nothing is read on it, but it is a score screen: it counts for how long that is up.
    The browser can also skip a scoreboard. None is coming any more once the field has
    been up for longer than 0.35 seconds after a play.
-   After either one the play clock starts at 34 on the field. The game clock, the score
-   and the down stay as they are.
+   After either one the play clock starts at 34 on the field. The game clock and the score
+   stay as they are, and so does the down, which the results of the play mostly told before.
    On the field, before the snap, a running game clock keeps counting, a stopped one
    waits, and the play clock counts down. Both go by the time that passes, also while
    nobody moves and the picture stands still. The game clock runs on no longer than
@@ -416,6 +416,57 @@ The steps below are the same for each of them.
    score screen too. The play clock is in a small box there, which is still empty on
    the first frame of a score screen and stays empty before a kickoff. Until a number
    is read, it is 40. A kickoff and a try have no play clock.
+   **A penalty** shows FLAG in place of the down. It is the referee with the words "please
+   choose:" below him, known by their image. The coin toss has the same words, but not him.
+   FLAG stays until the results of the play tell a new down, or until the next scoreboard, as
+   a foul before the snap has no results. It also goes at the next snap or kick, at halftime,
+   at the end of the game and at the coin toss.
+   **The penalty's name, the guilty team and the player** are read from the box below the
+   referee, as the text of the results is:
+   - **Line up.** The words "please choose:" always look the same and tell the exact place. How
+     wide the picture is comes from the last results of a play.
+   - **The penalty:** the closest of the 17 that the game knows. It shows as the networks write
+     it, such as Holding for `Defensive holding`, as the guilty team is highlighted anyway.
+   - **The guilty team:** the other one than the team that is asked to choose.
+   - **The player:** the closest name in the lists of players, which also have his position. The
+     guilty team's players come first, unless somebody else's name is clearly closer. Without a
+     clear one no player shows. Capitals that look alike in this font, such as B and D, count as the
+     same. His number counts once
+     two looks say the same.
+   - **Several looks.** The first one mostly tells all. What is missing is looked for again, six
+     times at most, each time with the next set of letters. What was not read stays empty, and
+     the bar leaves it out.
+
+   **The lists of players** are in `data/`, and nothing that is read is ever written to them:
+   `players-league.csv` has our league's players by team and season, from 2043 on, and
+   `players-reference.csv` those of a reference site, without full team names.
+   **The results of a play** tell the new down, mostly 0.8 seconds before the scoreboard:
+   - **Line up.** The text only reads well at its exact place. The two buttons below it always
+     look the same and tell that place, to a fraction of a pixel, and the width of the
+     picture: some recordings are half a percent too wide.
+   - **Read.** All of the text is read by template matching, with letters that were trained on
+     the texts of whole games, in athc-experiments. There are three sets of them, for videos of
+     720, 480 and 1080 lines. The first one reads nearly all; the next one is tried on the next
+     picture if it told no down.
+   - **Find the down.** The game writes it in only four ways, such as `Second and less than 7
+     to go`. The closest one counts, so a wrong letter does no harm. Only the word for the
+     down and the number must be clear by themselves.
+   - **Rather nothing than a wrong down.** What the game's mouse pointer covers is unknown, so
+     with the pointer on the number nothing is told. Neither is a text that is too blurry,
+     where a 10 can look like an 18. And a first down has 10 yards or goal to go, or after a penalty 5
+     more or fewer, and so on.
+   - **Find the team.** "First down, Denver!" gives the ball to the team whose city is closest.
+     A new first down without a team, or with two teams of one city, is left to the
+     scoreboard. With any other down the ball stays where it is.
+   - **Be sure.** Two pictures in a row have to say the same. A text that did not change is not
+     read again, and for one play six texts are read at most.
+
+   The next scoreboard always has the last word. On its first frame the down is often not clear
+   yet; then the one of the results stays. Results without a down, such as a touchdown or a
+   kick, change nothing. In videos of all sizes 707 of 720 plays were told, and none wrong.
+   The others have no down or no team in their text, or a city that is not clear, or the mouse
+   pointer lies on the down. In the live order of the pictures the down was there 0.07 seconds
+   after the results came up.
 7. **Team names.** They are read by template matching. The scorebug has a picture of each of
    the game's letters, its template. It puts every team name together from them, sharp and
    blurred, and takes the one that looks most like the picture. If none is alike enough,
@@ -1041,7 +1092,7 @@ Display(...)                                                     # the next down
 - **A flag that is over before it has come in** comes in first, and then goes.
 - **A bar that was away or gets another size** has its flag at once, without the animation.
 - The plain text writes FLAG on a yellow box, at once, and names nothing.
-- Nothing sets it yet: a penalty is not read from the picture.
+- `reader.py` sets it while the penalty's box is up, and until the next down is known.
 
 All of it was measured picture by picture on real 2026 games, as the new downs were. Netflix's
 penalty was never seen going away, so it goes the way it came. The names are in Roboto Flex, which
@@ -1170,8 +1221,8 @@ src/athc/scorebug/
 │   └── watcher.py  own_window.py  reader.py  locate.py  chrome.py  game_in_video.py
 │       scoreboard.py
 │       digits.py  template_matching.py  names.py  records.py  situation.py  screens.py
-│       toss.py  pause.py  clock.py
-├── data/            # package data: the team names, and the templates of the game's letters
+│       toss.py  pause.py  clock.py  play_results.py  penalty_box.py
+├── data/            # package data: the team names, the players, and the templates of the game's letters
 ├── images/          # package data: bars, helmets, logos, and what the game's screens are known by
 └── fonts/           # package data: the bars' two fonts, each with its license
 
@@ -1222,7 +1273,9 @@ What reads the picture of a window is in `video/`:
 | `scoreboard.py`, `digits.py`, `names.py`, `situation.py` | Read the scoreboard: the points, the teams, the quarter, the time and the down |
 | `template_matching.py` | Puts words together from the game's letters, and says how alike one and a picture are. `names.py`, `records.py` and `toss.py` read with it |
 | `records.py` | Reads both teams' records from the stadium screen |
-| `screens.py`, `toss.py`, `pause.py` | Know the game's other screens |
+| `screens.py`, `toss.py`, `pause.py` | Know the game's other screens, and a penalty |
+| `play_results.py` | Reads the new down off the results of a play, and has the letters that `penalty_box.py` reads with |
+| `penalty_box.py` | Reads the penalty, the guilty team and the player, and knows the players by their lists |
 | `clock.py` | Runs our two clocks, and knows when each shows its next number |
 
 The threads, beside the main one, which alone looks at the score bugs and shows them:
@@ -1297,6 +1350,10 @@ Nearly every picture was read before the next one came. But Python mostly uses o
 processor at a time, so with more than four videos the reading would fall behind. The
 capture itself and the drawing of the score bug are not in these numbers.
 
+The results of a play take 60 to 90 ms, and 60 ms more the first time. Mostly they are read once
+for each play, and up to six times if they tell no down, but never twice for one picture.
+Meanwhile no other picture is read, and an animation that runs can stop for that long.
+
 A name takes about 7 ms on the scoreboard and 3 ms at the coin toss, and on the stadium
 screen a team 75 ms and a record 60 ms, each only when its picture changes. The league file
 takes 4 to 8 ms, once for each game.
@@ -1349,7 +1406,7 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
   can take longer than the monitor shows a picture.
 - So do the flags at 144 Hz, and on a 4K screen at 60 Hz too, where a step takes about four times
   as long. They take as long as ever, in fewer steps.
-- No flag has been seen in a real game yet, as nothing sets one.
+- The flags were seen on recordings only as what is read, not yet drawn over a playing video.
 - News and timers instead of the loop were tried on a real window that played a clip, not yet
   on a video in Chrome, a stream in Discord or the game itself.
 - The letters of the plain text style and of the notices differ by a hair from those of
@@ -1362,6 +1419,27 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
   Overtime ends with its first score, so that one is never shown.
 - A player shorter than about 340 pixels is too small to read. The timeouts need about
   480.
+- Below about 360 pixels the results of a play are not read, and the scoreboard tells the new
+  down. In a bad stream that is mostly so too. Of 460 plays that were squeezed like one, 83 were
+  told, and one wrong.
+- The new down from the results was checked on recordings, not yet on the game itself or on a
+  stream in Discord. It needs a second picture of the same results, and a window where nothing
+  moves sends none.
+- A blurred mouse pointer is not always known: 15 of 17 in the recordings were. One that is
+  not, right on the number, can make it wrong until the scoreboard.
+- After a skip from the results of one play right to those of another, the new ones are not
+  read, and the scoreboard tells the down.
+- FLAG was checked on penalties that the computer chose in recordings, not where a person
+  chooses.
+- The guilty player shows only if he is in one of the two lists. Of 167 saved penalties 166 told
+  their name, and nearly all their player. One number was wrong, 23 for 25.
+- A player in neither list, as in a season newer than the lists, mostly does not show, but about 1
+  in 10 is taken for another one with nearly the same name, such as Cole for Cooper McDonald.
+- After a skip from the box of one penalty right to that of another, the first one stays.
+- With two teams of one city the guilty team is not known, so Prime, Netflix and the World feed
+  show FLAG alone.
+- The first penalty of a video takes up to 0.3 seconds to read, as the letters and the lists are
+  loaded then.
 - The scorebug finds a resized window again only at the next scoreboard. In Chrome it stays on
   the video.
 - Chrome tells of what moves inside the page up to about half a second late, by its own
@@ -1394,7 +1472,8 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
   view them were checked on one screenshot each of the game's own window, not in a video.
   That nothing else looks like them was checked on the test frames and three clips, not
   on a whole game.
-- After a skip an old score or down can show until the next scoreboard. The clock on the field
+- After a skip an old score can show until the next scoreboard, and an old down or FLAG until
+  the next results of a play or scoreboard. The clock on the field
   sets itself right. A skip from before a snap into a play looks like the snap.
 - YouTube's buttons over the clock can look like a snap until they are gone, but its thin progress
   bar does not. A page that is scrolled or a window that is resized can look like one too, until
@@ -1455,7 +1534,8 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
   of a game. A game watched again in the same video keeps its old score at the coin
   toss. The next score screen sets both right.
 - The coin toss's box can also say "chooses to defend" a goal, which does not tell who
-  kicks. None was seen. Two teams of one city cannot be told apart in the box.
+  kicks. None was seen. Two teams of one city cannot be told apart in the box, nor in the
+  results of a play.
 - A team that is not in `data/teams.txt` shows as `Visitor` or `Home`, or is taken for one
   that looks alike, such as Orlando for Arizona. A new team is a new line there.
 - The league file has one season. A video of another one has records only from its stadium

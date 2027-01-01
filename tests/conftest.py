@@ -8,6 +8,7 @@ writes raw TOML into that dir. Tests that exercise the platformdirs default must
 from __future__ import annotations
 
 import functools
+import os
 import textwrap
 import tomllib
 from collections.abc import Callable
@@ -16,6 +17,10 @@ from pathlib import Path
 import pytest
 
 from athc.fbpro98_play import CategoryLabels
+
+# Every core has a test of its own already. With numpy's math threads on top of that the
+# scorebug's tests take many times as long. It counts as numpy is not imported yet.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 ROOT = Path(__file__).resolve().parents[1]
 
