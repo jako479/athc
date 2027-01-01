@@ -437,7 +437,7 @@ CBS_MIDDLE = 407
 
 
 def test_cbss_seam_opens_from_the_middle():
-    change, scene = play("cbs", after(flag=True), NEW_DOWN)
+    change, scene = play("cbs", after(away_has_ball=False), NEW_DOWN)
     # A row above the text.
     painted, old, new = (
         foot(scene, picture)[5, :, :3]
@@ -982,11 +982,9 @@ def test_espn_has_another_change_only_from_its_logo():
         for away_has_ball in (False, None):
             turned = after(NEW_DOWN, away_has_ball=away_has_ball)
             assert pick(espn, logo, turned) not in (usual, over, back, None)
-        # From one logo to the other nothing changes, and a penalty is there at once.
+        # From one logo to the other nothing changes, and a flag comes over it.
         assert pick(espn, logo, KICKOFF) is None
         assert pick(espn, logo, after(logo, flag=True)) is None
-        # FLAG was there instead of the logo.
-        assert pick(espn, after(logo, flag=True), NEW_DOWN) == usual
 
 
 def test_espns_box_gets_its_color_back_after_the_logo():
@@ -1058,11 +1056,9 @@ def test_the_leagues_versions_do_the_same(ours, theirs):
         assert pick(BARS[ours], before, then) == pick(BARS[theirs], before, then)
 
 
-def test_nothing_changes_with_a_penalty_or_a_clock():
+def test_nothing_changes_with_a_flag_in_the_box_or_a_clock():
     bar = BARS["cbs"]
-    for flagged in (after(flag=True), after(flag=True, away_has_ball=False)):
-        assert pick(bar, FULL, flagged) is None
-        assert pick(bar, after(flag=True), flagged) is None
+    assert pick(bar, FULL, after(flag=True)) is None
     assert (
         pick(bar, FULL, after(seconds_left=105, play_clock=8, away_points=16)) is None
     )

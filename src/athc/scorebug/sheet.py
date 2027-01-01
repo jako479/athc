@@ -55,19 +55,21 @@ def find_room_under(scale: float) -> int:
 def find_room_above(scale: float) -> int:
     """How many pixels the tallest style takes above the picture at the largest size.
 
-    With what a two-point play has above a bar: it needs no room on the screen, but it
-    is drawn. And with one pixel more, as the picture's start and the sheet's are
-    rounded apart.
+    With what a two-point play or a flag has above a bar: it needs no room on the
+    screen, but it is drawn. And with one pixel more, as the picture's start and the
+    sheet's are rounded apart.
     """
     # Only here: both draw into a sheet, so they need this module before it needs them.
     from athc.scorebug.bar_overlay import find_width
     from athc.scorebug.overlay import find_height
+    from athc.scorebug.penalty.show import rows_above
 
     rooms = [find_height(Look(BASIC, MOST).share, scale)]
     for style, bar in BARS.items():
         width = find_width(min(bar.width * Look(style, MOST).share, GAME_WIDTH), scale)
         tab = bar.two_point_tab
         above = 0 if tab is None else ceil(tab.rise * find_scale(bar, width))
+        above = max(above, rows_above(bar, width))
         # What is below the row that ends on the picture's edge hangs over the picture.
         # A bar that stays apart from the picture is that much further up.
         rooms.append(bar.apart + last_row_above(bar, width) + above)

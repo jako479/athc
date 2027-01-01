@@ -12,6 +12,7 @@ from athc.scorebug.bars import (
     BARS,
     Bar,
     Layers,
+    SideLook,
     bar_height,
     bar_rows,
     down_says,
@@ -20,9 +21,11 @@ from athc.scorebug.bars import (
     lay_on_ground,
     picture_rows,
     straight_rows,
+    under_flag,
 )
 from athc.scorebug.changes import Change, Scene, pick
 from athc.scorebug.display import Display
+from athc.scorebug.penalty.show import Show, rows_above
 from athc.scorebug.picture import ABOVE, GAME_WIDTH, ON, Picture
 from athc.scorebug.sheet import SCORE, Sheet
 from athc.scorebug.windows import Rect
@@ -37,11 +40,14 @@ OF_THE_DOWN = (
     "to_go",
     "down_alone",
     "flag",
+    "penalty",
     "play",
     "away_has_ball",
     "week",
     "shows_league",
 )
+# What of it changes by itself, several times while a flag is up.
+CLOCKS = ("seconds_left", "play_clock", "play_clock_in_play")
 
 
 class Worker(Protocol):
@@ -77,6 +83,16 @@ class _Run:
 def _with_down_of(display: Display, other: Display) -> Display:
     """Return a score with what another one has in the down's place."""
     return replace(display, **{name: getattr(other, name) for name in OF_THE_DOWN})
+
+
+def _clocks_of(display: Display) -> dict[str, int | None]:
+    """Return what the clocks of a score show."""
+    return {name: getattr(display, name) for name in CLOCKS}
+
+
+def _is_same_but_clocks(one: Display, other: Display) -> bool:
+    """Tell whether two scores are the same but for their clocks."""
+    return replace(one, **_clocks_of(other)) == other
 
 
 def _draw(bar: Bar, display: Display, width: int, art: str) -> _Drawn:
@@ -116,6 +132,28 @@ def find_width(width: float, scale: float) -> int:
     return max(round(width * scale), LEAST_WIDTH)
 
 
+@dataclass(frozen=True)
+class _Tinted:
+    """A score as it was drawn with the looks that a flag gives the teams."""
+
+    display: Display
+    width: int
+    looks: tuple[SideLook | None, SideLook | None]
+    picture: np.ndarray
+
+
+def _tint(
+    bar: Bar,
+    display: Display,
+    width: int,
+    art: str,
+    looks: tuple[SideLook | None, SideLook | None],
+) -> _Tinted:
+    """Draw a score with other looks of the teams."""
+    layers = draw_layers(bar, display, width, art, looks)
+    return _Tinted(display, width, looks, layers.empty)
+
+
 class BarOverlay:
     """A network's score bar, drawn in the one window over the picture."""
 
@@ -135,6 +173,8 @@ class BarOverlay:
         self._laid: tuple[np.ndarray, np.ndarray] | None = None
         # Whether it is drawn.
         self.visible = False
+        # Whether a flag moved in the last picture.
+        self._moved = False
         # Draws a new clock while a change goes on, which must not wait for it. It only
         # starts when it is first used.
         self._pool = ThreadPoolExecutor(max_workers=1)
@@ -159,6 +199,13 @@ class BarOverlay:
         # What was drawn last, and is to be seen, or will be when the change is over.
         self._drawn: _Drawn | None = None
         self._run: _Run | None = None
+        # The flag that is up or goes away, the bar with the looks that it gives the
+        # teams, and a newer one while that is drawn in the background.
+        self._show: Show | None = None
+        self._tinted: _Tinted | None = None
+        self._tinting: Future[_Tinted] | None = None
+        # The bar below a flag that moves, with newer clocks, while that is drawn there.
+        self._drawing: Future[_Drawn] | None = None
 
     def move_to(self, edge: str) -> None:
         """Go above the picture, on it or under it, from the next time it is shown."""
@@ -195,6 +242,9 @@ class BarOverlay:
         """Return the rectangle on the screen that `show` takes for the same."""
         width = self._find_width(picture)
         height = picture_rows(self.bar, display, width)
+        if display.flag or self._show is not None:
+            least = bar_rows(self.bar, width) + rows_above(self.bar, width)
+            height = max(height, least)
         return self._find_place(width, height, window, picture, cut_at)
 
     def body_area(
@@ -289,18 +339,135 @@ class BarOverlay:
 
     @property
     def is_changing(self) -> bool:
-        """Tell whether the animation of a new down runs, until its end is drawn."""
-        return self.visible and self._run is not None
+        """Tell whether a new down or a flag is animated, until its end is drawn."""
+        if not self.visible:
+            return False
+        show = self._show
+        # A last picture comes after the end, with all of it and the newest clocks.
+        return (
+            self._run is not None
+            or self._moved
+            or (show is not None and show.is_moving(time.monotonic()))
+        )
 
     def _find_picture(self, display: Display, width: int) -> np.ndarray:
-        """Return the bar as it is to be now: as drawn, or on its way to a new down."""
+        """Return the bar as it is to be now, with a flag if there is one."""
+        now, before = time.monotonic(), self._drawn
+        # As a new down, a flag only comes in on a bar that was there.
+        is_new = before is None or not self.visible or before.width != width
+        if is_new:
+            self._show = self._tinted = self._tinting = self._drawing = None
+        was_up = self._show is not None
+        show = self._show = self._find_show(display, now, is_new)
+        if show is not None and show.holds(now):
+            display = replace(show.display, **_clocks_of(display))
+        below = self._find_below(display, now)
+        if not is_new and self._is_new_there(show, was_up, below):
+            # A new down is just there below a flag, which then uncovers it.
+            self._drawn = None
+        moves = show is not None and show.is_moving(now)
+        if not moves:
+            # What is still being drawn would be old by the time that it is used.
+            self._tinting = self._drawing = None
+        bar = self._find_settled(below) if moves else None
+        if bar is None:
+            bar = self._find_bar(below, width)
+        drawn, self._moved = self._drawn, moves
+        if show is None or drawn is None:
+            self._tinted = None
+            return bar
+        tinted = self._find_tinted(show, drawn, moves)
+        # Asked again, as the bar may have been drawn meanwhile.
+        return show.paint(bar, drawn.layers, tinted, self.art, time.monotonic())
+
+    def _find_show(self, display: Display, now: float, is_new: bool) -> Show | None:
+        """Return the flag that is up or goes away now, None if there is none."""
+        show = self._show
+        if show is not None:
+            show.take(display, now)
+            if show.is_over(now):
+                show = None
+        if not display.flag or (show is not None and show.times(now).leaves is None):
+            return show
+        if not self.bar.flag_in_box:
+            # A box that is just opening is open at once: so it can close right away,
+            # as the flag comes up beside it.
+            self._run = None
+        return Show(self.bar, display, now, is_new)
+
+    def _is_new_there(self, show: Show | None, was_up: bool, below: Display) -> bool:
+        """Tell whether something new is below a flag that lies on it."""
+        if self._drawn is None or self._run is not None or not self.bar.flag_in_box:
+            return False
+        return was_up and not _is_same_but_clocks(self._drawn.display, below)
+
+    def _find_below(self, display: Display, now: float) -> Display:
+        """Return the score as it is drawn below a flag.
+
+        A box that moves with the ball is closed as long as the flag is up, so there the
+        bar has to know of it.
+        """
+        if self.bar.flag_in_box:
+            return under_flag(self.bar, display)
+        show = self._show
+        is_closed = display.flag or (show is not None and show.keeps_down_closed(now))
+        return replace(display, flag=is_closed, penalty=None)
+
+    def _find_settled(self, display: Display) -> np.ndarray | None:
+        """Return the bar below a flag that moves; None if more than a clock is new.
+
+        Drawing it takes longer than a picture of the flag, so the last one stays until
+        the new one is drawn in the background.
+        """
+        last = self._drawn
+        if last is None or self._run is not None:
+            return None
+        if not _is_same_but_clocks(last.display, display):
+            return None
+        if self._drawing is not None and self._drawing.done():
+            # Out of its place first: one that failed must not fail again and again.
+            drawing, self._drawing = self._drawing, None
+            drawn = drawing.result()
+            if _is_same_but_clocks(drawn.display, display):
+                last = self._drawn = drawn
+        if last.display != display and self._drawing is None:
+            self._drawing = self.worker.submit(
+                _draw, self.bar, display, last.width, self.art
+            )
+        return last.layers.whole
+
+    def _find_tinted(self, show: Show, drawn: _Drawn, moves: bool) -> np.ndarray | None:
+        """Return the bar with the looks that a flag gives the teams, if it does.
+
+        The newest clocks are drawn in the background while something moves.
+        """
+        looks = show.looks
+        if looks == (None, None):
+            return None
+        if self._tinting is not None and self._tinting.done():
+            tinting, self._tinting = self._tinting, None
+            self._tinted = tinting.result()
+        last, wanted = self._tinted, (drawn.display, drawn.width)
+        if last is not None and (last.looks, last.width) == (looks, drawn.width):
+            if last.display == drawn.display:
+                return last.picture
+            if moves and _is_same_but_clocks(last.display, drawn.display):
+                if self._tinting is None:
+                    self._tinting = self.worker.submit(
+                        _tint, self.bar, *wanted, self.art, looks
+                    )
+                return last.picture
+        self._tinted = _tint(self.bar, *wanted, self.art, looks)
+        return self._tinted.picture
+
+    def _find_bar(self, display: Display, width: int) -> np.ndarray:
+        """Return the bar itself: as drawn, or on its way to a new down."""
         before = self._drawn
         # A new down is just there if the bar was away or had another size.
         if before is None or not self.visible or before.width != width:
             self._run = before = None
         run, ahead = self._run, None
-        # And a penalty always is.
-        if run is not None and not display.flag:
+        if run is not None:
             seconds = time.monotonic() - run.since
             self._take_in(run, display, seconds)
             if seconds < run.change.lasts:

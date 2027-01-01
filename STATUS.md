@@ -4,7 +4,7 @@ Where things stand now, per component: what is in, how it is laid out, what
 is open, and the decisions behind it. The details of a change live here, not
 in CHANGELOG.
 
-Updated 2026-12-31. Task list: [TODO.md](TODO.md). History:
+Updated 2027-01-01. Task list: [TODO.md](TODO.md). History:
 [WORKLOG.md](WORKLOG.md). Detail: [docs/](docs).
 
 Game plan, profile and league tools for Front Page Sports Football Pro '98.
@@ -46,6 +46,12 @@ athc standings                  DONE
 
 ## scorebug
 
+- Flags and penalties (2027-01-01): every network's bar shows a flag its own
+  way, then names the penalty and the player and highlights the guilty team,
+  all animated as on TV. A caller sets `flag` and `penalty` on a `Display`,
+  with whatever is known. Each network has a file of its own in
+  `src/athc/scorebug/penalty/`. Nothing sets them yet: a penalty is not read
+  from the picture, so no score bug shows one.
 - Where team records come from (2026-12-31): each team's wins, losses and
   ties before the game that shows come from the league's `.lge`, found by the
   season and week of the video's title or else by the two teams and who is at
@@ -103,7 +109,7 @@ athc standings                  DONE
   `src/athc/cli/scorebug.py`, the tests in `tests/unit/scorebug/` with their
   frames and clips in `data/`, the picture tools in
   `tools/scorebug/` and their pictures in `docs/images/scorebug/`.
-- Tests: `tests/unit/scorebug` (4,311), `tests/integration/test_scorebug.py`
+- Tests: `tests/unit/scorebug` (4,583), `tests/integration/test_scorebug.py`
   for the command, and `tests/ai_driven`, a test on two games and two
   YouTube videos that is run by hand. The hand-run test passed on
   2026-12-31, before the game's own window was read by its picture: that has

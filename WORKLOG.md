@@ -4,6 +4,15 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2027-01-01 — **scorebug**: all bars had the same flag, a yellow box that was
+  just there. The real networks each have their own, every one of them moves,
+  and then they name the penalty and the player. So they were measured picture
+  by picture, as the new downs were, two or three flags of each. The flag is
+  painted over the bar by itself, and the bar goes on below it: so a flag that
+  goes away simply uncovers the next down, and no change had to be made for
+  every pair of texts. Each network got a file of its own, as their flags have
+  little in common. A caller passes what it knows, as a player is often not
+  known. Reading a penalty from the picture is other work.
 - 2027-01-01 — **scorebug**: the chart of the networks' colors had one color
   for each team on CBS, the one most like the official color, but CBS changes
   them from game to game. So all 90 CBS games were counted: its color is now

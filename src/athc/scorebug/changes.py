@@ -413,11 +413,10 @@ def _rows_of(text: np.ndarray) -> tuple[int, int]:
 def _find_ground(scene: Scene, seconds: float, gone: float) -> np.ndarray:
     """Return the box without a text.
 
-    It keeps the yellow of a penalty, or the color of the team that had the ball, until
-    the old text is gone.
+    It keeps the color of the team that had the ball until the old text is gone.
     """
     is_other = scene.goes_over or shows_picture(scene.bar, scene.before)
-    is_old = seconds < gone and (scene.before.flag or is_other)
+    is_old = seconds < gone and is_other
     box, _ = scene.old_parts if is_old else scene.new_parts
     return scene.cut(box, scene.box)
 
@@ -431,9 +430,8 @@ def _go_over(
         return box
     if glow is not None:
         share, place = at(glow, seconds), scene.find(*GLOW)
-        if not (scene.before.flag and seconds < gone):
-            old, new = (each.empty for each in (scene.old, scene.new))
-            box = mix(scene.cut(old, scene.box), scene.cut(new, scene.box), share)
+        old, new = (each.empty for each in (scene.old, scene.new))
+        box = mix(scene.cut(old, scene.box), scene.cut(new, scene.box), share)
         old, now = (scene.cut(each, place) for each in (scene.old.whole, scene.now))
         board.put(place, mix(old, now, share), True)
     _fade_arrows(board, scene, seconds, gone)
@@ -465,8 +463,7 @@ def _light_up(scene: Scene, seconds: float, *, gone: float, how: _Light) -> np.n
     triangle above the score goes over.
     """
     board = _Board(scene)
-    # The yellow of a penalty goes with its text.
-    turns = gone if scene.before.flag else how.turns
+    turns = how.turns
     if how.color is None:
         box = _find_ground(scene, seconds, turns)
     else:
@@ -795,8 +792,8 @@ def _close(scene: Scene, layers: Layers, over_away: bool, seconds: float) -> np.
         at(table, seconds) for table in (FOX_COLOR, FOX_WHITE, FOX_ENDS)
     )
     pixel = 1 / scene.scale
-    colored = _find_between(across, -FOX_BEYOND, color, pixel)
-    edge = _find_between(across, white, ends, pixel)
+    colored = find_between(across, -FOX_BEYOND, color, pixel)
+    edge = find_between(across, white, ends, pixel)
     slides = at(FOX_SLIDES, seconds) * scene.scale * (1 if over_away else -1)
     box = moved(_take_box(scene, layers, over_away), slides, 0)
     # As high as the box in its middle.
@@ -808,7 +805,7 @@ def _close(scene: Scene, layers: Layers, over_away: bool, seconds: float) -> np.
     closing[..., :3] = box[..., :3] * (1 - share) + np.array(FOX_EDGE) * share
     # The white covers the letters, but for a moment they are there with nothing behind.
     text = moved(scene.cut(layers.text, place), slides, 0)
-    there = _find_between(across, -FOX_BEYOND, ends, pixel) - edge
+    there = find_between(across, -FOX_BEYOND, ends, pixel) - edge
     text[..., 3] *= there * at(FOX_LETTERS, seconds)
     return _lay_under(text, closing)
 
@@ -867,11 +864,11 @@ def _wipe_from_middle(scene: Scene, seconds: float, *, gone: float) -> np.ndarra
 
     def within(edge: float | np.ndarray) -> np.ndarray:
         """Return how much of each pixel is not further out than this, on both sides."""
-        share = _find_between(beyond, -edge, edge, 1 / scene.scale)
+        share = find_between(beyond, -edge, edge, 1 / scene.scale)
         return np.broadcast_to(share, (rows, columns))
 
     inner = new.copy()
-    ring = _find_ring(np.abs(beyond), down, seconds, 1 / scene.scale)
+    ring = find_ring(np.abs(beyond), down, seconds, 1 / scene.scale)
     bright = np.minimum(new[..., :3] * CBS_BRIGHTER, 255)
     inner[..., :3] += (bright - inner[..., :3]) * ring[..., None]
     text = logo
@@ -888,7 +885,7 @@ def _wipe_from_middle(scene: Scene, seconds: float, *, gone: float) -> np.ndarra
     return board.picture
 
 
-def _find_ring(
+def find_ring(
     beyond: np.ndarray, down: np.ndarray, seconds: float, pixel: float
 ) -> np.ndarray:
     """Return how much there is of CBS's ring at each pixel.
@@ -905,7 +902,7 @@ def _find_ring(
     places = beyond - CBS_LEAN * out
     starts = CBS_BANDS[0][0]
     ring += np.interp(beyond - CBS_SOFT_LEAN * out, CBS_SOFT_PLACES, now)
-    ring *= _find_between(places, -starts, starts, pixel)
+    ring *= find_between(places, -starts, starts, pixel)
     for number, (left, right, table) in enumerate(CBS_BANDS):
         strength = at(table, seconds)
         if not strength:
@@ -913,12 +910,12 @@ def _find_ring(
         slope = 1.0
         if not number and seconds > 0.534:
             slope = 1 - CBS_SLOPE + 2 * CBS_SLOPE * (places - left) / (right - left)
-        band = _find_between(places, left, right, pixel)
+        band = find_between(places, left, right, pixel)
         ring += band * np.clip(strength * slope, 0, 1)
     return ring
 
 
-def _find_between(
+def find_between(
     places: np.ndarray,
     left: float | np.ndarray,
     right: float | np.ndarray,
@@ -944,7 +941,7 @@ def _cover_with_stripes(scene: Scene, seconds: float, *, gone: float) -> np.ndar
 
     def between(left: float, right: float, soft: float = 0) -> np.ndarray:
         """Return how much of each pixel is between two leaning edges."""
-        return _find_between(place, left, right, max(soft, 1 / scene.scale)) * inside
+        return find_between(place, left, right, max(soft, 1 / scene.scale)) * inside
 
     color = np.array(down_color(scene.bar, scene.after, scene.art), np.float32)
     upper = down < PRIME_HALF
@@ -1951,9 +1948,9 @@ _PRIME_ALONE = _move(
 def pick(bar: Bar, before: Display, after: Display) -> Change | None:
     """Return how this network goes from one score to the next; None if at once.
 
-    That is so if the down's place says the same, and for a penalty.
+    That is so if the down's place says the same. A flag comes by itself, over this.
     """
-    if after.flag or down_says(bar, before) == down_says(bar, after):
+    if down_says(bar, before) == down_says(bar, after):
         return None
     had_ball, has_ball = shown_ball(bar, before), shown_ball(bar, after)
     goes_over = had_ball is not has_ball
@@ -1966,7 +1963,7 @@ def pick(bar: Bar, before: Display, after: Display) -> Change | None:
             moves = _fox_box if bar.plate == "fox" else _nbc_strips
             return moves(has_box(bar, before), has_box(bar, after))
         case "fox":
-            return _fox(is_quick, before.flag or goes_over)
+            return _fox(is_quick, goes_over)
         case "prime" if after.down_alone:
             return _PRIME_ALONE
     # A change to the other team is another one, even if it is painted the same way: one

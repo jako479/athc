@@ -518,6 +518,8 @@ def test_the_room_above_holds_what_a_two_point_play_has_above_a_bar(monkeypatch,
     # This bar alone: FOX's bar and the plain text are taller than any bar with its tab.
     monkeypatch.setattr(sheets, "BARS", {style: BARS[style]})
     monkeypatch.setattr("athc.scorebug.overlay.find_height", lambda *_: 0)
+    # And without the room that its flag needs.
+    monkeypatch.setattr("athc.scorebug.penalty.show.rows_above", lambda *_: 0)
     picture = PLACES[0]
     line = round(WINDOW.top + picture.find_edge(ABOVE))
     bar = BarOverlay.__new__(BarOverlay)
@@ -527,6 +529,19 @@ def test_the_room_above_holds_what_a_two_point_play_has_above_a_bar(monkeypatch,
     assert whole > plain
     # Worked out anew, as the room that is kept is that of all styles.
     assert find_room_above.__wrapped__(picture.scale) == whole + 1
+
+
+@pytest.mark.parametrize("style", BARS)
+def test_the_room_above_holds_what_a_flag_has_above_a_bar(monkeypatch, style):
+    monkeypatch.setattr(sheets, "BARS", {style: BARS[style]})
+    monkeypatch.setattr("athc.scorebug.overlay.find_height", lambda *_: 0)
+    picture = PLACES[0]
+    line = round(WINDOW.top + picture.find_edge(ABOVE))
+    bar = BarOverlay.__new__(BarOverlay)
+    bar.change(style, "helmet", Look(style, MOST).share, ABOVE)
+    flagged = dataclasses.replace(TWO_POINT, flag=True)
+    whole = line - bar.area(flagged, WINDOW, picture).top
+    assert find_room_above.__wrapped__(picture.scale) >= whole + 1
 
 
 def test_fox_is_the_tallest_above_and_keeps_its_two_pixels():

@@ -24,12 +24,13 @@ What to do for a new season and for a new color:
 6. [Following a window](#following-a-window)
 7. [A video in Chrome](#a-video-in-chrome)
 8. [How a new down comes in](#how-a-new-down-comes-in)
-9. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
-10. [Layout](#layout)
-11. [Boundaries](#boundaries)
-12. [Tests](#tests)
-13. [What it costs](#what-it-costs)
-14. [Limits](#limits)
+9. [A flag and the penalty](#a-flag-and-the-penalty)
+10. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
+11. [Layout](#layout)
+12. [Boundaries](#boundaries)
+13. [Tests](#tests)
+14. [What it costs](#what-it-costs)
+15. [Limits](#limits)
 
 ## What is supported
 
@@ -973,9 +974,8 @@ motion, shading and timing:
   one side and opens on the other, and an arrow fades over.
 - **From a logo or banner back to a down** it is the change of a new down. Only ESPN has
   another one: its black box turns gray before it gets the team's color.
-- **FLAG** is there at once, also in the middle of a change. From FLAG to the next down it
-  is the network's change. The bars can draw it, but nothing sets it: a penalty is not read
-  from the picture.
+- **A flag** has a way of its own, over all of this: [A flag and the
+  penalty](#a-flag-and-the-penalty).
 - **Another text in the middle of a change** still comes in the same one, as long as the
   old text is there and the network would bring in both alike. Otherwise it waits for the
   end.
@@ -1001,6 +1001,55 @@ The pictures saved for this are the network's own and stay out of this repositor
 cut-outs of real score bugs that the drawing tools read are in `tools/scorebug/inputs`, and
 what they draw from them is in `docs/images/scorebug`:
 [tools/scorebug/README.md](../../tools/scorebug/README.md).
+
+## A flag and the penalty
+
+Every bar shows a flag as its own network does, then names the penalty and the player, and
+highlights the guilty team:
+
+| Bar | FLAG | The penalty and the player | The guilty team |
+| :--- | :--- | :--- | :--- |
+| CBS | The down's box turns yellow from its middle outward | A yellow tab above FLAG, and a tab with the player above his team | Its half turns yellow, its logo gray |
+| FOX | A yellow box grows above the clock; light arrows run outward every 2 seconds | The box gets wide: the penalty, then the player | A yellow ground behind its score |
+| NBC | The top of the clock's circle turns yellow after a flash | A yellow arch above the bar | A yellow edge around its end |
+| Prime | Stripes wipe the down's box to gold, and the mark beside it turns gold | A black tab above the team | Gold lines on its side |
+| ESPN | The down's box fades to yellow | A black strip on top of the bar | Its end turns yellow, the other one gray |
+| Netflix | The clock's box glows gold, FLAG stands between two arrows | Gold letters above the team | Only the arrow and the glow on its side stay |
+| World feed | Yellow pushes the down out of its box | A yellow tab above the team, without the player | The tab is above it |
+
+**How a caller sets it.** As everything else of a score: it passes what it knows in the
+`Display`, and the bar shows what is new. Nothing has to come in order.
+
+```python
+Display(..., flag=True)                                          # FLAG
+Display(..., flag=True, penalty=Penalty("Holding", against_away=True))
+Display(..., flag=True, penalty=Penalty("Holding", True, "Dan", "Marino", "QB", 13))
+Display(...)                                                     # the next down
+```
+
+- **Everything in a `Penalty` can be missing,** and often is, such as the player. What is missing
+  is left out. A player is only shown with a name of his own, and with that of the penalty.
+- **Prime, Netflix and the World feed** have the name beside the guilty team, so there it waits
+  until the team is known.
+- **The order on the screen is always the same:** FLAG, the penalty, the player, also if all of it
+  is known at once. What comes later is added. What is corrected is just there, and what is not
+  known any more is gone.
+- **It is up as long as the caller passes it.** Then all of it goes away together and uncovers the
+  next down.
+- **The bar below goes on:** the clocks, the scores, and a new down that was under way. On FOX and
+  NBC the box for the down closes while a flag is up, as before a kick.
+- **A flag that is over before it has come in** comes in first, and then goes.
+- **A bar that was away or gets another size** has its flag at once, without the animation.
+- The plain text writes FLAG on a yellow box, at once, and names nothing.
+- Nothing sets it yet: a penalty is not read from the picture.
+
+All of it was measured picture by picture on real 2026 games, as the new downs were. Netflix's
+penalty was never seen going away, so it goes the way it came. The names are in Roboto Flex, which
+comes with athc: with the right weight and width it is close to every network's letters. The World
+feed's are in Segoe UI Bold, like the rest of its bar.
+
+Each network has a file of its own in `penalty/`, with its tables of numbers and how it paints them.
+`show.py` keeps what is known of the penalty and since when, and `parts.py` has what they share.
 
 ## What it says and what can go wrong
 
@@ -1115,6 +1164,7 @@ src/athc/scorebug/
 ├── bars.py  changes.py  teams.py            # the networks' bars, their changes, the teams
 ├── logos.py         # the size and place of every modern logo on every network's bar
 ├── sheet.py  bar_overlay.py  overlay.py  notice.py  letters.py  picture.py   # drawing
+├── penalty/         # each network's flag and penalty, one file for each
 ├── sources.py  windows.py  window_events.py # the windows of the desktop
 ├── video/           # reading the picture of a window
 │   └── watcher.py  own_window.py  reader.py  locate.py  chrome.py  game_in_video.py
@@ -1151,6 +1201,9 @@ tools/scorebug/            # the tools that draw docs/images/scorebug
 | `sources.py` | Which windows can show a game, what plays in them, and the season and the week in a video's title |
 | `sheet.py` | The one see-through window of a watched window: keeps its picture, lays the score bug and the notice into it, and hands Windows what changed |
 | `bar_overlay.py` | Draws a bar at its place in that window, and runs its changes |
+| `penalty/show.py` | What is known of a penalty and since when, and its network's flag |
+| `penalty/parts.py` | The texts, shapes and layers that the networks' flags share |
+| `penalty/cbs.py` and the others | How that network shows a flag, the penalty and the player |
 | `overlay.py`, `notice.py` | Draw the plain text style and the notices in it |
 | `letters.py` | The letters of both, with their black edge |
 | `window_events.py` | Knows where the watched windows are and which have a new title, by Windows' events, and moves ours with them |
@@ -1272,8 +1325,12 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
 | A fade, in full screen at 1920 x 1080 | 2.5 to 5.2 ms | 6.5 ms |
 | An animation, the game at its own size | 0.4 to 3.6 ms | 4.5 ms |
 | An animation, in full screen at 1920 x 1080 | 1.6 to 5.7 ms | 11.5 ms |
+| A flag, in full screen at 1920 x 1080 | 1 to 10 ms | 16 ms |
 
-- Only CBS has steps above 6.9 ms, 44 of its 149 in full screen.
+- Of a new down, only CBS has steps above 6.9 ms, 44 of its 149 in full screen.
+- A flag was measured on 2027-01-01, by its drawing alone. NBC's is the slowest, the World feed's
+  the fastest. At rest it costs nothing, as it is the same picture again. The first picture with
+  a new text takes up to 70 ms, once.
 - The plain text has no animation.
 - The start of an animation takes 17 to 48 ms, as both bars are drawn then.
 
@@ -1290,6 +1347,9 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
   that coarse.
 - On a monitor of 144 Hz CBS's animation in full screen leaves out some steps, as drawing one
   can take longer than the monitor shows a picture.
+- So do the flags at 144 Hz, and on a 4K screen at 60 Hz too, where a step takes about four times
+  as long. They take as long as ever, in fewer steps.
+- No flag has been seen in a real game yet, as nothing sets one.
 - News and timers instead of the loop were tried on a real window that played a clip, not yet
   on a video in Chrome, a stream in Discord or the game itself.
 - The letters of the plain text style and of the notices differ by a hair from those of

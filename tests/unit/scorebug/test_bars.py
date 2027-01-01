@@ -1567,24 +1567,13 @@ TWO_POINT = dataclasses.replace(KICKOFF, play=Play.TWO_POINT)
     [*((style, False) for style in NETWORKS), ("fox", True), ("nbc", True)],
 )
 def test_the_box_covers_all_that_changes_with_the_down(style, home_has_ball):
-    """What is written there is gone once the box has its color."""
     bar = BARS[style]
     display = dataclasses.replace(
         FULL, away_has_ball=not home_has_ball, play_clock=None
     )
     shape = bars.down_shape(bar, display, WIDTH)
     picture = np.asarray(draw_bar(bar, display, WIDTH))
-    color = bars.down_color(bar, display, "helmet")
-    covered = bars.cover(bar, picture, shape, color)
     rows = shape.shape[0]
-    assert (covered[-rows:][shape == 1][:, :3] == color).all()
-    # Nothing else changes, nor what shows through.
-    assert np.array_equal(covered[-rows:][shape == 0], picture[-rows:][shape == 0])
-    # The game shows through it all alike, also where the text was.
-    solid = round(255 * bar.body)
-    assert covered[-rows:][shape == 1][:, 3].max(initial=0) <= solid
-    box_only = picture[..., 3] <= solid
-    assert np.array_equal(covered[box_only][:, 3], picture[box_only][:, 3])
     other = dataclasses.replace(display, down=2, to_go=17)
     text = np.asarray(draw_bar(bar, other, WIDTH)) != picture
     assert not text.any(axis=2)[-rows:][shape == 0].any()
@@ -1663,50 +1652,32 @@ FLAGGED = dataclasses.replace(FULL, flag=True)
 
 
 @pytest.mark.parametrize(
-    ("style", "home_has_ball", "play"),
-    [
-        *((style, False, Play.NORMAL) for style in NETWORKS),
-        # Their box is on the side of the team with the ball, and goes away for a kick.
-        *((style, True, Play.NORMAL) for style in ("fox", "nbc")),
-        *((style, False, Play.KICKOFF) for style in ("fox", "nbc")),
-    ],
+    "style", [style for style in BARS if style not in ("fox", "nbc")]
 )
-def test_a_penalty_is_black_on_yellow(style, home_has_ball, play):
+def test_a_down_stays_below_a_flag_in_its_box(style):
+    assert np.array_equal(pixels(style, FLAGGED), pixels(style, FULL))
+
+
+@pytest.mark.parametrize("play", [Play.NORMAL, Play.KICKOFF, Play.TWO_POINT])
+@pytest.mark.parametrize("style", ["fox", "nbc"])
+def test_a_box_that_moves_is_closed_while_a_flag_is_up(style, play):
     bar = BARS[style]
-    flagged = dataclasses.replace(FLAGGED, away_has_ball=not home_has_ball, play=play)
+    flagged = dataclasses.replace(FLAGGED, play=play)
     if play is not Play.NORMAL:
-        flagged = dataclasses.replace(flagged, down=None, to_go=None, play_clock=None)
-    # Without helmets, which can reach into a box above them.
-    flagged = dataclasses.replace(flagged, away_name="Toledo", home_name="Boise")
-    width = _plate_width(style)
-    image = pixels(style, flagged, width)
-    shape = bars.down_shape(bar, flagged, width)
-    box = image[-shape.shape[0] :][shape == 1][:, :3]
-    # Yellow, black and what is between them, which is only the edges of the letters.
-    assert (box[:, 2] <= 2).all()
-    yellow = (np.abs(box - bars.FLAG_YELLOW).max(axis=1) <= 2).mean()
-    black = (box.max(axis=1) <= 2).mean()
-    assert yellow > 0.6
-    assert black > 0.02
-    assert bars.down_says(bar, flagged) == ("FLAG", not home_has_ball)
-    assert bars.down_color(bar, flagged, "helmet") == bars.FLAG_INK
+        flagged = dataclasses.replace(flagged, down=None, to_go=None)
+    layers = draw_layers(bar, flagged, WIDTH)
+    assert not bars.has_box(bar, flagged)
+    assert bars.down_says(bar, flagged) is None
+    assert not bars.down_shape(bar, flagged, WIDTH).any()
+    assert not layers.text[..., 3].any()
+    # Who has the ball is still told where the box is not.
+    assert bars.shown_ball(bar, flagged) is True
 
 
-@pytest.mark.parametrize("style", NETWORKS)
-def test_a_penalty_changes_nothing_but_the_box(style):
-    plain = dataclasses.replace(FULL, away_name="Toledo", home_name="Boise")
-    flagged = dataclasses.replace(plain, flag=True)
-    width = _plate_width(style)
-    shape = bars.down_shape(BARS[style], plain, width)
-    differs = np.abs(pixels(style, plain, width) - pixels(style, flagged, width))
-    assert not differs[shape == 0].any()
-
-
-# A down, a down alone, a penalty, a kickoff and a two-point play.
+# A down, a down alone, a kickoff and a two-point play.
 KINDS_OF_TEXT = {
     "a down": FULL,
     "a down alone": dataclasses.replace(FULL, down=3, to_go=7, down_alone=True),
-    "a penalty": FLAGGED,
     "a kickoff": KICKOFF,
     "a two-point play": TWO_POINT,
 }
@@ -1745,7 +1716,7 @@ def test_a_bar_is_its_empty_box_and_its_text(style, away_has_ball, kind):
     together = laid(laid_over(layers.empty, layers.marks), layers.text)
     assert np.abs(together - layers.whole).max() <= 2
     # Only NBC has marks, and only beside something that is written.
-    has_marks = style == "nbc" and kind not in ("a penalty", "a kickoff")
+    has_marks = style == "nbc" and kind != "a kickoff"
     assert layers.marks[..., 3].any() == (has_marks and away_has_ball is not None)
     # FOX has nothing there at all on a kickoff, and neither has NBC.
     assert layers.text[..., 3].any() == (

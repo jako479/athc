@@ -58,6 +58,21 @@ class Record:
 
 
 @dataclass(frozen=True)
+class Penalty:
+    """What is known of a penalty. What is not known yet, or never will be, is empty."""
+
+    # What it is, such as "Holding".
+    name: str = ""
+    # Whether the visitors are the guilty team.
+    against_away: bool | None = None
+    # The guilty player, who is only shown with a name.
+    first_name: str = ""
+    last_name: str = ""
+    position: str = ""
+    number: int | None = None
+
+
+@dataclass(frozen=True)
 class Display:
     """What the overlay shows."""
 
@@ -89,6 +104,8 @@ class Display:
     down_alone: bool = False
     # Whether FLAG shows in place of the down: a penalty was called.
     flag: bool = False
+    # What is known of that penalty so far. Without a flag it does not count.
+    penalty: Penalty | None = None
     # Each team's wins and losses, such as "11-2", or "5-6-1" with a tie; empty if there
     # is none to show.
     away_record: str = ""

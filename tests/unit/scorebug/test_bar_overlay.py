@@ -12,7 +12,6 @@ from athc.scorebug import bar_overlay, bars, windows
 from athc.scorebug.bar_overlay import LEAST_WIDTH, BarOverlay
 from athc.scorebug.bars import (
     BARS,
-    FLAG_YELLOW,
     draw_bar,
     draw_layers,
     lay_on_ground,
@@ -826,36 +825,6 @@ def test_another_kind_of_change_waits_too(bar, frames):
         assert is_like(frames.show(THIRD, at), changing("prime", FIRST, ALONE, at))
     frames.show(THIRD, change.lasts + 0.001)
     assert np.array_equal(frames.show(THIRD, 5), drawn("prime", THIRD))
-
-
-def yellows(picture: np.ndarray) -> int:
-    """Return how many pixels have the yellow of a penalty."""
-    differs = np.abs(picture[..., :3].astype(int) - FLAG_YELLOW).max(axis=2)
-    return int((differs < 9).sum())
-
-
-@pytest.mark.parametrize("style", NETWORKS)
-def test_a_penalty_is_there_at_once(bar, frames, style):
-    bar.change(style, "helmet", 1)
-    frames.show(FIRST, 0)
-    assert np.array_equal(frames.show(FLAGGED, 0.1), drawn(style, FLAGGED))
-    # Also in the middle of another change.
-    frames.show(FIRST, 1)
-    frames.show(FIRST, 5)
-    for at in (0.1, 0.45):
-        frames.show(SECOND, 5)
-        frames.show(SECOND, 5 + at)
-        shown = frames.show(FLAGGED, 5 + at + 0.01)
-        assert np.array_equal(shown, drawn(style, FLAGGED))
-        bar.hide()
-        frames.show(FIRST, 5)
-    # Its own box goes with its text.
-    bar.hide()
-    assert yellows(frames.show(FLAGGED, 0)) > 50
-    change = pick(BARS[style], FLAGGED, SECOND)
-    frames.show(SECOND, 0)
-    assert not yellows(frames.show(SECOND, change.gone + 0.001 if change else 0))
-    assert np.array_equal(frames.show(SECOND, 5), drawn(style, SECOND))
 
 
 def test_nothing_is_painted_once_the_box_is_done(bar, frames):

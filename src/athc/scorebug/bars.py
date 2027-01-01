@@ -86,9 +86,6 @@ FONT_SETTINGS: dict[str, list[float]] = {
 }
 WHITE: Color = (255, 255, 255)
 DARK: Color = (24, 26, 32)
-# What a penalty is written in, and the down's box for it.
-FLAG_INK: Color = (0, 0, 0)
-FLAG_YELLOW: Color = (255, 225, 0)
 # The shading that leaves a team's color as it is.
 PLAIN_SHADE = 128
 TIMEOUTS = 3
@@ -299,6 +296,18 @@ class Side:
     record: Words | None = None
 
 
+@dataclass(frozen=True)
+class SideLook:
+    """How a team's side of the bar looks while a penalty is shown."""
+
+    # The color of the team, if it gets another one, and that of what is written there.
+    color: Color | None = None
+    ink: Color | None = None
+    # Whether its helmet or logo loses its colors, and how many times lighter it gets.
+    gray: bool = False
+    lighter: float = 1
+
+
 class RecordInk(Enum):
     """What a bar writes a team's record in."""
 
@@ -459,6 +468,8 @@ class Bar:
     # box move apart for them: each as far out as the words are wider than the down's
     # room, on its side.
     two_point_room: float | None = None
+    # Whether a flag is in the down's box. If not, that box closes while a flag is up.
+    flag_in_box: bool = True
 
 
 def _row(left: float, step: float, top: float) -> tuple[Point, ...]:
@@ -623,6 +634,7 @@ BARS = {
         # Halfway from a plain red to the light red FOX's own digits have on a red
         # team's box. The white edge is as wide as the line around FOX's.
         late_digits=LateDigits((225, 54, 64), 0.061),
+        flag_in_box=False,
     ),
     "nbc": Bar(
         plate="nbc",
@@ -689,6 +701,7 @@ BARS = {
         # clock.
         quarter_alone=(480.5, 102),
         no_clock_picture=True,
+        flag_in_box=False,
     ),
     **_both(
         PRIME,
@@ -1190,6 +1203,9 @@ class _Canvas:
         # Where the helmets and logos themselves are, without what is around them, on a
         # bar that needs to know.
         self.logos = Image.new("L", size)
+        # How light a helmet or logo is drawn without its colors, of what it was; None
+        # if it keeps them.
+        self.gray: float | None = None
 
     def bare(self, color: Color) -> "_Canvas":
         """Return one of the same size with nothing on it, for this color.
@@ -1240,6 +1256,11 @@ class _Canvas:
             for side in (emblem.width, emblem.height)
         ]
         emblem = emblem.resize((size[0], size[1]), Image.Resampling.LANCZOS)
+        if self.gray is not None:
+            shape, light = emblem.getchannel("A"), self.gray
+            shades = [min(round(shade * light), LOGO_WHITE) for shade in range(256)]
+            emblem = emblem.convert("L").point(shades).convert("RGBA")
+            emblem.putalpha(shape)
         layer = Image.new("RGBA", self.image.size)
         place = [
             round(at * self.scale - side / 2)
@@ -1456,8 +1477,8 @@ class _Canvas:
         if found is None:
             return
         shape, corner = found
-        # A dark text on yellow stands out by itself.
-        if self.bar.text_edge and words.line is None and color != FLAG_INK:
+        # So that it can be read on any ground.
+        if self.bar.text_edge and words.line is None:
             wide = _widen(shape)
             wide = wide.filter(ImageFilter.GaussianBlur(blur))
             edge = Image.new("RGBA", shape.size, (0, 0, 0, 0))
@@ -1484,8 +1505,13 @@ class _Canvas:
             self.image.alpha_composite(inside, corner)
         self.draw = ImageDraw.Draw(self.image)
 
-    def record(self, side: Side, text: str, color: Color) -> None:
-        """Write the record of a team of this color, if there is any."""
+    def record(
+        self, side: Side, text: str, color: Color, ink: Color | None = None
+    ) -> None:
+        """Write the record of a team of this color, if there is any.
+
+        In another ink if one is given, and else as the bar has it.
+        """
         words = side.record
         if words is None or not text:
             return
@@ -1494,6 +1520,8 @@ class _Canvas:
         if tag is not None and _is_wide(is_home, text):
             x = tag.home_middle if is_home else tag.away_middle
             words = replace(words, middle=(x, words.middle[1]))
+        if ink is not None:
+            words = replace(words, color=ink)
         if words.color is None:
             words = replace(words, color=record_color(self.bar, color))
         self.write(words, (text, "big"))
@@ -1618,11 +1646,17 @@ class _Canvas:
             self.image.paste(dark, corner)
         self.draw = ImageDraw.Draw(self.image)
 
-    def timeouts(self, side: Side, left: int | None, in_overtime: bool = False) -> None:
+    def timeouts(
+        self,
+        side: Side,
+        left: int | None,
+        in_overtime: bool = False,
+        ink: Color | None = None,
+    ) -> None:
         """Light up the timeouts that are left. The plate shows the used ones."""
         if left is None:
             return
-        white = self.bar.timeout_white or self.bar.white
+        white = ink or self.bar.timeout_white or self.bar.white
         lit = _open(f"bars/{self.bar.plate}_timeouts.png").convert("L")
         lit = lit.resize(self.image.size, Image.Resampling.LANCZOS)
         width, height = self.bar.timeout_size
@@ -1670,12 +1704,6 @@ class _Canvas:
         # Nothing shows outside the bar, such as an arrow in a box that is not there.
         layer.putalpha(ImageChops.multiply(shape, self.outline))
         self.image.alpha_composite(layer)
-        self.draw = ImageDraw.Draw(self.image)
-
-    def flood(self, shape: np.ndarray, color: Color) -> None:
-        """Give a part of the bar a plain color."""
-        flooded = cover(self.bar, np.asarray(self.image), shape, color)
-        self.image = Image.fromarray(flooded)
         self.draw = ImageDraw.Draw(self.image)
 
     def cover(self, name: str) -> None:
@@ -2067,11 +2095,35 @@ def team_color(bar: Bar, team: Team, art: str) -> Color:
             return team.modern.primary
 
 
+def under_flag(bar: Bar, display: Display) -> Display:
+    """Return the score as the bar itself has it while a flag is up.
+
+    The flag lies on the down's box, so that stays as it is below. A box that moves with
+    the ball is closed instead.
+    """
+    if not display.flag:
+        return display
+    display = replace(display, flag=False, penalty=None)
+    if bar.flag_in_box:
+        return display
+    in_box = bar.away_play_clock is not None
+    return replace(
+        display,
+        down=None,
+        to_go=None,
+        play=Play.NORMAL,
+        play_clock=None if in_box else display.play_clock,
+        play_clock_in_play=None if in_box else display.play_clock_in_play,
+    )
+
+
 def down_says(bar: Bar, display: Display) -> object:
     """Return what is in the box for the down, None if nothing: to tell when it changes.
 
-    The ball counts too, as the box has the color of the team that has it.
+    The ball counts too, as the box has the color of the team that has it. A flag is
+    not written by the bar itself, so it is left out here.
     """
+    display = under_flag(bar, display)
     if display.down_text:
         return display.down_text, display.away_has_ball
     if display.play is Play.TWO_POINT and bar.two_point_text:
@@ -2083,8 +2135,6 @@ def down_says(bar: Bar, display: Display) -> object:
 
 def down_color(bar: Bar, display: Display, art: str) -> Color:
     """Return the color of what is written in the box for the down."""
-    if display.flag:
-        return FLAG_INK
     says = down_says(bar, display)
     if says == bar.no_down_picture and bar.picture_words:
         words = bar.picture_words[0][1]
@@ -2131,31 +2181,6 @@ def _fill_corners(
     if turned:
         shape = ImageOps.mirror(shape)
     return np.asarray(shape, np.float32) / 255
-
-
-def cover(bar: Bar, picture: np.ndarray, shape: np.ndarray, color: Color) -> np.ndarray:
-    """Return the bar with its box for the down in a plain color.
-
-    Nothing that was written there is left.
-    """
-    covered = picture.copy()
-    # asarray changes nothing: it tells the type checker that these are arrays.
-    rows, columns = np.asarray(shape.any(axis=1)), np.asarray(shape.any(axis=0))
-    if not rows.any():
-        return covered
-    # Only where the box is.
-    top, bottom = rows.argmax(), len(rows) - rows[::-1].argmax()
-    left, right = columns.argmax(), len(columns) - columns[::-1].argmax()
-    # The bar is at the foot of a picture that has more above it.
-    above = len(picture) - len(shape)
-    box = covered[above + top : above + bottom, left:right].astype(np.float32)
-    goal = np.empty_like(box)
-    goal[..., :3] = color
-    # The game shows through a text as little as through the box: else it could be read.
-    goal[..., 3] = np.minimum(box[..., 3], round(255 * bar.body))
-    box += (goal - box) * shape[top:bottom, left:right, None]
-    covered[above + top : above + bottom, left:right] = np.rint(box)
-    return covered
 
 
 @dataclass(frozen=True)
@@ -2213,9 +2238,7 @@ class _Down:
     def write(self, canvas: "_Canvas") -> None:
         """Write it on a bar, or on nothing."""
         bar, display = self.bar, self.display
-        if display.flag:
-            canvas.write(self.words, (display.down_text, "big"))
-        elif display.down is not None and display.to_go is not None:
+        if display.down is not None and display.to_go is not None:
             rest = display.down_text.removeprefix(ordinal(display.down))
             rest = rest if bar.lower_case else rest.upper()
             rest = rest.upper() if bar.large_goal and not display.to_go else rest
@@ -2231,7 +2254,7 @@ class _Down:
 
     def mark(self, canvas: "_Canvas", ball_color: Color) -> None:
         """Lay the two arrows of the down's box beside it, if it has any."""
-        if not self.has_marks or self.display.flag:
+        if not self.has_marks:
             return
         canvas.fill(
             "arrows",
@@ -2267,9 +2290,10 @@ class _Down:
 
 def _prepare(bar: Bar, display: Display) -> tuple[Display, Play | None]:
     """Return the score as this network shows it, and what comes without a down."""
+    display = under_flag(bar, display)
     if display.play_clock is None and bar.shows_clock_in_play:
         display = replace(display, play_clock=display.play_clock_in_play)
-    has_down = display.flag or (display.down is not None and display.to_go is not None)
+    has_down = display.down is not None and display.to_go is not None
     # A down that is there goes before the kind of play.
     coming = None if has_down or display.play is Play.NORMAL else display.play
     if coming in bar.hides_ball_on:
@@ -2289,7 +2313,7 @@ def _find_down(
     words = bar.down
     if display.away_has_ball:
         words = bar.away_down or words
-    if display.flag or (bar.down_in_team_color and display.away_has_ball is not None):
+    if bar.down_in_team_color and display.away_has_ball is not None:
         words = replace(words, color=down_color(bar, display, art))
     apart = 0
     in_place = bar.two_point_text if coming is Play.TWO_POINT else ()
@@ -2308,16 +2332,29 @@ def draw_bar(
     return Image.fromarray(draw_layers(bar, display, width, art).whole)
 
 
-def draw_layers(bar: Bar, display: Display, width: int, art: str = "helmet") -> Layers:
-    """Return the bar for this score, this many pixels wide, in layers."""
+def draw_layers(
+    bar: Bar,
+    display: Display,
+    width: int,
+    art: str = "helmet",
+    looks: tuple[SideLook | None, SideLook | None] = (None, None),
+) -> Layers:
+    """Return the bar for this score, this many pixels wide, in layers.
+
+    The visitors and the home team can each have another look than their own.
+    """
     display, coming = _prepare(bar, display)
     away = find_team(display.away_name, display.away_nickname)
     home = find_team(display.home_name, display.home_nickname)
-    away_color, home_color = (team_color(bar, team, art) for team in (away, home))
+    away_look, home_look = (look or SideLook() for look in looks)
+    away_color, home_color = (
+        look.color or team_color(bar, team, art)
+        for look, team in ((away_look, away), (home_look, home))
+    )
     # Of the team with the ball.
     ball_color = away_color if display.away_has_ball else home_color
     has_text = coming is Play.TWO_POINT and bool(bar.two_point_text)
-    plate = _paint_plate(bar, away_color, home_color, display, display.flag or has_text)
+    plate = _paint_plate(bar, away_color, home_color, display, has_text)
     if bar.league_mark:
         # On the plate at its own size: so the two are one picture at every size.
         plate.alpha_composite(_open(f"bars/{bar.plate}_league_mark.png"))
@@ -2326,9 +2363,6 @@ def draw_layers(bar: Bar, display: Display, width: int, art: str = "helmet") -> 
     if display.play_clock is None and bar.no_clock_picture:
         plain.image = canvas.image.copy()
         canvas.cover("no_clock")
-    if display.flag:
-        for each in (canvas, plain):
-            each.flood(down_shape(bar, display, width), FLAG_YELLOW)
     ground = np.asarray(plain.image)
     in_overtime = display.quarter == OVERTIME
     for side in (bar.away, bar.home):
@@ -2337,36 +2371,36 @@ def draw_layers(bar: Bar, display: Display, width: int, art: str = "helmet") -> 
     if bar.league is not None:
         canvas.emblem(bar.league_logo, bar.league, bar.league_height)
     # Helmets face each other.
-    for side, team, facing in ((bar.away, away, "right"), (bar.home, home, "left")):
+    for side, team, facing, look in (
+        (bar.away, away, "right", away_look),
+        (bar.home, home, "left", home_look),
+    ):
         emblem = find_emblem(team.name, _pick_art(team, art), facing)
         if emblem is None:
             continue
+        canvas.gray = look.lighter if look.gray else None
         if art == "modern" and emblem.startswith("logos/modern/"):
             canvas.modern_logo(emblem, side)
         else:
             canvas.emblem(emblem, side.helmet, side.helmet_height)
-    canvas.record(bar.away, display.away_record, away_color)
-    canvas.record(bar.home, display.home_record, home_color)
-    for side, team, points, timeouts in (
-        (bar.away, away, display.away_points, display.away_timeouts),
-        (bar.home, home, display.home_points, display.home_timeouts),
+    canvas.record(bar.away, display.away_record, away_color, away_look.ink)
+    canvas.record(bar.home, display.home_record, home_color, home_look.ink)
+    for side, team, points, timeouts, ink in (
+        (bar.away, away, display.away_points, display.away_timeouts, away_look.ink),
+        (bar.home, home, display.home_points, display.home_timeouts, home_look.ink),
     ):
-        canvas.write(side.score, (str(points), "big"))
-        canvas.timeouts(side, timeouts, in_overtime)
+        score = side.score if ink is None else replace(side.score, color=ink)
+        canvas.write(score, (str(points), "big"))
+        canvas.timeouts(side, timeouts, in_overtime, ink)
         if side.name is not None:
             canvas.write(side.name, (team.short, "big"))
     down = _find_down(bar, display, coming, canvas, art)
     play_clock = bar.play_clock
     if display.away_has_ball:
         play_clock = bar.away_play_clock or play_clock
-    if display.flag and bar.away_play_clock is not None:
-        play_clock = replace(play_clock, color=FLAG_INK)  # it is in the down's box
     if display.away_has_ball is not None:
         side = bar.away if display.away_has_ball else bar.home
         down.mark_name(canvas, ball_color)
-        if bar.copied and display.flag:
-            # Over what shines through the box for the down.
-            canvas.flood(down_shape(bar, display, width), FLAG_YELLOW)
         if bar.ball_marker is not None:
             canvas.marker(side, bar.ball_marker, ball_color)
         if side.ball is not None:
@@ -2472,7 +2506,7 @@ def has_box(bar: Bar, display: Display) -> bool:
         return True
     display, coming = _prepare(bar, display)
     has_text = coming is Play.TWO_POINT and bool(bar.two_point_text)
-    return _is_box_there(bar, display, display.flag or has_text)
+    return _is_box_there(bar, display, has_text)
 
 
 def shows_picture(bar: Bar, display: Display) -> bool:
