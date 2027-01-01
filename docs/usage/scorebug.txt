@@ -281,7 +281,7 @@ No score bug shows
    next change is saved again.
 
 "Failed to listen for window changes of process ..."
-   The scorebug still follows that program's windows, once a second.
+   The scorebug still follows that program's windows, twice a second.
 
 "Failed to retrieve screenshot: ..."
    Windows does not hand over the picture of that window, so it gets no

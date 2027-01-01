@@ -272,6 +272,9 @@ class KnownPlaces:
         self.attached: dict[int, tuple[int, int, int]] = {}
         self.looks = 0
         self.is_running = False
+        # The windows whose title is to count as new at the next question.
+        self.renamed: set[int] = set()
+        self.on_news: Callable[[], None] = lambda: None
 
     def start(self) -> None:
         self.is_running = True
@@ -294,6 +297,10 @@ class KnownPlaces:
 
     def look(self) -> None:
         self.looks += 1
+
+    def take_renamed(self) -> set[int]:
+        renamed, self.renamed = self.renamed, set()
+        return renamed
 
 
 @pytest.fixture

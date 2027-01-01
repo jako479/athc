@@ -534,7 +534,7 @@ class Check:
         self.see_state(name + ", back")
 
     def without_events(self) -> None:
-        """Theater mode, found by the look each second alone."""
+        """Theater mode, found by the regular look alone."""
         self.follower.is_deaf = True
         wide = CLICK.format(".ytp-size-button")
         self.view("theater mode without events", lambda: self.chrome.run(wide))

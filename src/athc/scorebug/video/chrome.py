@@ -53,7 +53,7 @@ OBJID_CURSOR = -9
 WM_LISTEN_TO = 0x8000
 
 # Seconds between two questions, as not every change sends an event.
-ASK_EVERY = 1.0
+ASK_EVERY = 0.5
 # Seconds before an event asks again where no video was found: to look for one can take
 # a tenth of a second on a large page.
 NOTHING_WAITS = 0.25
@@ -250,16 +250,30 @@ def _find_rect(element: Any, window: Rect) -> Rect:
     )
 
 
+def _is_same(answer: VideoPlace | None, before: VideoPlace | None) -> bool:
+    """Tell whether an answer says the same as the last one, whenever it was asked."""
+    if answer is None or before is None:
+        return answer is before
+    return (answer, answer.is_still, answer.has_strip) == (
+        before,
+        before.is_still,
+        before.has_strip,
+    )
+
+
 class _Watched:
     """A window, its last answer, and when to ask about it again."""
 
     def __init__(self) -> None:
         self.place: VideoPlace | None = None
-        # For the look each second, and for the last event.
+        # For the regular look, and for the last event.
         self.look_at = 0.0
         self.event_at = math.inf
         # Until when events have to wait.
         self.quiet_until = 0.0
+        # Whether the next answer is news whatever it says, as the one before it does
+        # not count any more.
+        self.is_anew = True
 
     @property
     def ask_at(self) -> float:
@@ -271,6 +285,9 @@ class ChromeVideos:
 
     def __init__(self, make_asker: Callable[[], Asker] = ChromeAsker) -> None:
         self._make_asker = make_asker
+        # Called after an answer that differs from the last one, on the thread that
+        # asks.
+        self.on_news: Callable[[], None] = lambda: None
         # Where the game is in the videos seen so far, by their names.
         self.games: dict[str, GameInVideo] = {}
         self._windows: dict[int, _Watched] = {}
@@ -310,6 +327,7 @@ class ChromeVideos:
         with self._news:
             watched = self._windows.setdefault(handle, _Watched())
             watched.look_at = min(watched.look_at, time.monotonic())
+            watched.is_anew = True
             self._news.notify()
         process = windows.get_process(handle)
         if process and process not in self._heard:
@@ -388,6 +406,9 @@ class ChromeVideos:
             if found is None:
                 return
             handle, watched, is_look = found
+            with self._news:
+                # Before asking, as the window can be watched anew meanwhile.
+                is_anew, watched.is_anew = watched.is_anew, False
             place, began = None, time.monotonic()
             try:
                 asker = asker or self._make_asker()
@@ -401,17 +422,20 @@ class ChromeVideos:
             except Exception as error:
                 if repr(error) not in self._errors:
                     self._errors.add(repr(error))
-                    messages.warn_unexpected(error, "Retrying in 1 second.")
+                    messages.warn_unexpected(error, "Retrying in half a second.")
             if place is not None:
                 place = dataclasses.replace(place, asked_at=began)
             with self._news:
+                is_new = is_anew or not _is_same(place, watched.place)
                 watched.place = place
                 if place is None:
                     watched.quiet_until = time.monotonic() + NOTHING_WAITS
+            if is_new:
+                self.on_news()
 
     def _wait_for_window(self) -> tuple[int, _Watched, bool] | None:
         """Return the next window to ask about, once there is one, and whether that is
-        for the look each second; None at the end."""
+        for the regular look; None at the end."""
         with self._news:
             while not self._is_stopped:
                 now = time.monotonic()
@@ -602,6 +626,7 @@ class ChromeWatcher(Watcher):
         try:
             if not self.paused:
                 self._search(video, frame)
+            self._tell_news()
         except Exception as error:
             self._report_error(error)
         self.closed.wait(SEARCH_EVERY if self.picture is None else CHECK_EVERY)

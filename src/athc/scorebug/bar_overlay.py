@@ -287,6 +287,11 @@ class BarOverlay:
         assert change is not None
         return DISTANCE_BY - change.readable
 
+    @property
+    def is_changing(self) -> bool:
+        """Tell whether the animation of a new down runs, until its end is drawn."""
+        return self.visible and self._run is not None
+
     def _find_picture(self, display: Display, width: int) -> np.ndarray:
         """Return the bar as it is to be now: as drawn, or on its way to a new down."""
         before = self._drawn

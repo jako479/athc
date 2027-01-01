@@ -26,9 +26,6 @@ CLIENT_HEIGHT = 480
 # The screen that the game was made for. On one of this size the game fills it, whatever
 # its window says, and its taskbar cuts the game off.
 SMALL_SCREEN = (640, 480)
-# Seconds between looks at the window's drawing area and its screen while the window
-# stays where it is: the game's change to full screen comes without a new place.
-WINDOW_EVERY = 1.0
 
 
 def is_game_itself(handle: int) -> bool:
@@ -78,10 +75,9 @@ class OwnWindowWatcher(Watcher):
         # Tells where the window is, None while it is minimized: as Windows' events
         # have it, so that it is not asked for at every look.
         self._find_window = find_window
-        # Where the window was when its drawing area was last asked for, and when that
-        # is due again.
+        # Whether its drawing area was asked for yet, and where the window was then.
+        self._is_asked = False
         self._seen: Rect | None = None
-        self._ask_at = float("-inf")
         # Whether the score bug may go beside the picture, if there is room: not in
         # full screen and not on the small screen, where a second screen could have
         # room but the game's own has none.
@@ -89,15 +85,16 @@ class OwnWindowWatcher(Watcher):
         # The app's loop and the capture both ask about the window, one at a time.
         self._asking = threading.Lock()
 
-    def look_at_window(self, now: float) -> None:
+    def look_at_window(self, always: bool = False) -> None:
         """Find where the game picture is, and whether it leaves room beside it.
 
-        Only when the window is somewhere else or has another size, and now and then.
+        Only when the window is somewhere else or has another size, unless it is to be
+        done `always`: the game's change to full screen comes without a new place.
         """
         seen = self._find_window(self._handle)
-        if seen == self._seen and now < self._ask_at:
+        if self._is_asked and seen == self._seen and not always:
             return
-        self._seen, self._ask_at = seen, now + WINDOW_EVERY
+        self._is_asked, self._seen = True, seen
         self._ask_about_window()
 
     def _ask_about_window(self) -> None:

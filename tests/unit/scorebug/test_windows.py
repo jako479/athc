@@ -659,3 +659,36 @@ def test_knows_the_drawing_area_of_a_window(sheet):
 
 def test_a_window_that_is_gone_has_no_drawing_area():
     assert windows.get_client(0) is None
+
+
+@pytest.mark.parametrize(
+    ("told", "expected"),
+    # Windows says 0 or 1 for "the usual one", whatever that is.
+    [(144, 144), (60, 60), (2, 2), (1, 60), (0, 60), (None, 60)],
+)
+def test_tells_how_fast_the_monitor_is(monkeypatch, told, expected):
+    asked = []
+
+    def tell(device, number, mode):
+        asked.append((device, number))
+        if told is None:
+            return 0
+        mode._obj.dmDisplayFrequency = told
+        return 1
+
+    monkeypatch.setattr(windows.user32, "EnumDisplaySettingsW", tell)
+    assert windows.get_refresh_rate(0, 0) == expected
+    [(device, number)] = asked
+    assert device.startswith("\\\\.\\DISPLAY")
+    # The settings that are in use.
+    assert number == -1
+
+
+def test_a_monitor_that_is_not_told_has_the_usual_speed(monkeypatch):
+    monkeypatch.setattr(windows.user32, "GetMonitorInfoW", lambda *_: 0)
+    assert windows.USUAL_RATE == 60
+    assert windows.get_refresh_rate(0, 0) == 60
+
+
+def test_the_real_monitor_has_a_speed():
+    assert windows.get_refresh_rate(0, 0) >= 2

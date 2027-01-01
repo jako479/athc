@@ -1,12 +1,13 @@
 """Where the watched windows are, by what Windows reports about them.
 
 Windows tells of every window that moves, changes its size, is minimized, restored or
-closed, the moment it happens. So nothing has to ask for a window's place again and
-again, and what goes with a window moves with it at once.
+closed, or has a new title, the moment it happens. So nothing has to ask for a window's
+place or its title again and again, and what goes with a window moves with it at once.
 """
 
 import ctypes
 import threading
+from collections.abc import Callable
 from ctypes import wintypes
 
 from athc.scorebug import messages, windows
@@ -19,13 +20,14 @@ from athc.scorebug.windows import (
     user32,
 )
 
-# What can change a window's place, as two ranges of events: from a window that is
-# destroyed, shown or hidden to one that moved or has another size, and a window that is
-# minimized or restored.
+# What can change a window's place or its title, as two ranges of events: from a window
+# that is destroyed, shown or hidden to one that moved, has another size or has another
+# name, and a window that is minimized or restored.
 EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE = 0x8001, 0x800B
+EVENT_OBJECT_NAMECHANGE = 0x800C
 EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND = 0x16, 0x17
 EVENTS = (
-    (EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE),
+    (EVENT_OBJECT_DESTROY, EVENT_OBJECT_NAMECHANGE),
     (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND),
 )
 # What an event is about: the window itself, and not its mouse pointer, its drawing area
@@ -38,16 +40,20 @@ NO_EVENTS = "Failed to listen for window changes of process %s."
 
 
 class WindowEvents:
-    """Knows where the watched windows are, by what Windows reports, on its own
-    thread."""
+    """Knows where the watched windows are and which have a new title, by what Windows
+    reports, on its own thread."""
 
     def __init__(self) -> None:
+        # Called after a window has another place or a new title, on any thread.
+        self.on_news: Callable[[], None] = lambda: None
         # Where each followed window was last seen, None while it is minimized or gone;
         # and our window that goes with it, with how far that is from its corner.
         self._places: dict[int, Rect | None] = {}
         self._attached: dict[int, tuple[int, int, int]] = {}
-        # Held for both, and while a window is asked about and ours is moved: so no
-        # older answer is kept, or moved to, after a newer one.
+        # The windows with a new title since somebody asked last.
+        self._renamed: set[int] = set()
+        # Held for all of them, and while a window is asked about and ours is moved: so
+        # no older answer is kept, or moved to, after a newer one.
         self._lock = threading.Lock()
         # The processes whose events come, or will once the thread runs.
         self._heard: set[int] = set()
@@ -87,6 +93,13 @@ class WindowEvents:
         with self._lock:
             self._places.pop(handle, None)
             self._attached.pop(handle, None)
+            self._renamed.discard(handle)
+
+    def take_renamed(self) -> set[int]:
+        """Return the followed windows that have a new title since the last call."""
+        with self._lock:
+            renamed, self._renamed = self._renamed, set()
+        return renamed
 
     def attach(self, handle: int, ours: int, left: int, top: int) -> None:
         """Keep our window this far from the watched one's corner, and move it at once
@@ -110,11 +123,20 @@ class WindowEvents:
         for handle in followed:
             self._look_at(handle)
 
-    def on_event(self, handle: int, thing: int, child: int) -> None:
+    def on_event(self, event: int, handle: int, thing: int, child: int) -> None:
         """Take note that something happened to a window, if it is about a followed
         window itself. Windows calls it on the thread that listens."""
-        if thing == THE_WINDOW and child == ITSELF:
+        if thing != THE_WINDOW or child != ITSELF:
+            return
+        if event != EVENT_OBJECT_NAMECHANGE:
             self._see(handle)
+            return
+        with self._lock:
+            is_followed = handle in self._places
+            if is_followed:
+                self._renamed.add(handle)
+        if is_followed:
+            self.on_news()
 
     def _look_at(self, handle: int) -> None:
         """Ask where a followed window is, and have ours moved with it.
@@ -128,16 +150,22 @@ class WindowEvents:
             self._thread_id, WM_LOOK_AT, handle, 0
         )
         if is_told:
-            # The place itself is known at once all the same.
-            self._ask(handle)
+            # The place itself is known at once all the same. If it is another one, its
+            # own event finds nothing new any more.
+            if self._ask(handle):
+                self.on_news()
         else:
             self._see(handle)
 
-    def _ask(self, handle: int) -> None:
-        """Ask where a followed window is, and keep the answer."""
+    def _ask(self, handle: int) -> bool:
+        """Ask where a followed window is, and keep the answer; return whether that is
+        another place."""
         with self._lock:
-            if handle in self._places:
-                self._places[handle] = windows.get_rect(handle)
+            if handle not in self._places:
+                return False
+            before, rect = self._places[handle], windows.get_rect(handle)
+            self._places[handle] = rect
+            return rect != before
 
     def _see(self, handle: int) -> None:
         """Ask where a followed window is, keep the answer, and move ours with it.
@@ -147,16 +175,19 @@ class WindowEvents:
         with self._lock:
             if handle not in self._places:
                 return
-            rect = self._places[handle] = windows.get_rect(handle)
+            before, rect = self._places[handle], windows.get_rect(handle)
+            self._places[handle] = rect
             attached = self._attached.get(handle)
             if rect is not None and attached is not None:
                 ours, left, top = attached
                 windows.move(ours, rect.left + left, rect.top + top)
+        if rect != before:
+            self.on_news()
 
     def _pass_on(
         self,
         _hook: int,
-        _event: int,
+        event: int,
         handle: int | None,
         thing: int,
         child: int,
@@ -164,7 +195,7 @@ class WindowEvents:
         _time: int,
     ) -> None:
         if handle:
-            self.on_event(handle, thing, child)
+            self.on_event(event, handle, thing, child)
 
     def _listen(self) -> None:
         """Let Windows call us, which it does while this thread waits for a message."""
@@ -191,5 +222,5 @@ class WindowEvents:
             for first, last in EVENTS
         ]
         if not all(hooks):
-            # No error: the look once a second still finds its windows.
+            # No error: the look every half second still finds its windows.
             messages.warn(NO_EVENTS % process)

@@ -20,15 +20,16 @@ What to do for a new season and for a new color:
 2. [Words](#words)
 3. [Game detection and tracking](#game-detection-and-tracking)
 4. [How a video is read and shown](#how-a-video-is-read-and-shown)
-5. [Following a window](#following-a-window)
-6. [A video in Chrome](#a-video-in-chrome)
-7. [How a new down comes in](#how-a-new-down-comes-in)
-8. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
-9. [Layout](#layout)
-10. [Boundaries](#boundaries)
-11. [Tests](#tests)
-12. [What it costs](#what-it-costs)
-13. [Limits](#limits)
+5. [What runs when](#what-runs-when)
+6. [Following a window](#following-a-window)
+7. [A video in Chrome](#a-video-in-chrome)
+8. [How a new down comes in](#how-a-new-down-comes-in)
+9. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
+10. [Layout](#layout)
+11. [Boundaries](#boundaries)
+12. [Tests](#tests)
+13. [What it costs](#what-it-costs)
+14. [Limits](#limits)
 
 ## What is supported
 
@@ -65,14 +66,14 @@ of window, and each has its own way.
 
 ### What every way does
 
-1. **Find the windows.** Once a second the scorebug goes through the windows on the desktop
+1. **Find the windows.** Every half second the scorebug goes through the windows on the desktop
    that are visible and not minimized, and takes those of the three kinds below. Each one
    gets a score bug of its own.
 2. **Read the game** from pictures of the window.
 3. **Find the place** of the picture in the window.
 4. **Follow the window.** Windows reports when it is moved, resized, minimized, restored or
-   closed, and our window moves along at once. A look once a second catches what comes
-   without a report.
+   closed, and our window moves along at once. Windows also reports a new title, and so
+   another video. A look every half second catches what comes without a report.
 5. **Follow the picture** inside the window, where it can move there.
 6. **Draw the score bug** in our window, at its place against the picture.
 
@@ -91,7 +92,7 @@ frontmost ones. The others wait. The game itself is never searched, so it does n
 | Place found by | Worked out from the window and the area it draws in | Chrome tells where the video is, and the first scoreboard where the game is in the video | A search of the window's picture for the first scoreboard |
 | Scale from | The height of the area the window draws in | The video's size and the game's share of it | The scoreboard that was found |
 | The window moves or is resized | Windows reports it | Windows reports it | Windows reports it |
-| The picture moves or is resized in the window | Only with the window; the scorebug asks again then, and once a second | Chrome reports it | Nobody reports it; the scorebug looks every half second |
+| The picture moves or is resized in the window | Only with the window; the scorebug asks again then, and every half second | Chrome reports it | Nobody reports it; the scorebug looks every half second |
 | Right again after that | At once | Mostly within half a second | At the next scoreboard |
 
 ### The game itself
@@ -104,7 +105,7 @@ frontmost ones. The others wait. The game itself is never searched, so it does n
      480 pixels is one that the screen cuts off, not a small one.
    - The picture ends where the window's drawing area does.
 3. **It is asked again** when the window is somewhere else or has another size, when a
-   picture of the window has another size, and once a second: the game's change to full
+   picture of the window has another size, and every half second: the game's change to full
    screen comes without a report.
 4. **The score, the clocks and everything else** are read from the pictures of the
    window, as in a video.
@@ -155,7 +156,7 @@ again:
 | The window is moved | Windows' report of the move | 1 to 20 ms |
 | The page is scrolled | Windows' report that scrolling ended | 5 to 640 ms |
 | The window is resized, theater mode, full screen | Windows' reports of a move and of a new order in the page | 90 to 440 ms |
-| Anything that no report tells | Chrome is asked once a second | 0.3 to 1.2 s |
+| Anything that no report tells | Chrome is asked every half second | 0.3 to 1.2 s, measured when it was asked once a second |
 
 Only for YouTube:
 
@@ -164,8 +165,8 @@ Only for YouTube:
   on the picture while YouTube's precise seeking is open.
 - **A pause is known.** YouTube marks its player as paused, buffering or ended, and our
   clocks then stand still.
-- **Another tab or another video:** what Chrome told before does not count, and the score
-  bug hides until Chrome answers again.
+- **Another tab or another video:** the score bug is gone at once. What Chrome told before
+  does not count, and the score bug stays away until Chrome answers again.
 - **Covered completely by other windows,** Chrome tells nothing. The video then counts as
   being where it was.
 - **The first scoreboard** only counts if it is up when the search looks, about every one
@@ -209,10 +210,10 @@ More: [How a video is read and shown](#how-a-video-is-read-and-shown), steps 1 a
 ### Following the window
 
 This is the same for every window. Windows reports to the scorebug when a watched window
-is moved, resized, minimized, restored, shown, hidden or closed. At a report the scorebug
-asks Windows once where that window is, and moves our window along at once. Nothing asks
-for a window's place again and again. A look once a second catches what comes without a
-report.
+is moved, resized, minimized, restored, shown, hidden or closed, and when it has a new
+title. At a report the scorebug asks Windows once where that window is, and moves our window
+along at once. Nothing asks for a window's place again and again. A look every half second
+catches what comes without a report.
 
 More: [Following a window](#following-a-window).
 
@@ -318,7 +319,9 @@ The steps below are the same for each of them.
    waits, and the play clock counts down. Both go by the time that passes, also while
    nobody moves and the picture stands still. The game clock runs on no longer than
    the play clock lasts. From the snap on, the game clock counts
-   while the picture moves, and there is no play clock. The count stops at the
+   while the picture moves, and there is no play clock. The pictures only tell whether
+   the play goes on: between two of them the clock counts by itself, for half a second
+   after the picture moved last. It never jumps back for that. The count stops at the
    referee, the report of the play or a break. The play clock is back then, and stands
    still at 40 until the scoreboard. An extra point and a two-point play take no time.
    At the snap the game clock loses 2 seconds at once, also one that stands still, but no
@@ -590,8 +593,9 @@ The steps below are the same for each of them.
    or a second game, may well lie there. What a two-point play has above the bar may lie on
    the taskbar or on another screen. On another virtual desktop than the game's it is gone.
    What follows about fading, hiding and being covered is for a score bug on the picture.
-   Whenever it hides, shows, or turns transparent or solid, it fades over 0.25 seconds; only
-   when its window closes is it gone at once.
+   Whenever it hides, shows, or turns transparent or solid, it fades over 0.25 seconds. It is
+   gone at once, and its notice and any animation with it, when its window closes, and at
+   another video or another tab: what it says has nothing to do with that page.
    Over the scoreboard it is as transparent as set with Ctrl+Alt+T, and on the field
    it is solid.
    It hides on the halftime and results screens, known by the same labels as
@@ -639,7 +643,8 @@ The steps below are the same for each of them.
    A notice without a score bug goes by the middle alone. Another window that is active but
    covers nothing hides nothing.
    The game in full screen is always on top, as our window is, and a click puts it
-   first. So at every update with something to show, our window goes back above the game's.
+   first. So at every update with something to show, and every 100 ms, our window goes back
+   above the game's.
    When the game asks whether to save it, the game is over: that only comes after a Yes
    to quitting. The score bug hides and the game is forgotten, so the next one starts clean.
    Only an exhibition game asks that. A league game saves by itself and goes straight to
@@ -664,17 +669,71 @@ The steps below are the same for each of them.
    and above and under the picture, to see what it looks like. It takes each new number at
    once, without a fade, so it changes along while the key is held down.
 
+## What runs when
+
+Nothing runs all the time. Each thing runs when it has a reason to:
+
+| What | When it runs |
+| :--- | :--- |
+| Another video or tab | When Windows reports a new title |
+| A new score, down, snap or scoreboard | When a picture of the window brings it |
+| Pause, scrolling and the video's place in Chrome | When Chrome tells of a change |
+| The watched window moves, changes its size or closes | When Windows reports it |
+| A keyboard shortcut | When it is pressed |
+| Our clocks, and text that changes on its own | When the next change is due |
+| A fade, and the animation of a new down | At the speed of the monitor, only while one runs |
+| Other windows over the score bug, our window on top, the game's own window in front | Every 100 ms, only while there is a game |
+| The backup, for what came without an event | Every half second |
+
+- **All of it ends in an update:** the score bug looks at what is known by now, and draws it
+  or hides. Only the main thread does that, in `app.py`.
+- **News from other threads** wakes the main thread. Whoever has some never waits for it, and
+  what comes in the same moment is one update.
+- **What counts as news from the pictures** is whatever would look different on the screen: the
+  score and the clocks, the page that is up, the picture's place. It is also news when one of
+  our clocks stops, goes on, or changes 10 ms sooner than was known. A picture with nothing
+  new wakes nobody.
+- **One timer for the next change.** After each update every score bug says when it changes
+  next by itself, and the timer is set for the first of them:
+  - the next second of one of our clocks, also during a play;
+  - the end of a notice;
+  - the turn of the league's name and the week, where they show;
+  - the distance that follows a third down;
+  - the end of the ten seconds after which a picture out of sight counts as gone.
+
+  It is canceled when the video or the game is paused, the picture stops, the play ends or
+  the video changes, and where no score bug and no notice shows there is none.
+- **A clock that changes later than was known** is no news. The timer then goes off too soon,
+  nothing looks different, and it is set anew. So it goes while the field shows its clocks:
+  every picture sets ours anew.
+- **Another video:** the title is read once, at the event. Another count of notifications in
+  front of it is no new video. The score bug is gone at once, and the game starts over: teams,
+  score, clocks and downs. The last game stays in memory until the scorebug closes, and goes
+  on when its video is back.
+- **Another tab:** the score bug is gone at once as well, and fades in again with the video.
+- **A fade or an animation** is drawn in steps, as many each second as the monitor shows
+  pictures that the middle of the score bug is on. Windows tells that at the start of each
+  one; if not, it is 60. With more than one score bug that moves, the fastest monitor
+  counts. A step only draws what was drawn last, as far as it is by now, and looks at nothing
+  else. If that takes longer than a step, the next one follows at once. They go on to the end
+  also if the video is paused.
+- **The look every 100 ms** only asks again what the last update asked about other windows. Only
+  another answer brings an update.
+- **After an error** in one window the others go on. The backup tries again, and a step that
+  failed comes again after the next update.
+
 ## Following a window
 
-Where a watched window is comes from Windows' events, for every watched window. Nothing asks
-for it again and again:
+Where a watched window is and what its title says comes from Windows' events, for every
+watched window. Nothing asks for it again and again:
 
 | Events | When Windows sends them |
 | :--- | :--- |
-| `EVENT_OBJECT_DESTROY` to `EVENT_OBJECT_LOCATIONCHANGE` | A window is closed, shown, hidden, moved or resized |
+| `EVENT_OBJECT_DESTROY` to `EVENT_OBJECT_NAMECHANGE` | A window is closed, shown, hidden, moved or resized, or has a new title |
 | `EVENT_SYSTEM_MINIMIZESTART`, `EVENT_SYSTEM_MINIMIZEEND` | A window is minimized or restored |
 
-- **Only the watched window itself counts,** not its mouse pointer or anything in it.
+- **Only the watched window itself counts,** not its mouse pointer or anything in it. So the
+  new name of a button is no new title.
 - **At an event** the scorebug asks Windows once where that window is, and moves our window
   along at once. Our window keeps its place against the watched one, and nothing else moves
   it.
@@ -683,16 +742,13 @@ for it again and again:
   could leave our window at the older of two places.
 - **A process that Windows reports nothing about** gets a `WARN` line, `Failed to
   listen for window changes of process <ID>.` Its windows are then followed by the look
-  once a second alone.
-- **A look once a second** catches what comes without an event. The game's change to full
-  screen is one.
+  every half second alone.
+- **A look every half second** catches what comes without an event. The game's change to
+  full screen is one.
 - **A minimized window has no place.** Our window stays where it was, painted empty, and goes
   to the right place when the watched one is back.
-- **A window that closes** is noticed at every update, and then loses its place and its
-  score bug.
-- **The timer of 15 ms** is for the rest: reading the game, the clocks, the fades and the
-  changes of a down. It does not ask for the window's place. What a window shows, by its
-  title, is asked as before.
+- **A window that closes** is noticed at the next update, which its event brings, and then
+  loses its place and its score bug.
 
 ## A video in Chrome
 
@@ -708,7 +764,7 @@ the game in the window = the video in the window  x  the game in the video
 ```
 
 **The video in the window.** The scorebug asks Chrome through UI Automation, the interface
-of Windows for screen readers. It asks at four events of Windows, and once a second as well,
+of Windows for screen readers. It asks at four events of Windows, and every half second as well,
 for what no event tells:
 
 | Event | When Windows sends it |
@@ -725,7 +781,7 @@ for what no event tells:
   of another video does not count.
 - The scorebug does not ask about a minimized window, or about one without YouTube in its
   title.
-- A tab that is hidden still answers. So once a second, and at every new title, the scorebug
+- A tab that is hidden still answers. So every half second, and at every new title, the scorebug
   looks for the video anew. Only at events does it ask the one it found.
 - What Chrome told before a new title, or before the user came back from another tab, does not
   count. Until Chrome answers again the score bug hides, which takes a moment.
@@ -763,6 +819,7 @@ the miniplayer:
 | Any other, or none | Run |
 
 - **The score bug stays where it is** while the video stands still, and the clocks go on from there.
+  A fade or an animation that runs is finished.
 - **However the video was paused,** Chrome tells it: by the mouse, a key, or the button of a
   headset. It stays paused through a move, a resize, full screen and another tab.
 - **Nothing looks for skips.** The clock on the field sets ours right at once, and the next
@@ -787,7 +844,8 @@ the miniplayer:
   the video, and the score bug would cover it. YouTube marks the player with
   `ytp-fine-scrubbing-enable`. Above or under the picture the score bug stays.
 
-Measured on 2026-12-28 with Chrome 159, on a widescreen video and on one as wide as the game:
+Measured on 2026-12-28 with Chrome 159, on a widescreen video and on one as wide as the game,
+when Chrome was still asked once a second instead of every half second:
 
 | | |
 | :--- | :--- |
@@ -796,7 +854,7 @@ Measured on 2026-12-28 with Chrome 159, on a widescreen video and on one as wide
 | After a scroll | 5 to 640 ms |
 | After a resize, theater mode or full screen | 90 to 440 ms |
 | Without any event | 0.3 to 1.2 s |
-| Looking for the video, once a second | 9 ms |
+| Looking for the video, each time | 9 ms |
 
 ## How a new down comes in
 
@@ -824,6 +882,8 @@ motion, shading and timing:
 - **Another text in the middle of a change** still comes in the same one, as long as the
   old text is there and the network would bring in both alike. Otherwise it waits for the
   end.
+- **It moves as smoothly as the monitor can:** a picture for each of the monitor's, whatever
+  its speed. How long it takes is the same on every one.
 - **The clocks and scores go on.** While a change runs, a new one is drawn in the
   background, so that nothing stops for it.
 - Nothing is animated when the bar was away, or got another size or style.
@@ -890,7 +950,7 @@ it nobody listens, so a thread that still speaks at the end is not heard.
 - Trouble in one window is told once for that window, and the others go on.
 - A line that cannot be written, as when the console is gone, is lost: the scorebug goes on,
   and Ctrl+C still stops it.
-- The look is saved in one try, with no waiting: that runs on the loop that draws the score.
+- The look is saved in one try, with no waiting: that runs on the thread that draws the score.
 - Two modules are only imported when a window is first captured or Chrome is first asked:
   `windows_capture` and `comtypes`. The command looks for both at the start without
   importing them, as `comtypes` sets up the thread that imports it.
@@ -941,6 +1001,7 @@ src/athc/scorebug/
 ├── __init__.py
 ├── app.py           # run(): the tool's entry; App finds the windows and runs the main loop
 ├── scorebug.py      # one window's scorebug
+├── wake.py          # brings news and steps to the main thread
 ├── messages.py      # what it says, handed to run()'s callbacks
 ├── settings.py      # scorebug.toml: the shortcuts, and the look used last
 ├── keys.py          # the shortcuts, as Windows hotkeys
@@ -968,8 +1029,9 @@ tools/scorebug/            # the tools that draw docs/images/scorebug
 
 | File | What |
 | :--- | :--- |
-| `app.py` | `run`, which the command calls; `App` finds the windows, passes the shortcuts on to the active one, saves the look, runs the main loop |
-| `scorebug.py` | One window's scorebug: what tells the score, its look and its messages |
+| `app.py` | `run`, which the command calls; `App` finds the windows, passes the shortcuts on to the active one, saves the look, runs the main loop, and sets the timers |
+| `scorebug.py` | One window's scorebug: what tells the score, its look and its messages, and when it changes next |
+| `wake.py` | Brings the news of the other threads to the main one, and paces the steps of what moves |
 | `messages.py` | Hands every line to the callbacks of `run`, with the window's tag |
 | `settings.py` | The settings file, `scorebug.toml`: makes it, reads the shortcuts, adds the missing ones, and keeps the look used last |
 | `keys.py`, `look.py` | The shortcuts and what they do; the look in use and how it changes |
@@ -983,7 +1045,7 @@ tools/scorebug/            # the tools that draw docs/images/scorebug
 | `bar_overlay.py` | Draws a bar at its place in that window, and runs its changes |
 | `overlay.py`, `notice.py` | Draw the plain text style and the notices in it |
 | `letters.py` | The letters of both, with their black edge |
-| `window_events.py` | Knows where the watched windows are, by Windows' events, and moves ours with them |
+| `window_events.py` | Knows where the watched windows are and which have a new title, by Windows' events, and moves ours with them |
 | `windows.py` | Everything else that is asked of Windows: the windows, the screens, and a window's kept picture |
 
 What reads the picture of a window is in `video/`:
@@ -999,11 +1061,19 @@ What reads the picture of a window is in `video/`:
 | `scoreboard.py`, `digits.py`, `names.py`, `situation.py` | Read the scoreboard: the points, the teams, the quarter, the time and the down |
 | `template_matching.py` | Puts words together from the game's letters, and says how alike one and a picture are. `names.py` and `toss.py` read with it |
 | `screens.py`, `toss.py`, `pause.py` | Know the game's other screens |
-| `clock.py` | Runs our two clocks |
+| `clock.py` | Runs our two clocks, and knows when each shows its next number |
 
-Two threads belong to all Chrome windows together. One only takes note of the events, as
-Windows asks for, and the other one asks Chrome. A third one listens for the place of
-every watched window.
+The threads, beside the main one, which alone looks at the score bugs and shows them:
+
+- **Two for all Chrome windows together.** One only takes note of the events, as Windows asks
+  for, and the other one asks Chrome.
+- **One for the place and the title** of every watched window, and one for the shortcuts.
+- **Two in `wake.py`.** One hands the news to the main thread, which can make it wait, so nobody
+  else has to. The other one paces the steps, as Tk's own timers only go in steps of about
+  15 ms on Windows. It sends no step before the last one is drawn.
+- **Two for each watched window:** the one that its pictures come on, and the one that
+  searches for the game or checks its place. A network's bar has one more, which draws a
+  new clock while an animation goes on.
 
 It is one process, started once. While it runs it holds a name in Windows, a mutex, which
 a second one finds taken. Windows frees the name when the process ends, even after a crash.
@@ -1076,8 +1146,23 @@ Asking also gives Chrome itself some work. For one video it took, of one process
 | 640 x 515, asked once a second too | 13% | 9% |
 
 All of that was measured with three windows for each watched window, cut to what they
-showed. What the one window costs is not measured yet: it is several times as large as a
-bar, but Windows gets only the part that changed, and it is moved without being painted.
+showed, and with Chrome asked once a second. What the one window costs is not measured yet,
+but for a step: it is several times as large as a bar, but Windows gets only the part that
+changed, and it is moved without being painted.
+
+One step of a fade or of an animation, drawn and handed to Windows. Measured on 2026-12-31 on
+the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, at 60 Hz 16.7:
+
+| | Median of each look | Slowest step |
+| :--- | ---: | ---: |
+| A fade, the game at its own size | 0.5 to 1.0 ms | 1.4 ms |
+| A fade, in full screen at 1920 x 1080 | 2.5 to 5.2 ms | 6.5 ms |
+| An animation, the game at its own size | 0.4 to 3.6 ms | 4.5 ms |
+| An animation, in full screen at 1920 x 1080 | 1.6 to 5.7 ms | 11.5 ms |
+
+- Only CBS has steps above 6.9 ms, 44 of its 149 in full screen.
+- The plain text has no animation.
+- The start of an animation takes 17 to 48 ms, as both bars are drawn then.
 
 ## Limits
 
@@ -1086,8 +1171,14 @@ bar, but Windows gets only the part that changed, and it is moved without being 
 - Our window is on the screen also while nothing shows in it. It lets every click through,
   but it is in the list of windows of a recorder or of a screenshot tool.
 - With several games on the screen each has a window of ours, all called `ATHC Scorebug`.
-- What Windows reports no event for is seen within about a second: the game's change to
+- What Windows reports no event for is seen within about half a second: the game's change to
   full screen is one.
+- One of our clocks can show its next number up to about 15 ms late, as Windows' timers are
+  that coarse.
+- On a monitor of 144 Hz CBS's animation in full screen leaves out some steps, as drawing one
+  can take longer than the monitor shows a picture.
+- News and timers instead of the loop were tried on a real window that played a clip, not yet
+  on a video in Chrome, a stream in Discord or the game itself.
 - The letters of the plain text style and of the notices differ by a hair from those of
   earlier versions, which Windows itself drew.
 - Reading the game's own window by its pictures, at the place that the window tells, has
@@ -1101,7 +1192,7 @@ bar, but Windows gets only the part that changed, and it is moved without being 
 - The scorebug finds a resized window again only at the next scoreboard. In Chrome it stays on
   the video.
 - Chrome tells of what moves inside the page up to about half a second late, by its own
-  design, and the scorebug sees what no event tells within about a second. For that long it is
+  design, and the scorebug sees what no event tells within about half a second. For that long it is
   still at the old place.
 - YouTube does not document the names that the scorebug knows the video by. If YouTube changes
   them, the score bug stays away, and a line says that Chrome does not tell where the video is.

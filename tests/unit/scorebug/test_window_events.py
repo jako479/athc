@@ -13,6 +13,7 @@ from athc.scorebug import window_events, windows
 from athc.scorebug.window_events import (
     EVENT_OBJECT_DESTROY,
     EVENT_OBJECT_LOCATIONCHANGE,
+    EVENT_OBJECT_NAMECHANGE,
     EVENT_SYSTEM_MINIMIZEEND,
     EVENT_SYSTEM_MINIMIZESTART,
     WindowEvents,
@@ -56,11 +57,13 @@ def report(events, handle, event=EVENT_OBJECT_LOCATIONCHANGE, thing=0, child=0):
     events._procedure(0, event, handle, thing, child, 0, 0)
 
 
-def test_listens_for_what_can_change_a_windows_place():
-    # From a window that is destroyed to one that moved, and minimizing.
+def test_listens_for_what_can_change_a_windows_place_or_its_title():
+    # From a window that is destroyed to one that moved or has a new title, and
+    # minimizing.
     assert (EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE) == (0x8001, 0x800B)
+    assert EVENT_OBJECT_NAMECHANGE == 0x800C
     assert (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND) == (0x16, 0x17)
-    assert window_events.EVENTS == ((0x8001, 0x800B), (0x16, 0x17))
+    assert window_events.EVENTS == ((0x8001, 0x800C), (0x16, 0x17))
 
 
 def test_a_followed_window_has_its_place_at_once(desk, events):
@@ -190,6 +193,85 @@ def test_a_new_place_against_the_window_moves_ours_at_once(desk, events):
     assert desk.moved == [(OURS, 97, 72), (OURS, 92, 72)]
 
 
+def news_of(source) -> list[bool]:
+    """Return what grows by one each time that it tells of news."""
+    news = []
+    source.on_news = lambda: news.append(True)
+    return news
+
+
+def test_a_new_title_is_news(desk, events):
+    desk.places[VIDEO] = Rect(900, 0, 800, 600)
+    events.follow(VIDEO)
+    news = news_of(events)
+    desk.asked.clear()
+    assert events.take_renamed() == set()
+    report(events, VIDEO, EVENT_OBJECT_NAMECHANGE)
+    assert len(news) == 1
+    report(events, GAME, EVENT_OBJECT_NAMECHANGE)
+    report(events, VIDEO, EVENT_OBJECT_NAMECHANGE)
+    assert len(news) == 3
+    # It does not tell where the window is.
+    assert desk.asked == []
+    assert events.take_renamed() == {GAME, VIDEO}
+    assert events.take_renamed() == set()
+
+
+@pytest.mark.parametrize(
+    ("handle", "thing", "child"),
+    [(GAME, -4, 0), (GAME, 1, 0), (GAME, 0, 1), (VIDEO, 0, 0), (None, 0, 0)],
+    ids=["drawing area", "another object", "child", "not followed", "no window"],
+)
+def test_a_new_name_of_anything_else_is_no_news(desk, events, handle, thing, child):
+    news = news_of(events)
+    report(events, handle, EVENT_OBJECT_NAMECHANGE, thing=thing, child=child)
+    assert news == []
+    assert events.take_renamed() == set()
+
+
+def test_a_window_that_is_forgotten_has_no_new_title(desk, events):
+    report(events, GAME, EVENT_OBJECT_NAMECHANGE)
+    events.forget(GAME)
+    assert events.take_renamed() == set()
+
+
+def test_another_place_is_news_and_the_same_one_is_none(desk, events):
+    news = news_of(events)
+    report(events, GAME)
+    assert news == []
+    desk.places[GAME] = Rect(140, 80, 646, 509)
+    report(events, GAME)
+    assert len(news) == 1
+    report(events, GAME)
+    assert len(news) == 1
+    # Minimized, and back.
+    desk.places[GAME] = None
+    report(events, GAME, EVENT_SYSTEM_MINIMIZESTART)
+    report(events, GAME)
+    assert len(news) == 2
+    desk.places[GAME] = PLACE
+    report(events, GAME, EVENT_SYSTEM_MINIMIZEEND)
+    assert len(news) == 3
+
+
+def test_a_place_found_while_ours_is_attached_is_news_too(desk, events):
+    # Its own event then finds nothing new any more.
+    news = news_of(events)
+    desk.places[GAME] = Rect(0, 0, 1920, 1080)
+    events.attach(GAME, OURS, 0, 0)
+    report(events, GAME)
+    assert len(news) == 1
+
+
+def test_news_is_told_without_the_lock(desk, events):
+    asked = []
+    events.on_news = lambda: asked.append(events._lock.locked())
+    desk.places[GAME] = None
+    report(events, GAME)
+    report(events, GAME, EVENT_OBJECT_NAMECHANGE)
+    assert asked == [False, False]
+
+
 def test_starts_and_stops_its_thread(desk):
     events = WindowEvents()
     events.start()
@@ -305,3 +387,38 @@ def test_a_real_window_reports_its_moves(sheet):
             other.kill()
             events.stop()
             ours.destroy()
+
+
+def test_a_real_window_reports_its_new_title():
+    renamed = OTHER_PROGRAM.replace(
+        "root.after(30000",
+        "import sys; sys.stdin.readline()\nroot.title('Another video')\nroot.after(30000",
+    )
+    command = [sys.executable, "-c", renamed]
+    events, pipe = WindowEvents(), subprocess.PIPE
+    news = news_of(events)
+    with subprocess.Popen(command, stdin=pipe, stdout=pipe, text=True) as other:
+        try:
+            assert other.stdout is not None
+            assert other.stdin is not None
+            theirs = int(other.stdout.readline())
+            events.start()
+            events.follow(theirs)
+            # It listens to that program from its next message on.
+            time.sleep(0.2)
+            events.take_renamed()
+            other.stdin.write("go on\n")
+            other.stdin.flush()
+            renamed_windows = set()
+            assert wait_for(
+                lambda: (
+                    renamed_windows.update(events.take_renamed())
+                    or renamed_windows == {theirs}
+                ),
+                3,
+            )
+            assert windows.get_title(theirs) == "Another video"
+            assert news
+        finally:
+            other.kill()
+            events.stop()

@@ -106,3 +106,19 @@ def test_tells_which_shortcuts_are_taken():
         assert second.taken == list(chosen.values())
     finally:
         first.stop()
+
+
+def test_a_shortcut_is_there_when_its_news_comes():
+    shortcuts, found = keys.Shortcuts(keys.USUAL), []
+    shortcuts.on_news = lambda: found.append(shortcuts.pressed())
+    shortcuts.start()
+    try:
+        user32.PostThreadMessageW(shortcuts._thread_id, keys.WM_HOTKEY, 1, 0)
+        # Anything else that the thread hears is none.
+        user32.PostThreadMessageW(shortcuts._thread_id, keys.WM_HOTKEY + 1, 0, 0)
+        end = time.monotonic() + 5
+        while not found and time.monotonic() < end:
+            time.sleep(0.001)
+    finally:
+        shortcuts.stop()
+    assert found == [[keys.NEXT_LOGO]]

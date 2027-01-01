@@ -188,6 +188,12 @@ class _PlayClock:
             return self.left
         return max(self.left - _whole((now - self.since) / pace), 0)
 
+    def next_change(self, now: float, pace: float) -> float | None:
+        """Return when it shows its next number; None if it stands still or is at 0."""
+        if self.since is None or not self.at(now, pace):
+            return None
+        return self.since + (_whole((now - self.since) / pace) + 1) * pace
+
 
 class RunningClock:
     """Counts the game clock and the play clock on from the last score screen."""
@@ -224,6 +230,8 @@ class RunningClock:
         self._played = 0.0
         self._counted_to = 0.0
         self._taken_off = 0
+        # Until when the picture of a play counts as moving if no frame follows.
+        self._moves_until = float("-inf")
         # The most game seconds a running clock runs on before the snap. A paused
         # video looks just like a field where all stand still, and the play clock
         # sets a limit to that: the wait is over when it runs out.
@@ -267,11 +275,72 @@ class RunningClock:
         played = self._played
         if self._is_waiting and self._is_running:
             played = self._waited(now)
+        else:
+            played += self._ahead(now)
         return max(self._taken_off + _whole(played / self.pace), 0)
 
     def _waited(self, now: float) -> float:
         """Return how long a running game clock has run on before the snap."""
         return min(self._played + now - self._counted_to, self._wait * self.pace)
+
+    def _ahead(self, now: float) -> float:
+        """Return the play's time since the last frame, as far as the picture counts as
+        moving."""
+        if not self._is_counting:
+            return 0.0
+        return min(max(min(now, self._moves_until) - self._counted_to, 0), LONGEST_STEP)
+
+    def next_change(self, now: float, game_left: int | None) -> float | None:
+        """Return when one of our clocks shows its next number if no other frame comes;
+        None if none of them does.
+
+        `game_left` is what the game clock was at when it was last read, from which
+        `gone` counts.
+        """
+        changes = (
+            self._next_game_second(now, game_left),
+            self._next_play_second(now),
+            self._full_at(now),
+        )
+        return min((each for each in changes if each is not None), default=None)
+
+    def _next_game_second(self, now: float, game_left: int | None) -> float | None:
+        """Return when the game clock shows its next number."""
+        gone = self.gone(now)
+        if game_left is None or gone >= game_left:
+            return None
+        # As long as it takes until this many whole seconds were counted.
+        seconds = gone + 1 - self._taken_off
+        due = self._counted_to + seconds * self.pace - self._played
+        if self._is_waiting and self._is_running:
+            return due if seconds <= self._wait else None
+        if not self._is_counting:
+            return None
+        end = min(self._moves_until, self._counted_to + LONGEST_STEP)
+        return due if due <= end + A_HAIR else None
+
+    def _next_play_second(self, now: float) -> float | None:
+        """Return when the play clock shows its next number."""
+        clock = self._start_if_missed(now)
+        if clock is None:
+            return None
+        if clock.since is not None or self._field_since is None:
+            return clock.next_change(now, self.pace)
+        # It stands still, and starts once no score screen can come any more: only
+        # after the limit, and not right at it.
+        starts_at = self._missed_from(self._field_since) + A_HAIR
+        started = self._start_if_missed(starts_at)
+        if started is None or started.at(starts_at, self.pace) != clock.left:
+            return starts_at
+        return started.next_change(starts_at, self.pace)
+
+    def _full_at(self, now: float) -> float | None:
+        """Return when the play clock that shows during a play becomes the full one."""
+        if self._stopped is None or self._play_clock is not None:
+            return None
+        if self.play_clock_in_play(now) == FULL_PLAY_CLOCK:
+            return None
+        return self._stopped[1] + FULL_AFTER * self.stretch
 
     def play_clock(self, now: float) -> int | None:
         """Return the play clock, or None while there is none: during a play, before a
@@ -297,12 +366,22 @@ class RunningClock:
         clock, since = self._play_clock, self._field_since
         if clock is None or clock.since is not None or since is None:
             return clock
-        if now - since <= MISSED_AFTER * self.stretch + A_HAIR:
+        if now <= self._missed_from(since):
             return clock
         return _PlayClock(UNREAD_PLAY_CLOCK, since - self._head_start)
 
+    def _missed_from(self, since: float) -> float:
+        """Return after which moment a score screen counts as missed, with the field up
+        since this one."""
+        return since + MISSED_AFTER * self.stretch + A_HAIR
+
     def open_scoreboard(self, now: float) -> None:
         """Take note that a score screen came up."""
+        # What was counted since the last frame stays, and nothing more comes to it.
+        ahead = self._ahead(now)
+        self._played += ahead
+        self._counted_to += ahead
+        self._moves_until = float("-inf")
         # Until something is read, the play clock stands still at what it showed.
         left = self.play_clock(now)
         if left is None and self._is_counting:
@@ -482,13 +561,15 @@ class RunningClock:
         kicked: bool = False,
         two_minute_time: bool = False,
         on_field: bool = True,
+        moves_until: float | None = None,
     ) -> None:
         """Take in a frame that is no score screen: the field, or what ends a play.
 
         `on_field` tells the field from the referee, a black frame and other screens.
         `snapped` says that the ball is snapped in this frame. `kicked` says that the
         camera moved in it, which starts a kickoff's clock; in the game's two-minute
-        time it starts a little later.
+        time it starts a little later. `moves_until` is until when the picture counts
+        as moving if no frame follows: a play counts on by itself that long.
         """
         if self._field_game.read_at != now:
             self._let_go_of_game_clock()
@@ -502,9 +583,15 @@ class RunningClock:
         if self._is_waiting and self._is_running:
             # All may be set and the picture stand still: the clock runs anyway.
             self._played = self._waited(now)
-        elif self._is_counting and is_moving:
-            self._played += min(now - self._counted_to, LONGEST_STEP)
+        elif self._is_counting:
+            # Never less than what showed already, also when the picture stands still.
+            self._played += (
+                min(now - self._counted_to, LONGEST_STEP)
+                if is_moving
+                else self._ahead(now)
+            )
         self._counted_to = now
+        self._moves_until = float("-inf") if moves_until is None else moves_until
         if snapped:
             self._is_waiting = self._is_running = False
             if self._kick_due:

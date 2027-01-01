@@ -2,7 +2,7 @@
 
 Cases covered for the scorebug, `src/athc/scorebug`. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; the two that are new here, the messages and the template matching, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 3733 passing.
+The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; the three that are new here, the messages, the template matching and what wakes the app, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 3902 passing.
 
 The command itself, with the tool stubbed: [tests/integration/README.md](../../integration/README.md#athc-scorebug). The scorebug on real games and real videos is not tested here: [tests/ai_driven](../../ai_driven/README.md) is run by hand.
 
@@ -17,7 +17,7 @@ The command itself, with the tool stubbed: [tests/integration/README.md](../../i
 | The package's own pictures, fonts and data | `src/athc/scorebug/images`, `fonts` and `data`, as the scorebug loads them |
 
 - Helpers are imported by their full name, as everywhere in athc: `from tests.unit.scorebug.conftest import ...`. Some test files share theirs the same way.
-- Most tests draw into stand-ins. A few open real windows of their own on the desktop, or ask Windows about them: `test_sheet.py`, `test_windows.py`, `test_window_events.py`, `test_capture.py`, `test_keys.py`. They need an unlocked PC: one of them changes the order of real windows, which Windows does not do behind its lock screen.
+- Most tests draw into stand-ins. A few open real windows of their own on the desktop, or ask Windows about them: `test_sheet.py`, `test_windows.py`, `test_window_events.py`, `test_capture.py`, `test_keys.py`, `test_wake.py`. They need an unlocked PC: one of them changes the order of real windows, which Windows does not do behind its lock screen.
 - The settings file, `scorebug.toml`, is never the user's own: a test names a file in its own `tmp_path`, and the `config_dir` fixture of `tests/conftest.py` gives every test a settings folder of its own.
 
 ## messages.py — what the scorebug says
@@ -42,6 +42,25 @@ The command itself, with the tool stubbed: [tests/integration/README.md](../../i
 | Something that failed | an error with line breaks, what failed and what to do then | `<what>: <text>. <then>` at `warn_traced`, on one line; no log named | `test_a_failure_has_the_errors_text_as_its_reason` | ☑ |
 | The same, an error without a text | `OSError()` | `<what>. <then>` | `test_a_failure_without_a_text_has_no_reason` | ☑ |
 
+## wake.py — bringing news and steps to the main thread
+
+Each runs the main loop of a real hidden Tk window.
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| News from another thread | `wake()` once | `on_news` once, on the main thread | `test_news_arrives_on_the_main_thread` | ☑ |
+| News before the main loop runs | `wake()` before `start` | `on_news` once it runs | `test_news_from_before_the_main_loop_is_kept` | ☑ |
+| Much news at once | 100 times while the main loop is busy for 50 ms | once or twice | `test_many_wakes_at_once_are_one` | ☑ |
+| Nobody waits | three times while it is busy for 300 ms | each back within 50 ms | `test_wake_never_waits` | ☑ |
+| The pace of the steps | 100 each second, for half a second | 35 to 51; at most one more after the stop | `test_steps_come_at_the_rate_until_they_are_stopped` | ☑ |
+| Slow steps | 50 ms each, 100 each second | one after the other; at most one more after the stop | `test_a_slow_step_does_not_pile_up` | ☑ |
+| News and timers between slow steps | 20 ms each, 1000 each second | both get their turn | `test_a_slow_step_leaves_room_for_news_and_timers` | ☑ |
+| Another pace while they run | 20, then 100 each second | the new one counts, in one row | `test_running_steps_take_another_rate` | ☑ |
+| Steps after a stop | run, stop, run | they come again | `test_steps_come_again_after_a_stop` | ☑ |
+| News while it closes | `wake()` after the stop and after the window is gone | nothing heard, nothing raises | `test_news_while_it_closes_is_dropped` | ☑ |
+| News on its way at the end | the main loop ends with both threads at work | closed within 2 seconds | `test_closes_at_once_with_news_on_its_way` | ☑ |
+| Never started | `stop` alone | back at once | `test_one_that_never_started_closes_at_once` | ☑ |
+
 ## video/template_matching.py — words from the game's letters
 
 | Case | Input | Expected | Test | Status |
@@ -61,24 +80,24 @@ The command itself, with the tool stubbed: [tests/integration/README.md](../../i
 
 | File | What it covers | Input | Tests |
 |---|---|---|---:|
-| `test_app.py` | `run` and `App`: which windows get a scorebug, the shortcuts and the active window, the look that is saved, when the score bug shows, hides, fades and is covered, the notices, the game itself beside videos, its full screen and its message boxes, every line that is said, errors in one window | stand-ins for the windows, the overlays and the watcher; real clips | 288 |
+| `test_app.py` | `run` and `App`: which windows get a scorebug, the shortcuts and the active window, the look that is saved, when the score bug shows, hides, fades and is covered, the notices, the game itself beside videos, its full screen and its message boxes, every line that is said, errors in one window | stand-ins for the windows, the overlays and the watcher; real clips | 347 |
 | `test_bars.py` | Every network's bar drawn: its texts, colors, logos, timeouts, play clock, kickoffs, tries, overtime, its straight edges; the pictures and fonts that come with the program | the package's pictures | 604 |
 | `test_changes.py` | How each network brings in a new down, picture by picture | the package's pictures | 190 |
-| `test_bar_overlay.py` | A bar at its place in the one window, at every size and place, with its changes running | `Drawing` | 222 |
-| `test_overlay.py`, `test_notice.py`, `test_letters.py` | The plain text style, the notices, and their letters | `Drawing` | 68 |
+| `test_bar_overlay.py` | A bar at its place in the one window, at every size and place, with its changes running | `Drawing` | 223 |
+| `test_overlay.py`, `test_notice.py`, `test_letters.py` | The plain text style, the notices, and their letters | `Drawing` | 69 |
 | `test_sheet.py` | The one see-through window: what it keeps, where it lies, what it hands Windows | a real window | 89 |
 | `test_settings.py` | The settings file, `scorebug.toml`: made with the usual shortcuts, the user's shortcuts, the missing ones added, those of earlier versions ignored, every mistake told at once and the file left as it is, the look kept and the rest left alone, a save that is refused | a file in the test's own folder | 27 |
 | `test_look.py` | Every change of the look, its limits, and what is saved and read back | the test's settings folder | 61 |
-| `test_keys.py` | Reading a shortcut; the hotkeys, asked of Windows for real | Windows | 18 |
+| `test_keys.py` | Reading a shortcut; the hotkeys, asked of Windows for real | Windows | 19 |
 | `test_teams.py`, `test_names.py` | Which team a city and a title stand for, its colors and pictures; the list of teams; reading every team on the scoreboard and on the stadium screen, real names at every size and in bad videos; settling on the names | `data/names`, `data/frames` | 355 |
-| `test_sources.py`, `test_windows.py`, `test_window_events.py`, `test_capture.py` | Which windows can show a game; what is asked of Windows about windows, screens and events; a real capture | real windows the tests open | 99 |
+| `test_sources.py`, `test_windows.py`, `test_window_events.py`, `test_capture.py` | Which windows can show a game; what is asked of Windows about windows, screens and events; a real capture | real windows the tests open | 118 |
 | `test_scoreboard.py`, `test_situation.py`, `test_tracker.py` | Reading the score, the quarter, the time, the timeouts, the down and both clocks off real frames; keeping the last good score | `data/frames` | 403 |
 | `test_screens.py`, `test_toss.py`, `test_pause.py` | Knowing the game's other screens, at four sizes: halftime, results, menus, the referee, the report of a play, an injury, the stadium and its teams, the coin toss and who chose what, the pauses | `data/frames` | 503 |
 | `test_locate.py`, `test_youtube.py`, `test_game_in_video.py` | Finding the game's picture in a window and in a video | `data/frames` | 123 |
-| `test_clock.py`, `test_reader.py`, `test_field.py`, `test_snap.py` | Our own clocks between two score screens, the field, the snap and the kick, frame for frame; the names that show | `data/frames`, `data/clips` | 355 |
-| `test_watcher.py` | The driver: from captured frames to the display, its threads and its errors | `data/frames`, a stand-in for the capture | 76 |
-| `test_own_window.py` | The game's own window: known by its title and its program; where its picture is, worked out from the window; when the window is asked about; full screen and the small screen; frames read at that place, with no search; the game's own pixels | `data/frames`, a stand-in for Windows | 40 |
-| `test_chrome.py`, `test_chrome_watcher.py`, `test_chrome_app.py` | Where the video is in Chrome, by a stand-in for Chrome's answers; the driver that goes by them; all of it from the window to what shows | `data/frames`, stand-ins | 154 |
+| `test_clock.py`, `test_reader.py`, `test_field.py`, `test_snap.py` | Our own clocks between two score screens, the field, the snap and the kick, frame for frame; the names that show | `data/frames`, `data/clips` | 398 |
+| `test_watcher.py` | The driver: from captured frames to the display, its threads and its errors | `data/frames`, a stand-in for the capture | 96 |
+| `test_own_window.py` | The game's own window: known by its title and its program; where its picture is, worked out from the window; when the window is asked about; full screen and the small screen; frames read at that place, with no search; the game's own pixels | `data/frames`, a stand-in for Windows | 41 |
+| `test_chrome.py`, `test_chrome_watcher.py`, `test_chrome_app.py` | Where the video is in Chrome, by a stand-in for Chrome's answers; the driver that goes by them; all of it from the window to what shows | `data/frames`, stand-ins | 166 |
 
 ## Not covered here
 

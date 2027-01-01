@@ -389,6 +389,7 @@ class GameReader:
             "is_over": is_over,
             "two_minute_time": self.situation.is_two_minute_time,
             "on_field": shows_field,
+            "moves_until": self._moved_at + PAUSED_AFTER,
         }
         if self._snap is not None:
             self._snap.clock.see_field(now, **seen)
@@ -585,6 +586,15 @@ class GameReader:
         """Return what most networks show for the play clock during a play; None while
         there is no play."""
         return self.clock.play_clock_in_play(self.game_time.now())
+
+    def next_change(self) -> float | None:
+        """Return in how many seconds one of our clocks shows its next number, None if
+        none of them does: also while the game is paused, and before the first score."""
+        if self.score.score is None or self.game_time.is_held:
+            return None
+        now = self.game_time.now()
+        due = self.clock.next_change(now, self.situation.seconds_left)
+        return None if due is None else max(due - now, 0.0)
 
     @property
     def display(self) -> Display | None:

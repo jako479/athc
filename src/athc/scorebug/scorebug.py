@@ -4,6 +4,7 @@ import dataclasses
 import re
 import time
 import tkinter as tk
+from collections.abc import Callable
 from typing import Protocol
 
 from athc.scorebug import keys, messages, windows
@@ -68,6 +69,16 @@ def is_leagues_turn(now: float) -> bool:
     return int(now // TURN) % 2 == 0
 
 
+def find_next_turn(now: float) -> float:
+    """Return in how many seconds the league's name and the week change places."""
+    return (now // TURN + 1) * TURN - now
+
+
+# What a score is drawn with: what it says, where its window is, the picture in it, and
+# where its end is cut off. Without a score there is only the place for one.
+type _Where = tuple[Display | None, windows.Rect, Picture, float | None]
+
+
 class Games(Protocol):
     """Keeps the games of videos that left their window."""
 
@@ -84,6 +95,11 @@ class _Fade:
         self.goal = 0.0
         self._start = 0.0
         self._since = 0.0
+
+    @property
+    def is_over(self) -> bool:
+        """Tell whether it is at its goal, and was drawn there."""
+        return self.solid == self.goal
 
     def go_to(self, goal: float, now: float, at_once: bool = False) -> float:
         """Go on, to a new goal from wherever it is; return how solid the score is."""
@@ -111,8 +127,11 @@ class Scorebug:
         parent: tk.Misc,
         events: WindowEvents,
         videos: ChromeVideos | None = None,
+        on_news: Callable[[], None] = lambda: None,
     ) -> None:
         self.handle = handle
+        # What its watcher calls when there is something new, on any thread.
+        self._on_news = on_news
         # What knows where the window is, by Windows' events, and moves ours with it.
         self._events = events
         # Where the window is at this update, and how far from its corner and how
@@ -127,6 +146,9 @@ class Scorebug:
         self.look = look
         self._games = games
         self.watcher: Watcher | None = None
+        # The video in the window, None for another page, by its title when that was
+        # last read.
+        self._shows: str | None = None
         # Whether too many other windows are searched for a game right now.
         self.waits = False
         # The one window that everything is drawn in. It comes onto the screen when
@@ -152,6 +174,13 @@ class Scorebug:
         # stands there alone, if it does.
         self.last_down: tuple[str, bool | None] | None = None
         self.alone_since: float | None = None
+        # What the last update asked about other windows, for when they are looked over,
+        # with the answer: whether the place of the score is clear, and whether the
+        # game's own window is in front. None if it did not ask.
+        self._asked_clear: tuple[_Where, bool] | None = None
+        self._asked_front: bool | None = None
+        # Whether the score or its notice shows.
+        self._is_shown = False
         # What the log has already: the picture's place, and the video and its score.
         self.located = False
         self.reported: tuple[str, str] | None = None
@@ -190,8 +219,47 @@ class Scorebug:
         """Tell whether the window is not captured any more, though it should be."""
         return self.watcher is not None and self.watcher.closed.is_set()
 
+    @property
+    def is_animating(self) -> bool:
+        """Tell whether a fade or the animation of a new down runs, until its end is
+        drawn."""
+        return not self.fade.is_over or self.overlay.is_changing
+
+    @property
+    def refresh_rate(self) -> int:
+        """How many pictures each second the monitor shows that the score is on."""
+        if self.last is None:
+            return windows.USUAL_RATE
+        area = self.overlay.body_area(*self.last)
+        x, y = area.left + area.width // 2, area.top + area.height // 2
+        return windows.get_refresh_rate(x, y)
+
+    def read_title(self) -> None:
+        """Read what the window shows. At another video or page, the score is gone at
+        once: what it says has nothing to do with that."""
+        before, self._shows = self._shows, whats_on(self.handle)
+        video, source = self._shows, self.watcher
+        if video != before:
+            self._vanish()
+        if source is None or video is None or video == source.video:
+            return
+        self._log_hidden(SOMETHING_ELSE, source.video)
+        self._keep_game(source)
+        source.video = video
+        source.new_game(self._games.find_game(video))
+
+    def _vanish(self) -> None:
+        """Take the score, its notice and whatever moves away, without a fade."""
+        self.fade.go_to(0, time.monotonic(), at_once=True)
+        self.overlay.hide()
+        self.news_until = 0.0
+        if self.notice is not None:
+            self.notice.hide()
+        self._is_shown = False
+
     def watch(self) -> None:
         """Start watching the window; raise if Windows does not allow its capture."""
+        self.read_title()
         if self._videos is not None and is_youtube_in_chrome(self.handle):
             watcher = ChromeWatcher(self.handle, self._videos)
         elif is_game_itself(self.handle):
@@ -199,7 +267,8 @@ class Scorebug:
         else:
             watcher = Watcher()
         watcher.tag = self.tag
-        watcher.video = whats_on(self.handle) or ""
+        watcher.on_news = self._on_news
+        watcher.video = self._shows or ""
         game = self._games.find_game(watcher.video)
         if game is not None:
             watcher.new_game(game)
@@ -228,7 +297,8 @@ class Scorebug:
         self.let_go_of_capture()
 
     def _keep_game(self, watcher: Watcher) -> None:
-        """Hand over a game for when its video is back."""
+        """Hand over a game for when its video is back, and forget its downs here."""
+        self.last_down = self.alone_since = None
         if watcher.display is not None:
             self._games.remember(watcher.video, watcher.game)
 
@@ -347,26 +417,88 @@ class Scorebug:
         else:
             self.overlay.hide()
 
-    def update(self, now: float) -> None:
-        """Show the score as it is now, or hide it."""
+    def update(self, now: float, is_backup: bool = False) -> None:
+        """Show the score as it is now, or hide it.
+
+        The backup also asks for what may have changed without any news.
+        """
+        self._asked_clear = self._asked_front = None
+        self._is_shown = False
         try:
-            self._follow(now)
+            self._follow(now, is_backup)
         finally:
             # Whichever way it ends: what hides is painted away as well.
             self.sheet.paint()
 
-    def _follow(self, now: float) -> None:
+    def step(self) -> None:
+        """Draw what was drawn last, as far as its fade and its animation are by now.
+
+        It looks at nothing else: that is what an update does.
+        """
+        now = time.monotonic()
+        if self.alone_since is not None and self.fade.solid < self.fade.goal:
+            self.alone_since = now  # as in an update
+        solid = self.fade.go_to(self.fade.goal, now)
+        try:
+            if self.last is not None and (solid or self.fade.goal):
+                self.overlay.show(*self.last, solid)
+            else:
+                self.overlay.hide()
+        finally:
+            self.sheet.paint()
+
+    def look_over(self) -> bool:
+        """Ask again what the last update asked about other windows; return whether an
+        answer is another one, so that an update is due.
+
+        It draws nothing. What shows is put back on top of its window, as a click in a
+        full-screen game can put the game there at any time.
+        """
+        is_new = (
+            self._asked_front is not None
+            and windows.is_in_front(self.handle) != self._asked_front
+        )
+        if self._asked_clear is not None:
+            where, was_clear = self._asked_clear
+            is_new = self._is_clear(*where) != was_clear or is_new
+        if self._is_shown:
+            windows.keep_above(self.sheet.handle, self.handle)
+        return is_new
+
+    def next_change(self, now: float) -> float | None:
+        """Return in how many seconds what shows changes by itself, None if nothing
+        does or nothing shows."""
+        if not self._is_shown:
+            return None
+        changes = [None if self.watcher is None else self.watcher.next_change()]
+        if now < self.news_until:
+            changes.append(self.news_until - now)
+        if self.last is not None and self.overlay.visible:
+            display = self.last[0]
+            if display.week is not None and not display.down_text:
+                changes.append(find_next_turn(now))
+            # While it fades in, that time has not started yet. Another display can have
+            # come meanwhile, with no down at all.
+            since = self.alone_since if display.down_alone else None
+            if since is not None and self.fade.is_over:
+                changes.append(since + self.overlay.alone_for - now)
+        due = (max(each, 0.0) for each in changes if each is not None)
+        return min(due, default=None)
+
+    def _follow(self, now: float, is_backup: bool) -> None:
         """Look at the window and its game, and draw what is to show."""
         watcher = self.watcher
         if watcher is not None:
             # The game stands still while its window is not in front. A video plays on.
-            is_playing = watcher.video != GAME or windows.is_in_front(self.handle)
-            watcher.set_in_front(is_playing)
+            if watcher.video == GAME:
+                self._asked_front = windows.is_in_front(self.handle)
+            watcher.set_in_front(self._asked_front is not False)
         if isinstance(watcher, OwnWindowWatcher):
             # Also while it is out of sight: its window tells where the picture is.
-            watcher.look_at_window(now)
-        # Where the window is comes from Windows' events, and is not asked for here.
-        video, rect = whats_on(self.handle), self._events.find_rect(self.handle)
+            watcher.look_at_window(is_backup)
+        # Where the window is and its title come from Windows' events, and are not asked
+        # for here.
+        video, rect = self._shows, self._events.find_rect(self.handle)
         self._window = rect
         if watcher is not None:
             # Another tab may be in front in this browser window.
@@ -383,11 +515,6 @@ class Scorebug:
             self._log_hidden(reason, video or before)
             self._hide()
             return
-        if video != source.video:
-            self._log_hidden(SOMETHING_ELSE, source.video)
-            self._keep_game(source)
-            source.video = video
-            source.new_game(self._games.find_game(video))
         if isinstance(source, ChromeWatcher):
             source.follow(rect)
         self._report(source)
@@ -395,7 +522,7 @@ class Scorebug:
 
     def _show(self, source: Watcher, window: windows.Rect, now: float) -> None:
         """Show the score and the notice over the window, as far as they are to show."""
-        # Asked every time, as a new down can come while the score is hidden.
+        # Asked at every update, as a new down can come while the score is hidden.
         down_alone = self._is_down_alone(source.display, now)
         picture = source.picture
         if picture is not None:
@@ -410,7 +537,7 @@ class Scorebug:
             self._log_hidden(reason, source.video)
             self._hide()
             return
-        # Asked every time, as the window can move and the screen can change.
+        # Asked at every update, as the window can move and the screen can change.
         self.place = self._pick_place(window, picture)
         self.overlay.move_to(self.place)
         is_beside = self.place != ON
@@ -447,7 +574,10 @@ class Scorebug:
                 self._log_hidden(SCROLLED_AWAY, source.video)
             self._hide()
             return
-        if not self._is_clear(display, window, picture, cut_at):
+        where = display, window, picture, cut_at
+        is_clear = self._is_clear(*where)
+        self._asked_clear = where, is_clear
+        if not is_clear:
             if display is not None and shown:
                 body = self.overlay.body_area(display, window, picture, cut_at)
                 self._log_covered(body, window, source.video)
@@ -470,8 +600,7 @@ class Scorebug:
         elif self.notice is not None:
             self.notice.hide()
         if news or (display is not None and shown):
-            # At every look, as a click in a full-screen game can put the game on top
-            # of our window at any time.
+            self._is_shown = True
             windows.keep_above(self.sheet.handle, self.handle)
 
     def _is_on_page(
@@ -539,7 +668,7 @@ class Scorebug:
             return False
         if self.fade.solid < self.fade.goal:
             self.alone_since = now  # its time starts once the score is all there
-        elif now - self.alone_since >= self.overlay.alone_for:
+        elif now >= self.alone_since + self.overlay.alone_for:
             self.alone_since = None
         return self.alone_since is not None
 

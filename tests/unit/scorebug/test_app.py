@@ -65,6 +65,8 @@ class FakeOverlay:
     is_closed = False
     handle = 7001
     alone_for = ALONE_FOR
+    # Whether the animation of a new down runs.
+    is_changing = False
     # What it last showed, and the rectangle it says that this takes.
     display = None
     rectangle = Rect(10, 420, 640, 56)
@@ -183,6 +185,11 @@ class FakeWatcher:
         self.new_games = 0
         self.game = object()
         self.in_front = None
+        # In how many seconds something changes by itself.
+        self.due = None
+
+    def next_change(self):
+        return self.due
 
     @property
     def cover(self):
@@ -212,8 +219,8 @@ class FakeOwnWatcher(FakeWatcher):
         self.beside_allowed = True
         self.looked_at = []
 
-    def look_at_window(self, now):
-        self.looked_at.append(now)
+    def look_at_window(self, always=False):
+        self.looked_at.append(always)
 
 
 @pytest.fixture
@@ -301,6 +308,70 @@ def one(running, handle=1) -> Any:
 def told(said) -> str:
     """Return all that was said as one text: a line each, as the run log has them."""
     return "".join(f"{line}\n" for line in said.lines)
+
+
+class FakeRoot:
+    """In place of Tk: the timers that are set, which only go off when a test says so."""
+
+    # What a test has happen in them.
+    mainloop: Any = None
+    quit: Any = None
+
+    def __init__(self):
+        # What each one calls and after how many milliseconds, by its name.
+        self.timers = {}
+        self.count = 0
+        self.bound = []
+
+    def after(self, delay, do):
+        self.count += 1
+        name = f"after#{self.count}"
+        self.timers[name] = delay, do
+        return name
+
+    def after_cancel(self, name):
+        self.timers.pop(name, None)
+
+    def bind(self, event, _):
+        self.bound.append(event)
+
+    def winfo_id(self):
+        return 1
+
+    @property
+    def planned(self) -> dict:
+        """After how many milliseconds each method is called."""
+        found = {do.__name__: delay for delay, do in self.timers.values()}
+        assert len(found) == len(self.timers), "two timers for the same"
+        return found
+
+    def go_off(self, method):
+        """Let the timer go off that calls this method."""
+        [name] = [name for name, (_, do) in self.timers.items() if do == method]
+        del self.timers[name]
+        method()
+
+
+class FakeWakeups:
+    """In place of what wakes the app: how many steps come each second, 0 for none."""
+
+    def __init__(self):
+        self.rate = 0
+
+    def wake(self):
+        pass
+
+    def run_steps(self, rate):
+        self.rate = rate
+
+    def stop_steps(self):
+        self.rate = 0
+
+
+def with_timers(running) -> FakeRoot:
+    """Let the app set its timers and run its steps, which a test lets go off."""
+    running.root, running.wakeups = FakeRoot(), FakeWakeups()
+    return running.root
 
 
 @pytest.fixture
@@ -1339,17 +1410,19 @@ def test_stops_everything_at_the_end(running, monkeypatch, breaks):
 
     def mainloop():
         done.append("ran")
+        planned.append(running.root.planned)
         # The windows are followed for as long as it runs.
         assert running.events.is_running
         if breaks:
             raise RuntimeError
 
-    root = SimpleNamespace(
-        after=lambda *call: planned.append(call),
-        mainloop=mainloop,
-        quit=lambda: done.append("quit"),
+    running.root = FakeRoot()
+    running.root.mainloop, running.root.quit = mainloop, lambda: done.append("quit")
+    running.wakeups = SimpleNamespace(
+        start=lambda: done.append("wakeups start"),
+        wake=lambda: None,
+        stop=lambda: done.append("wakeups stop"),
     )
-    running.root = root
     shortcuts = SimpleNamespace(stop=lambda: done.append("shortcuts"))
     monkeypatch.setattr(
         running, "_start_shortcuts", lambda: setattr(running, "shortcuts", shortcuts)
@@ -1361,8 +1434,9 @@ def test_stops_everything_at_the_end(running, monkeypatch, breaks):
             running.run()
     else:
         running.run()
-    assert planned == [(0, running._tick)]
-    assert done == ["ran", "shortcuts", "watcher"]
+    assert planned == [{"_back_up": 0}]
+    # The news ends first, as it would find windows that are closed.
+    assert done == ["wakeups start", "ran", "wakeups stop", "shortcuts", "watcher"]
     assert not running.events.is_running
     # Ctrl+C ends the main loop.
     (number, handler), *_ = handlers
@@ -1378,27 +1452,435 @@ def test_ctrl_c_says_so_before_it_ends_the_main_loop(running, said):
     assert done == [["INFO Ctrl+C pressed."]]
 
 
-@pytest.mark.parametrize(
-    ("open_windows", "delay"), [([1], app.FOLLOW_EVERY), ([], app.LOOK_EVERY)]
-)
-def test_updates_often_only_with_a_window(desktop, running, open_windows, delay):
-    planned = []
-    running.root = SimpleNamespace(after=lambda *call: planned.append(call))
+def test_all_news_wakes_the_app(running, monkeypatch):
+    woken = []
+    running.root = FakeRoot()
+    running.root.mainloop = lambda: None
+    running.wakeups = SimpleNamespace(
+        start=lambda: None, wake=lambda: woken.append(1), stop=lambda: None
+    )
+    running.videos = SimpleNamespace(start=lambda: None, stop=lambda: None)
+
+    class Shortcuts:
+        taken = ()
+        on_news: Any = None
+
+        def __init__(self, _):
+            pass
+
+        def start(self):
+            # One can be pressed from here on.
+            self.on_news()
+
+        def stop(self):
+            pass
+
+    monkeypatch.setattr(keys, "Shortcuts", Shortcuts)
+    monkeypatch.setattr(app.signal, "signal", lambda *_: None)
+    running.run()
+    assert len(woken) == 1
+    running.videos.on_news()
+    running.events.on_news()
+    assert len(woken) == 3
+
+
+def test_a_new_watcher_wakes_the_app_from_its_start_on(desktop, monkeypatch):
+    heard = []
+    monkeypatch.setattr(
+        FakeWatcher, "start", lambda self, _: heard.append(self.on_news)
+    )
+    started = app.App()
+    started._follow()
+    # Also one that takes the place of another.
+    one(started).watcher.is_closed = True
+    started._follow()
+    assert heard == [started.wakeups.wake] * 2
+
+
+@pytest.mark.parametrize("open_windows", [[1], []])
+def test_looks_at_everything_every_half_second(desktop, running, open_windows):
+    root = with_timers(running)
     desktop.windows = open_windows
-    running._tick()
-    assert planned == [(delay, running._tick)]
+    looks = running.events.looks
+    running._back_up()
+    assert app.LOOK_EVERY == 500
+    assert root.planned["_back_up"] == 500
+    root.go_off(running._back_up)
+    assert running.events.looks == looks + 2
+    assert root.planned["_back_up"] == 500
+
+
+def test_the_backup_finds_what_came_without_an_event(desktop, running):
+    with_timers(running)
+    desktop.title = "Mail"
+    running._back_up()
+    assert not one(running).overlay.visible
+
+
+def test_an_error_in_the_backup_leaves_the_next_one(running, monkeypatch, said):
+    root = with_timers(running)
+
+    def fail():
+        raise OSError("no windows")
+
+    monkeypatch.setattr(running, "_follow", fail)
+    running._back_up()
+    assert root.planned["_back_up"] == 500
+    [line] = said.of("WARNING")
+    assert line.endswith("Retrying in half a second.")
+
+
+def test_news_reads_only_the_titles_that_are_new(desktop, running, monkeypatch):
+    with_timers(running)
+    looks = running.events.looks
+    desktop.title = "Mail"
+    running._on_news()
+    assert one(running).overlay.visible
+    # One of them closed by now.
+    running.events.renamed = {1, 99}
+    running._on_news()
+    assert not one(running).overlay.visible
+    # Everything is only looked at by the backup.
+    assert running.events.looks == looks
+
+
+def test_a_window_that_closed_is_let_go_at_its_news(two_windows, running):
+    look_around(running)
+    with_timers(running)
+    first = one(running)
+    two_windows.windows = [2]
+    running._on_news()
+    assert list(running.scorebugs) == [2]
+    assert first.overlay.is_closed
+
+
+def test_news_does_what_the_shortcuts_ask(running, monkeypatch):
+    with_timers(running)
+    pressed = iter([[keys.POSITION], []])
+    shortcuts = SimpleNamespace(pressed=lambda: next(pressed))
+    monkeypatch.setattr(running, "shortcuts", shortcuts)
+    running._on_news()
+    assert one(running).overlay.places[-1] == one(running).look.edge != ON
+
+
+@pytest.mark.parametrize(
+    ("due", "delay"),
+    [(0.6, 600), (0.6001, 601), (0.0004, 1), (0.0, 1), (1.1, 1100)],
+)
+def test_the_next_change_has_a_timer(running, clock, due, delay):
+    root = with_timers(running)
+    clock.now = 1000.0
+    one(running).watcher.due = due
+    running._on_news()
+    # Rounded up, as nothing would have changed yet before.
+    assert root.planned["_on_news"] == delay
+
+
+def test_the_timer_is_for_the_first_change_of_all(two_windows, running, clock):
+    look_around(running)
+    root = with_timers(running)
+    one(running).watcher.due, one(running, 2).watcher.due = 2.0, 0.7
+    running._on_news()
+    assert root.planned["_on_news"] == 700
+    # Set anew at the next news, and it is always only one.
+    one(running, 2).watcher.due = None
+    running._on_news()
+    assert root.planned["_on_news"] == 2000
+    # When it goes off, all is updated and the next one is set.
+    one(running).watcher.display = Display("Denver", 14, "Minnesota", 0)
+    one(running).watcher.due = 0.7
+    clock.now += 2
+    root.go_off(running._on_news)
+    assert one(running).overlay.display.away_points == 14
+    assert root.planned["_on_news"] == 700
+
+
+def test_with_nothing_due_there_is_no_timer(running, clock):
+    root = with_timers(running)
+    one(running).watcher.due = 0.7
+    running._on_news()
+    assert "_on_news" in root.planned
+    one(running).watcher.display = None
+    running._on_news()
+    assert "_on_news" not in root.planned
+
+
+def test_another_video_cancels_the_timer_of_the_last_one(desktop, running, clock):
+    root = with_timers(running)
+    bug = one(running)
+    bug.watcher.due = 0.7
+    running._on_news()
+    assert root.planned["_on_news"] == 700
+    # Nothing was read of the new one yet.
+    desktop.title = "Next game - YouTube"
+    bug.watcher.display, bug.watcher.due = None, None
+    running.events.renamed = {1}
+    running._on_news()
+    assert "_on_news" not in root.planned
+
+
+def test_another_tab_cancels_the_timer_too(desktop, running, clock):
+    root = with_timers(running)
+    one(running).watcher.due = 0.7
+    running._on_news()
+    desktop.title = "Mail"
+    running.events.renamed = {1}
+    running._on_news()
+    # The game is still there, but there is nothing to change on the screen.
+    assert "_on_news" not in root.planned
+
+
+def test_looks_for_covering_windows_only_with_a_game(running, clock):
+    root = with_timers(running)
+    running._on_news()
+    assert app.COVER_EVERY == 100
+    assert root.planned["_look_over"] == 100
+    # It is not put off by news in the meantime.
+    timer = running._cover_timer
+    running._on_news()
+    assert running._cover_timer == timer
+    root.go_off(running._look_over)
+    assert root.planned["_look_over"] == 100
+    one(running).watcher.picture = None
+    running._on_news()
+    assert "_look_over" not in root.planned
+    one(running).watcher.picture = Picture(0, 0, 1)
+    running._on_news()
+    assert root.planned["_look_over"] == 100
+
+
+def test_a_window_in_front_hides_only_its_own(two_windows, running, clock):
+    look_around(running)
+    root = with_timers(running)
+    running._on_news()
+    painted = one(running).sheet.painted, one(running, 2).sheet.painted
+    two_windows.covered.add(2)
+    root.go_off(running._look_over)
+    assert one(running).overlay.visible
+    assert not one(running, 2).overlay.visible
+    # The other one was not even updated.
+    now = one(running).sheet.painted, one(running, 2).sheet.painted
+    assert now == (painted[0], painted[1] + 1)
+    two_windows.covered.clear()
+    root.go_off(running._look_over)
+    assert one(running, 2).overlay.visible
+
+
+def test_steps_run_as_long_as_something_fades(fading, monkeypatch, clock):
+    monkeypatch.setattr(windows, "get_refresh_rate", lambda *_: 144)
+    with_timers(fading)
+    fading._on_news()
+    assert fading.wakeups.rate == 0
+    one(fading).watcher.in_the_way = True
+    fading._on_news()
+    assert fading.wakeups.rate == 144
+    start, seen = clock.now, []
+    while fading.wakeups.rate:
+        clock.now += 1 / 144
+        fading._on_step()
+        seen.append(one(fading).overlay.opacity)
+    assert clock.now - start == pytest.approx(FADE_FOR, abs=1 / 144)
+    # A little less of it at each one.
+    assert len(seen) == 36
+    assert seen == sorted(seen, reverse=True)
+    assert not one(fading).overlay.visible
+
+
+def test_a_step_plans_nothing_while_all_go_on(fading, monkeypatch, clock):
+    root = with_timers(fading)
+    one(fading).watcher.in_the_way = True
+    fading._on_news()
+    timers = dict(root.timers)
+    clock.now += 0.01
+    fading._on_step()
+    assert root.timers == timers
+
+
+def test_the_end_of_the_steps_brings_an_update(fading, monkeypatch, clock):
+    # As a third down then starts to stand alone.
+    root = with_timers(fading)
+    watcher = one(fading).watcher
+    see = partial(downs, one(fading), fading._on_news, watcher)
+    see(down=2, to_go=7)
+    watcher.in_the_way = True
+    fades(fading, clock, 0, 1)
+    watcher.in_the_way = False
+    clock.now = 1000.5
+    assert see(down=3, to_go=5) == "3rd Down"
+    assert "_on_news" not in root.planned
+    clock.now += FADE_FOR
+    fading._on_step()
+    assert fading.wakeups.rate == 0
+    assert root.planned["_on_news"] == round(1000 * ALONE_FOR)
+
+
+def test_steps_come_at_the_speed_of_the_fastest_monitor(
+    two_windows, fading, monkeypatch, clock
+):
+    speeds, asked = iter([60, 144, 75]), []
+
+    def tell(*point):
+        asked.append(point)
+        return next(speeds)
+
+    monkeypatch.setattr(windows, "get_refresh_rate", tell)
+    look_around(fading)
+    first, second = one(fading), one(fading, 2)
+    with_timers(fading)
+    clock.now += 1
+    fading._follow()
+    clock.now += 1
+    fading._on_news()
+    assert fading.wakeups.rate == 0
+    first.watcher.in_the_way = True
+    fading._on_news()
+    assert fading.wakeups.rate == 60
+    clock.now += FADE_FOR / 2
+    second.watcher.in_the_way = True
+    fading._on_news()
+    assert fading.wakeups.rate == 144
+    # Asked once for each.
+    fading._on_news()
+    assert len(asked) == 2
+    # The first one ends, and the other goes on.
+    clock.now += FADE_FOR / 2
+    fading._on_step()
+    assert not first.overlay.visible
+    assert second.overlay.visible
+    assert fading.wakeups.rate == 144
+    # A new one is asked about again, as its window may be on another monitor now.
+    first.watcher.in_the_way = False
+    clock.now += FADE_FOR / 2
+    fading._on_step()
+    assert fading.wakeups.rate == 0
+    fading._on_news()
+    assert fading.wakeups.rate == 75
+
+
+def test_an_animation_right_after_another_one_asks_for_the_speed_again(
+    fading, monkeypatch, clock
+):
+    speeds = iter([60, 144])
+    monkeypatch.setattr(windows, "get_refresh_rate", lambda *_: next(speeds))
+    with_timers(fading)
+    bug = one(fading)
+    bug.watcher.in_the_way = True
+    fading._on_news()
+    assert fading.wakeups.rate == 60
+    clock.now += FADE_FOR
+    # The update at its end finds something new.
+    bug.watcher.in_the_way = False
+    fading._on_step()
+    assert fading.wakeups.rate == 144
+
+
+def test_one_that_changes_its_video_leaves_the_other_moving(two_windows, fading, clock):
+    look_around(fading)
+    clock.now += 1
+    look_around(fading)
+    with_timers(fading)
+    first, second = one(fading), one(fading, 2)
+    for each in (first, second):
+        each.watcher.in_the_way = True
+    fading._on_news()
+    clock.now += FADE_FOR / 2
+    fading._on_step()
+    two_windows.title = "Next game - YouTube"
+    first.watcher.display = None
+    fading.events.renamed = {1}
+    fading._on_news()
+    assert not first.overlay.visible
+    assert second.overlay.opacity == pytest.approx(0.5)
+    assert fading.wakeups.rate == 60
+    assert second.watcher.new_games == 0
+    clock.now += FADE_FOR / 4
+    fading._on_step()
+    assert second.overlay.opacity == pytest.approx(0.25)
+    clock.now += FADE_FOR / 4
+    fading._on_step()
+    assert not second.overlay.visible
+    assert fading.wakeups.rate == 0
+
+
+def test_a_window_that_closes_while_it_moves_ends_the_steps(
+    desktop, fading, clock, said
+):
+    with_timers(fading)
+    one(fading).watcher.in_the_way = True
+    fading._on_news()
+    bug = fading.scorebugs.pop(1)
+    bug.close()
+    clock.now += 0.01
+    fading._on_step()
+    assert fading.wakeups.rate == 0
+    # One more can still be on its way.
+    fading._on_step()
+    assert said.of("WARNING") == []
+
+
+def test_a_step_that_fails_waits_for_the_next_update(
+    two_windows, fading, monkeypatch, clock, log
+):
+    look_around(fading)
+    clock.now += 1
+    look_around(fading)
+    with_timers(fading)
+    first, second = one(fading), one(fading, 2)
+    for each in (first, second):
+        each.watcher.in_the_way = True
+    fading._on_news()
+
+    def fail():
+        raise OSError("no step")
+
+    monkeypatch.setattr(first, "step", fail)
+    clock.now += FADE_FOR / 2
+    fading._on_step()
+    # The other one goes on.
+    assert second.overlay.opacity == pytest.approx(0.5)
+    assert fading.wakeups.rate == 60
+    monkeypatch.setattr(first, "step", lambda: steps_done.append(1))
+    steps_done = []
+    fading._on_step()
+    assert steps_done == []
+    fading._on_news()
+    fading._on_step()
+    assert steps_done == [1]
+    assert warnings(log) == ["[1, process 35988]"]
+
+
+def test_an_error_in_a_look_leaves_the_others(two_windows, running, monkeypatch, log):
+    look_around(running)
+    root = with_timers(running)
+    running._on_news()
+
+    def fail(*_):
+        raise OSError("no answer")
+
+    monkeypatch.setattr(one(running), "look_over", fail)
+    two_windows.covered.add(2)
+    root.go_off(running._look_over)
+    assert not one(running, 2).overlay.visible
+    assert root.planned["_look_over"] == 100
+    # And one that cannot tell when it changes next.
+    monkeypatch.setattr(one(running), "next_change", fail)
+    two_windows.covered.clear()
+    one(running, 2).watcher.due = 0.7
+    root.go_off(running._look_over)
+    assert root.planned["_on_news"] == 700
+    assert warnings(log) == ["[1, process 35988]"]
 
 
 def test_tells_the_same_error_only_once(desktop, running, monkeypatch, said):
-    running.root = SimpleNamespace(after=lambda *_: None)
+    with_timers(running)
     for text in ("one", "one", "two", ""):
 
-        def fail(_, text=text):
+        def fail(*_, text=text):
             raise OSError(text)
 
-        monkeypatch.setattr(windows, "get_title", fail)
-        running._tick()
-    end = f"See {log_path()} for details. Retrying in 1 second."
+        monkeypatch.setattr(KnownPlaces, "find_rect", fail)
+        running._back_up()
+    end = f"See {log_path()} for details. Retrying in half a second."
     # Each says which window it is about, as every line about one does.
     assert said.of("WARNING") == [
         f"[1, process 35988] Unexpected OSError: one. {end}",
@@ -1455,7 +1937,6 @@ def test_going_back_to_a_video_brings_its_game_back(desktop, running):
 
 
 def look_around(running):
-    running.look_at = 0
     running._follow()
 
 
@@ -1559,10 +2040,12 @@ def test_a_game_does_not_count_toward_the_windows_searched(game_desktop, monkeyp
     assert video.overlay.visible
 
 
-def test_looks_for_another_window_only_once_a_second(two_windows, running):
-    running._follow()
+def test_looks_for_another_window_only_in_the_backup(two_windows, running):
+    with_timers(running)
+    running._on_news()
+    running._look_over()
     assert list(running.scorebugs) == [1]
-    look_around(running)
+    running._back_up()
     assert sorted(running.scorebugs) == [1, 2]
 
 
@@ -1668,14 +2151,10 @@ def test_logs_scores_and_errors_but_no_sizes(desktop, running, monkeypatch, said
     one(running).watcher.display = Display("Denver", 14, "Minnesota", 0)
     press(running, monkeypatch, keys.SMALLER, keys.NEXT_STYLE)
 
-    def fail(_):
-        raise OSError("no title")
-
-    monkeypatch.setattr(windows, "get_title", fail)
-    running.root = SimpleNamespace(after=lambda *_: None)
-    monkeypatch.setattr(running, "_obey_shortcuts", lambda: None)
+    fail_for(monkeypatch, 1)
+    with_timers(running)
     for _ in range(3):
-        running._tick()
+        running._back_up()
     text = told(said)
     assert "Score: Denver 14, Minnesota 0" in text
     # Only one came for a traceback.
@@ -1984,11 +2463,10 @@ def test_held_down_the_transparency_shows_at_once(fading, monkeypatch, clock):
         {"lost": True},
         {"picture": None},
         {"display": None},
-        {"title": "Mail"},
         {"rect": None},
         {"uncovered": False},
     ],
-    ids=["screen", "lost", "no picture", "no score", "tab", "minimized", "covered"],
+    ids=["screen", "lost", "no picture", "no score", "minimized", "covered"],
 )
 def test_fades_away_as_it_was_and_back(desktop, fading, clock, change):
     ((name, value),) = change.items()
@@ -1998,6 +2476,405 @@ def test_fades_away_as_it_was_and_back(desktop, fading, clock, change):
     assert fades(fading, clock, *STEPS) == [1, 0.5, 0, None]
     setattr(part, name, before)
     assert fades(fading, clock, *STEPS) == [0, 0.5, 1, 1]
+
+
+@pytest.mark.parametrize("place", [ON, UNDER])
+def test_on_another_tab_it_is_gone_at_once_and_fades_back_in(
+    desktop, fading, monkeypatch, clock, place
+):
+    bug = one(fading)
+    bug.look.edge = place
+    press(fading, monkeypatch, keys.HIDE_AT_SNAP)
+    assert bug.notice.visible
+    game = bug.watcher.game
+    desktop.title = "Mail"
+    bug.read_title()
+    assert not bug.overlay.visible
+    assert not bug.notice.visible
+    assert not bug.is_animating
+    assert fades(fading, clock, *STEPS) == [None] * 4
+    desktop.title = "Game - YouTube"
+    clock.now += 1
+    back = [0, 0.5, 1, 1] if place == ON else [1] * 4
+    assert fades(fading, clock, *STEPS) == back
+    assert (bug.watcher.game, bug.watcher.new_games) == (game, 0)
+    # What was to be said is not said any more.
+    assert not bug.notice.visible
+
+
+@pytest.mark.parametrize("place", [ON, UNDER])
+def test_at_another_video_it_is_gone_at_once_and_all_starts_over(
+    desktop, fading, monkeypatch, clock, place
+):
+    bug = one(fading)
+    bug.look.edge = place
+    press(fading, monkeypatch, keys.HIDE_AT_SNAP)
+    before = bug.watcher.game
+    # Nothing was read of the new one yet.
+    desktop.title, bug.watcher.display = "Next game - YouTube", None
+    bug.read_title()
+    assert not bug.overlay.visible
+    assert not bug.notice.visible
+    assert not bug.is_animating
+    assert (bug.watcher.video, bug.watcher.new_games) == ("Next game", 1)
+    assert bug.watcher.game is not before
+    assert fades(fading, clock, *STEPS) == [None] * 4
+
+
+def test_at_another_video_an_animation_ends_at_once(desktop, playing, clock, real_bar):
+    bug, watcher = one(playing), one(playing).watcher
+    watcher.display = dataclasses.replace(SCORE, down=1, to_go=10)
+    playing._follow()
+    watcher.display = dataclasses.replace(SCORE, down=2, to_go=7)
+    playing._follow()
+    assert bug.is_animating
+    desktop.title = "Next game - YouTube"
+    bug.read_title()
+    assert not bug.is_animating
+    assert not real_bar.visible
+
+
+def test_a_title_that_goes_there_and_back_keeps_its_game(desktop, running):
+    bug = one(running)
+    game = bug.watcher.game
+    # Both changes were over before anyone read it.
+    desktop.title = "Next game - YouTube"
+    desktop.title = "Game - YouTube"
+    bug.read_title()
+    assert bug.overlay.visible
+    assert bug.watcher.new_games == 0
+    # And each was read, with no update in between.
+    desktop.title = "Next game - YouTube"
+    bug.read_title()
+    assert bug.watcher.game is not game
+    desktop.title = "Game - YouTube"
+    bug.read_title()
+    bug.update(1000.0)
+    assert (bug.watcher.video, bug.watcher.game) == ("Game", game)
+    assert bug.overlay.visible
+
+
+def test_another_count_of_notifications_changes_nothing(desktop, fading, clock):
+    bug = one(fading)
+    desktop.title = "(3) Game - YouTube"
+    bug.read_title()
+    desktop.title = "(4) Game - YouTube"
+    bug.read_title()
+    assert bug.overlay.visible
+    assert bug.watcher.new_games == 0
+    assert fades(fading, clock, *STEPS) == [1] * 4
+
+
+def test_the_downs_of_the_last_video_do_not_count(desktop, running, clock):
+    bug = one(running)
+    see = partial(downs, bug, running._follow, bug.watcher)
+    assert see(down=2, to_go=7) == "2nd & 7"
+    assert see(down=3, to_go=5) == "3rd Down"
+    desktop.title = "Next game - YouTube"
+    # The first down that is seen is no new one.
+    assert see() == "3rd & 5"
+
+
+def test_nor_do_they_when_another_capture_starts_with_the_next_video(
+    desktop, running, clock
+):
+    bug = one(running)
+    assert downs(bug, running._follow, bug.watcher, down=2, to_go=7) == "2nd & 7"
+    bug.watcher.is_closed = True
+    desktop.title = "Next game - YouTube"
+    look_around(running)
+    assert downs(bug, running._follow, bug.watcher, down=3, to_go=5) == "3rd & 5"
+
+
+def test_only_reading_the_title_reads_it(desktop, running, monkeypatch):
+    def never(_):
+        raise AssertionError("read the title")
+
+    monkeypatch.setattr(windows, "get_title", never)
+    one(running).update(1000.0)
+    assert one(running).overlay.visible
+
+
+def steps(bug, clock, *times) -> list[float | None]:
+    """Return how solid the score is at a step this long after now, None once it is
+    hidden."""
+    start, solid = clock.now, []
+    for each in times:
+        clock.now = start + each
+        bug.step()
+        overlay = bug.overlay
+        solid.append(round(overlay.opacity, 2) if overlay.visible else None)
+    return solid
+
+
+@pytest.mark.parametrize("change", [{"in_the_way": True}, {"lost": True}])
+def test_steps_fade_as_updates_do(fading, clock, change):
+    bug = one(fading)
+    ((name, value),) = change.items()
+    before = getattr(bug.watcher, name)
+    for state, expected in (
+        (value, [1, 0.5, 0, None]),
+        (before, [0, 0.5, 1, 1]),
+    ):
+        setattr(bug.watcher, name, state)
+        bug.update(clock.now)
+        assert bug.is_animating
+        assert steps(bug, clock, *STEPS) == expected
+
+
+def test_it_is_animating_from_the_start_of_a_fade_to_its_end(fading, clock):
+    bug = one(fading)
+    assert not bug.is_animating
+    for bug.watcher.in_the_way in (True, False):
+        start = clock.now
+        bug.update(clock.now)
+        for seconds in (0, 0.1, FADE_FOR - 0.0001):
+            clock.now = start + seconds
+            bug.step()
+            assert bug.is_animating, seconds
+        clock.now = start + FADE_FOR
+        bug.step()
+        assert not bug.is_animating
+        clock.now += 1
+
+
+def test_a_fade_whose_time_is_over_is_still_to_be_drawn(fading, clock):
+    # As the first drawing of a style can take longer than the whole fade.
+    bug = one(fading)
+    bug.watcher.in_the_way = True
+    bug.update(clock.now)
+    clock.now += 10 * FADE_FOR
+    assert bug.is_animating
+    assert steps(bug, clock, 0) == [None]
+    assert not bug.is_animating
+
+
+def test_it_is_animating_while_a_new_down_comes(playing, clock, real_bar):
+    bug, watcher = one(playing), one(playing).watcher
+    watcher.display = dataclasses.replace(SCORE, down=1, to_go=10)
+    playing._follow()
+    assert not bug.is_animating
+    watcher.display = dataclasses.replace(SCORE, down=2, to_go=7)
+    playing._follow()
+    run = real_bar._run
+    assert run is not None
+    for clock.now in (run.since, run.since + run.change.lasts - 0.0001):
+        bug.step()
+        assert bug.is_animating
+    clock.now = run.since + run.change.lasts + 0.0001
+    bug.step()
+    assert not bug.is_animating
+
+
+def test_a_step_asks_nothing_and_paints(desktop, fading, monkeypatch, clock):
+    bug = one(fading)
+    bug.watcher.in_the_way = True
+    bug.update(clock.now)
+
+    def never(*_):
+        raise AssertionError("asked for something")
+
+    for name in ("get_title", "is_clear", "is_in_front", "keep_above", "is_open"):
+        monkeypatch.setattr(windows, name, never)
+    monkeypatch.setattr(KnownPlaces, "find_rect", never)
+    bug.watcher = None
+    painted = bug.sheet.painted
+    assert steps(bug, clock, *STEPS) == [1, 0.5, 0, None]
+    assert bug.sheet.painted == painted + 4
+
+
+def test_a_third_down_waits_for_the_steps_of_a_fade_too(fading, clock):
+    bug = one(fading)
+    see = partial(downs, bug, fading._follow, bug.watcher)
+    see(down=2, to_go=7)
+    bug.watcher.in_the_way = True
+    fades(fading, clock, 0, 1)
+    bug.watcher.in_the_way = False
+    assert see(down=3, to_go=5) == "3rd Down"
+    steps(bug, clock, 0.1, FADE_FOR - 0.01, FADE_FOR)
+    assert not bug.is_animating
+    # Its time started once the score was all there, and not with the fade.
+    clock.now += ALONE_FOR - 0.02
+    assert see() == "3rd Down"
+    clock.now += 0.03
+    assert see() == "3rd & 5"
+
+
+def test_looking_over_tells_only_of_another_window_in_front(desktop, running):
+    bug = one(running)
+    desktop.kept_above.clear()
+    assert not bug.look_over()
+    # A click in a full-screen game can put it on top of ours at any time.
+    assert desktop.kept_above == [(FakeSheet.handle, 1)]
+    painted = bug.sheet.painted
+    desktop.uncovered = False
+    assert bug.look_over()
+    # It only tells, until the next update.
+    assert bug.look_over()
+    assert bug.overlay.visible
+    assert bug.sheet.painted == painted
+    bug.update(1000.0)
+    assert not bug.overlay.visible
+    desktop.kept_above.clear()
+    assert not bug.look_over()
+    assert desktop.kept_above == []
+    desktop.uncovered = True
+    assert bug.look_over()
+
+
+def test_looking_over_asks_about_the_same_place(desktop, running, monkeypatch):
+    asked = []
+
+    def is_clear(*how):
+        asked.append(how)
+        return True
+
+    monkeypatch.setattr(windows, "is_clear", is_clear)
+    bug = one(running)
+    bug.update(1000.0)
+    bug.look_over()
+    assert asked == [(1, FakeOverlay.rectangle, desktop.rect)] * 2
+    # Nothing is asked about a score that is away for another reason.
+    bug.watcher.in_the_way = True
+    bug.update(1000.0)
+    asked.clear()
+    assert not bug.look_over()
+    assert asked == []
+
+
+def test_looking_over_tells_whether_the_game_itself_is_in_front(game_desktop, playing):
+    bug = one(playing)
+    assert not bug.look_over()
+    game_desktop.front = 99
+    assert bug.look_over()
+    bug.update(1000.0)
+    assert not bug.look_over()
+    # Also while its score is away, as its clocks stand still meanwhile.
+    bug.watcher.in_the_way = True
+    bug.update(1000.0)
+    game_desktop.front = 1
+    assert bug.look_over()
+
+
+def test_a_video_may_be_behind_when_looked_over(desktop, running):
+    desktop.front = 99
+    assert not one(running).look_over()
+
+
+def test_what_its_watcher_has_is_due_while_the_score_shows(running, clock):
+    bug = one(running)
+    assert bug.next_change(1001.0) is None
+    bug.watcher.due = 0.6
+    assert bug.next_change(1001.0) == 0.6
+    bug.watcher.in_the_way = True
+    bug.update(clock.now)
+    assert bug.next_change(1001.0) is None
+
+
+@pytest.mark.parametrize(
+    ("title", "down", "due"),
+    [
+        ("49W16 Dolphins@Chargers - YouTube", {}, 3),
+        # Without a week, and with a down in its place, nothing takes turns.
+        ("Dolphins@Chargers - YouTube", {}, None),
+        ("49W16 Dolphins@Chargers - YouTube", {"down": 1, "to_go": 10}, None),
+        ("49W16 Dolphins@Chargers - YouTube", {"flag": True}, None),
+    ],
+)
+def test_the_next_turn_is_due_only_where_the_week_shows(
+    desktop, running, clock, title, down, due
+):
+    desktop.title = title
+    one(running).watcher.display = dataclasses.replace(SCORE, **down)
+    running._follow()
+    assert one(running).next_change(1001.0) == due
+
+
+def test_the_earliest_of_all_is_due(desktop, running, clock):
+    desktop.title = "49W16 Dolphins@Chargers - YouTube"
+    running._follow()
+    one(running).watcher.due = 3.5
+    assert one(running).next_change(1001.0) == 3
+    one(running).watcher.due = 2.5
+    assert one(running).next_change(1001.0) == 2.5
+
+
+def test_the_next_turn_is_due_while_a_score_shows(desktop, running, clock):
+    desktop.title = "49W16 Dolphins@Chargers - YouTube"
+    running._follow()
+    bug = one(running)
+    clock.now = 1001.5
+    bug.update(clock.now)
+    due = bug.next_change(clock.now)
+    assert due == 2.5
+    assert bug.overlay.display.shows_league
+    bug.update(clock.now + due - 0.001)
+    assert bug.overlay.display.shows_league
+    bug.update(clock.now + due)
+    assert not bug.overlay.display.shows_league
+    assert bug.next_change(1004.0) == 4
+
+
+def test_the_end_of_a_notice_is_due(running, monkeypatch, clock):
+    bug = one(running)
+    clock.now = 1000.25
+    press(running, monkeypatch, keys.HIDE_AT_SNAP)
+    due = bug.next_change(clock.now)
+    assert due == NOTICE_FOR
+    bug.update(clock.now + due - 0.001)
+    assert bug.notice.visible
+    bug.update(clock.now + due)
+    assert not bug.notice.visible
+    # Without a score too, which has no turns.
+    bug.watcher.display = None
+    press(running, monkeypatch, keys.HIDE_AT_SNAP)
+    assert bug.next_change(clock.now + 0.25) == NOTICE_FOR - 0.25
+    bug.update(clock.now + NOTICE_FOR)
+    assert bug.next_change(clock.now + NOTICE_FOR) is None
+
+
+def test_the_distance_after_a_third_down_is_due(running, clock):
+    bug = one(running)
+    see = partial(downs, bug, running._follow, bug.watcher)
+    see(down=2, to_go=7)
+    assert see(down=3, to_go=5) == "3rd Down"
+    due = bug.next_change(clock.now)
+    assert due == pytest.approx(ALONE_FOR)
+    bug.update(clock.now + due - 0.001)
+    assert bug.overlay.display.down_text == "3rd Down"
+    bug.update(clock.now + due)
+    assert bug.overlay.display.down_text == "3rd & 5"
+    assert bug.next_change(1001.0) is None
+
+
+@pytest.mark.parametrize(
+    "then", [{"down": None, "to_go": None}, {"flag": True}], ids=["kickoff", "flag"]
+)
+def test_a_third_down_that_is_gone_has_no_distance_to_wait_for(running, clock, then):
+    # As after a skip to a kickoff, within the second that it stands alone.
+    bug = one(running)
+    see = partial(downs, bug, running._follow, bug.watcher)
+    see(down=2, to_go=7)
+    assert see(down=3, to_go=5) == "3rd Down"
+    clock.now += ALONE_FOR / 2
+    see(**then)
+    for _ in range(3):
+        assert bug.next_change(clock.now) is None
+        clock.now += ALONE_FOR
+        running._follow()
+
+
+def test_it_moves_at_the_speed_of_the_monitor_that_it_is_on(running, monkeypatch):
+    asked = []
+
+    def tell(*point):
+        asked.append(point)
+        return 144
+
+    monkeypatch.setattr(windows, "get_refresh_rate", tell)
+    assert one(running).refresh_rate == 144
+    # The middle of the score.
+    assert asked == [(10 + 320, 420 + 28)]
 
 
 def test_fades_to_the_transparency_over_the_scoreboard_and_back(fading, clock):
@@ -2282,15 +3159,13 @@ def test_a_video_is_never_the_game_itself(game_desktop):
     assert not isinstance(one(started).watcher, FakeOwnWatcher)
 
 
-def test_the_games_window_is_looked_at_at_every_turn(game_and_video, playing, clock):
-    look_around(playing)
-    one(playing).watcher.looked_at.clear()
-    for _ in range(3):
-        clock.now += 0.015
-        playing._follow()
-    assert one(playing).watcher.looked_at == pytest.approx(
-        [1000.015, 1000.03, 1000.045]
-    )
+def test_the_games_window_is_asked_about_always_only_by_the_backup(playing):
+    bug = one(playing)
+    bug.watcher.looked_at.clear()
+    bug.update(1000.0)
+    bug.update(1000.0, is_backup=True)
+    # Else only if it is at another place.
+    assert bug.watcher.looked_at == [False, True]
 
 
 def test_the_games_window_is_looked_at_while_it_is_out_of_sight_too(
@@ -2929,16 +3804,10 @@ def test_a_window_that_gets_no_scorebug_is_not_followed(desktop, monkeypatch):
     assert events.followed == []
 
 
-def test_a_look_around_asks_again(desktop, running, clock):
+def test_a_look_around_asks_again(desktop, running):
     # For what comes without an event, as the game's change to full screen.
-    look_around(running)
     before = running.events.looks
-    for clock.now in (1000.0, 1000.015, 1000.999):
-        running._follow()
-    assert running.events.looks == before
-    # Once a second.
-    clock.now = 1001.0
-    running._follow()
+    look_around(running)
     assert running.events.looks == before + 1
 
 
@@ -2989,15 +3858,13 @@ def test_the_log_says_when_a_window_closes(desktop, monkeypatch, said):
             if handle == 2:
                 self.picture = self.display = None
 
-    class Root:
-        def after(self, _, tick):
-            self.tick = tick
-
+    class Root(FakeRoot):
         def mainloop(self):
+            back_up = self.timers.popitem()[1][1]
             # The second has no game. The last one is still open at the end.
             for desktop.windows in ([1, 2], [1], [], [3]):
-                self.tick()
-                self.tick()
+                back_up()
+                back_up()
 
     monkeypatch.setattr(scorebug, "Watcher", Picky)
     monkeypatch.setattr(app, "open_root", Root)
@@ -3303,15 +4170,13 @@ def test_an_error_in_one_window_leaves_the_others(
     two_windows, running, monkeypatch, log
 ):
     look_around(running)
-    planned = []
-    running.root = SimpleNamespace(after=lambda *call: planned.append(call))
+    with_timers(running)
     fail_for(monkeypatch, 1)
     for number in (14, 21, 28):
         one(running, 2).watcher.display = Display("Denver", number, "Minnesota", 0)
-        running._tick()
+        running._on_news()
         # In the same turn.
         assert one(running, 2).overlay.display.away_points == number
-    assert planned == [(app.LOOK_EVERY, running._tick)] * 3
     # Once, however often it fails.
     assert warnings(log) == ["[1, process 35988]"]
 
@@ -3320,10 +4185,10 @@ def test_the_same_error_in_two_windows_is_logged_for_both(
     two_windows, running, monkeypatch, log
 ):
     look_around(running)
-    running.root = SimpleNamespace(after=lambda *_: None)
+    with_timers(running)
     fail_for(monkeypatch, 1, 2)
     for _ in range(3):
-        running._tick()
+        running._on_news()
     # Once for each, however often it fails.
     assert warnings(log) == ["[1, process 35988]", "[2, process 35988]"]
 
@@ -3335,12 +4200,12 @@ def test_a_window_that_cannot_be_closed_is_gone_all_the_same(
         raise OSError("still running")
 
     look_around(running)
-    running.root = SimpleNamespace(after=lambda *_: None)
+    with_timers(running)
     monkeypatch.setattr(one(running).watcher, "stop", fail)
     overlay = one(running).overlay
     two_windows.windows = [2]
     one(running, 2).watcher.display = Display("Denver", 14, "Minnesota", 0)
-    running._tick()
+    running._on_news()
     assert list(running.scorebugs) == [2]
     assert overlay.is_closed
     assert one(running, 2).overlay.display.away_points == 14
@@ -3354,17 +4219,15 @@ def test_an_error_after_a_shortcut_is_told_for_its_window(
         raise OSError("no bar")
 
     look_around(running)
-    planned = []
-    running.root = SimpleNamespace(after=lambda *call: planned.append(call))
+    with_timers(running)
     pressed = iter([[keys.NEXT_STYLE], []])
     shortcuts = SimpleNamespace(pressed=lambda: next(pressed))
     monkeypatch.setattr(running, "shortcuts", shortcuts)
     monkeypatch.setattr(scorebug, "BarOverlay", fail)
     one(running, 2).watcher.display = Display("Denver", 14, "Minnesota", 0)
-    running._tick()
+    running._on_news()
     assert one(running, 2).overlay.display.away_points == 14
     assert warnings(log) == ["[1, process 35988]"]
-    assert planned == [(app.LOOK_EVERY, running._tick)]
 
 
 def test_a_window_that_gets_no_scorebug_leaves_the_others(
@@ -3376,19 +4239,16 @@ def test_a_window_that_gets_no_scorebug_leaves_the_others(
                 raise OSError("no window")
             super().__init__(handle, *how)
 
-    planned = []
-    running.root = SimpleNamespace(after=lambda *call: planned.append(call))
+    with_timers(running)
     monkeypatch.setattr(app, "Scorebug", Picky)
     # One that has a scorebug already, and one behind it that gets its first.
     two_windows.titles[3] = "Third game - YouTube"
     two_windows.windows = [2, 1, 3]
     for number in (14, 21):
-        running.look_at = 0
         one(running).watcher.display = Display("Denver", number, "Minnesota", 0)
-        running._tick()
+        running._back_up()
         assert one(running).overlay.display.away_points == number
         assert one(running, 3).overlay.visible
-    assert planned == [(app.LOOK_EVERY, running._tick)] * 2
     assert len(warnings(log)) == 1
     # The one that did not come about has used up no number.
     assert "INFO [2, process 35988] Watching: Third game" in log()
@@ -3401,7 +4261,8 @@ def test_one_that_cannot_be_closed_at_the_end_leaves_no_other_open(
         raise OSError("still running")
 
     look_around(running)
-    running.root = SimpleNamespace(after=lambda *_: None, mainloop=lambda: None)
+    with_timers(running).mainloop = lambda: None
+    running.wakeups.start = running.wakeups.stop = running.wakeups.wake = lambda: None
     monkeypatch.setattr(running, "_start_shortcuts", lambda: None)
     monkeypatch.setattr(app.signal, "signal", lambda *_: None)
     monkeypatch.setattr(one(running).watcher, "stop", fail)

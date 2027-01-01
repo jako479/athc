@@ -56,6 +56,13 @@ athc standings                  DONE
   of the active window's. It runs until Ctrl+C, which ends it with exit code 0.
   It was built as a program of its own and came into athc whole: code,
   pictures, fonts, tests, picture tools and documents.
+- When things run (2026-12-31): the 15 ms loop is gone. Windows' events, the
+  pictures, Chrome and the shortcuts wake the app; one timer is set for the
+  next change of a clock or a text; fades and animations step at the speed of
+  the monitor. Every 100 ms, only with a game, it looks for windows in front,
+  and every half second for all that came without an event. At another video
+  or tab the score bug is gone at once. Tried on a real window that played a
+  clip, not yet on a video in Chrome, in Discord or on the game itself.
 - Team names: read by template matching, on the scoreboard, the stadium
   screen and at the coin toss. Every team of the NFL, the PNFL and the PCFL
   is a line of `data/teams.txt`; the templates of the game's letters are in
@@ -74,7 +81,7 @@ athc standings                  DONE
   `src/athc/cli/scorebug.py`, the tests in `tests/unit/scorebug/` with their
   frames and clips in `data/`, the picture tools in
   `tools/scorebug/` and their pictures in `docs/images/scorebug/`.
-- Tests: `tests/unit/scorebug` (3,733), `tests/integration/test_scorebug.py`
+- Tests: `tests/unit/scorebug` (3,902), `tests/integration/test_scorebug.py`
   for the command, and `tests/ai_driven`, a test on two games and two
   YouTube videos that is run by hand. The hand-run test passed on
   2026-12-31, before the game's own window was read by its picture: that has

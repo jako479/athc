@@ -4,6 +4,15 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2026-12-31 — **scorebug**: one timer ran every 15 ms and did everything: it
+  read the window's title, moved the clocks, looked for windows in the way and
+  drew the fades. Nearly all of that was needed far less often, and the fades
+  were still too slow for a fast monitor. Now each thing runs when it has a
+  reason to: at an event, at the moment it is due, or in one of two slow
+  checks. The same code as before looks and draws; only what wakes it is new.
+  Our clock counts a play on between two pictures, as its next second could
+  not be planned otherwise. The steps of a fade have a thread of their own,
+  as Windows' usual timers are too coarse for them.
 - 2026-12-31 — **scorebug**: the team names, the stadium screen and the coin
   toss were read with Windows OCR, which does not know the game's letters and
   slipped when the picture was small or blurry. They are now read by template

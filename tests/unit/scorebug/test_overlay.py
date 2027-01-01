@@ -428,3 +428,7 @@ def test_shows_the_down_and_distance(overlay, down, to_go, text):
     text_left, text_right = ends(second)
     assert dots[TIMEOUTS - 1][2] + second.edge <= text_left
     assert dots[TIMEOUTS][1] - second.edge >= text_right
+
+
+def test_the_plain_text_has_no_animation(overlay):
+    assert overlay.is_changing is False

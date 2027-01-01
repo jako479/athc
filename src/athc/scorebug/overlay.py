@@ -61,6 +61,8 @@ class Overlay:
     # Seconds that a new third down stands alone, before its distance comes. It is there
     # at once, as a text without a bar has no box that could change.
     alone_for = 1.0
+    # Whether an animation runs: it has none.
+    is_changing = False
 
     def __init__(self, size: float = 1.0, *, sheet: Sheet) -> None:
         self.change(size)

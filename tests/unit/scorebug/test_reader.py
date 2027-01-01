@@ -1440,3 +1440,58 @@ def test_knows_an_injury_message_coming_up_under_the_controls(field, frame):
     field.field = frame("controls_over_the_field")
     field.watch(FRAME)
     assert not field.game.injury_up
+
+
+# When our clocks change next.
+
+
+def shown_after(field, seconds: float) -> Display:
+    """Return what shows this much later, with no frame in between."""
+    field.now += seconds
+    try:
+        return shown(field)
+    finally:
+        field.now -= seconds
+
+
+def test_tells_in_how_many_seconds_the_clocks_change(field):
+    due = field.game.next_change()
+    assert due is not None
+    before = shown(field)
+    assert shown_after(field, due - 0.001) == before
+    assert shown_after(field, due + 0.001) != before
+
+
+def test_a_play_counts_on_after_its_last_frame_as_long_as_it_may_go_on(field):
+    field.snap()
+    assert field.watch(0.5) == time(0, 50)
+    due = field.game.next_change()
+    assert due == pytest.approx(0.7 - 0.5)
+    assert shown_after(field, due + 0.001).seconds_left == time(0, 49)
+    # No other frame comes: the picture stands still from half a second on.
+    assert shown_after(field, 60).seconds_left == time(0, 49)
+    # A still one that comes late takes nothing back.
+    field.now += 60
+    assert field.watch(FRAME, is_moving=False) == time(0, 49)
+
+
+def test_after_a_pause_the_same_moment_is_due_again(field):
+    due = field.game.next_change()
+    assert due is not None
+    field.now += 0.125
+    assert field.game.next_change() == pytest.approx(due - 0.125)
+    field.game.hold(True)
+    assert field.game.next_change() is None
+    field.now += 60
+    assert field.game.next_change() is None
+    field.game.hold(False)
+    assert field.game.next_change() == pytest.approx(due - 0.125)
+
+
+def test_nothing_is_due_before_the_first_score(monkeypatch, frame):
+    field = Field(monkeypatch, frame)
+    field.watch(1)
+    assert field.game.next_change() is None
+    field.call_play()
+    field.watch(FRAME)
+    assert field.game.next_change() is not None

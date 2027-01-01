@@ -2,6 +2,7 @@
 
 import ctypes
 import threading
+from collections.abc import Callable
 from ctypes import wintypes
 from queue import Empty, SimpleQueue
 from string import ascii_lowercase as LETTERS
@@ -139,6 +140,8 @@ class Shortcuts:
 
     def __init__(self, chosen: dict[str, str]) -> None:
         self._chosen = chosen
+        # Called after one was pressed, on the thread that listens.
+        self.on_news: Callable[[], None] = lambda: None
         # What each of Windows' numbers for our shortcuts stands for.
         self._actions: list[str] = []
         self._pressed: SimpleQueue[str] = SimpleQueue()
@@ -185,3 +188,4 @@ class Shortcuts:
         while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
             if message.message == WM_HOTKEY:
                 self._pressed.put(self._actions[message.wParam])
+                self.on_news()

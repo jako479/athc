@@ -2,6 +2,7 @@
 
 import threading
 import time
+from collections.abc import Callable
 from types import FunctionType
 from typing import cast
 
@@ -32,6 +33,11 @@ LOST_AFTER = 10.0
 # A picture found this many pixels away from where it was has moved. Less is only the
 # same place measured again.
 MOVED_BY = 5
+# Seconds that a clock's next number may be due sooner than it was, and still count as
+# the same moment: the frames come that unevenly.
+SAME_WITHIN = 0.01
+# The picture is gone only after its time, and not right at it.
+JUST_AFTER = 0.001
 
 
 def _is_elsewhere(before: Picture, now: Picture) -> bool:
@@ -51,6 +57,13 @@ class Watcher:
 
     def __init__(self) -> None:
         self.closed = threading.Event()
+        # Called after the app would see something new, on any thread.
+        self.on_news: Callable[[], None] = lambda: None
+        # What it would have seen when it was last told, and the moment of the next
+        # change that it knows of. One thread at a time compares.
+        self._told: tuple[object, ...] | None = None
+        self._planned: float | None = None
+        self._telling = threading.Lock()
         self.picture: Picture | None = None
         # From the halftime or results screen until the field, a scoreboard or a coin
         # toss that is read. Other screens without a score follow, such as the stadium
@@ -144,6 +157,53 @@ class Watcher:
         """Return what to show, or None before the first good read."""
         with self._lock:
             return self.game.display
+
+    def next_change(self) -> float | None:
+        """Return in how many seconds something here changes if no other frame comes:
+        one of our clocks, or that the picture counts as gone. None if nothing does."""
+        with self._lock:
+            changes = [self.game.next_change()]
+        since = self._missing_since
+        if since is not None and not self.lost:
+            gone = since + LOST_AFTER + JUST_AFTER - time.monotonic()
+            changes.append(max(gone, 0.0))
+        return min((each for each in changes if each is not None), default=None)
+
+    def _tell_news(self) -> None:
+        """Tell of it if the app would see something else than when it was last told."""
+        with self._telling:
+            seen = (
+                self.closed.is_set(),
+                self.picture,
+                self.lost,
+                self.cover,
+                self.may_be_old,
+                self.after_snap,
+                self.report_up,
+                self.injury_up,
+                self.display,
+            )
+            due = self.next_change()
+            moment = None if due is None else time.monotonic() + due
+            is_news = seen != self._told or self._is_sooner(moment)
+            if is_news or moment is None or self._planned is None:
+                self._told, self._planned = seen, moment
+            else:
+                self._planned = max(self._planned, moment)
+        if is_news:
+            self.on_news()
+
+    def _is_sooner(self, moment: float | None) -> bool:
+        """Tell whether the next change comes sooner than the app knows, or whether
+        there is one now, or none any more.
+
+        One that comes later is no news. The app then looks too soon, and sees when it
+        really is. While the field shows its clocks, every frame makes it later.
+        """
+        if moment is None or self._planned is None:
+            return moment is not self._planned
+        # The smallest part of a second is lost where two moments are subtracted.
+        return self._planned - moment >= SAME_WITHIN - 1e-9
 
     def new_game(self, game: GameReader | None = None) -> None:
         """Start over for a new video, or go on with a game from before."""
@@ -260,6 +320,7 @@ class Watcher:
 
         def on_closed() -> None:
             self.closed.set()
+            self._tell_news()
 
         capture.event(cast(FunctionType, on_frame_arrived))
         capture.event(cast(FunctionType, on_closed))
@@ -276,6 +337,7 @@ class Watcher:
         with about_window(self.tag):
             try:
                 self.take(frame)
+                self._tell_news()
             except Exception as error:
                 self._report_error(error)
 
@@ -424,6 +486,7 @@ class Watcher:
         while not self.closed.is_set():
             if self._control is not None and self._control.is_finished():
                 self.closed.set()  # the capture died; the app starts a new one
+                self._tell_news()
                 return
             self._search_once()
 
@@ -452,5 +515,7 @@ class Watcher:
         try:
             if not self.paused:
                 self.find_and_read(frame)
+            # Now, and not after the rest until the next search.
+            self._tell_news()
         except Exception as error:
             self._report_error(error)

@@ -14,6 +14,7 @@ from athc.scorebug.sources import DISCORD, GAME
 from athc.scorebug.video import watcher as watching
 from athc.scorebug.video.locate import find_picture
 from athc.scorebug.video.reader import GameReader
+from athc.scorebug.video.scoreboard import Score
 from athc.scorebug.video.situation import read_field_clock, read_play_clock
 from athc.scorebug.video.watcher import CHECK_EVERY, LOST_AFTER, SEARCH_EVERY, Watcher
 from tests.unit.scorebug.conftest import CLIP_FRAME, count_alone
@@ -946,3 +947,202 @@ def test_nothing_leaves_a_screen_behind(play, ends):
             window.show(1750, screen="main_menu")
     assert not window.watcher.game.game_time.is_held
     assert not window.watcher.in_the_way
+
+
+# What is news for the app.
+
+
+class Shown(Watcher):
+    """A watcher of which a test says what the app would see, and hears the news."""
+
+    def __init__(self, now: list[float]) -> None:
+        super().__init__()
+        self.now = now
+        self.due: float | None = None
+        self.news: list[bool] = []
+        self.on_news = lambda: self.news.append(self._lock.locked())
+
+    def next_change(self) -> float | None:
+        # It is the same moment, however late it is asked for.
+        return None if self.due is None else self.due - self.now[0]
+
+    def take(self, frame) -> bool:
+        return False
+
+    def frame(self, seconds: float = CLIP_FRAME) -> int:
+        """Show one more frame; return how often there was news so far."""
+        self.now[0] += seconds
+        self._on_frame(FRAME)
+        return len(self.news)
+
+
+@pytest.fixture
+def shown(monkeypatch) -> Shown:
+    now = [100.0]
+    monkeypatch.setattr(watching.time, "monotonic", lambda: now[0])
+    shown = Shown(now)
+    assert shown.frame() == 1
+    return shown
+
+
+def test_frames_with_nothing_new_are_no_news(shown):
+    shown.due = 130.0
+    assert [shown.frame() for _ in range(3)] == [2, 2, 2]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda game: setattr(game, "injury_up", True),
+        lambda game: setattr(game, "after_snap", True),
+        lambda game: setattr(game, "play_calling", True),
+        lambda game: setattr(game, "toss_up", True),
+        lambda game: setattr(game, "_report_shows", True),
+        lambda game: game.score.update(Score(7, 0)),
+    ],
+    ids=["injury", "snap", "scoreboard", "coin toss", "report", "score"],
+)
+def test_what_a_frame_brings_is_news_once(shown, change):
+    change(shown.game)
+    assert [shown.frame() for _ in range(3)] == [2, 2, 2]
+    # And no lock is held then.
+    assert shown.news == [False, False]
+
+
+def test_a_picture_that_is_found_or_gone_is_news(shown):
+    shown.picture = Picture(0, 0, 1)
+    assert [shown.frame(), shown.frame()] == [2, 2]
+    shown.picture = None
+    assert [shown.frame(), shown.frame()] == [3, 3]
+
+
+@pytest.mark.parametrize(("sooner", "is_news"), [(0.010, True), (0.009, False)])
+def test_a_clock_that_changes_sooner_is_news(shown, sooner, is_news):
+    shown.due = 130.0
+    assert shown.frame() == 2
+    shown.due = 130.0 - sooner
+    assert shown.frame() == 2 + is_news
+
+
+def test_small_steps_add_up_to_news(shown):
+    shown.due = 130.0
+    assert shown.frame() == 2
+    shown.due = 129.995
+    assert shown.frame() == 2
+    shown.due = 129.989
+    assert shown.frame() == 3
+
+
+def test_a_clock_that_changes_later_is_no_news(shown):
+    """While the field shows its clocks, every frame sets ours anew. The timer that the
+    app has then fires too soon, and is planned anew by itself."""
+    shown.due = 130.0
+    assert shown.frame() == 2
+    for _ in range(10):
+        shown.due += CLIP_FRAME
+        assert shown.frame() == 2
+    # Sooner than the last one is news again, though later than the first one.
+    shown.due -= 0.010
+    assert shown.frame() == 3
+
+
+def test_a_clock_that_stops_or_goes_on_is_news(shown):
+    shown.due = 130.0
+    assert shown.frame() == 2
+    shown.due = None
+    assert [shown.frame(), shown.frame()] == [3, 3]
+    shown.due = 130.0
+    assert [shown.frame(), shown.frame()] == [4, 4]
+
+
+def test_an_error_in_a_frame_does_not_end_the_news(shown, monkeypatch, said):
+    def fail(_):
+        raise ValueError("bad frame")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Shown, "take", lambda self, frame: fail(frame))
+        shown.frame()
+    shown.game.injury_up = True
+    assert shown.frame() == 2
+
+
+def test_what_the_search_finds_is_news_before_it_rests(monkeypatch):
+    # A still window sends no frame that could tell it.
+    watcher, order = Watcher(), []
+    watcher._frame = FRAME
+    ready = SimpleNamespace(clear=lambda: None, wait=lambda timeout: True)
+    monkeypatch.setattr(watcher, "_frame_ready", ready)
+
+    def find(_):
+        watcher.picture = Picture(0, 0, 1)
+
+    monkeypatch.setattr(watcher, "find_and_read", find)
+    watcher.on_news = lambda: order.append("news")
+    monkeypatch.setattr(watching.time, "sleep", lambda _: order.append("rest"))
+    watcher._search_once()
+    assert order == ["news", "rest"]
+    # The same place again is none.
+    watcher._search_once()
+    assert order == ["news", "rest", "rest"]
+    # And what a scoreboard tells, which is searched at once.
+    watcher._candidate = FRAME
+    monkeypatch.setattr(
+        watcher, "find_and_read", lambda _: setattr(watcher, "picture", None)
+    )
+    watcher._search_once()
+    assert order == ["news", "rest", "rest", "news"]
+
+
+@pytest.mark.parametrize("candidate", [None, FRAME])
+def test_news_that_fails_does_not_end_the_search(monkeypatch, said, candidate):
+    def fail():
+        raise ValueError("no news")
+
+    watcher = Watcher()
+    watcher._frame, watcher._candidate = FRAME, candidate
+    ready = SimpleNamespace(clear=lambda: None, wait=lambda timeout: True)
+    monkeypatch.setattr(watcher, "_frame_ready", ready)
+    monkeypatch.setattr(watcher, "find_and_read", lambda _: None)
+    monkeypatch.setattr(watcher, "_tell_news", fail)
+    monkeypatch.setattr(watching.time, "sleep", lambda _: None)
+    watcher._search_once()
+    assert "ValueError: no news" in "".join(said.of("WARNING"))
+
+
+def test_a_capture_that_ends_is_news(capture):
+    watcher, news = capture.watcher, []
+    watcher.on_news = lambda: news.append(watcher.closed.is_set())
+    watcher.start(7)
+    capture.events["on_closed"]()
+    assert news == [True]
+
+
+def test_a_capture_that_broke_off_is_news(monkeypatch):
+    watcher, news = Watcher(), []
+    watcher.on_news = lambda: news.append(watcher.closed.is_set())
+    control = SimpleNamespace(is_finished=lambda: True)
+    monkeypatch.setattr(watcher, "_control", control)
+    watcher._keep_located()
+    assert news == [True]
+
+
+def test_tells_when_the_game_or_the_picture_changes_next(monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(watching.time, "monotonic", lambda: now[0])
+    watcher = Watcher()
+    assert watcher.next_change() is None
+    games: list[float | None] = [None]
+    monkeypatch.setattr(GameReader, "next_change", lambda _: games[0])
+    games[0] = 3.0
+    assert watcher.next_change() == 3.0
+    # The picture is out of sight, and counts as gone in ten seconds.
+    watcher._missing_since = 100.0
+    assert watcher.next_change() == 3.0
+    games[0] = None
+    due = watcher.next_change()
+    assert due is not None
+    now[0] += due - 0.001
+    assert not watcher.lost
+    now[0] += 0.001
+    assert watcher.lost
+    assert watcher.next_change() is None

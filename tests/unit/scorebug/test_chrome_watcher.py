@@ -159,6 +159,28 @@ def test_the_first_scoreboard_tells_where_the_game_is(
     assert list(videos.games) == [VIDEO_NAME]
 
 
+def test_a_game_that_is_found_is_news_before_the_search_rests(
+    watcher: FedWatcher, in_window: InWindow, monkeypatch
+):
+    order = []
+    watcher.follow()
+    watcher.on_news = lambda: order.append(watcher.picture is not None)
+    monkeypatch.setattr(watcher.closed, "wait", lambda _: order.append("rest"))
+    watcher.search(in_window("one_frame_7_0", *NORMAL[1]))
+    assert order[-2:] == [True, "rest"]
+
+
+def test_news_that_fails_does_not_end_the_search(
+    watcher: FedWatcher, in_window: InWindow, monkeypatch, said: Said
+):
+    def fail() -> None:
+        raise ValueError("no news")
+
+    monkeypatch.setattr(watcher, "_tell_news", fail)
+    watcher.search(in_window("one_frame_7_0", *NORMAL[1]))
+    assert "ValueError: no news" in "".join(said.of("WARNING"))
+
+
 def test_without_a_scoreboard_there_is_no_game(
     watcher: FedWatcher, videos: StandIn, in_window: InWindow
 ):

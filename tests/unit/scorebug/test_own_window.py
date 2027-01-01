@@ -8,7 +8,7 @@ from athc.scorebug import windows
 from athc.scorebug.display import Cover
 from athc.scorebug.picture import ABOVE, CLIENT_SCALE, UNDER
 from athc.scorebug.sources import GAME
-from athc.scorebug.video import own_window, watcher
+from athc.scorebug.video import watcher
 from athc.scorebug.video.own_window import (
     SMALL_SCREEN,
     OwnWindowWatcher,
@@ -153,55 +153,57 @@ def test_goes_beside_the_picture_unless_in_full_screen_or_on_the_small_screen(
 ):
     assert SMALL_SCREEN == (640, 480)
     pc.client, pc.screen = client, screen
-    own.look_at_window(0)
+    own.look_at_window()
     assert own.beside_allowed is expected
 
 
 def test_it_is_asked_again_for_the_screen_of_the_drawing_area(pc, own):
     pc.client = pc.screen = WHOLE_SCREEN
-    own.look_at_window(0)
+    own.look_at_window()
     assert not own.beside_allowed
     assert pc.asked_at == [(960, 540)]
-    # Back from full screen, which no event tells of: within a second.
+    # Back from full screen, which no event tells of: at the next backup.
     pc.client = Rect(600, 300, 640, 480)
-    own.look_at_window(1)
+    own.look_at_window(always=True)
     assert own.beside_allowed
     assert pc.asked_at == [(960, 540), (920, 540)]
 
 
-def test_asks_about_the_window_only_when_it_moved_and_once_a_second(pc, own):
-    assert own_window.WINDOW_EVERY == 1.0
-    for now in (0, 0.015, 0.5, 0.999):
-        own.look_at_window(now)
+def test_asks_about_the_window_only_when_it_moved_or_when_told_so(pc, own):
+    for _ in range(3):
+        own.look_at_window()
     assert (pc.asked_for_window, pc.asked_for_client) == (1, 1)
-    own.look_at_window(1)
+    # The backup does: the change to full screen can come without a new place.
+    own.look_at_window(always=True)
     assert (pc.asked_for_window, pc.asked_for_client) == (2, 2)
     # At once when its window is somewhere else, or has another size.
     pc.window = Rect(2700, 216, 642, 507)
-    own.look_at_window(1.015)
+    own.look_at_window()
     assert (pc.asked_for_window, pc.asked_for_client) == (3, 3)
     assert own.picture == find_place(pc.window, CLIENT)
-    own.look_at_window(1.03)
+    own.look_at_window()
     assert (pc.asked_for_window, pc.asked_for_client) == (3, 3)
-    # And a second after that, not after the last regular look.
-    own.look_at_window(2)
-    assert (pc.asked_for_window, pc.asked_for_client) == (3, 3)
-    own.look_at_window(2.015)
-    assert (pc.asked_for_window, pc.asked_for_client) == (4, 4)
+
+
+def test_a_window_that_starts_minimized_is_asked_about_once(pc, own):
+    pc.window = None
+    own.look_at_window()
+    own.look_at_window()
+    assert (pc.asked_for_window, pc.asked_for_client) == (1, 1)
 
 
 def test_the_window_and_its_drawing_area_are_of_the_same_moment(pc, own):
-    own.look_at_window(0)
+    own.look_at_window()
     before = own.picture
     # The window is dragged, and Windows' events are a step behind where it is by now.
     pc.events_say = Rect(2700, 216, 642, 507)
     pc.window, pc.client = Rect(2740, 240, 642, 507), Rect(2741, 266, 640, 480)
-    own.look_at_window(0.015)
+    own.look_at_window()
     # The picture is still at the same place in its window, not off by that step.
     assert own.picture == before == find_place(pc.window, pc.client)
     # The next event is only the trigger again.
     pc.events_say = AS_IT_IS
-    own.look_at_window(0.03)
+    own.look_at_window()
     assert own.picture == before
 
 
@@ -210,10 +212,10 @@ def test_without_a_drawing_area_or_a_screen_it_may_go_beside_the_picture(
     pc, own, missing
 ):
     pc.client = pc.screen = WHOLE_SCREEN
-    own.look_at_window(0)
+    own.look_at_window()
     assert not own.beside_allowed
     setattr(pc, missing, None)
-    own.look_at_window(1)
+    own.look_at_window(always=True)
     assert own.beside_allowed
 
 
@@ -248,21 +250,21 @@ def test_the_screens_are_at_that_place(frame, name, expected):
 
 def test_knows_where_the_game_is_in_its_window(pc, own):
     assert own.picture is None
-    own.look_at_window(0)
+    own.look_at_window()
     assert own.picture == find_place(WINDOW, CLIENT)
     # The place of the picture is worked out, so it is never out of sight.
     assert own.lost is False
     # Its window can be made bigger.
     pc.window, larger = Rect(2682, 216, 1282, 987), Rect(2683, 242, 1280, 960)
     pc.client = larger
-    own.look_at_window(0.015)
+    own.look_at_window()
     assert own.picture == find_place(pc.window, larger)
     # Minimized.
     pc.window = None
-    own.look_at_window(0.03)
+    own.look_at_window()
     assert own.picture is None
     pc.window, pc.client = WINDOW, None
-    own.look_at_window(0.045)
+    own.look_at_window()
     assert own.picture is None
 
 
@@ -275,7 +277,7 @@ def test_reads_its_frames_at_the_place_that_the_window_tells(
 ):
     monkeypatch.setattr(watcher, "find_picture", never_search)
     pc.window, pc.client = AT_CORNER, ITS_CLIENT
-    own.look_at_window(0)
+    own.look_at_window()
     assert own.cover is Cover.NOTHING
     own.take(frame("camera_screen_window"))
     assert own.cover is Cover.SCREEN
@@ -284,7 +286,7 @@ def test_reads_its_frames_at_the_place_that_the_window_tells(
 
 def test_a_frame_of_another_size_asks_about_the_window_at_once(pc, own, frame):
     pc.window, pc.client = AT_CORNER, ITS_CLIENT
-    own.look_at_window(0)
+    own.look_at_window()
     own.take(frame("camera_screen_window"))
     asked = pc.asked_for_window
     # The next frames have the same size, so the window is as it was.
@@ -300,12 +302,12 @@ def test_a_frame_of_another_size_asks_about_the_window_at_once(pc, own, frame):
 
 def test_at_another_place_the_games_screens_are_read_anew(pc, own, frame):
     pc.window, pc.client = AT_CORNER, ITS_CLIENT
-    own.look_at_window(0)
+    own.look_at_window()
     own.take(frame("camera_screen_window"))
     assert own.cover is Cover.SCREEN
     # At the old place nothing can be read any more.
     pc.window, pc.client = Rect(0, 0, 1282, 987), Rect(1, 26, 1280, 960)
-    own.look_at_window(0.015)
+    own.look_at_window()
     assert own.cover is Cover.NOTHING
 
 

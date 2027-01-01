@@ -11,6 +11,7 @@ from athc.errors import ConfigFileError
 from athc.scorebug import app, keys, scorebug, windows
 from athc.scorebug.picture import ABOVE, ON, UNDER, Picture
 from athc.scorebug.video.chrome import ChromeVideos, ChromeWatcher
+from athc.scorebug.video.clock import RunningClock
 from athc.scorebug.video.game_in_video import GameInVideo
 from athc.scorebug.video.watcher import Watcher
 from athc.scorebug.windows import Rect
@@ -29,6 +30,7 @@ class Overlay:
 
     handle = 7001
     alone_for = 0.0
+    is_changing = False
     middle = 330, 448
     # The row of the game that it ends at, which is this one for the two World looks and
     # 477 for all others.
@@ -242,6 +244,12 @@ def test_asks_chrome_as_long_as_it_runs(
     class Root:
         def after(self, *_: object) -> None:
             pass
+
+        def bind(self, *_: object) -> None:
+            pass
+
+        def winfo_id(self) -> int:
+            return 1
 
         def mainloop(self) -> None:
             videos.done.append("runs")
@@ -550,3 +558,28 @@ def test_a_scoreboard_that_is_not_drawn_does_not_hide_it(
         running.follow()
         assert running.shows
     assert (running.score, log()) == ("Denver 7, Minnesota 0", [])
+
+
+def test_paused_in_chrome_no_timer_is_left(
+    desk, running: Running, videos: AppVideos, monkeypatch: pytest.MonkeyPatch
+):
+    """Chrome tells of the pause, and the clocks stand still until it plays on."""
+    timers: dict[str, int] = {}
+
+    def after(delay: int, do: Callable[[], None]) -> str:
+        timers[do.__name__] = delay
+        return do.__name__
+
+    root = SimpleNamespace(after=after, after_cancel=lambda name: timers.pop(name))
+    monkeypatch.setattr(running.app, "root", root)
+    # Without a week nothing takes turns with the league's name, which goes on.
+    monkeypatch.setattr(scorebug, "find_week", lambda _: None)
+    monkeypatch.setattr(RunningClock, "next_change", lambda _, now, _left: now + 0.7)
+    running.app._on_news()
+    assert timers["_on_news"] == pytest.approx(700, abs=5)
+    videos.change(is_still=True)
+    running.app._on_news()
+    assert "_on_news" not in timers
+    videos.change(is_still=False)
+    running.app._on_news()
+    assert timers["_on_news"] == pytest.approx(700, abs=5)

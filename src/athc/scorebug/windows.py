@@ -59,6 +59,11 @@ user32.EnumDisplayMonitors.argtypes = [
 user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
 user32.MonitorFromPoint.restype = wintypes.HMONITOR
 user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.c_void_p]
+user32.EnumDisplaySettingsW.argtypes = [
+    wintypes.LPCWSTR,
+    wintypes.DWORD,
+    ctypes.c_void_p,
+]
 user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
 user32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.LONG]
 user32.SetWindowPos.argtypes = [
@@ -138,6 +143,8 @@ GA_ROOT = 2
 WINEVENT_OUTOFCONTEXT = 0
 WM_QUIT = 0x12
 MONITOR_DEFAULTTONEAREST = 2
+# The settings that a monitor uses right now, and not one of those it could have.
+ENUM_CURRENT_SETTINGS = -1
 GWL_EXSTYLE = -20
 WS_EX_TOPMOST = 0x8
 WS_EX_TRANSPARENT = 0x20
@@ -156,6 +163,10 @@ ULW_ALPHA = 2
 # solid.
 PER_PIXEL_BLEND = 0x01000000
 OPAQUE = 255
+# How many pictures a monitor shows each second if Windows does not tell. It says 0 or 1
+# for the speed that the hardware starts with.
+USUAL_RATE = 60
+NO_RATES = (0, 1)
 
 
 # What Windows calls when something happens to the terminal. Python would free it, were
@@ -373,6 +384,53 @@ def get_screen(x: int, y: int) -> Rect | None:
     monitor = user32.MonitorFromPoint(wintypes.POINT(x, y), MONITOR_DEFAULTTONEAREST)
     info = _ask_about_screen(monitor)
     return None if info is None else _to_rect(info.whole)
+
+
+class _NamedMonitorInfo(ctypes.Structure):
+    """The same with the name of its device."""
+
+    _fields_ = (*_MonitorInfo._fields_, ("device", wintypes.WCHAR * 32))
+
+
+class _DisplayMode(ctypes.Structure):
+    """Windows' DEVMODEW, by its own names, as far as it is about displays."""
+
+    _fields_ = (
+        ("dmDeviceName", wintypes.WCHAR * 32),
+        ("dmSpecVersion", wintypes.WORD),
+        ("dmDriverVersion", wintypes.WORD),
+        ("dmSize", wintypes.WORD),
+        ("dmDriverExtra", wintypes.WORD),
+        ("dmFields", wintypes.DWORD),
+        ("dmPosition", wintypes.POINT),
+        ("dmDisplayOrientation", wintypes.DWORD),
+        ("dmDisplayFixedOutput", wintypes.DWORD),
+        ("for_printers", wintypes.SHORT * 5),
+        ("dmFormName", wintypes.WCHAR * 32),
+        ("dmLogPixels", wintypes.WORD),
+        ("dmBitsPerPel", wintypes.DWORD),
+        ("dmPelsWidth", wintypes.DWORD),
+        ("dmPelsHeight", wintypes.DWORD),
+        ("dmDisplayFlags", wintypes.DWORD),
+        ("dmDisplayFrequency", wintypes.DWORD),
+        ("for_colors_and_panning", wintypes.DWORD * 8),
+    )
+
+
+def get_refresh_rate(x: int, y: int) -> int:
+    """Return how many pictures each second the monitor with this point shows, or the
+    nearest one."""
+    monitor = user32.MonitorFromPoint(wintypes.POINT(x, y), MONITOR_DEFAULTTONEAREST)
+    info = _NamedMonitorInfo(ctypes.sizeof(_NamedMonitorInfo))
+    if not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+        return USUAL_RATE
+    mode = _DisplayMode(dmSize=ctypes.sizeof(_DisplayMode))
+    if not user32.EnumDisplaySettingsW(
+        info.device, ENUM_CURRENT_SETTINGS, ctypes.byref(mode)
+    ):
+        return USUAL_RATE
+    rate = mode.dmDisplayFrequency
+    return USUAL_RATE if rate in NO_RATES else rate
 
 
 def is_uncovered(handle: int, x: int, y: int) -> bool:

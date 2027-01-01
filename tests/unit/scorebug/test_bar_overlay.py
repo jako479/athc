@@ -1086,6 +1086,28 @@ def test_the_clock_in_a_box_that_closes_goes_on(bar, frames):
         assert is_like(shown, changing("fox", before, now, at))
 
 
+def test_tells_whether_a_change_runs(bar, frames):
+    assert not bar.is_changing
+    bar.show(FIRST, WINDOW, PLACE)
+    assert not bar.is_changing
+    bar.show(SECOND, WINDOW, PLACE)
+    assert bar.is_changing
+    lasts = bar._run.change.lasts
+    frames.now += lasts - 0.0001
+    bar.show(SECOND, WINDOW, PLACE)
+    assert bar.is_changing
+    # Until its end is drawn.
+    frames.now += 0.0002
+    assert bar.is_changing
+    bar.show(SECOND, WINDOW, PLACE)
+    assert not bar.is_changing
+    # One that is hidden has none.
+    bar.show(FIRST, WINDOW, PLACE)
+    assert bar.is_changing
+    bar.hide()
+    assert not bar.is_changing
+
+
 def test_a_down_that_comes_while_it_is_hidden_is_just_there(bar, frames):
     frames.show(FIRST, 0)
     bar.hide()

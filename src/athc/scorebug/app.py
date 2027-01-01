@@ -1,5 +1,11 @@
-"""The tool: find the windows with a game and keep a scorebug on each of them."""
+"""The tool: find the windows with a game and keep a scorebug on each of them.
 
+Nothing here runs all the time. Whatever brings news wakes the app, each score bug says
+when it changes next by itself, and what moves is drawn in steps of its own. Two slow
+checks look for the rest.
+"""
+
+import math
 import signal
 import time
 import tkinter as tk
@@ -18,11 +24,13 @@ from athc.scorebug.sources import find_sources
 from athc.scorebug.video.chrome import ChromeVideos
 from athc.scorebug.video.own_window import is_game_itself
 from athc.scorebug.video.reader import GameReader
+from athc.scorebug.wake import Wakeups
 from athc.scorebug.window_events import WindowEvents
 
-# Milliseconds between overlay updates, and between searches for a window.
-FOLLOW_EVERY = 15
-LOOK_EVERY = 1000
+# Milliseconds between two looks at everything, for what came without an event, and
+# between two looks for other windows over a score bug.
+LOOK_EVERY = 500
+COVER_EVERY = 100
 # The most windows without a game to search for one at the same time.
 MOST_SEARCHED = 4
 # What the running scorebug claims, so that no second one starts.
@@ -60,31 +68,45 @@ class App:
         self.videos: ChromeVideos | None = None
         # What knows where the watched windows are, by Windows' events.
         self.events = WindowEvents()
+        # What brings the news of all others to this thread.
+        self.wakeups = Wakeups(self.root, self._on_news, self._on_step)
+        # Tk's timers for the next change and for the look for covering windows, None
+        # while there is none.
+        self._change_timer: str | None = None
+        self._cover_timer: str | None = None
+        # The windows whose score bug moves, and how many steps each second each one
+        # takes; and those whose last step failed, until their next update.
+        self._moving: dict[int, int] = {}
+        self._failed: set[int] = set()
         # Windows that cannot be watched.
         self.refused: set[int] = set()
-        self.look_at = 0.0
         # The games seen so far, by video, for when one of them is back.
         self.games: dict[str, GameReader] = {}
         # The errors that were told already, by the tag of the window or none, and why
         # the look is not saved, if so.
         self.errors: set[tuple[str, str]] = set()
         self.unsaved = ""
-        # Whether there was an error in this turn, told or not.
+        # Whether there was an error in the last look at everything, told or not.
         self.had_error = False
 
     def run(self) -> None:
         """Run until Ctrl+C."""
+        # First, as a mistake in the settings file ends it before anything else starts.
         self._start_shortcuts()
+        self.wakeups.start()
         if self.videos is not None:
+            self.videos.on_news = self.wakeups.wake
             self.videos.start()
+        self.events.on_news = self.wakeups.wake
         self.events.start()
         # Tk would swallow the usual Ctrl+C error inside its own callbacks.
         signal.signal(signal.SIGINT, self._stop)
         # From inside the main loop, where an error does not end the program.
-        self.root.after(0, self._tick)
+        self.root.after(0, self._back_up)
         try:
             self.root.mainloop()
         finally:
+            self.wakeups.stop()
             if self.shortcuts is not None:
                 self.shortcuts.stop()
             for each in self.scorebugs.values():
@@ -107,6 +129,7 @@ class App:
         file = folder() / FILE_NAME
         chosen = load_shortcuts(file)
         self.shortcuts = keys.Shortcuts(chosen)
+        self.shortcuts.on_news = self.wakeups.wake
         self.shortcuts.start()
         for text in self.shortcuts.taken:
             messages.warn(f"Failed to register shortcut {text}: It is already in use.")
@@ -148,23 +171,116 @@ class App:
         else:
             self.unsaved = ""
 
-    def _tick(self) -> None:
-        delay, self.had_error = LOOK_EVERY, False
+    def _on_news(self) -> None:
+        """Take in whatever is new. The timer of the next change comes here too."""
+        self._take_turn(self._follow_news)
+
+    def _back_up(self) -> None:
+        """Look at everything, for what came without an event, and do so again soon."""
         try:
-            self._obey_shortcuts()
-            if self._follow():
-                delay = FOLLOW_EVERY
+            self._take_turn(self._follow)
+        finally:
+            self.root.after(LOOK_EVERY, self._back_up)
+
+    def _look_over(self) -> None:
+        """Look for other windows over the score bugs."""
+        self._cover_timer = None
+        self._take_turn(self._look_over_all)
+
+    def _on_step(self) -> None:
+        """Draw the next step of each score bug that moves."""
+        stopped = []
+        for handle in self._moving:
+            each = self.scorebugs.get(handle)
+            if each is None:
+                stopped.append(handle)  # its window closed
+            elif not self._try(each.step, each.tag):
+                self._failed.add(handle)
+                stopped.append(handle)
+            elif not each.is_animating:
+                stopped.append(handle)
+        # So that another one right after it asks for the monitor's speed again.
+        for handle in stopped:
+            del self._moving[handle]
+        # All that was planned stays as it is as long as all of them go on.
+        if stopped:
+            self._take_turn(partial(self._end_steps, stopped))
+
+    def _end_steps(self, stopped: list[int]) -> None:
+        """Update each of these whose last step was drawn."""
+        now = time.monotonic()
+        for handle in stopped:
+            if handle in self.scorebugs and handle not in self._failed:
+                self._update(handle, now)
+
+    def _take_turn(self, do: Callable[[], object]) -> None:
+        """Do something, and plan what comes next, also after an error."""
+        try:
+            do()
         except Exception as error:
             self._tell(error)
         finally:
-            self.root.after(delay, self._tick)
+            self._plan()
+
+    def _plan(self) -> None:
+        """Have the next change, the look for covering windows and the steps come when
+        they are due, and not at all if nothing needs them."""
+        self._plan_change()
+        has_game = any(each.has_game for each in self.scorebugs.values())
+        if has_game and self._cover_timer is None:
+            self._cover_timer = self.root.after(COVER_EVERY, self._look_over)
+        elif not has_game and self._cover_timer is not None:
+            self.root.after_cancel(self._cover_timer)
+            self._cover_timer = None
+        self._plan_steps()
+
+    def _plan_change(self) -> None:
+        """Set the timer for the first moment at which a score bug changes by itself."""
+        if self._change_timer is not None:
+            self.root.after_cancel(self._change_timer)
+            self._change_timer = None
+        now = time.monotonic()
+        changes = [
+            self._ask(partial(each.next_change, now), None, each.tag)
+            for each in self.scorebugs.values()
+        ]
+        due = min((each for each in changes if each is not None), default=None)
+        if due is not None:
+            # Never too soon, as nothing would have changed yet. What is a hair over a
+            # whole millisecond only comes of how numbers are kept.
+            delay = max(math.ceil(round(due * 1000, 6)), 1)
+            self._change_timer = self.root.after(delay, self._on_news)
+
+    def _plan_steps(self) -> None:
+        """Have the steps come at the speed of the fastest monitor with a score bug that
+        moves, as long as one does."""
+        before, self._moving = self._moving, {}
+        for handle, each in self.scorebugs.items():
+            if each.is_animating and handle not in self._failed:
+                # Asked only when it starts.
+                self._moving[handle] = before.get(handle) or self._ask(
+                    lambda each=each: each.refresh_rate, windows.USUAL_RATE, each.tag
+                )
+        if self._moving:
+            self.wakeups.run_steps(max(self._moving.values()))
+        else:
+            self.wakeups.stop_steps()
+
+    def _ask[Answer](
+        self, ask: Callable[[], Answer], otherwise: Answer, tag: str
+    ) -> Answer:
+        """Return an answer about the window with this tag. An error is told, and there
+        is another answer for it."""
+        answers = [otherwise]
+        self._try(lambda: answers.append(ask()), tag)
+        return answers[-1]
 
     def _tell(self, error: Exception, tag: str = "") -> None:
         """Tell an error only once, but for each window that it is about."""
         self.had_error = True
         if (tag, repr(error)) not in self.errors:
             self.errors.add((tag, repr(error)))
-            messages.warn_unexpected(error, "Retrying in 1 second.")
+            messages.warn_unexpected(error, "Retrying in half a second.")
 
     def _try(self, do: Callable[[], object], tag: str = "") -> bool:
         """Do something for the window with this tag, or for none; return whether that
@@ -180,15 +296,43 @@ class App:
                 return False
         return True
 
-    def _follow(self) -> bool:
-        """Update every scorebug; return False if there is none, or after an error."""
-        now = time.monotonic()
-        if now >= self.look_at or self._is_one_gone():
-            self.look_at = now + LOOK_EVERY / 1000
+    def _follow_news(self) -> None:
+        """Do what the shortcuts ask for, and update every scorebug, with the titles
+        that are new."""
+        self._obey_shortcuts()
+        for handle in self.events.take_renamed():
+            each = self.scorebugs.get(handle)
+            if each is not None:
+                self._try(each.read_title, each.tag)
+        if self._is_one_gone():
             self._try(self._look_around)
-        for each in self.scorebugs.values():
-            self._try(partial(each.update, now), each.tag)
+        now = time.monotonic()
+        for handle in self.scorebugs:
+            self._update(handle, now)
+
+    def _look_over_all(self) -> None:
+        """Update each scorebug for which another window came or went."""
+        now = time.monotonic()
+        for handle, each in self.scorebugs.items():
+            if self._ask(each.look_over, False, each.tag):
+                self._update(handle, now)
+
+    def _follow(self) -> bool:
+        """Look at everything, and update every scorebug; return False if there is none,
+        or after an error."""
+        self.had_error = False
+        self._try(self._look_around)
+        now = time.monotonic()
+        for handle, each in self.scorebugs.items():
+            self._try(each.read_title, each.tag)
+            self._update(handle, now, is_backup=True)
         return bool(self.scorebugs) and not self.had_error
+
+    def _update(self, handle: int, now: float, is_backup: bool = False) -> None:
+        """Update the scorebug of a window. If a step of it failed, it may try again."""
+        each = self.scorebugs[handle]
+        self._failed.discard(handle)
+        self._try(partial(each.update, now, is_backup), each.tag)
 
     def _is_one_gone(self) -> bool:
         """Tell whether a window closed or its capture broke off, or there is none."""
@@ -244,6 +388,7 @@ class App:
                 self.root,
                 self.events,
                 self.videos,
+                self.wakeups.wake,
             )
             self.scorebugs[handle], self.count = each, number
         each.waits = False
