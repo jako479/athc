@@ -22,6 +22,7 @@ with.
    - the play clock from the snap to the end of a play: whether it goes to 40 or away
    - a flag on each team: FLAG coming in, the name of the penalty with and without a
      player, and all of it going away
+   - a touchdown of each team: the bar going away, the graphic, and the bar coming back
 4. Put one of each network together in `nfl-score-styles.jpg`.
 5. For each network, find one example of each kind of player stat it shows, and put them in
    `<season>/<network>/player-stats.jpg`: the stats of the game on top, season and drive
@@ -60,8 +61,10 @@ with.
 9. Measure a flag as a new down: how FLAG comes in and goes, how the penalty and the player
    come, and how the guilty team looks. Each network's numbers are in a file of its own in
    `src/athc/scorebug/penalty/`.
-10. Use a free font that looks the most like the network's. It comes with the program.
-11. Make the PNFL version's marks again if the network changed its own:
+10. Measure a touchdown in the same way. Each network's numbers are in a file of its own in
+    `src/athc/scorebug/touchdown/`. Leave out pictures of players and mascots.
+11. Use a free font that looks the most like the network's. It comes with the program.
+12. Make the PNFL version's marks again if the network changed its own:
     - Prime's mark FNL is a picture, `bars/prime_league_mark.png`, laid on Prime's bar.
       It is made from Prime's own TNF: its F at the front, its N, and its F's stem with
       the F's top arm as foot for the L. Move the letters by whole pixels only, so they

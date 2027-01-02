@@ -25,12 +25,13 @@ What to do for a new season and for a new color:
 7. [A video in Chrome](#a-video-in-chrome)
 8. [How a new down comes in](#how-a-new-down-comes-in)
 9. [A flag and the penalty](#a-flag-and-the-penalty)
-10. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
-11. [Layout](#layout)
-12. [Boundaries](#boundaries)
-13. [Tests](#tests)
-14. [What it costs](#what-it-costs)
-15. [Limits](#limits)
+10. [A touchdown](#a-touchdown)
+11. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
+12. [Layout](#layout)
+13. [Boundaries](#boundaries)
+14. [Tests](#tests)
+15. [What it costs](#what-it-costs)
+16. [Limits](#limits)
 
 ## What is supported
 
@@ -1130,6 +1131,45 @@ feed's are in Segoe UI Bold, like the rest of its bar.
 Each network has a file of its own in `penalty/`, with its tables of numbers and how it paints them.
 `show.py` keeps what is known of the penalty and since when, and `parts.py` has what they share.
 
+## A touchdown
+
+On a touchdown the bar goes away, the network's own TOUCHDOWN comes in its place, and the bar
+comes back with the new score:
+
+| Bar | The graphic | Seconds |
+| :--- | :--- | ---: |
+| CBS | The bar closes to its middle, the logo comes up large, and TOUCHDOWN stands in neon letters that light up in waves, with the scorer on a black plate | 6.0 |
+| FOX | The large logo turns in from the left, and the letters follow one by one over panels in the team's color, with the scorer on a tag | 5.0 |
+| NBC | The clock's circle lights up, and TOUCHDOWN comes out of it in thick letters, with the logo and the scorer above. Then the bar opens from the circle | 5.5 |
+| Prime | The logo flashes on a dark shield, lines of light run outward, and a white TOUCHDOWN shoots up with the scorer above. Then strips cut it away | 4.8 |
+| ESPN | The bar gets narrow and moves aside. A box beside it says TOUCHDOWN, and then the scorer's name | 7.4 |
+| Netflix | A turning drum of letters settles on a sign, which then turns over to the scorer and the logo | 5.8 |
+| World feed | A band across the picture: TOUCHDOWN, the large logo, then the nickname, while the two colors change places | 4.9 |
+
+The plain text has none: there only the score changes.
+
+**How a caller sets it.** With the new points, as anything else of a score:
+
+```python
+Display(..., touchdown=Touchdown(by_away=True))
+Display(..., touchdown=Touchdown(True, "Jahmyr", "Gibbs"))
+```
+
+- **It runs once,** when a touchdown is first passed, and to its end, also if nobody passes it any
+  more. The next one needs a score without a touchdown in between.
+- **The scorer can come later,** or never. The World feed never names him.
+- **The colors and the logo** are those that the team has on that bar.
+- **Without a picture of a player, a mascot or a helmet:** the networks have those as well, and
+  we do not.
+- **The bar goes on below it:** it comes back with the newest score and clocks, and with a flag if
+  there is one by then.
+- **It is as wide as the game's picture,** and what it has above the bar hangs over the picture.
+- **On a bar that was away,** or that gets another size meanwhile, there is none.
+- **Nothing passes one yet:** telling a touchdown from the picture is still to come.
+
+They were measured picture by picture, as the flags were. Each network has a file of its own in
+`touchdown/`. `show.py` knows when one runs and where, and `parts.py` has what they share.
+
 ## What it says and what can go wrong
 
 The scorebug has a log of its own, `athc-scorebug.log`, beside `athc.log`, as
@@ -1260,6 +1300,7 @@ src/athc/scorebug/
 ├── logos.py         # the size and place of every modern logo on every network's bar
 ├── sheet.py  bar_overlay.py  overlay.py  notice.py  letters.py  picture.py   # drawing
 ├── penalty/         # each network's flag and penalty, one file for each
+├── touchdown/       # each network's touchdown, one file for each
 ├── sources.py  windows.py  window_events.py # the windows of the desktop
 ├── video/           # reading the picture of a window
 │   └── watcher.py  own_window.py  reader.py  locate.py  chrome.py  game_in_video.py
@@ -1300,6 +1341,9 @@ tools/scorebug/            # the tools that draw docs/images/scorebug
 | `penalty/show.py` | What is known of a penalty and since when, and its network's flag |
 | `penalty/parts.py` | The texts, shapes and layers that the networks' flags share |
 | `penalty/cbs.py` and the others | How that network shows a flag, the penalty and the player |
+| `touchdown/show.py` | Since when a touchdown's graphic runs, where it is, and which network has one |
+| `touchdown/parts.py` | What the networks' touchdown graphics are painted with, and on |
+| `touchdown/cbs.py` and the others | How that network shows a touchdown |
 | `overlay.py`, `notice.py` | Draw the plain text style and the notices in it |
 | `letters.py` | The letters of both, with their black edge |
 | `window_events.py` | Knows where the watched windows are and which have a new title, by Windows' events, and moves ours with them |

@@ -73,6 +73,17 @@ class Penalty:
 
 
 @dataclass(frozen=True)
+class Touchdown:
+    """What is known of a touchdown."""
+
+    # Whether the visitors scored it.
+    by_away: bool
+    # Who scored it, if that is known.
+    first_name: str = ""
+    last_name: str = ""
+
+
+@dataclass(frozen=True)
 class Display:
     """What the overlay shows."""
 
@@ -106,6 +117,9 @@ class Display:
     flag: bool = False
     # What is known of that penalty so far. Without a flag it does not count.
     penalty: Penalty | None = None
+    # A touchdown that was just scored, while the points are already the new ones. Its
+    # graphic runs once, when this is first there.
+    touchdown: Touchdown | None = None
     # Each team's wins and losses, such as "11-2", or "5-6-1" with a tie; empty if there
     # is none to show.
     away_record: str = ""

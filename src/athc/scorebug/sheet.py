@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from math import ceil
 
+import cv2
 import numpy as np
 
 from athc.scorebug import windows
@@ -41,13 +42,16 @@ def find_room_under(scale: float) -> int:
     # Only here: both draw into a sheet, so they need this module before it needs them.
     from athc.scorebug.bar_overlay import find_width
     from athc.scorebug.overlay import find_height
+    from athc.scorebug.touchdown.show import rows_beyond
 
     rooms = [find_height(Look(BASIC, MOST).share, scale)]
     for style, bar in BARS.items():
         width = find_width(min(bar.width * Look(style, MOST).share, GAME_WIDTH), scale)
         # What is above its straight upper edge hangs over the picture. A bar that
         # stays apart from the picture is that much further down.
-        rooms.append(bar.apart + bar_rows(bar, width) - straight_rows(bar, width)[0])
+        _, below = rows_beyond(bar, width)
+        upper, _ = straight_rows(bar, width)
+        rooms.append(bar.apart + bar_rows(bar, width) - upper + below)
     return max(rooms) + 1
 
 
@@ -55,21 +59,22 @@ def find_room_under(scale: float) -> int:
 def find_room_above(scale: float) -> int:
     """How many pixels the tallest style takes above the picture at the largest size.
 
-    With what a two-point play or a flag has above a bar: it needs no room on the
-    screen, but it is drawn. And with one pixel more, as the picture's start and the
-    sheet's are rounded apart.
+    With what a two-point play, a flag or a touchdown has above a bar: it needs no room
+    on the screen, but it is drawn. And with one pixel more, as the picture's start and
+    the sheet's are rounded apart.
     """
     # Only here: both draw into a sheet, so they need this module before it needs them.
     from athc.scorebug.bar_overlay import find_width
     from athc.scorebug.overlay import find_height
     from athc.scorebug.penalty.show import rows_above
+    from athc.scorebug.touchdown.show import rows_beyond
 
     rooms = [find_height(Look(BASIC, MOST).share, scale)]
     for style, bar in BARS.items():
         width = find_width(min(bar.width * Look(style, MOST).share, GAME_WIDTH), scale)
         tab = bar.two_point_tab
         above = 0 if tab is None else ceil(tab.rise * find_scale(bar, width))
-        above = max(above, rows_above(bar, width))
+        above = max(above, rows_above(bar, width), rows_beyond(bar, width)[0])
         # What is below the row that ends on the picture's edge hangs over the picture.
         # A bar that stays apart from the picture is that much further up.
         rooms.append(bar.apart + last_row_above(bar, width) + above)
@@ -141,7 +146,9 @@ def _find_change(before: _Layer | None, now: _Layer | None) -> Rect | None:
         return _join(before.rect, now.rect)
     if before.picture is now.picture:
         return None
-    differs = (before.picture != now.picture).any(axis=2)
+    # Each pixel as one number, which is much faster to compare.
+    one, other = (each.picture.view(np.uint32)[..., 0] for each in (before, now))
+    differs = one != other
     rows, columns = (
         np.flatnonzero(differs.any(axis=1)),
         np.flatnonzero(differs.any(axis=0)),
@@ -158,8 +165,7 @@ def _lay(pixels: np.ndarray, layer: _Layer, part: Rect) -> None:
     """Lay a layer onto this part of the sheet's pixels, which Windows wants as blue,
     green, red and alpha, with the colors times the alpha."""
     over = _cut(layer.rect, part)
-    strength = round(255 * layer.opacity)
-    if over is None or not strength:
+    if over is None or not round(255 * layer.opacity):
         return
     right, bottom = over.left + over.width, over.top + over.height
     source = layer.picture[
@@ -167,10 +173,14 @@ def _lay(pixels: np.ndarray, layer: _Layer, part: Rect) -> None:
         over.left - layer.left : right - layer.left,
     ]
     into = pixels[over.top : bottom, over.left : right]
-    alpha = source[..., 3:].astype(np.uint16) * strength // 255
-    kept = into * (255 - alpha) // 255
-    into[..., :3] = kept[..., :3] + source[..., 2::-1] * alpha // 255
-    into[..., 3:] = kept[..., 3:] + alpha
+    # OpenCV does this many times faster than numpy, which counts for a graphic that is
+    # as wide as the picture.
+    strong = cv2.cvtColor(source, cv2.COLOR_RGBA2mRGBA)
+    strong = cv2.cvtColor(strong, cv2.COLOR_RGBA2BGRA)
+    if layer.opacity < 1:
+        strong = cv2.convertScaleAbs(strong, alpha=layer.opacity)
+    left = cv2.merge([cv2.bitwise_not(cv2.extractChannel(strong, 3))] * 4)
+    into[:] = cv2.add(cv2.multiply(into, left, scale=1 / 255), strong)
 
 
 class Sheet:

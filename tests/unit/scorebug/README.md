@@ -58,6 +58,24 @@ Each runs the main loop of a real hidden Tk window.
 | News on its way at the end | the main loop ends with both threads at work | closed within 2 seconds | `test_closes_at_once_with_news_on_its_way` | ☑ |
 | Never started | `stop` alone | back at once | `test_one_that_never_started_closes_at_once` | ☑ |
 
+## touchdown/show.py and bar_overlay.py — a touchdown in place of the bar
+
+In `test_touchdown.py`, with a plain graphic of 4 seconds in the World feed's place. What each network's own looks like is in `test_touchdown_<network>.py`.
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| It runs once | a touchdown that stays passed | the graphic for 4 s, then the new bar for good | `test_it_runs_once_and_then_the_bar_is_back` | ☑ |
+| The next one | a score without one in between | a graphic again | `test_the_next_touchdown_has_one_too` | ☑ |
+| The scorer comes later, the touchdown goes early | a name after 1 s, no touchdown after 2 s | the name from then on, to the end | `test_it_runs_to_its_end_and_takes_in_a_name` | ☑ |
+| A clock goes on | another play clock meanwhile | the bar that comes back has it | `test_a_clock_goes_on_below_it` | ☑ |
+| A bar that was not there | the first score, hidden, another size | no graphic | `test_none_comes_on_a_bar_that_was_not_there` | ☑ |
+| Every network | all bars | each has a graphic | `test_every_network_has_one` | ☑ |
+| A bar with a field of its own | FOX under the picture | the field stays behind it | `test_a_bar_beside_the_picture_keeps_its_field` | ☑ |
+| Its place | above, on and under the picture | as wide as the picture, with the bar where it was | `test_it_is_as_wide_as_the_picture_and_the_bar_stays_in_place` `[P]` | ☑ |
+| Cut off | a picture that is cut at column 300 | nothing beyond it | `test_nothing_of_it_is_beyond_the_edge_of_another_window` | ☑ |
+| A slow first picture | one that takes 0.1 s | the next one is right after it | `test_its_time_starts_with_its_first_picture` | ☑ |
+| Room in the window | NBC and Prime at the largest size, above and under | all of it fits | `test_the_window_has_room_for_it` `[P]` | ☑ |
+
 ## video/template_matching.py — words from the game's letters
 
 | Case | Input | Expected | Test | Status |

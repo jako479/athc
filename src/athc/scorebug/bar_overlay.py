@@ -24,10 +24,11 @@ from athc.scorebug.bars import (
     under_flag,
 )
 from athc.scorebug.changes import Change, Scene, pick
-from athc.scorebug.display import Display
+from athc.scorebug.display import Display, Touchdown
 from athc.scorebug.penalty.show import Show, rows_above
 from athc.scorebug.picture import ABOVE, GAME_WIDTH, ON, Picture
 from athc.scorebug.sheet import SCORE, Sheet
+from athc.scorebug.touchdown.show import Show as TouchdownShow
 from athc.scorebug.windows import Rect
 
 # In pixels, for the smallest size in a tiny window.
@@ -173,6 +174,8 @@ class BarOverlay:
         self._laid: tuple[np.ndarray, np.ndarray] | None = None
         # Whether it is drawn.
         self.visible = False
+        # The touchdown that was last passed, whose graphic runs only once.
+        self._scored: Touchdown | None = None
         # Whether a flag moved in the last picture.
         self._moved = False
         # Draws a new clock while a change goes on, which must not wait for it. It only
@@ -206,6 +209,13 @@ class BarOverlay:
         self._tinting: Future[_Tinted] | None = None
         # The bar below a flag that moves, with newer clocks, while that is drawn there.
         self._drawing: Future[_Drawn] | None = None
+        # The bar as it was last shown, with a flag if there was one.
+        self._last: np.ndarray | None = None
+        # The graphic that runs in place of the bar, and the bar with the new score for
+        # after it, while that is drawn in the background and then.
+        self._graphic: TouchdownShow | None = None
+        self._coming: Future[_Drawn] | None = None
+        self._new: _Drawn | None = None
 
     def move_to(self, edge: str) -> None:
         """Go above the picture, on it or under it, from the next time it is shown."""
@@ -239,7 +249,10 @@ class BarOverlay:
         picture: Picture,
         cut_at: float | None = None,
     ) -> Rect:
-        """Return the rectangle on the screen that `show` takes for the same."""
+        """Return the rectangle on the screen that `show` takes for the same.
+
+        A touchdown's graphic is not in it: that hides the bar, and needs more.
+        """
         width = self._find_width(picture)
         height = picture_rows(self.bar, display, width)
         if display.flag or self._show is not None:
@@ -308,7 +321,12 @@ class BarOverlay:
         Nothing is shown from the column `cut_at` on, in game coordinates. The game
         shows through at an opacity below 1.
         """
-        bar = self._find_picture(display, self._find_width(picture))
+        graphic = self._find_graphic(display, self._find_width(picture))
+        if graphic is not None:
+            self._show_graphic(graphic, display, window, picture, cut_at, opacity)
+            return
+        display = replace(display, touchdown=None)
+        bar = self._last = self._find_picture(display, self._find_width(picture))
         if self.edge != ON:
             bar = self._lay(bar)
         height, width = bar.shape[:2]
@@ -318,6 +336,80 @@ class BarOverlay:
         shown = bar if area.width >= width else bar[:, : max(area.width, 0)]
         self.visible = True
         self.sheet.draw(SCORE, shown, area.left, area.top, opacity)
+
+    def _find_graphic(self, display: Display, width: int) -> TouchdownShow | None:
+        """Return the touchdown's graphic that runs now, None if there is none.
+
+        As a new down, it only comes on a bar that was there, and it is over at once if
+        the bar goes away or gets another size. Otherwise it runs to its end, also if
+        nobody passes the touchdown any more.
+        """
+        now, touchdown = time.monotonic(), display.touchdown
+        is_new = touchdown is not None and self._scored is None
+        self._scored = touchdown
+        last, graphic = self._last, self._graphic
+        if not self.visible or last is None or last.shape[1] != width:
+            self._end_graphic()
+            return None
+        if graphic is not None and not graphic.is_over(now):
+            graphic.touchdown = touchdown or graphic.touchdown
+            return graphic
+        if graphic is not None:
+            # The bar below it is the new one, so nothing is animated there.
+            self._drawn = self._new or self._drawn
+            self._run = self._show = None
+            self._end_graphic()
+        if touchdown is None or not is_new:
+            return None
+        if self.edge != ON:
+            last = self._lay(last)
+        self._graphic = TouchdownShow(self.bar, width, self.art, touchdown, last)
+        return self._graphic
+
+    def _end_graphic(self) -> None:
+        """Forget the graphic and what was drawn for after it."""
+        self._graphic = self._coming = self._new = None
+
+    def _show_graphic(
+        self,
+        graphic: TouchdownShow,
+        display: Display,
+        window: Rect,
+        picture: Picture,
+        cut_at: float | None,
+        opacity: float,
+    ) -> None:
+        """Show a touchdown's graphic in place of the bar."""
+        rows = bar_rows(self.bar, graphic.width)
+        place = self._find_place(graphic.width, rows, window, picture, None)
+        left = window.left + picture.left
+        right = round(left + GAME_WIDTH * picture.scale)
+        area = graphic.find_area(place, round(left), right)
+        new = self._find_new(display, graphic.width)
+        now = time.monotonic()
+        shown = graphic.paint(display, new, area, place.left, now)
+        graphic.begin(time.monotonic())
+        if cut_at is not None:
+            end = round(left + cut_at * picture.scale)
+            shown = shown[:, : max(end - area.left, 0)]
+        self.visible = True
+        self.sheet.draw(SCORE, shown, area.left, area.top, opacity)
+
+    def _find_new(self, display: Display, width: int) -> np.ndarray:
+        """Return the bar for after a graphic, drawn in the background.
+
+        Until the first one is drawn it is the bar of before, which is what shows then.
+        """
+        wanted = replace(display, touchdown=None, flag=False, penalty=None)
+        if self._coming is not None and self._coming.done():
+            # Out of its place first: one that failed must not fail again and again.
+            coming, self._coming = self._coming, None
+            self._new = coming.result()
+        if self._coming is None and (self._new is None or self._new.display != wanted):
+            self._coming = self.worker.submit(_draw, self.bar, wanted, width, self.art)
+        assert self._last is not None
+        new = self._last if self._new is None else self._new.layers.whole
+        return new if self.edge == ON else self._lay(new)
 
     def _lay(self, picture: np.ndarray) -> np.ndarray:
         """Return the bar on its field, if it has one, which is laid only once."""
@@ -346,6 +438,7 @@ class BarOverlay:
         # A last picture comes after the end, with all of it and the newest clocks.
         return (
             self._run is not None
+            or self._graphic is not None
             or self._moved
             or (show is not None and show.is_moving(time.monotonic()))
         )

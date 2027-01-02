@@ -5,7 +5,7 @@ Places are in pixels of the bar's plate, as everywhere; above the bar they are n
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import cached_property, lru_cache
+from functools import cache, cached_property, lru_cache
 from importlib.resources import files
 from io import BytesIO
 from math import ceil, floor
@@ -125,12 +125,18 @@ class Patch:
         return strong
 
 
+@cache
+def _read_flex() -> bytes:
+    """Return the file of Roboto Flex, which all of its fonts then share."""
+    file = files("athc.scorebug").joinpath("fonts", "RobotoFlex.ttf")
+    return file.read_bytes()
+
+
 @lru_cache(maxsize=64)
 def _load(letters: Letters, height: float) -> ImageFont.FreeTypeFont:
     """Return a font whose capitals are this many pixels high."""
     if letters.font is None:
-        file = files("athc.scorebug").joinpath("fonts", "RobotoFlex.ttf")
-        font = ImageFont.truetype(BytesIO(file.read_bytes()), 100)
+        font = ImageFont.truetype(BytesIO(_read_flex()), 100)
         rest = FLEX_REST
         axes = [letters.size, letters.weight, 0, letters.width, letters.slant]
         axes += [*rest[:2], letters.open, *rest[2:]]
@@ -159,6 +165,19 @@ def text_width(text: str, letters: Letters) -> float:
 
 @lru_cache(maxsize=128)
 def write(
+    scale: float,
+    text: str,
+    letters: Letters,
+    place: Point,
+    color: Color,
+    before: float = 0.5,
+    room: float | None = None,
+) -> Patch:
+    """Return a text as `write_once` does, and keep it for the next time."""
+    return write_once(scale, text, letters, place, color, before, room)
+
+
+def write_once(
     scale: float,
     text: str,
     letters: Letters,
@@ -243,6 +262,9 @@ def fill(
 class Board:
     """The bar with the rows above it, on which a flag is painted."""
 
+    # How many columns of pixels are left of the bar.
+    before = 0
+
     def __init__(self, picture: np.ndarray, stage: Stage) -> None:
         self.picture = picture.astype(np.float32)
         self.scale = stage.scale
@@ -256,7 +278,8 @@ class Board:
         """Return the rows and columns between these places on the plate."""
         rows, columns = self.size
         x0, x1 = (
-            min(max(round(each * self.scale), 0), columns) for each in (left, right)
+            min(max(round(each * self.scale) + self.before, 0), columns)
+            for each in (left, right)
         )
         y0, y1 = (
             min(max(round(each * self.scale) + self.above, 0), rows)
@@ -284,7 +307,7 @@ class Board:
         if opacity <= 0 or size <= 0:
             return
         high, wide = patch.pixels.shape[:2]
-        x = patch.left + right * self.scale + wide * (1 - size) / 2
+        x = patch.left + self.before + right * self.scale + wide * (1 - size) / 2
         y = patch.top + self.above + down * self.scale + high * (1 - size) / 2
         rows, columns = self.size
         box = slice(0, rows), slice(0, columns)

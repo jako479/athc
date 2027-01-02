@@ -9,6 +9,11 @@ Where things stand now: [STATUS.md](STATUS.md).
   Bengals had been orange everywhere, as CBS had them in each color three
   times. It is a list of two teams and not a rule for all, as CBS did not do
   it with the others. Every pairing of two teams was tried: none is too alike.
+- 2027-01-01 — **scorebug**: on a touchdown only the score changed, where the
+  networks take their bar away for a graphic. Now each of the seven has its
+  own, measured on real 2026 games as the flags were. It takes the place of
+  the bar and is not painted over it, so it can be as wide as the picture.
+  What needs pictures of players or mascots was left out.
 - 2027-01-01 — **scorebug, autocontinue**: both printed lines that are only for
   finding faults later, as nothing could reach the log without the console.
   Now a tool can write a line to the log alone, straight with Python's logger,

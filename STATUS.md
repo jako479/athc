@@ -46,6 +46,11 @@ athc standings                  DONE
 
 ## scorebug
 
+- Touchdowns (2027-01-01): every network's bar gives way to that network's own
+  TOUCHDOWN, in the team's colors, and comes back with the new score. A caller
+  sets `touchdown` on a `Display`; nothing does yet, as the touchdown is not
+  told from the picture. Each network has a file of its own in
+  `src/athc/scorebug/touchdown/`.
 - Pictures (2027-01-01): `docs/images/scorebug` has a folder for each network,
   one for the colors, and a README that lists every picture. `redraw.py` draws
   all that show ours, the CBS games and the flags as well, in about a minute.
