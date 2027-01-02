@@ -22,6 +22,7 @@ from typing import Any, NamedTuple, Protocol
 
 from athc.scorebug import messages, windows
 from athc.scorebug.picture import Image, Picture
+from athc.scorebug.sources import short_link
 from athc.scorebug.video.game_in_video import GameInVideo, find_game, set_right
 from athc.scorebug.video.reader import GameReader
 from athc.scorebug.video.watcher import CHECK_EVERY, SEARCH_EVERY, Watcher
@@ -63,6 +64,9 @@ YOUTUBE = "YouTube"
 # UI Automation's numbers.
 TREE_CHILDREN, TREE_DESCENDANTS = 2, 4
 CONTROL_TYPE, AUTOMATION_ID, CLASS_NAME = 30003, 30011, 30012
+# The value of a page is its address.
+VALUE = 30045
+VALUE = 30045  # of a page that is its address
 MATCH_SUBSTRING = 2
 IMAGE = 50006
 # What YouTube calls its player and the video in it, and the player as the miniplayer.
@@ -89,10 +93,6 @@ GIVES_UP_AFTER = 3.0
 # Seconds in which Chrome tells its place anew after other windows covered it, and after
 # another tab or another video.
 IS_BACK_WITHIN = 1.5
-# Why there is no picture, for the log.
-NOT_TOLD = "Chrome does not tell where the video is"
-IN_MINIPLAYER = "its video plays in the miniplayer"
-IN_ANOTHER_WINDOW = "its video plays in picture-in-picture"
 
 
 @dataclass(frozen=True)
@@ -108,9 +108,10 @@ class VideoPlace:
     # window of its own.
     is_mini: bool = False
     is_away: bool = False
-    # The rest does not make it another place: whether the video stands still, as while
-    # it is paused, whether precise seeking is open, and when Chrome was asked, by
-    # time.monotonic().
+    # The rest does not make it another place: the page's address, whether the video
+    # stands still, as while it is paused, whether precise seeking is open, and when
+    # Chrome was asked, by time.monotonic().
+    address: str = field(default="", compare=False)
     is_still: bool = field(default=False, compare=False)
     has_strip: bool = field(default=False, compare=False)
     asked_at: float = field(default=0.0, compare=False)
@@ -216,6 +217,7 @@ class ChromeAsker:
                 was_mini or self._is_in_miniplayer(found.player),
                 # Chrome then lays an image over the video, which has none otherwise.
                 bool(found.video.FindFirst(TREE_CHILDREN, self._is_image)),
+                address=found.page.GetCurrentPropertyValue(VALUE) or "",
                 is_still=not STANDS_STILL.isdisjoint(marks),
                 has_strip=PRECISE_SEEKING in marks,
             )
@@ -486,14 +488,20 @@ class ChromeWatcher(Watcher):
         return self.video in self._videos.games
 
     @property
-    def why_no_picture(self) -> str | None:
-        """Why there is no picture, as far as Chrome tells it."""
+    def is_told(self) -> bool:
+        """Tell whether Chrome tells where the video is."""
+        return self._place is not None
+
+    @property
+    def is_elsewhere(self) -> bool:
+        """Tell whether the video plays in the miniplayer or in picture-in-picture."""
         place = self._place
-        if place is None:
-            return NOT_TOLD
-        if place.is_mini:
-            return IN_MINIPLAYER
-        return IN_ANOTHER_WINDOW if place.is_away else None
+        return place is not None and (place.is_mini or place.is_away)
+
+    @property
+    def link(self) -> str:
+        place = self._place
+        return "" if place is None else short_link(place.address)
 
     @property
     def has_strip(self) -> bool:

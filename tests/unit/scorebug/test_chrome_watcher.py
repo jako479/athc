@@ -15,9 +15,6 @@ from athc.scorebug.picture import Image, Picture
 from athc.scorebug.video import chrome
 from athc.scorebug.video import watcher as driver
 from athc.scorebug.video.chrome import (
-    IN_ANOTHER_WINDOW,
-    IN_MINIPLAYER,
-    NOT_TOLD,
     ChromeVideos,
     ChromeWatcher,
     VideoPlace,
@@ -25,7 +22,12 @@ from athc.scorebug.video.chrome import (
 from athc.scorebug.video.game_in_video import GameInVideo
 from athc.scorebug.video.reader import GameReader
 from athc.scorebug.windows import Rect
-from tests.unit.scorebug.conftest import CLIP_FRAME, Said, count_alone
+from tests.unit.scorebug.conftest import (
+    CLIP_FRAME,
+    Said,
+    count_alone,
+    without_totals,
+)
 from tests.unit.scorebug.test_game_in_video import (
     FULL_SCREEN,
     NORMAL,
@@ -298,7 +300,9 @@ def test_another_video_with_the_same_title_is_looked_at_anew(
 def test_a_scoreboard_that_is_not_drawn_hides_nothing(
     known: FedWatcher, videos: StandIn, now: list[float], in_window: InWindow, name
 ):
-    window, score = in_window(name, *NORMAL[1]), str(known.display)
+    scale, left, top = NORMAL[1]
+    window = without_totals(in_window(name, *NORMAL[1]), Picture(left, top, scale))
+    score = str(known.display)
     for _ in range(4):
         known.take(window)
         known.search(window)
@@ -316,7 +320,7 @@ def test_never_on_the_miniplayer(
     mini = Rect(1500, 830, 400, 225)
     videos.change(video=mini, is_mini=True)
     known.follow()
-    assert (known.picture, known.why_no_picture) == (None, IN_MINIPLAYER)
+    assert (known.picture, known.is_elsewhere) == (None, True)
     # Not even with a scoreboard up in it, however long it takes.
     window = in_window("one_frame_14_3", 0.46875, 1555.625, 830)
     for _ in range(3):
@@ -327,7 +331,7 @@ def test_never_on_the_miniplayer(
     # Back in the normal view it is all there at once.
     videos.change(video=NORMAL[0], is_mini=False)
     known.follow()
-    assert (known.picture, known.game, known.why_no_picture) == (before, game, None)
+    assert (known.picture, known.game, known.is_elsewhere) == (before, game, False)
     assert str(known.display) == "Denver 7, Minnesota 0"
 
 
@@ -345,18 +349,28 @@ def test_never_beside_picture_in_picture(
     before = known.picture
     videos.change(is_away=True)
     known.follow()
-    assert (known.picture, known.why_no_picture) == (None, IN_ANOTHER_WINDOW)
+    assert (known.picture, known.is_elsewhere) == (None, True)
     known.search(in_window("final_28_14", *NORMAL[1]))
     assert known.picture is None
     videos.change(is_away=False)
     known.follow()
-    assert (known.picture, known.why_no_picture) == (before, None)
+    assert (known.picture, known.is_elsewhere, known.is_told) == (before, False, True)
+
+
+def test_knows_the_short_address_of_the_video(known: FedWatcher, videos: StandIn):
+    assert known.link == ""
+    videos.change(address="https://www.youtube.com/watch?v=DAGKVt3Gq0s&t=125s")
+    known.follow()
+    assert known.link == "https://youtu.be/DAGKVt3Gq0s"
+    videos.place = None
+    known.follow()
+    assert known.link == ""
 
 
 def test_chrome_tells_nothing(known: FedWatcher, videos: StandIn, in_window: InWindow):
     videos.place = None
     known.follow()
-    assert known.why_no_picture == NOT_TOLD
+    assert not known.is_told
     assert (known.picture, known.lost) == (None, False)
     window = in_window("one_frame_14_3", *NORMAL[1])
     assert not known.take(window)
@@ -373,7 +387,11 @@ def test_a_covered_chrome_is_still_where_it_was(
     for _ in range(3):
         known.follow()
         now[0] += 60
-        assert (known.picture, known.why_no_picture) == (before, None)
+        assert (known.picture, known.is_elsewhere, known.is_told) == (
+            before,
+            False,
+            True,
+        )
     known.follow()
     desk.is_covered = False
     for seconds, picture in (1.5, before), (0.1, None):

@@ -200,17 +200,18 @@ WHAT IT PRINTS
 --------------
 
 The window you started it from shows the shortcuts, the league file it
-uses, and what is wrong. The scorebug's own log, athc-scorebug.log, has
-these lines too, and also the games you watched, their scores, when and
-why a score bug hid, other than for gameplay, and clocks that were hard to
-read. Pages and videos without a game are not in it. Where the log is: see
-SETTINGS in README.txt.
+uses, and what is wrong.
 
-A line about a window starts with the window's number and its process ID,
-as Task Manager shows it. The number counts up from 1 with each new
-window:
+Its own log, athc-scorebug.log, has each video you watched, and then only
+what went wrong: a scoreboard that was missed, something that could not be
+read, or something the score bug had wrong. Where the log is: see SETTINGS
+in README.txt.
 
-   [1, process 35988] Score: Chicago 14, Miami 13
+Such a line has the number of the window, the time in the video, the
+quarter and the time left in it:
+
+   [1] New video: 48W18 Dolphins@Bengals https://youtu.be/DAGKVt3Gq0s
+   [1] [12:33] Q2 10:28 Failed to find scoreboard
 
 WARN is something the scorebug goes on without, and FAIL is something that
 does not work.

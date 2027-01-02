@@ -1,13 +1,14 @@
 """Knowing the stadium screen and the coin toss."""
 
 from collections.abc import Callable
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from athc.scorebug.display import Play, Record
+from athc.scorebug.display import OVERTIME, Play, Record
 from athc.scorebug.picture import Image, Picture
-from athc.scorebug.video import reader, toss
+from athc.scorebug.video import pause, reader, toss
 from athc.scorebug.video.names import read_team
 from athc.scorebug.video.reader import GameReader
 from athc.scorebug.video.records import read_records
@@ -43,6 +44,7 @@ from athc.scorebug.video.toss import (
     is_stadium,
     read_toss,
 )
+from tests.unit.scorebug.test_new_down import Later
 
 WHOLE = Picture(0, 0, 1)
 
@@ -126,6 +128,9 @@ def test_the_photo_is_a_gray_of_100_at_least(gray, cut):
     screen = np.full((480, 616, 3), gray, np.uint8)
     for image in cut_teams(screen, WHOLE):
         assert (image == cut).all()
+
+
+STADIUMS = ["stadium", "stadium_halftime", "stadium_3com"]
 
 
 @pytest.mark.parametrize(
@@ -617,7 +622,7 @@ class Game:
         self.reader = GameReader()
         self._frame = frame
         self._now = 100.0
-        monkeypatch.setattr(reader.time, "monotonic", lambda: self._now)
+        monkeypatch.setattr(pause.time, "monotonic", lambda: self._now)
 
     def show(self, *names: str) -> None:
         for name in names:
@@ -635,6 +640,38 @@ class Game:
 @pytest.fixture
 def game(monkeypatch, frame):
     return Game(monkeypatch, frame)
+
+
+def test_the_stadium_screen_is_read_beside_the_pictures(game, frame):
+    later = game.reader.background = Later()
+    plain = frame("stadium")
+    # Its first picture is not drawn yet.
+    plain[60:420, 20:600] = 60
+    assert is_stadium(frame("stadium"), WHOLE)
+    game.reader._see_teams(plain, WHOLE)
+    game.show("stadium", "stadium")
+    assert (later.count, game.reader.away_name.name) == (1, None)
+    # Then the newest one is read, as a screen that stands still sends no other.
+    later.finish()
+    assert later.count == 1
+    later.finish()
+    seen = game.reader
+    assert (seen.away_name.name, seen.home_name.name) == ("Washington", "Philadelphia")
+    game.show("stadium")
+    assert later.count == 0
+
+
+def test_a_stadium_screen_that_could_not_be_read_is_tried_again(game, monkeypatch):
+    """After an error nothing is handed over."""
+    takes = []
+    monkeypatch.setattr(
+        game.reader, "background", SimpleNamespace(start=lambda _, t: takes.append(t))
+    )
+    game.show("stadium")
+    takes.pop()(None)
+    assert game.reader.away_name.name is None
+    game.show("stadium")
+    assert len(takes) == 1
 
 
 TIES = "8-5-1", "5-8-1"
@@ -775,29 +812,55 @@ def test_the_score_is_back_with_the_field_and_the_kick_is_seen(game):
     assert game.reader.display.seconds_left == 900
 
 
-def test_the_second_half_keeps_the_score_the_quarter_and_the_time(game):
+def test_the_second_half_starts_with_its_box_and_keeps_the_score(game):
+    """Also where the rest of the 2nd quarter was skipped."""
     game.show("one_frame_14_3")  # the 2nd quarter, 10:28
-    game.show("halftime", "stadium_halftime")
-    assert str(game.reader.display) == "Washington 14, Philadelphia 3"
-    assert game.reader.situation.quarter == 2
-    game.show("toss_box_halftime")
+    game.show("end_of_half", "halftime", "stadium_halftime")
+    display = game.reader.display
+    assert (display.quarter, display.seconds_left) == (2, 0)
+    game.show("toss_box_halftime", "toss_box_halftime", "toss_coin", "blank")
     display = game.reader.display
     assert str(display) == "Washington 14, Philadelphia 3"
-    # The quarter turns at 0:00, not here.
-    assert (display.quarter, display.seconds_left) == (2, 628)
+    assert (display.quarter, display.seconds_left) == (3, 900)
     assert (display.away_timeouts, display.home_timeouts) == (3, 3)
     # Washington chose to receive, so the home team kicks.
     assert display.away_has_ball is False
-
-
-def test_a_quarter_that_ended_at_zero_is_the_next_one_at_the_coin_toss(game):
-    # The last play of the half ended with 0:00 on our clock.
-    game.show("one_frame_14_3")
-    game.reader.situation.seconds_left = 0
-    game.show("referee", "halftime", "stadium_halftime", "toss_box_halftime")
+    assert game.reader.clock.kick_due
+    # The field without a scoreboard, as at some kickoffs, changes none of it.
+    game.show("opening_kick_1")
     display = game.reader.display
     assert (display.quarter, display.seconds_left) == (3, 900)
+
+
+def test_overtime_starts_with_its_box(game):
+    game.show("score_18_14")  # the 4th quarter, and other teams than the box's
+    game.show("end_of_regulation", "toss_heads_tails")
+    assert (game.reader.situation.quarter, game.reader.seconds_left) == (4, 0)
+    game.show("toss_box_overtime", "toss_box_overtime")
+    display = game.reader.display
+    assert (display.away_points, display.home_points) == (18, 14)
+    assert (display.quarter, display.seconds_left) == (OVERTIME, 900)
+    assert (display.away_timeouts, display.home_timeouts) == (2, 2)
+    assert display.away_has_ball is None
     assert game.reader.clock.kick_due
+
+
+def test_the_scoreboard_after_a_coin_toss_says_all_of_it(game):
+    """A game that is played again: the old score is gone with one picture."""
+    game.show("score_18_14", "stadium", "toss_heads_tails", "toss_box_opening")
+    game.show("one_frame_7_0")
+    display = game.reader.display
+    assert (display.away_points, display.home_points) == (7, 0)
+    assert display.quarter == 1
+    assert display.seconds_left not in (None, 0, 900)
+
+
+def test_the_time_that_was_counted_does_not_come_off_the_next_quarter(game):
+    game.show("one_frame_14_3", "gameplay")
+    game.reader.clock.start_over(game.reader.game_time.now())
+    game.reader.clock._taken_off = 3
+    game.show("toss_box_halftime")
+    assert game.reader.display.seconds_left == 900
 
 
 def test_heads_and_tails_hide_the_score_until_the_field(game):

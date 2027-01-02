@@ -1,5 +1,6 @@
 """Reading the new down from the results of a play."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import cv2
@@ -25,22 +26,30 @@ from athc.scorebug.video.play_results import (
     SAME_SPOT,
     SETS,
     SURE,
+    Kick,
     NewDown,
     ResultsReader,
+    Touchdown,
     closeness,
     find_down,
+    find_kick,
+    find_touchdown,
     is_away,
     line_up,
+    stops_clock_early,
 )
 from tests.unit.scorebug.conftest import WHOLE
 
-# What the results on each test frame say of the next down.
-RESULTS = {
+type Told = NewDown | Kick | Touchdown
+
+# What the results on each test frame say: the next down, a good kick or a touchdown.
+RESULTS: dict[str, Told | None] = {
     "results_kickoff": NewDown(1, 10, "Denver"),
     "results_called_back": NewDown(4, 20),
     "results_goal": NewDown(1, GOAL, "New York"),
     "results_after_penalty": NewDown(1, 10, "Jacksonville"),
-    "results_field_goal": None,
+    "results_field_goal": Kick(3, "Minnesota"),
+    "results_touchdown": Touchdown("Denver"),
     "play_report": NewDown(2, 3),
     "play_report_13_lines": NewDown(1, 10, "Jacksonville"),
 }
@@ -50,30 +59,28 @@ OFF = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
 LEFT = 100
 
 
-def look(image: Image, picture: Picture) -> NewDown | None:
-    """Look at one picture until a look tells a down, as often as there are sets of
-    letters at most."""
-    reader = ResultsReader()
-    for _ in SETS:
-        found = reader.read(image, picture)
-        if found is not None:
-            return found
-    return None
+def look(
+    image: Image, picture: Picture, reader: ResultsReader | None = None
+) -> Told | None:
+    """Look at one picture, and read its text if it is a new one."""
+    reader = reader or ResultsReader()
+    text = reader.look(image, picture)
+    return None if text is None else reader.read(text)
 
 
-def is_right(read: NewDown | None, wanted: NewDown | None) -> bool:
-    """Tell whether a down and its team were read right. Letters of the city may be
-    wrong."""
+def is_right(read: Told | None, wanted: Told | None) -> bool:
+    """Tell whether a down or a kick and its team were read right. Letters of the city
+    may be wrong."""
     if read is None or wanted is None:
         return read is wanted
     return (
-        (read.down, read.to_go) == (wanted.down, wanted.to_go)
+        replace(read, city="") == replace(wanted, city="")
         and bool(read.city) is bool(wanted.city)
         and is_visitor(read) is is_visitor(wanted)
     )
 
 
-def is_right_or_not_told(read: NewDown | None, wanted: NewDown | None) -> bool:
+def is_right_or_not_told(read: Told | None, wanted: Told | None) -> bool:
     """Tell whether nothing that was read is wrong. A down whose team cannot be told is
     not told either."""
     if read is None or (read.city and is_visitor(read) is None):
@@ -81,7 +88,7 @@ def is_right_or_not_told(read: NewDown | None, wanted: NewDown | None) -> bool:
     return is_right(read, wanted)
 
 
-def is_visitor(read: NewDown) -> bool | None:
+def is_visitor(read: Told) -> bool | None:
     """Tell whether the city is that of the visitors, in the game that has it."""
     away, home = ("Denver", "Minnesota"), ("New York", "Jacksonville")
     teams = (is_away(read.city, *away), is_away(read.city, *home))
@@ -478,37 +485,45 @@ def letters(monkeypatch) -> Letters:
     return Letters(monkeypatch)
 
 
-def test_each_look_at_a_text_that_tells_no_down_tries_other_letters(letters, frame):
-    """One set for each look, as each takes more than a picture's time."""
-    reader, image = ResultsReader(), frame("results_kickoff")
-    letters.says[480] = "Third and 7 to go."
-    looks = [reader.read(image, WHOLE) for _ in range(4)]
-    assert looks == [None, NewDown(3, 7), NewDown(3, 7), NewDown(3, 7)]
-    assert letters.asked == [720, 480]
+def test_a_text_that_tells_no_down_is_tried_with_all_letters(letters, frame):
+    """One look is enough: nothing waits for it."""
+    letters.says[1080] = "Third and 7 to go."
+    assert look(frame("results_kickoff"), WHOLE) == NewDown(3, 7)
+    assert letters.asked == [720, 480, 1080]
+
+
+def test_the_first_letters_that_tell_a_down_are_enough(letters, frame):
+    letters.says |= {720: "Second and 7 to go.", 480: "Second and 1 to go."}
+    assert look(frame("results_kickoff"), WHOLE) == NewDown(2, 7)
+    assert letters.asked == [720]
 
 
 @pytest.mark.parametrize("text", [None, "Second and ?? to go."])
 def test_a_text_that_is_not_clear_is_not_tried_with_other_letters(letters, frame, text):
     """If it is too blurry, or under the mouse pointer, they would only guess."""
     letters.says |= {720: text, 480: "Second and 18 to go."}
-    reader = ResultsReader()
-    for _ in range(3):
-        assert reader.read(frame("results_kickoff"), WHOLE) is None
+    assert look(frame("results_kickoff"), WHOLE) is None
     assert letters.asked == [720]
 
 
 @pytest.mark.parametrize(("number", "expected"), [(6, NewDown(2, 7)), (7, None)])
 def test_reads_six_times_for_one_report_at_most(letters, frame, number, expected):
-    """Each read takes more than a picture's time. Looking at a still text is free."""
+    """As when the mouse pointer moves over it."""
     assert MOST_READS == 6
-    reader = ResultsReader()
+    reader, letters.says[720] = ResultsReader(), None
     texts = [frame("results_kickoff"), frame("results_after_penalty")]
     for turn in range(number - 1):
-        assert reader.read(texts[turn % 2], WHOLE) is None
-    for _ in range(3):
-        letters.says = dict.fromkeys(SETS, "Second and 7 to go.")
-        assert reader.read(texts[(number - 1) % 2], WHOLE) == expected
+        assert look(texts[turn % 2], WHOLE, reader) is None
+    letters.says[720] = "Second and 7 to go."
+    assert look(texts[(number - 1) % 2], WHOLE, reader) == expected
     assert len(letters.asked) == min(number, MOST_READS)
+
+
+def test_the_last_read_is_the_sixth_in_the_middle_of_a_text_too(letters, frame):
+    reader = ResultsReader()
+    for name in ("results_kickoff", "results_after_penalty", "results_goal"):
+        assert look(frame(name), WHOLE, reader) is None
+    assert letters.asked == [720, 480, 1080] * 2
 
 
 @pytest.mark.parametrize("to_go", ["10 to go.", "goal."])
@@ -543,6 +558,113 @@ def test_a_first_down_again_after_a_penalty_names_no_team(
     assert look(frame("results_kickoff"), WHOLE) == expected
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Trey Sermon runs for a gain of almost 6 yards. Touchdown, Denver!", True),
+        ("Elam attempts a 49 yard field goal. The kick is good.", True),
+        ("Elam attempts a 22 yard field goal. The kick is wide.", True),
+        ("Elam attempts a 62 yard field goal. The kick is short.", True),
+        ("The ball is down in the end zone for a touchback. Net punt", True),
+        # As really read, with lines that break anywhere.
+        ("The ba11 is d0wn\nin the end z0ne f0r a\nt0uchback.", True),
+        # The clock does not run.
+        ("Elam kicks for the extra point. The kick is good.", False),
+        ("Elam kicks for the extra point. The kick is wide.", False),
+        ("The pass from Stroud was incomplete. Fourth and 20 to go.", False),
+        ("Crawshaw punts 51 yards to Spiller. First down, Denver!", False),
+    ],
+)
+def test_knows_the_plays_whose_clock_stops_early(text, expected):
+    assert stops_clock_early(text) is expected
+
+
+@pytest.mark.parametrize(
+    ("text", "city"),
+    [
+        ("runs for a gain of almost 6 yards. Touchdown, Denver! That was A", "Denver"),
+        ("just over 42 yards. Touchdown,\nNew York! That was SF2XemTy", "New York"),
+        ("returns the kick for 98 yards. Touchdown, St. Louis! That", "St. Louis"),
+        # As really read.
+        ("a gain 0f a1m0st 7 yards.\nT0uchd0wn, M1ami1 That was", "M1ami"),
+        # No points.
+        ("for a gain of almost 8 yards. First down, Denver! First and 10", None),
+        ("Touchdown, Denver! The play is called back on the penalty", None),
+    ],
+)
+def test_finds_whose_touchdown_it_was(text, city):
+    assert find_touchdown(text) == (None if city is None else Touchdown(city))
+
+
+GOOD = "attempts a 19 yard field goal. The kick is good. That was A (1) against B (2)."
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (f"Denver's K1 #3 Jason Elam {GOOD}", Kick(3, "Denver")),
+        (f"New York's K1 #3 Younghoe Koo {GOOD}", Kick(3, "New York")),
+        (f"St. Louis's K1 #3 Younghoe Koo {GOOD}", Kick(3, "St. Louis")),
+        (
+            "Miami's K1 #5 Will Reichard kicks for the extra point. The kick is good.",
+            Kick(1, "Miami"),
+        ),
+        # As really read, with lines that break anywhere.
+        (
+            "M1ami's K1 #5 Wi11 Reichard kicks\nfor the extra point. The kick is\ngood.",
+            Kick(1, "M1ami"),
+        ),
+        (
+            "Cincinnati's K1 #3 Younghoe Koo\nattempts a 19 yard fie1d goa1.\nThe kick is"
+            " good.",
+            Kick(3, "Cincinnati"),
+        ),
+        # No points.
+        (
+            "Denver's K1 #3 Jason Elam kicks for the extra point. The kick is wide.",
+            None,
+        ),
+        (
+            "Denver's K1 #3 Jason Elam attempts a 52 yard field goal. The kick is wide.",
+            None,
+        ),
+        (
+            "Denver's K1 #3 Jason Elam attempts a 52 yard field goal. The kick is"
+            " blocked by Koo.",
+            None,
+        ),
+        (
+            "Denver's K1 #3 Jason Elam kicks off to Miami's WR6 #88 Savion Williams.",
+            None,
+        ),
+        # It does not count, or is kicked again. The down can be under the mouse pointer.
+        (
+            "Denver's K1 #3 Jason Elam kicks for the extra point. The kick is good."
+            " The play is called back on the penalty against the offense.",
+            None,
+        ),
+        (
+            f"Denver's K1 #3 Jason Elam {GOOD} The p1ay is\nca11ed back on the"
+            " pena1ty. Fourth and ?? to go.",
+            None,
+        ),
+        # Whose kick it was is not clear.
+        (f"#3 Jason Elam {GOOD}", None),
+        # A good kick of no known kind.
+        ("Denver's K1 #3 Jason Elam tries. The kick is good.", None),
+        ("", None),
+    ],
+)
+def test_finds_a_good_kick_in_a_text(text, expected):
+    assert find_kick(text) == expected
+
+
+def test_a_good_kick_is_told_by_the_first_letters(letters, frame):
+    letters.says[720] = f"Denver's K1 #3 Jason Elam {GOOD}"
+    assert look(frame("results_field_goal"), WHOLE) == Kick(3, "Denver")
+    assert letters.asked == [720]
+
+
 @pytest.mark.parametrize("down", ["First and 20", "Second and 10"])
 def test_what_does_not_go_with_a_new_first_down_is_not_told(letters, frame, down):
     """It always has 10 yards or goal to go."""
@@ -555,7 +677,7 @@ def test_a_text_that_gets_clear_is_read_again(letters, frame):
     """One other digit changes the whole text by far less than another name does."""
     reader, image = ResultsReader(), frame("results_called_back")
     letters.says = dict.fromkeys(SETS, "Fourth and 28 to go.")
-    assert reader.read(image, WHOLE) == NewDown(4, 28)
+    assert look(image, WHOLE, reader) == NewDown(4, 28)
     # A spot as large as a digit, in the game's pixels at 300, 60.
     changed = image.copy()
     place = WHOLE.in_game_pixels()
@@ -565,7 +687,6 @@ def test_a_text_that_gets_clear_is_read_again(letters, frame):
     )
     changed[top : top + 8, left : left + 7] ^= 64
     letters.says = dict.fromkeys(SETS, "Fourth and 20 to go.")
-    assert reader.read(changed, WHOLE) == NewDown(4, 20)
+    assert look(changed, WHOLE, reader) == NewDown(4, 20)
     # A picture that is a bit brighter or darker all over is the same text.
-    letters.says = dict.fromkeys(SETS, "")
-    assert reader.read(np.minimum(changed, 245) + 5, WHOLE) == NewDown(4, 20)
+    assert reader.look(np.minimum(changed, 245) + 5, WHOLE) is None

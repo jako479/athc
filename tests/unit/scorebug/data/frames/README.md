@@ -116,6 +116,14 @@ timeout and at the end of the game (48W7, 1057.33 s and 2373.33 s).
 1058.27 s): no plays are drawn yet, and the play clock's box is empty on both of its
 frames. The field after it says 40.
 
+`end_of_quarter`, `end_of_half` and `end_of_regulation` are the referee with these words below
+him, on the field: 48W1 (1541.3 s), 48W18 Dolphins @ Bengals (1073.0 s) and 48W2 Redskins @
+Eagles (2664.0 s).
+
+`no_score_2nd` and `no_score_overtime` are score screens that are only half drawn, and all
+that shows before the field: 48W4 Giants @ Jaguars (489.80 s) and 48W2 Redskins @ Eagles
+(2677.87 s). Their score cannot be read, but the quarter and the time can.
+
 `snow_kick_1` and `snow_kick_2` are two frames in a row of a kickoff in the snow, from
 48W15 Broncos @ Steelers (31.29 s and 31.31 s); in the second the camera has moved. The
 snowy field is as gray as a score screen.

@@ -42,18 +42,10 @@ NO_ROOM: dict[str, str] = {
     ABOVE: "No room above the picture",
     UNDER: "No room under the picture",
 }
-# What the log says about a score that hides, but never for gameplay.
-MINIMIZED = "its window is minimized"
-SOMETHING_ELSE = "its window shows something else"
-NOT_CAPTURED = "its window cannot be captured"
-SWITCHED_OFF = "its shortcut was pressed"
-NO_PICTURE = "the game's picture is not found"
-SCROLLED_AWAY = "its video is scrolled out of sight"
-PRECISE_SEEKING = "YouTube's precise seeking is open"
-OTHER_DESKTOP = "its window is on another desktop"
-IN_FRONT = " is in front"
-# Where Windows does not name the app that is in front.
-UNKNOWN_APP = "another window"
+# Why a game that was there is lost, for the log.
+NOT_CAPTURED = "window not captured"
+NO_PICTURE = "picture not found"
+NOT_TOLD = "video not found in Chrome"
 # The only down that first comes alone, without its distance.
 DOWN_ALONE = 3
 # How much of a solid score shows, in percent: as much as a transparent one can lose.
@@ -144,8 +136,8 @@ class Scorebug:
         self._videos = videos
         # What knows the teams' records from the league file, None without a league.
         self.league = league
-        # What the log calls the window. Two windows of one browser have one process.
-        self.tag = f"{number}, process {windows.get_process(handle)}"
+        # What the log calls the window.
+        self.tag = str(number)
         self.look = look
         self._games = games
         self.watcher: Watcher | None = None
@@ -184,11 +176,10 @@ class Scorebug:
         self._asked_front: bool | None = None
         # Whether the score or its notice shows.
         self._is_shown = False
-        # What the log has already: the picture's place, and the video and its score.
-        self.located = False
-        self.reported: tuple[str, str] | None = None
-        # And why the score hides, empty while it shows.
-        self.why_hidden = ""
+        # The last video that had a score, and why its game is lost by now, for the log;
+        # empty while it is there.
+        self.scored = ""
+        self.why_lost = ""
         # Last, so that a window whose scorebug could not be made is not followed.
         events.follow(handle)
 
@@ -246,7 +237,6 @@ class Scorebug:
             self._vanish()
         if source is None or video is None or video == source.video:
             return
-        self._log_hidden(SOMETHING_ELSE, source.video)
         self._keep_game(source)
         source.video = video
         source.new_game(self._games.find_game(video))
@@ -510,18 +500,14 @@ class Scorebug:
         source = watcher
         if video is None or rect is None or source is None:
             # Nothing is forgotten, so the score is still there on return.
-            if rect is None:
-                reason = MINIMIZED
-            else:
-                reason = SOMETHING_ELSE if video is None else NOT_CAPTURED
-            # On another tab it is still about the last video.
-            before = "" if source is None else source.video
-            self._log_hidden(reason, video or before)
+            if video is not None and rect is not None:
+                self._log_lost(NOT_CAPTURED, video)
             self._hide()
             return
         if isinstance(source, ChromeWatcher):
             source.follow(rect)
-        self._report(source)
+        if source.display is not None:
+            self.scored = source.video
         self._show(source, rect, now)
 
     def _show(self, source: Watcher, window: windows.Rect, now: float) -> None:
@@ -532,15 +518,11 @@ class Scorebug:
         if picture is not None:
             self.sheet.put(find_area(window, picture))
         if picture is None or self.look.hidden or source.lost:
-            reason = SWITCHED_OFF if self.look.hidden else NO_PICTURE
-            if isinstance(source, ChromeWatcher) and not self.look.hidden:
-                if source.is_waiting:
-                    self._hide()
-                    return
-                reason = source.why_no_picture or reason
-            self._log_hidden(reason, source.video)
+            if picture is None or source.lost:
+                self._look_for_loss(source)
             self._hide()
             return
+        self._log_found(source)
         # Asked at every update, as the window can move and the screen can change.
         self.place = self._pick_place(window, picture)
         self.overlay.move_to(self.place)
@@ -574,23 +556,15 @@ class Scorebug:
                     display, away_record=str(records[0]), home_record=str(records[1])
                 )
         if not is_beside and isinstance(source, ChromeWatcher) and source.has_strip:
-            # The score would cover it.
-            if display is not None and shown:
-                self._log_hidden(PRECISE_SEEKING, source.video)
-            self._hide()
+            self._hide()  # it would cover the strip
             return
         if not self._is_on_page(display, window, picture, cut_at):
-            if display is not None and shown:
-                self._log_hidden(SCROLLED_AWAY, source.video)
             self._hide()
             return
         where = display, window, picture, cut_at
         is_clear = self._is_clear(*where)
         self._asked_clear = where, is_clear
         if not is_clear:
-            if display is not None and shown:
-                body = self.overlay.body_area(display, window, picture, cut_at)
-                self._log_covered(body, window, source.video)
             self._hide()
             return
         if display is None or not shown:
@@ -603,7 +577,6 @@ class Scorebug:
             solid = self.fade.go_to(shown / SOLID, time.monotonic(), at_once)
             self.last = display, window, picture, cut_at
             self.overlay.show(*self.last, solid)
-            self._log_shown()
         if news:
             self.notice = self.notice or Notice(sheet=self.sheet)
             self.notice.show(news, window, picture)
@@ -724,59 +697,26 @@ class Scorebug:
             case Cover.SCOREBOARD:
                 return SOLID - self.look.transparency
 
-    def _report(self, source: Watcher) -> None:
-        """Log what is new in the window."""
-        if source.picture is not None and not self.located:
-            self.located = True
-            messages.log(f"Found the game picture: {source.picture}")
-        display = source.display
-        if display is None:
-            return  # without a score it is no game, but a channel or another video
-        if self.reported is None or self.reported[0] != source.video:
-            messages.log(f"Watching: {source.video}")
-        # The clock changes all the time, so only the score is worth a line.
-        if self.reported != (source.video, str(display)):
-            self.reported = source.video, str(display)
-            messages.log(f"Score: {display}")
+    def _look_for_loss(self, source: Watcher) -> None:
+        """Log why there is no picture of the game, unless the user put it away."""
+        reason = NO_PICTURE
+        if isinstance(source, ChromeWatcher):
+            if source.is_waiting or source.is_elsewhere:
+                return
+            if not source.is_told:
+                reason = NOT_TOLD
+        self._log_lost(reason, source.video)
 
-    def _log_hidden(self, reason: str, video: str) -> None:
-        """Log why the score of this video hides, if that is new.
-
-        Without a score in the log there is nothing to hide, and a window that closes
-        has its own line.
-        """
-        if reason == self.why_hidden:
+    def _log_lost(self, reason: str, video: str) -> None:
+        """Log that this video's game is lost, if it had a score and that is new."""
+        if self.why_lost or self.scored != video or not windows.is_open(self.handle):
             return
-        if self.reported is None or self.reported[0] != video:
-            return
-        if windows.is_open(self.handle):
-            self.why_hidden = reason
-            messages.log(f"Hidden: {reason}.")
+        self.why_lost = reason
+        where = "" if self.watcher is None else str(self.watcher.moment)
+        messages.log_warning(f"{where} Lost game: {reason}".lstrip())
 
-    def _log_covered(
-        self, body: windows.Rect, window: windows.Rect, video: str
-    ) -> None:
-        """Log that the score hides as another window lies over its place."""
-        if not windows.is_visible(self.handle):
-            return  # nothing is in front: what was behind it is seen in its place
-        if windows.is_cloaked(self.handle):
-            self._log_hidden(OTHER_DESKTOP, video)
-            return
-        if self.why_hidden.endswith(IN_FRONT):
-            return  # only the first one is named: another one later is no news
-        is_beside = self.place != ON
-        over = windows.find_window_over(self.handle, body, is_beside, window)
-        if self.is_itself and self._is_of_our_program(over):
-            return  # a message box of the game belongs to the game
-        app = windows.get_program(over) or UNKNOWN_APP
-        self._log_hidden(app + IN_FRONT, video)
-
-    def _is_of_our_program(self, handle: int) -> bool:
-        """Tell whether another window belongs to the same running program."""
-        return windows.get_process(handle) == windows.get_process(self.handle)
-
-    def _log_shown(self) -> None:
-        """Log that the score is back, if the log has why it was hidden."""
-        if self.why_hidden:
-            self.why_hidden = ""
-            messages.log("Shown again.")
+    def _log_found(self, source: Watcher) -> None:
+        """Log that the game is back, if the log has that it was lost."""
+        if self.why_lost:
+            self.why_lost = ""
+            messages.log(f"{source.moment} Found game again".lstrip())

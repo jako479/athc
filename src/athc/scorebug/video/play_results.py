@@ -1,4 +1,4 @@
-"""Read the new down from the results of a play.
+"""Read the new down, a touchdown or the points of a kick from the results of a play.
 
 The results are a text over the field, with the buttons Instant Replay and Continue
 below it. It is read by template matching: for each line, the row of letters that
@@ -56,6 +56,25 @@ AFTER_CITY = f"{MARKS}1"
 # A city has three words at most, and this one's first word ends with a dot.
 CITY_WORDS = 3
 SAINT = "St."
+# How the game writes a kick that is good. One that is not is wide or blocked.
+GOOD = "good."
+GOOD_KICK = f"The kick is {GOOD}"
+# What comes before that, and the points.
+EXTRA_POINT = 1
+FIELD_GOAL = "attempts a # yard field goal."
+KICKS = {FIELD_GOAL: 3, "for the extra point.": EXTRA_POINT}
+# What comes before the city of a team that scored a touchdown. In 7221 of them in the
+# league's game logs that was always the team that got the six points, and it is never
+# said of one that is called back.
+TOUCHDOWN = "Touchdown,"
+TOUCHDOWN_POINTS = 6
+# What it says of the plays at which the game stops its clock before the play is over: a
+# touchdown, a field goal, good or not, and a touchback.
+EARLY_STOPS = (TOUCHDOWN, FIELD_GOAL, "for a touchback.")
+# What it says of a play that does not count, after a penalty.
+CALLED_BACK = "is called back"
+# What follows the kicker's city, as in "Denver's K1 #3 Jason Elam attempts".
+OF_CITY = "'s"
 # It is one of two cities, so much less closeness tells which. Of 285 new first downs in
 # videos of all sizes 281 are at 0.61 and up with the right one, and with the other one
 # at 0.47 at most.
@@ -129,8 +148,8 @@ MOST_MISFIT = 0.78
 # 9.
 SPOT = 8, 9
 SAME_SPOT = 15
-# How many texts are read at most for the results of one play. Each takes 60 ms and
-# more, and the pictures wait for it.
+# How many times a text is read at most for the results of one play. Each takes 60 ms
+# and more, and the mouse pointer can change the text again and again.
 MOST_READS = 6
 # The sets of letters, by the lines of the recordings that they were trained on, in the
 # order in which they are tried. On 48W1 and 48W4, of 480 lines, those of 720 lines read
@@ -161,6 +180,23 @@ class NewDown:
         if self.city or is_new:
             return is_new and bool(self.city)
         return self.down > 1 or self.to_go % PENALTY_YARDS == 0
+
+
+@dataclass(frozen=True)
+class Kick:
+    """What the results of a play say of a field goal or an extra point that is good."""
+
+    points: int
+    # The team that kicked, as it was read.
+    city: str
+
+
+@dataclass(frozen=True)
+class Touchdown:
+    """What the results of a play say of a touchdown."""
+
+    # The team that scored, as it was read.
+    city: str
 
 
 def closeness(one: str, other: str) -> float:
@@ -244,20 +280,60 @@ def find_down(text: str) -> NewDown | None:
     elif closeness(words[place + 2], GOAL_WORD) < SURE:
         return None
     # The city comes before the down.
-    return NewDown(down, to_go, _find_city(words[:place]))
+    return NewDown(down, to_go, _find_city(words[:place], NEW_FIRST_DOWN))
 
 
-def _find_city(words: list[str]) -> str:
-    """Return the city of the team that has a new first down, empty without one."""
-    close, place = _find_wording(words, NEW_FIRST_DOWN)
+def _find_city(words: list[str], wording: str) -> str:
+    """Return the city that comes after a wording, empty without one."""
+    close, place = _find_wording(words, wording)
     if not close:
         return ""
     city: list[str] = []
-    for word in words[place + 2 : place + 2 + CITY_WORDS]:
+    start = place + len(wording.split())
+    for word in words[start : start + CITY_WORDS]:
         city.append(word)
         if word[-1] in AFTER_CITY and word != SAINT:
             break
     return " ".join(city).rstrip(AFTER_CITY)
+
+
+def find_kick(text: str) -> Kick | None:
+    """Find a good kick in the results of a play; None without one, if it does not
+    count, or if it is not clear whose it was."""
+    words = text.replace("-", " ").split()
+    close, place = _find_wording(words, GOOD_KICK)
+    # The rest of it is the same for one that is wide.
+    if not close or closeness(words[place + 3], GOOD) < SURE:
+        return None
+    if _find_wording(words, CALLED_BACK)[0]:
+        return None
+    ends = [
+        count for count, word in enumerate(words[:CITY_WORDS], 1) if OF_CITY in word
+    ]
+    if not ends:
+        return None
+    city = " ".join(words[: ends[0]]).removesuffix(OF_CITY)
+    points = next(
+        (KICKS[each] for each in KICKS if _find_wording(words, each)[0]), None
+    )
+    return None if points is None else Kick(points, city)
+
+
+def find_touchdown(text: str) -> Touchdown | None:
+    """Find a touchdown in the results of a play; None without one, or if it does not
+    count."""
+    words = text.replace("-", " ").split()
+    city = _find_city(words, TOUCHDOWN)
+    if not city or _find_wording(words, CALLED_BACK)[0]:
+        return None
+    return Touchdown(city)
+
+
+def stops_clock_early(text: str) -> bool:
+    """Tell whether the results are those of a play whose clock stopped before it was
+    over."""
+    words = text.replace("-", " ").split()
+    return any(_find_wording(words, each)[0] for each in EARLY_STOPS)
 
 
 def _fit(frame: Image, picture: Picture, row: int) -> float:
@@ -726,44 +802,58 @@ def _is_same(one: Image, other: Image) -> bool:
     return float(cv2.blur(cv2.absdiff(one, other), SPOT).max()) <= SAME_SPOT
 
 
+# What the results of a play can tell.
+type Told = NewDown | Kick | Touchdown
+
+
 class ResultsReader:
-    """Reads the new down off the results of one play."""
+    """Reads the new down, or who scored, off the results of one play.
+
+    Looking takes a moment. Reading takes longer than several pictures are up, so it is
+    for a thread of its own, and no look may come meanwhile.
+    """
 
     def __init__(self) -> None:
-        # The text that was read last, the down in it if it told one, and how many sets
-        # of letters were tried on it.
-        self._area: Image | None = None
-        self._new_down: NewDown | None = None
-        self._tried = 0
+        # The text that was looked at last, and how often one was read.
+        self._text: Image | None = None
         self._reads = 0
         # How much wider than high the buttons are, None before they were seen.
         self.stretch: float | None = None
+        # Whether a text said that the game's clock stopped before the play was over.
+        self.clock_stopped_early = False
 
-    def read(self, frame: Image, picture: Picture) -> NewDown | None:
-        """Return the down that the results tell; None if they tell none for sure.
-
-        A text that did not change is not read again. But if it told no down the next
-        look tries the next set of letters, as all three at once would take too long.
-        """
+    def look(self, frame: Image, picture: Picture) -> Image | None:
+        """Cut the text out to be read; None if there is none, or still the same."""
         found = line_up(frame, picture)
         if found is None:
             return None
         place, row = found
         self.stretch = place.stretch
         height = row - ABOVE_BUTTONS
-        area = place.cut_color(frame, TEXT_LEFT, TEXT_TOP, TEXT_WIDTH, height)
-        if self._area is None or not _is_same(self._area, area):
-            self._area, self._new_down, self._tried = area, None, 0
-        is_open = self._new_down is None and self._tried < len(SETS)
-        if is_open and self._reads < MOST_READS:
-            text = load_letters(SETS[self._tried]).read(area)
-            self._tried += 1
+        text = place.cut_color(frame, TEXT_LEFT, TEXT_TOP, TEXT_WIDTH, height)
+        if self._text is not None and _is_same(self._text, text):
+            return None
+        self._text = text
+        return text if self._reads < MOST_READS else None
+
+    def read(self, text: Image) -> Told | None:
+        """Return what a text tells for sure, by the first letters that can read it."""
+        for lines in SETS:
+            if self._reads == MOST_READS:
+                break
             self._reads += 1
-            new_down = None if text is None else find_down(text)
+            words = load_letters(lines).read(text)
+            if words is None:
+                break
+            if stops_clock_early(words):
+                self.clock_stopped_early = True
+            new_down = find_down(words)
             if new_down is not None and new_down.is_whole:
-                self._new_down = new_down
-            elif text is None or UNKNOWN in text:
-                # Too blurry, or under the mouse pointer: other letters would only
-                # guess.
-                self._tried = len(SETS)
-        return self._new_down
+                return new_down
+            points = find_kick(words) or find_touchdown(words)
+            if points is not None:
+                return points
+            if UNKNOWN in words:
+                # It is under the mouse pointer: other letters would only guess.
+                break
+        return None

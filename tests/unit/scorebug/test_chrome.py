@@ -17,6 +17,7 @@ from athc.scorebug.video.chrome import (
     EVENT_OBJECT_REORDER,
     EVENT_SYSTEM_SCROLLINGEND,
     OBJID_CURSOR,
+    VALUE,
     ChromeAsker,
     ChromeVideos,
     VideoPlace,
@@ -279,6 +280,7 @@ class Element:
         self.CurrentClassName = name
         self.CurrentAutomationId = number
         self.around = around
+        self.address = ""
         # What is found in it, by what is asked for.
         self.has: dict[str, Element] = {}
 
@@ -288,6 +290,10 @@ class Element:
             raise GoneError
         left, top, right, bottom = self.box
         return SimpleNamespace(left=left, top=top, right=right, bottom=bottom)
+
+    def GetCurrentPropertyValue(self, number: int) -> str:
+        assert number == VALUE
+        return self.address
 
     def FindFirst(self, _scope: int, condition: str) -> "Element | None":
         return self.has.get(condition)
@@ -340,6 +346,13 @@ def test_places_are_told_from_the_corner_of_the_window(page: PageAsker):
     assert page.ask(OTHER) == VideoPlace(
         (1000, 800), Rect(50, 150, 640, 360), Rect(0, 80, 1000, 720)
     )
+
+
+def test_tells_the_address_of_the_page(page: PageAsker):
+    page.page.address = "https://www.youtube.com/watch?v=DAGKVt3Gq0s&t=125s"
+    place = page.ask(OTHER)
+    assert place is not None
+    assert place.address == page.page.address
 
 
 @pytest.mark.parametrize("box", [None])

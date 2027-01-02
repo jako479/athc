@@ -20,36 +20,15 @@ def test_unreadable_frames_keep_the_last_score():
     assert tracker.score == Score(7, 0)
 
 
-@pytest.mark.parametrize("read", [Score(7, 3 + 8)])
-def test_likely_gain_counts_from_a_single_frame(read):
+@pytest.mark.parametrize(
+    "read", [Score(8, 3), Score(7, 3 + 8), Score(7, 12), Score(6, 3), Score(0, 0)]
+)
+def test_every_score_counts_from_a_single_frame(read):
+    """Also a lower one, as in a video that is played again from the start."""
     tracker = tracker_at(7, 3)
     assert tracker.update(read)
     assert tracker.score == read
-
-
-@pytest.mark.parametrize("read", [Score(7, 12), Score(6, 3)])
-def test_unlikely_score_must_be_read_twice(read):
-    tracker = tracker_at(7, 3)
     assert not tracker.update(read)
-    assert tracker.score == Score(7, 3)
-    assert not tracker.update(None)
-    assert tracker.update(read)
-    assert tracker.score == read
-
-
-def test_known_score_in_between_clears_an_unlikely_one():
-    tracker = tracker_at(7, 3)
-    tracker.update(Score(0, 0))
-    tracker.update(Score(7, 3))
-    assert not tracker.update(Score(0, 0))
-    assert tracker.score == Score(7, 3)
-
-
-def test_two_different_unlikely_scores_do_not_confirm_each_other():
-    tracker = tracker_at(7, 3)
-    assert not tracker.update(Score(0, 0))
-    assert not tracker.update(Score(30, 30))
-    assert tracker.score == Score(7, 3)
 
 
 @pytest.mark.parametrize(("told", "has_ball"), [(False, False), (None, True)])

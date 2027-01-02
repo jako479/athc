@@ -20,9 +20,9 @@ TITLE = "score overlay capture test"
 class Recorder(Watcher):
     last = np.zeros((1, 1, 4), np.uint8)
 
-    def take(self, frame):
+    def take(self, frame, at=None):
         self.last = frame.copy()
-        return super().take(frame)
+        return super().take(frame, at)
 
 
 def test_the_score_bug_is_on_the_screen_but_never_in_the_capture(sheet):

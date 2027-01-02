@@ -46,10 +46,38 @@ athc standings                  DONE
 
 ## scorebug
 
+- The whole scoreboard (2027-01-01): the yard line and whose it is, the wind, and
+  each team's situation number are read and kept with the down and the clock,
+  for later. Nothing shows them yet. The points per quarter are not read any
+  more: the score counts if both totals are clear, which also reads half-drawn
+  scoreboards.
+- The log (2027-01-01) has one line for each video, with its address, and then
+  only what was missed, could not be read or was wrong, with the time in the
+  video and in the game. Why a score bug hid, each score and the clocks that
+  were hard to read are not in it any more.
+- Nothing waits for the reading (2027-01-01): the capture only copies each
+  picture, one thread reads the copies, and another one the long texts: the
+  results of a play, a penalty and the stadium screen. Before, reading the
+  results stopped everything for 75 ms and more, and a scoreboard that was
+  up for 20 to 100 ms meanwhile was missed, mostly after punts and turnovers.
+  One look at the results is enough now, also when they are gone, and they
+  tell the points of a touchdown, a good field goal and an extra point.
+- After a time-out (2027-01-01) the down and the ball stay if the second
+  scoreboard is not clear. FLAG also goes if the scoreboard was missed.
+- Quarters (2027-01-01): the referee's "End of quarter", "End of half" and
+  "End of regulation time" set our clock to 0:00, and it stays there. The box
+  "chooses to receive" starts the 1st quarter, the 3rd and overtime at 15:00,
+  with the kicker's ball. The scoreboard starts the others. Before, the end
+  of a play at 0:00 went to the next one by itself, which showed the 3rd
+  quarter before halftime and overtime after the last play.
+- Half-drawn scoreboards (2027-01-01): what is clear on one counts also if its
+  score is not.
+- Scores (2027-01-01): every score that is read counts at once. A lower one
+  had to be read twice, so a game that was played again kept its old score
+  past the first scoreboard.
 - Touchdowns (2027-01-01): every network's bar gives way to that network's own
   TOUCHDOWN, in the team's colors, and comes back. Then its points change. A caller
-  sets `touchdown` on a `Display`; nothing does yet, as the touchdown is not
-  told from the picture. Each network has a file of its own in
+  sets `touchdown` on a `Display`; nothing does yet. Each network has a file of its own in
   `src/athc/scorebug/touchdown/`.
 - Pictures (2027-01-01): `docs/images/scorebug` has a folder for each network,
   one for the colors, and a README that lists every picture. `redraw.py` draws
@@ -94,8 +122,8 @@ athc standings                  DONE
   pictures, fonts, tests, picture tools and documents.
 - Penalties and the new down (2027-01-01): FLAG shows in place of the down
   while the referee has a penalty up, known by the words "please choose:"
-  below him. The new down, and the team with the ball, show as soon as the
-  results of the play are up, mostly 0.8 seconds before the scoreboard. Their
+  below him. The new down, and the team with the ball, show right after the
+  results of the play come up, mostly 0.8 seconds before the scoreboard. Their
   text is read by template matching, with letters trained in athc-experiments
   and lined up by the two buttons below it. Checked on videos of every size
   that the league has: 707 of 720 plays told, none wrong. Where the mouse
@@ -141,7 +169,7 @@ athc standings                  DONE
   `src/athc/cli/scorebug.py`, the tests in `tests/unit/scorebug/` with their
   frames and clips in `data/`, the picture tools in
   `tools/scorebug/` and their pictures in `docs/images/scorebug/`.
-- Tests: `tests/unit/scorebug` (5,045), `tests/integration/test_scorebug.py`
+- Tests: `tests/unit/scorebug` (3,431), `tests/integration/test_scorebug.py`
   for the command, and `tests/ai_driven`, a test on two games and two
   YouTube videos that is run by hand. The hand-run test passed on
   2026-12-31, before the game's own window was read by its picture: that has

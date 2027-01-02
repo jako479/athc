@@ -1,6 +1,7 @@
 """Which windows can show a game, and what plays in them."""
 
 import re
+from urllib.parse import parse_qs, urlsplit
 
 from athc.scorebug import windows
 
@@ -19,6 +20,15 @@ def video_title(window_title: str) -> str:
     name = window_title.split(YOUTUBE)[0]
     # A count of unread notifications, such as "(3) ", comes and goes.
     return re.sub(r"^\(\d+\+?\) ", "", name)
+
+
+def short_link(address: str) -> str:
+    """Return the short address of the YouTube video on a page, empty without one."""
+    page = urlsplit(address)
+    video = parse_qs(page.query).get("v", [""])[0]
+    if not video and page.path.startswith("/live/"):
+        video = page.path.split("/")[2]
+    return f"https://youtu.be/{video}" if video else ""
 
 
 def find_week(video: str) -> int | None:

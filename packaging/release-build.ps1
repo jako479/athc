@@ -86,6 +86,7 @@ Write-Host "  Freezing with PyInstaller..."
     --distpath $distDir --workpath (Join-Path $buildDir "pyinstaller") `
     --specpath $buildDir `
     --copy-metadata athc --collect-submodules athc --collect-data athc `
+    --collect-submodules winrt `
     --collect-binaries ortools `
     (Join-Path $scriptRoot "entry.py")
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }

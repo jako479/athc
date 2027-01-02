@@ -4,14 +4,14 @@ All of them are on the scoreboard of the play-calling screen. The time is also o
 clock at the bottom of the field, which shows between plays.
 """
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 
 import cv2
 import numpy as np
 
 from athc.scorebug.display import GOAL, OVERTIME, Play
-from athc.scorebug.messages import log_rarely
 from athc.scorebug.picture import Image, Picture, best_match, load_image
+from athc.scorebug.video.board_details import UNREAD, Details
 from athc.scorebug.video.scoreboard import (
     HIGHEST,
     STRIP_X,
@@ -49,14 +49,16 @@ LONGEST_QUARTER = 15 * 60
 # quarter, the 4th quarter or overtime.
 TWO_MINUTES = 120
 LATE_QUARTERS = (2, 4, OVERTIME)
+# The quarters that a coin toss comes after: none yet, the 2nd and the 4th.
+BEFORE_A_TOSS = (0, 2, 4)
 
 TIMEOUTS_X = 408
 TIMEOUTS_YS = (237, 276)
 # These digits are tiny, but there are only four to tell apart.
 MIN_TIMEOUTS_MATCH = 0.50
 MIN_TIMEOUTS_LEAD = 0.30
-# What each team has after a coin toss.
-TIMEOUTS_AT_START = 3
+# What each team has after a coin toss, and after the one that overtime starts with.
+TIMEOUTS_AT_START, TIMEOUTS_IN_OVERTIME = 3, 2
 
 # The down and the yards to go look the same as the timeouts.
 DOWN_PLACE = 538, 237
@@ -158,6 +160,7 @@ class Situation:
     down: int | None = None
     to_go: int | None = None
     away_has_ball: bool | None = None
+    details: Details = UNREAD
 
     def filled_from(self, before: "Situation | None") -> "Situation":
         """Return this read, with what is unclear now but was clear a moment ago.
@@ -167,7 +170,7 @@ class Situation:
         """
         if before is None:
             return self
-        filled = self
+        filled = replace(self, details=self.details.filled_from(before.details))
         if filled.down is None:
             filled = replace(filled, down=before.down, to_go=before.to_go)
         if filled.away_has_ball is None:
@@ -179,18 +182,16 @@ class Situation:
 class SituationTracker:
     """Keeps the last clear read of each part."""
 
-    # With nothing read yet, a game is at the start of its 1st quarter.
-    quarter: int | None = 1
+    # With nothing read yet, a game is before its coin toss, which starts quarter 1.
+    quarter: int | None = 0
     seconds_left: int | None = LONGEST_QUARTER
     away_timeouts: int | None = None
     home_timeouts: int | None = None
     down: int | None = None
     to_go: int | None = None
     away_has_ball: bool | None = None
-    # The quarter that the 0:00 on the clock leads to, kept so that the same 0:00
-    # never leads one further: a try after a touchdown on the last play of a quarter
-    # has a score screen that says 0:00 and the old quarter again.
-    _after_zero: int | None = field(default=None, compare=False, repr=False)
+    # What nothing shows yet.
+    details: Details = UNREAD
 
     @property
     def is_two_minute_time(self) -> bool:
@@ -202,6 +203,23 @@ class SituationTracker:
 
     def update(self, read: Situation) -> None:
         """Take in a score screen."""
+        self._update_time(read)
+        # These are blank for a kick, so nothing of the last play may stay.
+        self.down, self.to_go = read.down, read.to_go
+        self.away_has_ball = read.away_has_ball
+        self.details = read.details.filled_from(self.details.after_a_play())
+
+    def update_clear(self, read: Situation) -> None:
+        """Take in a score screen that is only half drawn. What is not clear stays."""
+        self._update_time(read)
+        if read.down is not None:
+            self.down, self.to_go = read.down, read.to_go
+        if read.away_has_ball is not None:
+            self.away_has_ball = read.away_has_ball
+        self.details = read.details.filled_from(self.details)
+
+    def _update_time(self, read: Situation) -> None:
+        """Take in the quarter, the time and the timeouts, as far as they are clear."""
         if read.quarter not in (None, self.quarter):
             self.quarter = read.quarter
             self.seconds_left = None  # that was the old quarter's
@@ -211,34 +229,6 @@ class SituationTracker:
             self.away_timeouts = read.away_timeouts
         if read.home_timeouts is not None:
             self.home_timeouts = read.home_timeouts
-        # These are blank for a kick, so nothing of the last play may stay.
-        self.down, self.to_go = read.down, read.to_go
-        self.away_has_ball = read.away_has_ball
-        after = self._after_zero
-        if read.quarter is not None and read.quarter not in (after, (after or 0) - 1):
-            # Some other quarter: the video was wound somewhere else.
-            self._after_zero = None
-        self.see_time(read.seconds_left)
-
-    def see_time(self, seconds_left: int | None) -> None:
-        """Take note of the time on our clock.
-
-        A time between 0:00 and 15:00 says that the quarter is being played, so its
-        own 0:00 will be a new one.
-        """
-        if seconds_left is not None and 0 < seconds_left < LONGEST_QUARTER:
-            self._after_zero = None
-
-    def end_quarter(self) -> None:
-        """Take in the end of a play with 0:00 on our clock: 15:00, the next quarter.
-
-        The quarter goes up once for the same 0:00, and never past overtime.
-        """
-        if self._after_zero is None and self.quarter is not None:
-            self._after_zero = min(self.quarter + 1, OVERTIME)
-        if self._after_zero is not None:
-            self.quarter = self._after_zero
-        self.seconds_left = LONGEST_QUARTER
 
     def see_results(self, down: int, to_go: int, away_has_ball: bool | None) -> None:
         """Take in the new down that the results of a play tell.
@@ -246,27 +236,38 @@ class SituationTracker:
         None for the ball leaves it where it is.
         """
         self.down, self.to_go = down, to_go
+        self.details = self.details.after_a_play()
         if away_has_ball is not None:
             self.away_has_ball = away_has_ball
 
-    def start_after_toss(self, away_kicks: bool | None) -> None:
-        """Take in a coin toss: three timeouts each, no down, the kicker's ball.
-
-        The quarter and the time are not its business: they turn at 0:00.
-        """
-        self.away_timeouts = self.home_timeouts = TIMEOUTS_AT_START
+    def forget_down(self) -> None:
+        """Take note that the down is not known, or that there is none."""
         self.down = self.to_go = None
+        self.details = self.details.after_a_play()
+
+    def end_quarter(self) -> None:
+        """Take in the referee, who says that the quarter is over."""
+        self.seconds_left = 0
+
+    def start_after_toss(self, away_kicks: bool | None) -> None:
+        """Take in the box after a coin toss, or before the second half.
+
+        It starts the next quarter at 15:00, with no down, the kicker's ball, and three
+        timeouts each, or two in overtime. It is up for many pictures, and the first one
+        does it.
+        """
+        if self.quarter in BEFORE_A_TOSS:
+            self.quarter += 1
+        self.seconds_left = LONGEST_QUARTER
+        is_overtime = self.quarter == OVERTIME
+        timeouts = TIMEOUTS_IN_OVERTIME if is_overtime else TIMEOUTS_AT_START
+        self.away_timeouts = self.home_timeouts = timeouts
+        self.forget_down()
         # The team that kicks counts as the one with the ball.
         self.away_has_ball = away_kicks
 
     def update_clock(self, seconds_left: int) -> None:
-        """Take in the clock on the field, which never changes the quarter.
-
-        Only 0:00 or a score screen does, also where a video was wound back.
-        """
-        after = self._after_zero
-        if seconds_left == 0 and after is not None and after == self.quarter:
-            return  # still the 0:00 that led to this quarter
+        """Take in the clock on the field. It does not say which quarter it is."""
         self.seconds_left = seconds_left
 
 
@@ -513,13 +514,4 @@ def is_field_clock_gone(frame: Image, picture: Picture) -> bool:
 def read_field_clock(frame: Image, picture: Picture) -> int | None:
     """Read the seconds left off the clock on the field, if it is there."""
     numbers = _match_field_clock(frame, picture)
-    left = _time_left(numbers, MIN_FIELD_MATCH, MIN_FIELD_LEAD)
-    if left is None and min(number.match for number in numbers) >= ALMOST_A_CLOCK:
-        minutes, seconds = numbers
-        log_rarely(
-            "field clock",
-            f"The clock on the field is not clear: maybe {minutes.value}:"
-            f"{seconds.value:02} (match {minutes.match:.2f} and {seconds.match:.2f}, "
-            f"lead {minutes.lead:.2f} and {seconds.lead:.2f}).",
-        )
-    return left
+    return _time_left(numbers, MIN_FIELD_MATCH, MIN_FIELD_LEAD)

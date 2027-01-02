@@ -55,6 +55,30 @@ def test_game_time_goes_on_from_where_it_stood(now):
     assert game.now() == start + 4
 
 
+@pytest.mark.parametrize(
+    ("came", "expected"),
+    [
+        # Before the pause, in it and after it. It started at 103 and ended at 163.
+        (102.0, 2),
+        (104.0, 3),
+        (163.0, 3),
+        (164.0, 4),
+    ],
+)
+def test_a_picture_counts_from_when_it_came(now, came, expected):
+    """It can be read a moment later, and the time never goes back."""
+    game = GameTime()
+    start = game.now()
+    now[0] = 103.0
+    game.hold(True)
+    assert game.now(came) == start + min(expected, 3)
+    now[0] = 163.0
+    game.hold(False)
+    now[0] = 170.0
+    # One from before a pause that is over counts from its end.
+    assert game.now(came) == start + max(expected, 3)
+
+
 MESSAGES = [
     ("game_paused", Message.PAUSED),
     ("quit_question", Message.QUIT),

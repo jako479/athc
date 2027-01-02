@@ -449,20 +449,6 @@ def is_clear(handle: int, area: Rect, window: Rect | None) -> bool:
     return window is not None and not _find_covering(handle, area, window)
 
 
-def find_window_over(
-    handle: int, area: Rect, is_beside: bool, window: Rect | None
-) -> int:
-    """Return the window that lies on a corner of this area or on its middle, 0 if there
-    is none.
-
-    It is looked for as is_free does if the area may be beside the window, else as
-    is_clear does, by the window's own place.
-    """
-    if is_beside:
-        return _find_in_front(handle, area)
-    return 0 if window is None else _find_covering(handle, area, window)
-
-
 def _find_covering(handle: int, area: Rect, window: Rect) -> int:
     """Return the window seen in place of this one, whose own place is given; 0 if there
     is none."""

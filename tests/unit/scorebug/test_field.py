@@ -11,7 +11,7 @@ import pytest
 from athc.scorebug.display import Play
 from athc.scorebug.picture import Picture
 from athc.scorebug.sources import GAME
-from athc.scorebug.video import reader
+from athc.scorebug.video import pause
 from athc.scorebug.video.reader import GameReader
 from tests.unit.scorebug.conftest import CLIP_FRAME, CLIP_PLACES, WHOLE
 from tests.unit.scorebug.test_reader import FRAME, Field, field, shown
@@ -111,7 +111,7 @@ def test_a_black_frame_changes_nothing(frame, playing):
 
 def test_the_snap_is_found_though_a_black_frame_came_before(clip, frame, monkeypatch):
     frames, game, now = clip("two_plays"), GameReader(), [0.0]
-    monkeypatch.setattr(reader.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(pause.time, "monotonic", lambda: now[0])
     for number in range(1590, 1832):
         now[0] = number * CLIP_FRAME
         assert not game.after_snap

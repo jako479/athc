@@ -1,16 +1,20 @@
 """Capture a window live, read the game in it, and pause it when the game is paused."""
 
+import math
 import threading
 import time
+from collections import deque
 from collections.abc import Callable
 from types import FunctionType
 from typing import cast
 
+from athc.plural import count_noun
 from athc.scorebug import messages
 from athc.scorebug.display import Cover, Display
 from athc.scorebug.messages import about_window
 from athc.scorebug.picture import GAME_HEIGHT, Image, Picture
 from athc.scorebug.sources import DISCORD, GAME, find_week
+from athc.scorebug.video.background import AtOnce, Background, ReadingThread
 from athc.scorebug.video.locate import (
     cut_sides,
     find_picture,
@@ -18,10 +22,12 @@ from athc.scorebug.video.locate import (
     same_sides,
     still_there,
 )
+from athc.scorebug.video.mishaps import Mishaps, Moment
 from athc.scorebug.video.pause import GameScreen, Message, read_message, read_screen
 from athc.scorebug.video.reader import GameReader
 from athc.scorebug.video.screens import cut_view, is_break, is_main_menu
 from athc.scorebug.video.toss import is_blank
+from athc.scorebug.video.video_time import VideoTime
 
 # Seconds between checks that the picture is still in place, and between searches
 # while it is nowhere to be found.
@@ -38,6 +44,12 @@ MOVED_BY = 5
 SAME_WITHIN = 0.01
 # The picture is gone only after its time, and not right at it.
 JUST_AFTER = 0.001
+# How many pictures wait at most until they are read. A scoreboard can be up for a
+# single one, and the reading can stop for a moment, as while the start of an animation
+# is drawn. At 60 pictures a second these are 0.13 seconds.
+MOST_WAITING = 8
+# Seconds between two lines in the log about frames that were not read.
+DROPPED_EVERY = 10.0
 
 
 def _is_elsewhere(before: Picture, now: Picture) -> bool:
@@ -53,7 +65,11 @@ def _is_elsewhere(before: Picture, now: Picture) -> bool:
 
 
 class Watcher:
-    """Reads every frame of one window, and searches for the picture on the side."""
+    """Reads every frame of one window, and searches for the picture on the side.
+
+    The capture only keeps a copy of each frame, as it waits for nobody: what comes
+    while it is busy is lost. They are read on another thread, one after the other.
+    """
 
     def __init__(self) -> None:
         self.closed = threading.Event()
@@ -72,8 +88,28 @@ class Watcher:
         # The video that plays in the window, and the game in it.
         self.video = ""
         self.game = GameReader()
+        # Where its games have read what takes long, and the thread that does it.
+        self._background: Background = AtOnce()
+        self._aside: ReadingThread | None = None
+        # The frames that are not read yet, with when they came and the game then.
+        self._waiting: deque[tuple[Image, float, GameReader]] = deque(
+            maxlen=MOST_WAITING
+        )
+        self._has_waiting = threading.Event()
+        # How many frames went unread as too many waited, and when that was last logged.
+        self._dropped = 0
+        self._dropped_told_at = -math.inf
         # What the log calls the window.
         self.tag = ""
+        # What tells how far into the video it is, None where no video plays. How far it
+        # was in the last frame that was read.
+        self.times: VideoTime | None = None
+        self._in_video: float | None = None
+        # What finds out what goes wrong with the game.
+        self._mishaps = Mishaps(self._log_mishap)
+        # The video whose line is in the log, and whether its game is one from before.
+        self._logged: str | None = None
+        self._is_back = False
         self._paused = False
         # What stops the game itself: its window is not in front, or one of its messages
         # or one of its own screens is up.
@@ -107,6 +143,17 @@ class Watcher:
 
     def _come_back(self) -> None:
         """Do what is needed when the window rests no more."""
+
+    @property
+    def link(self) -> str:
+        """The video's short address, empty if it is not known."""
+        return ""
+
+    @property
+    def moment(self) -> Moment:
+        """Where the video and its game are right now."""
+        game = self.game
+        return Moment(self._in_video, game.situation.quarter, game.seconds_left)
 
     @property
     def lost(self) -> bool:
@@ -214,7 +261,7 @@ class Watcher:
     def new_game(self, game: GameReader | None = None) -> None:
         """Start over for a new video, or go on with a game from before."""
         with self._lock:
-            self.game = game or GameReader()
+            self._go_on_with(game or GameReader())
             # A game from before comes back with another picture than it left with.
             self.game.look_away()
             self._candidate = None  # that was the last video
@@ -222,7 +269,17 @@ class Watcher:
             self._screen = None
             self._keep_time()
             self.on_break = False
+            self._mishaps.start_over()
+            self._logged, self._is_back = None, game is not None
+            self._in_video = None
         self._sides = None  # the next video may have another shape
+
+    def _go_on_with(self, game: GameReader) -> None:
+        """Put the last game away, and read this one from now on. Needs the lock."""
+        # It can be kept for long, and must not keep this watcher with it.
+        self.game.background = AtOnce()
+        self.game = game
+        game.background = self._background
 
     def set_in_front(self, in_front: bool) -> None:
         """Take note whether the window is in front, for a game that needs to be."""
@@ -284,10 +341,47 @@ class Watcher:
         new_game() is for another video: it also forgets the strips beside the picture,
         which would then count as lost.
         """
-        self.game = GameReader()
+        if self._has_started:
+            self._log_video()
+            messages.log(f"{Moment(self._in_video)} Game quit".lstrip())
+        self._mishaps.start_over()
+        self._go_on_with(GameReader())
         self.on_break = False
         self._screen = None
         self._keep_time()
+
+    @property
+    def _has_started(self) -> bool:
+        """Tell whether anything of a game was read: its score, or its stadium screen,
+        which comes before it has one."""
+        return self.game.display is not None or self.game.has_record
+
+    def _log_video(self) -> None:
+        """Log which video this is, once."""
+        if self._logged == self.video:
+            return
+        self._logged = self.video
+        what = "Back to video" if self._is_back else "New video"
+        if self.video == GAME:
+            what = "Game window"
+        messages.log(f"{what}: {self.video} {self.link}".rstrip())
+
+    def _log_mishap(self, moment: Moment, text: str) -> None:
+        """Log what went wrong, below the line of its video."""
+        self._log_video()
+        messages.log_warning(f"{moment} {text}".lstrip())
+
+    def _look_for_mishaps(self, at: float | None) -> None:
+        """Log what this frame tells to have gone wrong. Needs the lock."""
+        if self.times is not None:
+            moment = time.monotonic() if at is None else at
+            self._in_video = self.times.find(self.video, moment)
+            if self.times.was_skipped():
+                # What we showed is of another part of the game.
+                self._mishaps.start_over()
+        self._mishaps.look(self.game, self._in_video)
+        if self._has_started:
+            self._log_video()
 
     def _forget_pause(self) -> None:
         """Take the game as going on, until a frame says otherwise. Needs the lock.
@@ -312,6 +406,8 @@ class Watcher:
         """Start capturing the window."""
         from windows_capture import Frame, InternalCaptureControl, WindowsCapture
 
+        if self.video != GAME:
+            self.times = VideoTime()
         # Only this window's own picture is captured, so the overlay on top of it
         # can never be read back.
         capture = WindowsCapture(
@@ -322,10 +418,11 @@ class Watcher:
             if self.closed.is_set():
                 control.stop()
                 return
-            self._on_frame(frame.frame_buffer)
+            self._keep(frame.frame_buffer)
 
         def on_closed() -> None:
             self.closed.set()
+            self._has_waiting.set()
             self._tell_news()
 
         capture.event(cast(FunctionType, on_frame_arrived))
@@ -335,14 +432,64 @@ class Watcher:
         except Exception:
             self.closed.set()  # the window may just have closed
             raise
-        threading.Thread(target=self._keep_located, daemon=True).start()
+        self._aside = ReadingThread(self._lock, self._tell_news, self._report_error)
+        with self._lock:
+            self._background = self.game.background = self._aside
+        for work in (self._read_aside, self._keep_reading, self._keep_located):
+            threading.Thread(target=work, daemon=True).start()
 
-    def _on_frame(self, frame: Image) -> None:
-        """Read one captured frame; a bad one does not end the capture."""
-        # The capture's thread is not one of Python's, so nothing stays set there.
+    def _keep(self, frame: Image) -> None:
+        """Keep a copy of a captured frame until it is read: its memory is used again
+        for the next one."""
+        if self.paused:
+            self._looked_away = True
+            return
+        if len(self._waiting) == MOST_WAITING:
+            self._dropped += 1  # the oldest one goes
+        self._waiting.append((frame.copy(), time.monotonic(), self.game))
+        self._has_waiting.set()
+
+    def _keep_reading(self) -> None:
+        """Read the frames as they come, until the window is closed."""
+        while not self.closed.is_set():
+            # Now and then without one, as not everything that closes it says so here.
+            self._has_waiting.wait(timeout=1)
+            self._has_waiting.clear()
+            self._read_waiting()
+        self._waiting.clear()
+        if self._aside is not None:
+            self._aside.stop()
+
+    def _read_waiting(self) -> None:
+        """Read every frame that waits, but none of another game than is on now."""
+        while self._waiting and not self.closed.is_set():
+            frame, at, game = self._waiting.popleft()
+            if game is self.game:
+                self._on_frame(frame, at)
+        self._tell_dropped()
+
+    def _tell_dropped(self) -> None:
+        """Log that frames went unread, but not every time."""
+        now = time.monotonic()
+        if not self._dropped or now - self._dropped_told_at < DROPPED_EVERY:
+            return
+        dropped, self._dropped, self._dropped_told_at = self._dropped, 0, now
+        if self._logged is not None:
+            with about_window(self.tag):
+                text = f"Dropped {count_noun(dropped, 'frame')}"
+                self._log_mishap(self.moment, text)
+
+    def _read_aside(self) -> None:
+        """Read what takes long, until the window is closed."""
+        if self._aside is not None:
+            with about_window(self.tag):
+                self._aside.run()
+
+    def _on_frame(self, frame: Image, at: float | None = None) -> None:
+        """Read one frame, which came at this moment; a bad one ends nothing."""
         with about_window(self.tag):
             try:
-                self.take(frame)
+                self.take(frame, at)
                 self._tell_news()
             except Exception as error:
                 self._report_error(error)
@@ -350,11 +497,17 @@ class Watcher:
     def stop(self) -> None:
         """Stop capturing."""
         self.closed.set()
+        self._has_waiting.set()
+        with self._lock:
+            self._background = self.game.background = AtOnce()
         if self._control is not None and not self._control.is_finished():
             self._control.stop()
 
-    def take(self, frame: Image) -> bool:
-        """Read one captured frame; return True if the score or a name changed."""
+    def take(self, frame: Image, at: float | None = None) -> bool:
+        """Read one captured frame; return True if the score or a name changed.
+
+        `at` is when it came, by time.monotonic(), if that was not right now.
+        """
         self.frames += 1
         game, picture = self.game, self._find_place(frame)
         if self._frame_wanted.is_set():
@@ -378,7 +531,8 @@ class Watcher:
             self._look_for_pause(frame, picture)
             if self._screen is not None:
                 return False  # nothing on it tells of the game
-            changed = self._read_game(frame, picture)
+            changed = self._read_game(frame, picture, at)
+            self._look_for_mishaps(at)
             at_break = is_break(frame, picture)
             # That scoreboard may be there for a single frame, which the browser can
             # skip. The field comes right after it.
@@ -387,13 +541,15 @@ class Watcher:
         self._check_place(frame, picture, is_seen)
         return changed
 
-    def _read_game(self, frame: Image, picture: Picture) -> bool:
+    def _read_game(
+        self, frame: Image, picture: Picture, at: float | None = None
+    ) -> bool:
         """Have the game read a frame, with what is known of its video; return True if
         the score or a name changed. Needs the lock."""
         self.game.week = find_week(self.video)
         # Beside the game's own window nothing is sped up or slowed down.
         self.game.clock.measures = self.video != GAME
-        return self.game.read(frame, picture)
+        return self.game.read(frame, picture, at)
 
     def _find_place(self, frame: Image) -> Picture | None:
         """Return where the picture is in this frame, as far as that is known."""
@@ -417,6 +573,7 @@ class Watcher:
         if self._looked_away:
             self._looked_away = False
             self.game.look_away()
+            self._mishaps.start_over()
 
     def _check_place(self, frame: Image, picture: Picture, is_seen: bool) -> None:
         """Look whether a frame that was read tells that the picture has moved.

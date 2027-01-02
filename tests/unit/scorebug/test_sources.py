@@ -9,6 +9,7 @@ from athc.scorebug.sources import (
     find_season,
     find_sources,
     find_week,
+    short_link,
     video_title,
     whats_on,
 )
@@ -50,6 +51,20 @@ def test_finds_all_of_them_the_one_used_last_first(opened):
     opened[5] = "Chat", "Discord.exe"
     opened[9] = "Game - YouTube", "chrome.exe"
     assert find_sources() == [5, 9]
+
+
+@pytest.mark.parametrize(
+    ("address", "link"),
+    [
+        ("https://www.youtube.com/watch?v=DAGKVt3Gq0s", "https://youtu.be/DAGKVt3Gq0s"),
+        ("https://www.youtube.com/watch?list=A&v=a-_9&t=5s", "https://youtu.be/a-_9"),
+        ("https://www.youtube.com/live/a-_9?feature=share", "https://youtu.be/a-_9"),
+        ("https://www.youtube.com/@PNFLnetwork", ""),
+        ("", ""),
+    ],
+)
+def test_the_short_address_of_a_video(address, link):
+    assert short_link(address) == link
 
 
 def test_video_title_ignores_browser_and_notifications():

@@ -12,12 +12,18 @@ from athc.scorebug.display import Cover, Record
 from athc.scorebug.picture import Picture
 from athc.scorebug.sources import DISCORD, GAME
 from athc.scorebug.video import watcher as watching
+from athc.scorebug.video.background import AtOnce, ReadingThread
 from athc.scorebug.video.locate import find_picture
 from athc.scorebug.video.reader import GameReader
 from athc.scorebug.video.scoreboard import Score
 from athc.scorebug.video.situation import read_field_clock, read_play_clock
-from athc.scorebug.video.watcher import LOST_AFTER, SEARCH_EVERY, Watcher
-from tests.unit.scorebug.conftest import CLIP_FRAME, count_alone
+from athc.scorebug.video.watcher import (
+    LOST_AFTER,
+    MOST_WAITING,
+    SEARCH_EVERY,
+    Watcher,
+)
+from tests.unit.scorebug.conftest import CLIP_FRAME, count_alone, without_totals
 
 FRAME = np.zeros((4, 4, 4), np.uint8)
 PLACE = (1.5, 203, 143)
@@ -38,11 +44,109 @@ def test_follows_a_game(in_window):
     # One frame is enough, and what follows does not take it away.
     assert watcher.take(in_window("one_frame_7_0", *place))
     assert str(watcher.display) == "Denver 7, Minnesota 0"
-    for name in ("gameplay", "half_drawn_7_3", "results", "menu"):
+    for name in ("gameplay", "results", "menu"):
         assert not watcher.take(in_window(name, *place))
     assert str(watcher.display) == "Denver 7, Minnesota 0"
     assert watcher.take(in_window("one_frame_14_3", *place))
     assert str(watcher.display) == "Denver 14, Minnesota 3"
+
+
+class FakeTimes:
+    """Knows how far into its video it is, and whether that was skipped through."""
+
+    def __init__(self) -> None:
+        self.second: float | None = 753.0
+        self.skipped = False
+
+    def find(self, _video: str, _moment: float) -> float | None:
+        return self.second
+
+    def was_skipped(self) -> bool:
+        skipped, self.skipped = self.skipped, False
+        return skipped
+
+
+@pytest.fixture
+def logged(in_window, said):
+    """A watcher that logs a video, and the frames by name."""
+    watcher = Watcher()
+    watcher.video, watcher.tag = "48W1 Broncos@Vikings", "1"
+    watcher.times = FakeTimes()  # type: ignore
+    located(watcher, in_window("gameplay", *PLACE))
+    watcher.picture = Picture(PLACE[1], PLACE[2], PLACE[0])
+
+    def show(*names: str) -> list[str]:
+        for name in names:
+            watcher._on_frame(in_window(name, *PLACE))
+        return said.lines
+
+    return watcher, show
+
+
+def test_logs_each_video_once_and_nothing_of_a_game_that_goes_well(logged, monkeypatch):
+    watcher, show = logged
+    link = property(lambda _: "https://youtu.be/OkAV5-gjMcY")
+    monkeypatch.setattr(Watcher, "link", link)
+    # Without anything of a game it can be any video.
+    assert show("gameplay") == []
+    line = "INFO [1] New video: 48W1 Broncos@Vikings https://youtu.be/OkAV5-gjMcY"
+    assert show("one_frame_7_0", "gameplay", "one_frame_7_0") == [line]
+    first = watcher.game
+    watcher.video = "48W4 Giants@Jaguars"
+    watcher.new_game()
+    other = line.replace("48W1 Broncos@Vikings", watcher.video)
+    assert show("one_frame_14_3") == [line, other]
+    watcher.video = "48W1 Broncos@Vikings"
+    watcher.new_game(first)
+    assert show("one_frame_7_0")[2:] == [line.replace("New", "Back to")]
+
+
+def test_logs_what_went_wrong_with_the_time_in_the_video(logged, in_window):
+    watcher, show = logged
+    place = Picture(PLACE[1], PLACE[2], PLACE[0])
+    watcher._on_frame(without_totals(in_window("no_score_2nd", *PLACE), place))
+    assert show("gameplay") == [
+        "INFO [1] New video: 48W1 Broncos@Vikings",
+        "WARNING [1] [12:33] Q2 15:00 Failed to read scoreboard: score",
+    ]
+
+
+def test_a_video_that_is_skipped_through_is_no_mistake(logged):
+    watcher, show = logged
+    show("one_frame_14_3", "gameplay")
+    watcher.times.skipped = True
+    assert show("gameplay", "one_frame_7_0", "gameplay")[1:] == []
+    # The same without a skip is one.
+    assert "Wrong quarter: " in "".join(show("final_28_14", "gameplay")[1:])
+
+
+def test_frames_that_went_by_unseen_are_no_mistake(logged):
+    watcher, show = logged
+    show("one_frame_14_3", "gameplay")
+    watcher.paused = True
+    show("gameplay")
+    watcher.paused = False
+    assert show("gameplay", "one_frame_7_0", "gameplay")[1:] == []
+
+
+def test_logs_once_that_the_game_was_quit(logged):
+    _, show = logged
+    show("one_frame_7_0", "main_menu", "main_menu")
+    assert show()[1:] == ["INFO [1] [12:33] Game quit"]
+
+
+def test_logs_frames_that_were_not_read_now_and_then(logged, in_window, monkeypatch):
+    watcher, show = logged
+    now = [100.0]
+    monkeypatch.setattr("athc.scorebug.video.watcher.time.monotonic", lambda: now[0])
+    show("one_frame_7_0")
+    window = in_window("one_frame_7_0", *PLACE)
+    for seconds, frames in (0, MOST_WAITING), (1, MOST_WAITING + 2), (2, 9), (11, 8):
+        now[0] = 100.0 + seconds
+        for _ in range(frames):
+            watcher._keep(window)
+        watcher._read_waiting()
+    assert [line.split("Dropped ")[1] for line in show()[1:]] == ["2 frames", "1 frame"]
 
 
 def test_the_main_menu_forgets_the_game(in_window):
@@ -120,39 +224,15 @@ def test_paused_watcher_reads_nothing(in_window):
     assert watcher.display is None
 
 
-def test_still_score_screen_confirms_an_unlikely_score(in_window, monkeypatch):
-    now = [100.0]
-    monkeypatch.setattr("athc.scorebug.video.reader.time.monotonic", lambda: now[0])
+@pytest.mark.parametrize("is_paused", [False, True])
+def test_a_lower_score_counts_at_once(in_window, is_paused):
+    """As when the video is wound back. That scoreboard can be up for one picture."""
     watcher = Watcher()
-    place = (1.5, 203, 143)
-    located(watcher, in_window("final_28_14", *place))
-    watcher.take(in_window("final_28_14", *place))
-    skipped_back = in_window("one_frame_7_0", *place)
-    # The browser painting the same video frame again proves nothing...
-    watcher.take(skipped_back)
-    now[0] += 0.03
-    watcher.take(skipped_back)
-    assert str(watcher.display) == "Denver 28, Minnesota 14"
-    # ...but a screen that stays does.
-    now[0] += 0.3
-    assert watcher.take(skipped_back)
-    assert str(watcher.display) == "Denver 7, Minnesota 0"
-
-
-def test_a_paused_score_screen_confirms_an_unlikely_score_too(in_window, monkeypatch):
-    # As when a paused video is moved to an earlier part.
-    now = [100.0]
-    monkeypatch.setattr("athc.scorebug.video.reader.time.monotonic", lambda: now[0])
-    watcher = Watcher()
-    place = (1.5, 203, 143)
-    located(watcher, in_window("final_28_14", *place))
-    watcher.take(in_window("final_28_14", *place))
-    watcher.set_in_front(False)
-    skipped_back = in_window("one_frame_7_0", *place)
-    watcher.take(skipped_back)
-    now[0] += 0.3
-    watcher.take(skipped_back)
-    assert watcher.game.game_time.is_held
+    located(watcher, in_window("final_28_14", *PLACE))
+    watcher.take(in_window("final_28_14", *PLACE))
+    watcher.set_in_front(not is_paused)
+    assert watcher.take(in_window("one_frame_7_0", *PLACE))
+    assert watcher.game.game_time.is_held is is_paused
     assert str(watcher.display) == "Denver 7, Minnesota 0"
 
 
@@ -254,19 +334,123 @@ def test_takes_the_frames_of_its_window_until_it_closes(capture):
     watcher, stopped = capture.watcher, []
     watcher.start(7)
     assert capture.options["window_hwnd"] == 7
-    assert capture.threads == [watcher._keep_located]
+    reading = watcher._read_aside, watcher._keep_reading
+    assert capture.threads == [*reading, watcher._keep_located]
     frame = SimpleNamespace(frame_buffer=FRAME)
     control = SimpleNamespace(stop=lambda: stopped.append(True))
     capture.events["on_frame_arrived"](frame, control)
+    watcher._read_waiting()
     assert (watcher.frames, stopped) == (1, [])
     capture.events["on_closed"]()
     assert watcher.closed.is_set()
     capture.events["on_frame_arrived"](frame, control)
+    watcher._read_waiting()
     assert (watcher.frames, stopped) == (1, [True])
 
 
+@pytest.fixture
+def waiting(capture, monkeypatch) -> SimpleNamespace:
+    """A watcher whose window sends pictures, each of one number, a tenth of a second
+    apart, and the numbers of those that were read, with when they came."""
+    now, read = [100.0], []
+    monkeypatch.setattr(watching.time, "monotonic", lambda: now[0])
+    watcher = capture.watcher
+    monkeypatch.setattr(watcher, "take", lambda f, at: read.append((f[0, 0, 0], at)))
+    watcher.start(7)
+    # The capture uses the same place in memory for all of them.
+    buffer = FRAME.copy()
+
+    def send(*numbers: int) -> None:
+        for number in numbers:
+            now[0] = 100 + number / 10
+            buffer[:] = number
+            frame = SimpleNamespace(frame_buffer=buffer)
+            capture.events["on_frame_arrived"](frame, None)
+
+    return SimpleNamespace(watcher=watcher, send=send, read=read)
+
+
+def test_every_picture_waits_until_it_is_read(waiting):
+    waiting.send(1, 2, 3)
+    assert waiting.read == []
+    waiting.watcher._read_waiting()
+    assert waiting.read == [(1, 100.1), (2, 100.2), (3, 100.3)]
+    waiting.watcher._read_waiting()
+    assert len(waiting.read) == 3
+
+
+@pytest.mark.parametrize(("sent", "first"), [(8, 1), (9, 2)])
+def test_so_many_pictures_wait_at_most(waiting, sent, first):
+    """Where the PC is too slow for all of them, the oldest ones are left out."""
+    assert MOST_WAITING == 8
+    waiting.send(*range(1, sent + 1))
+    waiting.watcher._read_waiting()
+    assert [number for number, _ in waiting.read] == list(range(first, sent + 1))
+
+
+def test_a_picture_of_the_last_video_is_not_read_into_the_next_one(waiting):
+    waiting.send(1)
+    waiting.watcher.new_game()
+    waiting.send(2)
+    waiting.watcher._read_waiting()
+    assert [number for number, _ in waiting.read] == [2]
+
+
+def test_while_it_rests_no_picture_waits(waiting):
+    waiting.watcher._looked_away = False
+    waiting.watcher.paused = True
+    waiting.send(1)
+    assert waiting.watcher._looked_away
+    waiting.watcher.paused = False
+    waiting.send(2)
+    waiting.watcher._read_waiting()
+    assert [number for number, _ in waiting.read] == [2]
+
+
+def test_nothing_is_read_any_more_once_it_is_closed(waiting):
+    waiting.send(1, 2)
+    waiting.watcher.closed.set()
+    waiting.watcher._keep_reading()
+    assert waiting.read == []
+    assert not waiting.watcher._waiting
+
+
+def test_a_started_watcher_reads_beside_the_pictures(capture):
+    """Also the next game, and one from before. One that is put away does not."""
+    watcher, before = capture.watcher, GameReader()
+    capture.control.is_finished = lambda: True
+    assert isinstance(watcher.game.background, AtOnce)
+    watcher.start(7)
+    first = watcher.game
+    assert isinstance(first.background, ReadingThread)
+    watcher.new_game(before)
+    assert isinstance(before.background, ReadingThread)
+    assert isinstance(first.background, AtOnce)
+    watcher.new_game()
+    assert isinstance(watcher.game.background, ReadingThread)
+    watcher._forget_game()
+    last = watcher.game
+    assert isinstance(last.background, ReadingThread)
+    watcher.stop()
+    assert isinstance(last.background, AtOnce)
+
+
+def test_the_time_that_a_picture_waited_does_not_count(in_window, monkeypatch):
+    """The clocks go by when a picture came, and not by when it is read."""
+    seen = []
+    monkeypatch.setattr(
+        GameReader, "read", lambda _, __, ___, at: seen.append(at) or False
+    )
+    watcher = Watcher()
+    window = in_window("gameplay", *PLACE)
+    watcher._find_place(window)
+    watcher.picture = Picture(0, 0, 1)
+    watcher.take(window, 12.5)
+    assert seen == [12.5]
+
+
 def test_a_bad_frame_does_not_stop_the_watching(capture, monkeypatch, said):
-    def fail(_):
+    def fail(*_):
         raise ValueError("bad frame")
 
     monkeypatch.setattr(capture.watcher, "take", fail)
@@ -274,6 +458,7 @@ def test_a_bad_frame_does_not_stop_the_watching(capture, monkeypatch, said):
     for _ in range(3):
         frame = SimpleNamespace(frame_buffer=FRAME)
         capture.events["on_frame_arrived"](frame, None)
+    capture.watcher._read_waiting()
     assert not capture.watcher.closed.is_set()
     # Once is enough, and only the log has all of it.
     assert said.of("WARNING") == [
@@ -333,7 +518,7 @@ def test_an_error_does_not_stop_the_search(monkeypatch, said):
 
 def test_the_search_says_which_window_it_is_for(monkeypatch, said):
     watcher = Watcher()
-    watcher.tag = "3, process 77"
+    watcher.tag = "3"
     watcher._candidate = FRAME
 
     def fail(_):
@@ -342,18 +527,18 @@ def test_the_search_says_which_window_it_is_for(monkeypatch, said):
 
     monkeypatch.setattr(watcher, "find_and_read", fail)
     watcher._keep_located()
-    assert "[3, process 77] Unexpected" in "".join(said.lines)
+    assert "[3] Unexpected" in "".join(said.lines)
 
 
 def test_a_frame_says_which_window_it_is_for(monkeypatch, said):
-    def fail(_):
+    def fail(*_):
         raise ValueError("bad frame")
 
     watcher = Watcher()
-    watcher.tag = "3, process 77"
+    watcher.tag = "3"
     monkeypatch.setattr(watcher, "take", fail)
     watcher._on_frame(FRAME)
-    assert "[3, process 77] Unexpected" in "".join(said.lines)
+    assert "[3] Unexpected" in "".join(said.lines)
 
 
 @pytest.mark.parametrize(
@@ -465,7 +650,7 @@ class Window:
         self.now = 0.0
         self.load = frame
         monkeypatch.setattr(
-            "athc.scorebug.video.reader.time.monotonic", lambda: self.now
+            "athc.scorebug.video.pause.time.monotonic", lambda: self.now
         )
         self.frames = clip("two_plays")
         # Each message in its box, by its rows and columns.
@@ -826,9 +1011,6 @@ def test_statistics_at_halftime_keep_the_break(play):
     assert window.watcher.game.clock.kick_due
 
 
-# What is news for the app.
-
-
 class Shown(Watcher):
     """A watcher of which a test says what the app would see, and hears the news."""
 
@@ -843,7 +1025,7 @@ class Shown(Watcher):
         # It is the same moment, however late it is asked for.
         return None if self.due is None else self.due - self.now[0]
 
-    def take(self, frame) -> bool:
+    def take(self, frame, at=None) -> bool:
         return False
 
     def frame(self, seconds: float = CLIP_FRAME) -> int:

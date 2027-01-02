@@ -20,19 +20,20 @@ What to do for a new season and for a new color:
 2. [Words](#words)
 3. [Game detection and tracking](#game-detection-and-tracking)
 4. [How a video is read and shown](#how-a-video-is-read-and-shown)
-5. [What runs when](#what-runs-when)
-6. [Following a window](#following-a-window)
-7. [A video in Chrome](#a-video-in-chrome)
-8. [How a new down comes in](#how-a-new-down-comes-in)
-9. [A flag and the penalty](#a-flag-and-the-penalty)
-10. [A touchdown](#a-touchdown)
-11. [A new score](#a-new-score)
-12. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
-13. [Layout](#layout)
-14. [Boundaries](#boundaries)
-15. [Tests](#tests)
-16. [What it costs](#what-it-costs)
-17. [Limits](#limits)
+5. [Nothing waits for the reading](#nothing-waits-for-the-reading)
+6. [What runs when](#what-runs-when)
+7. [Following a window](#following-a-window)
+8. [A video in Chrome](#a-video-in-chrome)
+9. [How a new down comes in](#how-a-new-down-comes-in)
+10. [A flag and the penalty](#a-flag-and-the-penalty)
+11. [A touchdown](#a-touchdown)
+12. [A new score](#a-new-score)
+13. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
+14. [Layout](#layout)
+15. [Boundaries](#boundaries)
+16. [Tests](#tests)
+17. [What it costs](#what-it-costs)
+18. [Limits](#limits)
 
 ## What is supported
 
@@ -239,7 +240,9 @@ Every window with a game has a score bug of its own, and all of them show at the
 The steps below are the same for each of them.
 
 1. **Capture.** Windows hands the scorebug every new picture of a window with YouTube, known
-   by its title, with Discord, known by its program, or with the game's own title. Only
+   by its title, with Discord, known by its program, or with the game's own title. It is only
+   copied then, and read in the background, as a scoreboard can be up for a single picture:
+   see [Nothing waits for the reading](#nothing-waits-for-the-reading). Only
    that window is captured, so the score bug is never in it. Every window is read all the
    time, also behind others. Only one that is minimized or has another tab in front rests,
    and one of Chrome that others cover completely.
@@ -256,17 +259,18 @@ The steps below are the same for each of them.
    play-calling screen to search. After that, such a screen elsewhere means that the
    picture has moved. It then needs the scoreboard's green too, as a field in snow is just
    as gray.
-3. **Read the score.** The play-calling screen has a green strip with each team's
-   points per quarter and total. The digits are compared with the game's own digits,
-   shrunk exactly as the recordings shrink them.
-4. **Be sure.** A score counts only if both totals are clear and the quarters add up to
-   them. Anything else, such as a half-drawn screen, is ignored.
-5. **Keep it.** The last good score stays. A likely next score counts from a single
-   frame; an unlikely one, such as after skipping, must be read twice in a row.
+3. **Read the score.** The play-calling screen has a green strip with each team's total.
+   The digits are compared with the game's own digits, shrunk exactly as the recordings
+   shrink them. The points per quarter beside it are not read: nothing needs them.
+4. **Be sure.** A score counts only if both totals are clear. On 2979 pictures of 658
+   scoreboards of 48W1, 48W2, 48W4 and 48W18, also half-drawn ones, no total was wrong.
+5. **Keep it.** The last good score stays. Every other one counts at once, from a single frame,
+   also a lower one, as in a game that is played again. In 48W1, 48W4 and 48W18 none of 28,596
+   frames of a scoreboard was read wrong.
 6. **Quarter, time and timeouts.** They come from the same score screens. The quarter is
    the one with a box around its number. In overtime none of the four has it: the box is
-   around the letters OT of the word TOTAL. With nothing read yet, a game is in the
-   1st quarter at 15:00.
+   around the letters OT of the word TOTAL. With nothing read yet, a game is at 15:00,
+   before the coin toss that starts its 1st quarter.
    Between two score screens the scorebug runs the game clock and the play clock by
    itself while the clocks on the field do not show, as during a play. Whatever the
    next score screen reads replaces both. While it is up, both follow its numbers; one
@@ -374,13 +378,29 @@ The steps below are the same for each of them.
    While the game is paused, nothing is the snap or the kick. The first picture after a pause
    may well be the kick. After one of the four screens it is not, as the camera may have been
    moved there.
-   When our clock reaches 0:00 it stays there. At the end of that play the quarter
-   goes up by one and the clock to 15:00, once. A try after a touchdown on the last
-   play has a score screen that says 0:00 and the old quarter again; its end leads to
-   the same next quarter. Halftime and overtime need no rule of their own.
+   **A new quarter** starts when the game shows it, and never before. When our clock reaches
+   0:00 it stays there, with the old quarter, through the end of the play, halftime and the
+   end of the game.
+   - **The referee** says "End of quarter", "End of half" or "End of regulation time", and our
+     clock goes to 0:00 with his first picture. It can be a little behind: a score screen that
+     runs down goes away at 0:01. The words are known by their picture. "End of game" sets
+     nothing, as overtime can end with time left.
+   - **The box that says who chose what** ends every coin toss, and also comes before the second
+     half. It starts the 1st quarter, the 3rd and overtime, at 15:00: the ball is the kicker's,
+     there is no down, and each team has three timeouts, or two in overtime. It is up for many
+     pictures and does so once, as only quarters 0, 2 and 4 are before one.
+   - **The score screen** says the quarter, the time and all the rest. Only that starts the 2nd
+     quarter and the 4th.
+
+   The clock on the field sets ours, but never the quarter. 50 games on YouTube were gone
+   through in a browser, from 2015 to 2026 and ten of them with overtime: the referee's words
+   and the box came every time. Of 208 quarters 6 started without a score screen. The box
+   starts 4 of those: three opening kickoffs and one after halftime.
+   If the score of a score screen cannot be read, what is clear on it counts all the same: the
+   quarter, the time, the play clock, the timeouts, the down and the ball. The score and whatever
+   is not clear stay.
    The clocks on the field set our two clocks whenever they show. Their ticks tell the speed,
-   and the game clock among them tells the field and the snap. They never tell the kick or
-   the quarter: only 0:00 or a score screen changes the quarter.
+   and the game clock among them tells the field and the snap. They never tell the kick.
    Four rules come with it:
    - While they are read, ours say what they say. Once they are gone, as at the snap, the
      second that had begun goes on: from its tick, or from when the field came up. Where
@@ -398,8 +418,8 @@ The steps below are the same for each of them.
    A kick is a scoreboard with no down at all: the down's place is plain green. A down
    that is there but cannot be read, as in a bad stream, is an ordinary play.
    One flag says that a kick is expected. The coin toss sets it, and so does a score
-   screen that shows a kickoff, an extra point or a two-point play. Any other score
-   screen clears it, and so does the kick. After a try the kick is looked for once the
+   screen that shows a kickoff, an extra point or a two-point play, and the results of a kick
+   that was good. Any other score screen clears it, and so does the kick. After a try the kick is looked for once the
    try is over, so the kickoff that follows needs no score screen of its own.
    The kick is looked for on the field only. A black frame, the stadium screen, the
    coin toss, the referee, a play report and the four screens that pause the game are
@@ -407,7 +427,8 @@ The steps below are the same for each of them.
    the field can be the kick like any other.
    The coin toss ends with a box that says who chose what, as "Philadelphia chooses to
    receive". When it is read, the team that kicks has the ball, both teams have 3
-   timeouts and there is no down. The score, the quarter and the time stay. In a video
+   timeouts, or 2 in overtime, and there is no down. The score stays, and the next quarter
+   starts: see above. In a video
    where nothing was read yet, the game starts at 0 to 0. While the two teams are not
    known, the box still tells that a kick comes, but not who kicks. A picture of the box
    that is not clear, as with the mouse pointer on it, takes nothing back.
@@ -418,11 +439,24 @@ The steps below are the same for each of them.
    score screen too. The play clock is in a small box there, which is still empty on
    the first frame of a score screen and stays empty before a kickoff. Until a number
    is read, it is 40. A kickoff and a try have no play clock.
+   **The yard line, the wind and the situation numbers** are read with them and kept in
+   `situation.details`. Nothing shows them yet:
+   - **The yard line,** 1 to 50, and whose it is: the red one of the two arrows beside it points
+     up to the visitors' name or down to the home team's. At midfield none is red.
+   - **The wind:** its speed, and where it comes from, as in `SW`.
+   - **The situation number** of each coach's profile, 1 to 2520, in parentheses by the team's
+     name. The game's log has the same one after each play. The team with the ball has it in
+     blue, and the other one in red. A video keeps one color for 2 x 2 pixels, so in the
+     smallest ones a red number is compared with numbers that are drawn like that.
+   - **How sure:** of 520 scoreboards that the games' logs have too, 6 yard lines were not the
+     same there, and 7 of 998 situation numbers were wrong, all in 48W2. The wind was always clear.
+   - Once a play is over only the wind still counts, until the next scoreboard.
    **A penalty** shows FLAG in place of the down. It is the referee with the words "please
    choose:" below him, known by their image. The coin toss has the same words, but not him.
    FLAG stays until the results of the play tell a new down, or until the next scoreboard, as
-   a foul before the snap has no results. It also goes at the next snap or kick, at halftime,
-   at the end of the game and at the coin toss.
+   a foul before the snap has no results. If that scoreboard is missed, it goes once the teams
+   line up again, and the down is not known then. It also goes at the next snap or kick, at
+   halftime, at the end of the game and at the coin toss.
    **The penalty's name, the guilty team and the player** are read from the box below the
    referee, as the text of the results is:
    - **Line up.** The words "please choose:" always look the same and tell the exact place. How
@@ -442,14 +476,16 @@ The steps below are the same for each of them.
    **The lists of players** are in `data/`, and nothing that is read is ever written to them:
    `players-league.csv` has our league's players by team and season, from 2043 on, and
    `players-reference.csv` those of a reference site, without full team names.
-   **The results of a play** tell the new down, mostly 0.8 seconds before the scoreboard:
+   **The results of a play** tell the new down and who has the ball, mostly 0.8 seconds before
+   the scoreboard, and the points of a touchdown or a good kick:
    - **Line up.** The text only reads well at its exact place. The two buttons below it always
      look the same and tell that place, to a fraction of a pixel, and the width of the
      picture: some recordings are half a percent too wide.
    - **Read.** All of the text is read by template matching, with letters that were trained on
      the texts of whole games, in athc-experiments. There are three sets of them, for videos of
-     720, 480 and 1080 lines. The first one reads nearly all; the next one is tried on the next
-     picture if it told no down.
+     720, 480 and 1080 lines. The first one reads nearly all; the next one is tried on the same
+     picture if it told nothing. All of it is read in the background, also once the results are
+     gone: after a punt they can be up for a single picture.
    - **Find the down.** The game writes it in only four ways, such as `Second and less than 7
      to go`. The closest one counts, so a wrong letter does no harm. Only the word for the
      down and the number must be clear by themselves.
@@ -460,12 +496,26 @@ The steps below are the same for each of them.
    - **Find the team.** "First down, Denver!" gives the ball to the team whose city is closest.
      A new first down without a team, or with two teams of one city, is left to the
      scoreboard. With any other down the ball stays where it is.
-   - **Be sure.** Two pictures in a row have to say the same. A text that did not change is not
-     read again, and for one play six texts are read at most.
+   - **Find the kick.** "The kick is good." gives three points for a field goal and one for an
+     extra point, to the team that the text begins with, unless the play is called back. The
+     scoreboard after it can be up for a single picture. A kickoff is next, so the down goes. While
+     a kickoff is next no other kick counts, as a video can be wound back. An extra point only
+     counts once its touchdown did, by its results or by the scoreboard of the try.
+   - **Find the touchdown.** "Touchdown, Denver!" gives that team six points, whoever had the ball.
+     An extra point is next, so the down goes. The referee says "Touchdown" a little earlier, but
+     not whose it is, and a penalty only comes after him. The results know both: in 7221
+     touchdowns of the league's game logs they always named the team that got the points, and
+     they never say it of one that is called back. Of 22 touchdowns in five videos 20 had the right
+     points, mostly 0.3 seconds after he came up and a second before the scoreboard, the one that
+     was called back none, and for one no score was known yet.
+   - **One look is enough.** A text that did not change is not read again, and for one play a text
+     is read six times at most.
 
-   The next scoreboard always has the last word. On its first frame the down is often not clear
-   yet; then the one of the results stays. Results without a down, such as a touchdown or a
-   kick, change nothing. In videos of all sizes 707 of 720 plays were told, and none wrong.
+   The next scoreboard always has the last word: what the results say after it is too late. So it
+   is after the snap. On its first frame the down is often not clear
+   yet; then the one of the results stays. After a time-out the scoreboard comes a second time. If
+   its down or its ball is not clear, the one from before stays, as no play was run since. Results
+   that tell none of these, such as those of a field goal that is missed, change nothing. In videos of all sizes 707 of 720 plays were told, and none wrong.
    The others have no down or no team in their text, or a city that is not clear, or the mouse
    pointer lies on the down. In the live order of the pictures the down was there 0.07 seconds
    after the results came up.
@@ -844,6 +894,48 @@ together from the game's own digits and compared.
 
 Both belong to the game. They are still there when its video is back, also if it was left before
 the coin toss, and the main menu forgets them with the rest of the game.
+
+## Nothing waits for the reading
+
+After a punt or a turnover the results of the play and the scoreboard can be up for one to five
+pictures each. At 2.5 times the speed that is 9 to 42 ms. So nothing may keep the scorebug from
+looking at the next picture. This is the way of a picture from the video to the score bug:
+
+1. **The browser draws at the speed of the monitor.** At each refresh it shows the newest
+   picture of the video, and leaves out those in between. The video is not slowed down. What
+   the browser leaves out never gets to the scorebug. On a monitor of 60 Hz:
+
+   | Video | At 1x | At 2x | At 2.5x |
+   | :--- | :--- | :--- | :--- |
+   | 30 a second | All | All | About 1 in 5 left out |
+   | 48 a second | All | 3 in 8 left out | Half left out |
+
+2. **The capture only copies.** Whatever comes while it is busy is lost. So it keeps a copy of
+   each picture, with the moment at which it came, and is free again.
+3. **The copies wait in a buffer** in memory, in order. It holds eight, which is 0.13 seconds at
+   60 a second, for when the reading is behind for a moment. If it is full, the oldest one goes.
+   Mostly none waits. A copy is gone once it is read, and no video is ever saved.
+4. **Another thread reads them,** one after the other. The clocks go by when a picture came, and
+   not by when it was read.
+
+Two more rules go with it:
+
+- **Long texts are read on a third thread:** the results of a play, a penalty and the stadium
+  screen. They take longer than several pictures are up. The second thread only cuts the text
+  out, goes on, and takes what was read when it is there. Of the pictures that come meanwhile it
+  looks at the newest one then, as a window that stands still sends no other.
+- **What comes late** only counts if it is still news: not after a scoreboard that was clear, a
+  snap, a kick, a coin toss or the results of the next play.
+
+Checked on 2027-01-01 on all of 48W18 Dolphins @ Bengals, in real time and with the real threads,
+but with a stand-in for the capture that handed over what a monitor of 60 Hz shows. After each of
+its 143 scoreboards the score, the down and the ball were right at 2 and at 2.5 times the speed.
+Before, when the pictures waited for the results to be read, 12 and 21 were wrong. The first
+picture of the results told the same as the fifth one on all 130 plays looked at in 48W1 and 48W4.
+
+The buffer lost none of some 83,000 pictures at twice the speed. What is left is what the browser
+leaves out: a scoreboard that is up for a single picture of 48 a second is then only shown 5 times
+in 8, and nobody can read it otherwise. That is why the results of a kick tell its points too.
 
 ## What runs when
 
@@ -1226,8 +1318,8 @@ path if no file is to blame. What only helps to find a fault later is in the log
 The package itself never prints. `run` in `app.py` takes what it says as callbacks, as
 `auto_continue` does, and hands them to `messages.py`, which every module and thread of the
 package speaks through. Its `log` and `log_warning` are for a line that is only for the log:
-no callback hears it. `log_rarely` is for one that could come with every frame, and holds it
-back to one in 10 seconds. All of them put the window's tag on a line. Before `run` and after
+no callback hears it. `show` is the opposite, for a line that is only for the screen. All of
+them put the window's number on a line. Before `run` and after
 it nobody listens, so what a thread still says at the end is not heard; only a line for the
 log alone is still written.
 
@@ -1271,60 +1363,68 @@ log alone is still written.
   and Ctrl+C still stops it.
 - The look is saved in one try, with no waiting: that runs on the thread that draws the score.
 - Two modules are only imported when a window is first captured or Chrome is first asked:
-  `windows_capture` and `comtypes`. The command looks for both at the start without
+  `windows_capture`, `comtypes` and `winrt`. The command looks for them at the start without
   importing them, as `comtypes` sets up the thread that imports it.
 
-Every line about a window has the window's number and its process ID. The number counts up
-from 1 and is never used twice in one run. The process ID alone is not enough: two windows
-of one browser have the same one. In the log:
+On the console it says how it started and how it ends. The shortcuts are of no use in a log,
+so they are only there:
+
+| Line | In the log | When |
+| :--- | :--- | :--- |
+| `Shortcuts (change them in <scorebug.toml>):` | No | At the start, then a line for each shortcut and `Press Ctrl+C in this window to stop.` |
+| `Using league file: <path of the .lge>` | Yes | At the start, after the shortcuts, with a league |
+| `Running without league file.` | Yes | The same without one: the teams' records come from the stadium screen |
+| `Ctrl+C pressed.` and `Stopped.` | Yes | At the end |
+
+**The log tells what went wrong with a game,** so that one can look it up in the video. It is
+always on, as it is short: a game that is read well is one line. The rest is only there if
+something was missed, could not be read or was wrong:
 
 ```text
-2026-12-26 20:01:09 INFO [1, process 35988] Watching: 49W16 Cardinals@Packers
-2026-12-26 20:01:09 INFO [1, process 35988] Score: Chicago 14, Green Bay 13
-2026-12-26 20:01:15 INFO [2, process 40112] Watching: Front Page Sports Football Pro '98
+2027-01-01 20:14:02 INFO [1] New video: 48W18 Dolphins@Bengals https://youtu.be/DAGKVt3Gq0s
+2027-01-01 20:26:35 WARNING [1] [12:33] Q2 10:28 Failed to find scoreboard
+2027-01-01 20:27:22 WARNING [1] [13:20] Q2 9:41 Failed to read scoreboard: score, down
 ```
 
-Lines about the scorebug itself, such as `Ctrl+C pressed.`, have no number.
-
-On the console, and so in the log too, it says how it started and how it ends:
-
-| Line | When |
-| :--- | :--- |
-| `Shortcuts (change them in <scorebug.toml>):` | At the start, then a line for each shortcut and `Press Ctrl+C in this window to stop.` |
-| `Using league file: <path of the .lge>` | At the start, after the shortcuts, with a league |
-| `Running without league file.` | The same without one: the teams' records come from the stadium screen |
-| `Ctrl+C pressed.` and `Stopped.` | At the end |
-
-In the log only it says what it found and read, why a score bug went away, and when it is
-back:
+A line starts with the window's number, which counts up from 1 and is never used twice in one
+run. Then comes the time in the video, and the quarter and the time left in it, each as far as it is
+known. Everything that went wrong is a `WARNING`. Each fits in one line of a console with 120
+columns, as Windows Terminal has them.
 
 | Line | When |
 | :--- | :--- |
-| `Found the game picture: ...` | Once for each window, with the place of the picture in it |
-| `Watching: <video>` | A game is in the window, with the first score of each video |
-| `Score: ...` | Each new score |
-| `The clock on the field is not clear: ...` | A field clock that could almost be read, at most every 10 seconds |
-| `Closed.` | A window with a game was closed |
+| `New video: <title> <address>` | The first time that anything of a game is read in it. The address only in Chrome |
+| `Back to video: ...` | One whose game was kept |
+| `Game window: ...` | The game's own window |
+| `Game quit` | At the main menu or the question whether to save. It starts over there |
+| `Failed to find scoreboard` | None came before a play. Told once the play is over, as what looks like a snap can be none |
+| `Failed to read scoreboard: ...` | What was never clear while it was up: `score`, `quarter`, `clock`, `down`, `possession` |
+| `Failed to read play results: down` | And the next scoreboard has one. Not after a missed field goal, whose results tell none |
+| `Failed to read penalty` | |
+| `Wrong quarter: Q1, should be Q2` | Ours, and that of the scoreboard |
+| `Clock out of sync on 3rd & 2: 5:22, should be 5:10` | By more than 4 seconds, on the scoreboard or on the field. Not after a touchdown, a field goal, good or not, or a touchback. On the field two pictures in a row have to say so |
+| `Wrong score: 7-3, should be 10-3` | The visitors first. Not for a two-point play or a safety, which only the scoreboard tells, nor for a touchdown whose team was not clear in its results |
+| `Wrong down: 2nd & 7, should be 3rd & 2` and `Wrong possession: Miami, should be Cincinnati` | If the play results had told them |
+| `Lost game: ...` | `picture not found`, `window not captured` or `video not found in Chrome`. `Found game again` when it is back |
+| `Dropped 6 frames` | The buffer was full, at most every 10 seconds |
+| `Failed to listen for window changes of process ...` | Windows refused its events |
 | `Its terminal was closed.` | That ends the scorebug |
-| `Hidden: chrome.exe is in front.` | A window lies over the score bug; without a name, `another window` |
-| `Hidden: its shortcut was pressed.` | The look is the hidden one |
-| `Hidden: its window is minimized.` | |
-| `Hidden: its window is on another desktop.` | A virtual desktop of Windows |
-| `Hidden: its window shows something else.` | Another tab, a closed tab or another video |
-| `Hidden: the game's picture is not found.` | In Chrome also while the video has another shape |
-| `Hidden: its video is scrolled out of sight.` | Only in Chrome |
-| `Hidden: its video plays in the miniplayer.` | Only in Chrome |
-| `Hidden: its video plays in picture-in-picture.` | Only in Chrome |
-| `Hidden: YouTube's precise seeking is open.` | Only in Chrome |
-| `Hidden: Chrome does not tell where the video is.` | Chrome has no such video in this window, or YouTube calls it something else by now |
-| `Hidden: its window cannot be captured.` | Its capture broke off and is not back yet. If Windows refuses it for good, a `WARN` that starts with `Failed to retrieve screenshot` is there instead |
-| `Shown again.` | The score bug is back after one of these |
 
-- Only a window that had a score gets the lines about hiding, one for each new reason.
-- **Gameplay gets none,** and neither do the game's own screens and message boxes,
-  halftime and menus: that would be thousands of lines in a season.
-- A window that its program hides, such as Discord in the tray, gets none either.
-- The app in front is named as it was when the score bug hid. Another one later is no news.
+- **What the user does is no line:** a shortcut, another tab, a window in front or minimized, a page
+  that is scrolled, the miniplayer.
+- **A rewind or a skip is no mistake,** and neither is what went by while the window was out of
+  sight. What we show is not compared then until the next scoreboard.
+- **The time in the video** is what the browser tells Windows for the media keys, so it works in
+  other browsers too. It is told at each change: a start, a pause, a skip, another speed. From
+  there it goes on by itself. Against YouTube's own player it was 0.05 seconds off at most, at 1x and
+  2x, after skips and with the sound off. Of several videos it is the one with the same title.
+- **The address** is that of the page, which Chrome tells like the place of the video.
+- **How far our clock can be off:** at the snap the game takes up to 4 seconds off its own, and
+  nothing shows how many. At a touchdown, a field goal and a touchback it also stops its clock
+  before the referee comes, and nothing shows when. So ours is expected to be off after
+  those. The results of the play tell which it was; an extra point takes no time.
+- `mishaps.py` finds all of this out after every picture, by what the reader knows. It changes
+  nothing.
 
 ## Layout
 
@@ -1348,9 +1448,11 @@ src/athc/scorebug/
 ├── touchdown/       # each network's touchdown, one file for each
 ├── sources.py  windows.py  window_events.py # the windows of the desktop
 ├── video/           # reading the picture of a window
+│   ├── mishaps.py  video_time.py
 │   └── watcher.py  own_window.py  reader.py  locate.py  chrome.py  game_in_video.py
-│       scoreboard.py
+│       background.py  scoreboard.py
 │       digits.py  template_matching.py  names.py  records.py  situation.py  screens.py
+│       board_details.py
 │       toss.py  pause.py  clock.py  play_results.py  penalty_box.py
 ├── data/            # package data: the team names, the players, and the templates of the game's letters
 ├── images/          # package data: bars, helmets, logos, and what the game's screens are known by
@@ -1401,8 +1503,12 @@ What reads the picture of a window is in `video/`:
 
 | File | What |
 | :--- | :--- |
+| `board_details.py` | The yard line, the wind and the situation numbers on the scoreboard |
+| `mishaps.py` | What was missed, could not be read or was wrong, for the log |
+| `video_time.py` | How far into the video it is, as the browser tells Windows |
 | `watcher.py` | The driver: captures a window and reads the game in it, on threads of its own |
 | `reader.py` | Turns the pictures of one game into the score and the clocks |
+| `background.py` | Reads the long texts on a thread of its own |
 | `own_window.py` | Knows the game's own window, and works out where its picture is from the window. Its `OwnWindowWatcher` is the same driver, only that it does not search |
 | `locate.py` | Searches a window for the game, everywhere but in the game's own window and on YouTube in Chrome |
 | `chrome.py` | Asks Chrome where the video is and what it does, and listens to the events. Its `ChromeWatcher` is the same driver, only that it does not search |
@@ -1411,7 +1517,7 @@ What reads the picture of a window is in `video/`:
 | `template_matching.py` | Puts words together from the game's letters, and says how alike one and a picture are. `names.py`, `records.py` and `toss.py` read with it |
 | `records.py` | Reads both teams' records from the stadium screen |
 | `screens.py`, `toss.py`, `pause.py` | Know the game's other screens, and a penalty |
-| `play_results.py` | Reads the new down off the results of a play, and has the letters that `penalty_box.py` reads with |
+| `play_results.py` | Reads the new down and the points of a touchdown or a kick off the results of a play, and has the letters that `penalty_box.py` reads with |
 | `penalty_box.py` | Reads the penalty, the guilty team and the player, and knows the players by their lists |
 | `clock.py` | Runs our two clocks, and knows when each shows its next number |
 
@@ -1423,9 +1529,11 @@ The threads, beside the main one, which alone looks at the score bugs and shows 
 - **Two in `wake.py`.** One hands the news to the main thread, which can make it wait, so nobody
   else has to. The other one paces the steps, as Tk's own timers only go in steps of about
   15 ms on Windows. It sends no step before the last one is drawn.
-- **Two for each watched window:** the one that its pictures come on, and the one that
+- **Four for each watched window:** the one that its pictures come on, the one that reads them,
+  the one that reads the long texts, and the one that
   searches for the game or checks its place. A network's bar has one more, which draws a
-  new clock while an animation goes on.
+  new clock while an animation goes on. See
+  [Nothing waits for the reading](#nothing-waits-for-the-reading).
 
 It is one process, started once. While it runs it holds a name in Windows, a mutex, which
 a second one finds taken. Windows frees the name when the process ends, even after a crash.
@@ -1449,7 +1557,7 @@ a second one finds taken. Windows frees the name when the process ends, even aft
 - **Ctrl+C is its normal end,** with exit code 0, as for `athc autocontinue`.
 - **The game is only looked at.** Nothing is read from its program. Of its files only the
   league's `.lge` is read, and nothing is ever written to any of them.
-- **OpenCV, Pillow, numpy, comtypes and windows-capture are required dependencies,** but
+- **OpenCV, Pillow, numpy, comtypes, windows-capture and winrt are required dependencies,** but
   the command lazy-imports `app`, so discovery and `--help` work on a broken install;
   running without one of them prints `FAIL Missing <module>. Reinstall athc.` and exits 2.
 - **Not a library.** Only `run` is meant to be called from outside the package.
@@ -1487,12 +1595,14 @@ Nearly every picture was read before the next one came. But Python mostly uses o
 processor at a time, so with more than four videos the reading would fall behind. The
 capture itself and the drawing of the score bug are not in these numbers.
 
-The results of a play take 60 to 90 ms, and 60 ms more the first time. Mostly they are read once
-for each play, and up to six times if they tell no down, but never twice for one picture.
-Meanwhile no other picture is read, and an animation that runs can stop for that long.
+The results of a play take about 75 ms, about 8 for each line, and up to three times as long if
+they tell nothing. The first time the letters are loaded, which takes 150 ms more. Mostly they are
+read once for each play. To find their place takes 5 ms.
 
 A name takes about 7 ms on the scoreboard and 3 ms at the coin toss, and on the stadium
-screen a team 75 ms and a record 60 ms, each only when its picture changes. The league file
+screen a team 75 ms and a record 60 ms, each only when its picture changes. The results, a penalty
+and the stadium screen are read in the background, so neither a picture nor an animation waits
+for them. The league file
 takes 4 to 8 ms, once for each game.
 
 The table is from before the scorebug asked Chrome. In a video in Chrome, looking for the first
@@ -1562,11 +1672,12 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
 - Below about 360 pixels the results of a play are not read, and the scoreboard tells the new
   down. In a bad stream that is mostly so too. Of 460 plays that were squeezed like one, 83 were
   told, and one wrong.
-- The new down from the results was checked on recordings, not yet on the game itself or on a
-  stream in Discord. It needs a second picture of the same results, and a window where nothing
-  moves sends none.
+- The new down and the points from the results were checked on recordings, not yet on the game
+  itself or on a stream in Discord.
 - A blurred mouse pointer is not always known: 15 of 17 in the recordings were. One that is
   not, right on the number, can make it wrong until the scoreboard.
+- A video that is wound back to a good field goal from after the next kickoff's results, with no
+  scoreboard in between, gets its three points once more until the next scoreboard.
 - After a skip from the results of one play right to those of another, the new ones are not
   read, and the scoreboard tells the down.
 - FLAG was checked on penalties that the computer chose in recordings, not where a person
@@ -1598,8 +1709,10 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
 - Where the field clocks do not show, the time and the play clock between
   two score screens are counted, not read. As the score screen goes away they are right on
   154 of the 155 rundowns of 48W1 Broncos @ Vikings and 48W7 Broncos @ Jaguars.
-- A video that is wound back into an earlier quarter keeps the later one until the next
-  score screen.
+- A video that is wound back keeps the later quarter, score and down until the next score screen.
+  That comes before the kickoff when a game is played again. Wound back from the 2nd or the 4th
+  quarter, the coin toss before it takes the game for one quarter further, which no one sees
+  unless that score screen is missed.
 - The scorebug does not notice that a video is paused in Firefox, in Edge or on Discord. It
   looks just like a field where all stand still, so both clocks run on before the snap, until
   the play clock is out. The clocks on the field set them right.
@@ -1628,7 +1741,8 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
 - No scoreboard that did not render was seen on a recording. Its colors were checked on
   half-drawn and garbled ones. One whose green strip is not drawn at all would be taken
   for the field, and the play clock would start as after a skipped one.
-- A quarter that ends while our clock is above 0:00 only turns at the next score screen.
+- A game that ends while a score screen runs down shows 0:01 to the end, as in 48W4 Giants @
+  Jaguars.
 - Whether the game clock ran on a score screen that was gone at once, or was skipped, is
   not known. So late in the 2nd and the 4th quarter our play clock can lose up to 6
   seconds there that the game's keeps.
@@ -1657,22 +1771,28 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
   the kick. So that kick is not told.
 - With hiding at the snap on, a score screen that the browser skips or that does not
   render leaves the score bug away until the next one.
-- Overtime was read on one game only, 49W7 Redskins @ Packers on YouTube.
+- Overtime was read on one game only, 49W7 Redskins @ Packers on YouTube. That it starts after its
+  coin toss was checked on 48W2 Redskins @ Eagles, also without any scoreboard after it.
+- That nothing waits for the reading was not tried yet with Chrome itself.
 - Netflix had no overtime in 2026, so its OT is not taken from a real picture: it is as
   large as the digit of its quarter.
-- In a playoff game a team has three timeouts in overtime. FOX's bar has two marks
-  then, so the third does not show.
+- In a playoff game a team has three timeouts in overtime. Ours has two until the first score
+  screen says so. FOX's bar has two marks then, so the third does not show.
 - Some videos show no score screen before a kickoff. After the coin toss and after a
-  try the kickoff is expected anyway. After a field goal it is not: nothing sets the
-  flag there. The time then counts as on an ordinary play, from when the clock leaves the
+  try the kickoff is expected anyway, and after a field goal if its results were read. If not,
+  nothing sets the flag there. The time then counts as on an ordinary play, from when the clock leaves the
   field, about two seconds before the kick, and the old score and down show
   until the next scoreboard. That was 1 of 73 kickoffs in seven games, in 48W7 Broncos
   @ Jaguars. The play clock then runs too, though the game has none.
 - A video that is started after its stadium screen, in a window where no game was
   found yet, is found at its first scoreboard, so its first kickoff has no score.
+- If no score screen comes before the 2nd or the 4th quarter, the old quarter shows for a play,
+  with 15:00 as soon as the field's clock is read. That was so twice in 50 games, both in 36W9
+  Chargers @ Jets. Where it is up for one picture of 48 a second, a monitor of 60 Hz can skip it
+  at twice the speed.
 - A video opened right at a coin toss, with nothing read before, is taken for the start
-  of a game. A game watched again in the same video keeps its old score at the coin
-  toss. The next score screen sets both right.
+  of a game. A game watched again in the same video keeps its old score until the score
+  screen after the coin toss.
 - The coin toss's box can also say "chooses to defend" a goal, which does not tell who
   kicks. None was seen. Two teams of one city cannot be told apart in the box, nor in the
   results of a play.
@@ -1742,7 +1862,7 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
 - Prime runs its stripes even from one 1st & 10 to the next. Ours stands still, as nothing
   tells the scorebug that a new down began.
 - If the browser skips a frame, as it does with sped-up video, a score shown for only
-  that frame is missed until the next scoreboard.
+  that frame is missed until the next scoreboard, unless the results of a kick told it.
 - An injury message under the player's controls was checked on YouTube in a window, not
   in full screen. A menu or tooltip of the player over the message may still hide it.
 - A dark end zone whose letters end where the message's box would is taken for a

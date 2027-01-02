@@ -20,10 +20,10 @@ EXAMPLES = """Examples:
   athc scorebug E:\\PNFL\\2047\\PNFL.lge
 """
 
-# What the scorebug imports only when it first captures a window or asks Chrome
-# for a video. They are looked for, not imported: comtypes sets up the thread
-# that imports it.
-_IMPORTED_LATER = ("comtypes", "windows_capture")
+# What the scorebug imports only when it first captures a window, or asks Chrome
+# or Windows about a video. They are looked for, not imported: comtypes sets up
+# the thread that imports it.
+_IMPORTED_LATER = ("comtypes", "windows_capture", "winrt.windows.media.control")
 
 
 @click.command(
@@ -74,5 +74,6 @@ def scorebug(ctx: click.Context, file: Path | None, league: str | None) -> None:
         warn=console.warn,
         warn_traced=lambda message: console.warn(message, exc_info=True),
         fail=console.fail,
+        show=console.print,
     )
     console.result("Stopped.")

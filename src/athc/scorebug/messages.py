@@ -6,7 +6,6 @@ its caller, and the scorebug prints nothing itself. A line about a window starts
 that window's tag.
 """
 
-import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
@@ -15,9 +14,6 @@ from dataclasses import dataclass
 from athc.log import log_path, logger
 
 Say = Callable[[str], None]
-
-# Seconds between two lines about the same trouble.
-RARELY = 10.0
 
 
 @dataclass(frozen=True)
@@ -28,14 +24,13 @@ class _Listeners:
     warn: Say | None = None
     warn_traced: Say | None = None
     fail: Say | None = None
+    show: Say | None = None
 
 
 # Swapped as a whole, so a thread that speaks at the end finds all of them or none.
 _listeners = _Listeners()
 # The window that lines are about, for each thread on its own; empty if about none.
 _window: ContextVar[str] = ContextVar("window", default="")
-# When each trouble was last told, by window.
-_told: dict[tuple[str, str], float] = {}
 
 
 def connect(
@@ -44,15 +39,16 @@ def connect(
     warn: Say | None = None,
     warn_traced: Say | None = None,
     fail: Say | None = None,
+    show: Say | None = None,
 ) -> None:
     """Say every line to these from now on.
 
     `warn_traced` hears a warning about an error while that error is handled, so it
-    can keep the traceback. Without it, `warn` hears those too.
+    can keep the traceback. Without it, `warn` hears those too. `show` hears what is
+    only for the screen.
     """
     global _listeners
-    _told.clear()
-    _listeners = _Listeners(progress, warn, warn_traced, fail)
+    _listeners = _Listeners(progress, warn, warn_traced, fail, show)
 
 
 def disconnect() -> None:
@@ -76,6 +72,11 @@ def progress(text: str) -> None:
     _say(_listeners.progress, text)
 
 
+def show(text: str) -> None:
+    """Say something that is only for the screen, and of no use in a log."""
+    _say(_listeners.show, text)
+
+
 def log(text: str) -> None:
     """Write what happened to the run log only."""
     logger.info("%s", _tagged(text))
@@ -84,14 +85,6 @@ def log(text: str) -> None:
 def log_warning(text: str) -> None:
     """Write what is wrong to the run log only."""
     logger.warning("%s", _tagged(text))
-
-
-def log_rarely(about: str, text: str) -> None:
-    """Log something that can happen on every frame, but not every time."""
-    now, trouble = time.monotonic(), (_window.get(), about)
-    if now - _told.get(trouble, float("-inf")) >= RARELY:
-        _told[trouble] = now
-        log(text)
 
 
 def warn(text: str) -> None:

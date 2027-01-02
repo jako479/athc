@@ -36,6 +36,7 @@ many videos of that size were found among the 231 looked at, of about 2,800.
 |  |  | [36W19 Redskins@Broncos](https://www.youtube.com/watch?v=heXqhkyTKAo) |  |  |
 | 1280 x 720 | 66 | [48W12 Cardinals@49ers](https://www.youtube.com/watch?v=UqoF1EkVtFA) | 48 | Rainy |
 |  |  | [48W8 Eagles@Seahawks](https://www.youtube.com/watch?v=UauRnc1v8gA) | 60 | Sunny |
+|  |  | [48W18 Dolphins@Bengals](https://www.youtube.com/watch?v=DAGKVt3Gq0s) | 48 |  |
 |  |  | [49W17 Broncos@Raiders](https://www.youtube.com/watch?v=Ge_VHj9bIFA) | 48 | Sunny |
 | 1920 x 1080 | 24 | [49W17 Redskins@Vikings](https://www.youtube.com/watch?v=_Q2anFRKZYQ) | 48 | Sunny |
 |  |  | [49W12 Ravens@Chargers](https://www.youtube.com/watch?v=v24MrctDfkI) | 48 | Rainy |
@@ -80,10 +81,19 @@ Vikings@Cardinals` is from week 15, the only game of these two there that season
 | Stadium screen in the playoffs, where every record is 0-0 | [47W17 Broncos@Dolphins](https://www.youtube.com/watch?v=BHFQnN8hwbE) | 0:12 |
 | Stadium screen with HOME at the top and VISITOR at the bottom | [48W19 Dolphins@Cardinals](https://www.youtube.com/watch?v=el4-p3_-2Es) | 0:14 |
 | Stadium screen, a city of two words | [48W12 Cardinals@49ers](https://www.youtube.com/watch?v=UqoF1EkVtFA) | 0:16 |
+| Kickoff without a scoreboard | [48W2 Patriots@Bills](https://www.youtube.com/watch?v=tmqU6g8_5z8) | 0:27 |
+|  | [49W8 Jaguars@49ers](https://www.youtube.com/watch?v=be97Ac036MM) | 0:28 |
+|  | [37W3 Redskins@Raiders](https://www.youtube.com/watch?v=7rrf7uoVDTs) | 17:57, after halftime |
+| 2nd and 4th quarter that start without a scoreboard | [36W9 Chargers@Jets](https://www.youtube.com/watch?v=hDLufAOWSYA) | 11:52 and 30:20 |
+| Opening kickoff with neither a scoreboard nor the clock on the field | [48W2 Redskins@Eagles](https://www.youtube.com/watch?v=5vBmvM3Si7Y) | 0:28 |
 | Coin toss: heads or tails, the menu, who chose | [48W2 Redskins@Eagles](https://www.youtube.com/watch?v=5vBmvM3Si7Y) | 0:19 to 0:28 |
 | Coin toss on black | [48W12 Cardinals@49ers](https://www.youtube.com/watch?v=UqoF1EkVtFA) | 0:29 |
+| Scoreboards and results that are up for one to six pictures, also after punts and turnovers | [48W18 Dolphins@Bengals](https://www.youtube.com/watch?v=DAGKVt3Gq0s) | 1:28, 14:04, 20:22, 25:26 and 29:58 |
+| A scoreboard that is up for a single picture, after an extra point | [48W18 Dolphins@Bengals](https://www.youtube.com/watch?v=DAGKVt3Gq0s) | 12:49 |
+| Time-outs, five in the last minute of the half | [48W18 Dolphins@Bengals](https://www.youtube.com/watch?v=DAGKVt3Gq0s) | 16:43 to 17:54 |
 | Two-minute warning | [48W2 Redskins@Eagles](https://www.youtube.com/watch?v=5vBmvM3Si7Y) | 18:31 |
 | Time-out | [48W7 Broncos@Jaguars](https://www.youtube.com/watch?v=6qItWmiD1Ss) | 17:37 |
+| The referee's "End of quarter", "End of half" and "End of regulation time" | [48W2 Redskins@Eagles](https://www.youtube.com/watch?v=5vBmvM3Si7Y) | 9:36, 21:14 and 44:23 |
 | Overtime, with its coin toss | [48W2 Redskins@Eagles](https://www.youtube.com/watch?v=5vBmvM3Si7Y) | 44:36 |
 | Overtime | [49W7 Redskins@Packers](https://www.youtube.com/watch?v=Q6Vt8IIEKL4) | The end of the game |
 | Penalty, 516 x 360, in the snow | [43W18 Redskins@Cardinals B](https://www.youtube.com/watch?v=NCROGGbbDM4) | 8:36, 13:00 and 14:39 |

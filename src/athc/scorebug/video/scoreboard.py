@@ -1,13 +1,9 @@
 """Read the score from the green scoreboard strip of the play-calling screen.
 
-The strip lists each team's points per quarter and its total. A read counts only
-if every number is clear and the quarters add up to the total, for both teams, so
-a half-drawn or smeared strip is rejected instead of guessed at.
-
-The total is what gets displayed; the quarters are the double check.
+Each team's total counts if it is clear. The points of the quarters beside it are not
+read: nothing needs them.
 """
 
-from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from functools import cache
 from itertools import product
@@ -38,17 +34,13 @@ MIN_LABEL_MATCH = 0.55
 # The most the two words may drift apart, in pixels: about 1% of size error.
 MAX_LABEL_SPREAD = 2.0
 
-# Where the game draws each number, in game-window pixels before the recording
-# shrank them: the four quarters and the total, for each team's row.
-QUARTER_XS = (171, 203, 234, 266)
+# Where the game draws each team's total, in game-window pixels before the recording
+# shrank it.
 TOTAL_X = 300
-QUARTER_YS = (239, 274)
 TOTAL_YS = (239, 269)
 
-# Highest number looked for in each place. No team scores 60 in a quarter, and
-# leaving 60-99 out keeps a smeared 06 from passing for 86.
+# Highest number looked for in each place.
 HIGHEST = {
-    "quarter": 59,
     "total": 99,
     "timeouts": 3,
     "minutes": 15,
@@ -57,6 +49,8 @@ HIGHEST = {
     "field seconds": 59,
     "down": 4,
     "to go": 99,
+    "yard line": 50,
+    "wind": 45,
     "play clock": 45,
     "board play clock": 45,
     # The same one after a time-out.
@@ -71,6 +65,9 @@ LOOKS = {
     "field seconds": ("field clock",),
     "play clock": ("field clock",),
     "down": ("timeouts",),
+    "yard line": ("to go",),
+    # As small as the points of the quarters.
+    "wind": ("quarter",),
     # The score screen writes its play clock as small as the yards to go.
     "board play clock": ("to go",),
     "high play clock": ("to go",),
@@ -79,7 +76,14 @@ LOOKS = {
 # These are drawn in dots of a single pixel, which come out as anything from sharp dots
 # to solid lines, depending on how the recording was shrunk. Blurring the picture and
 # the drawings alike often makes them look the same again, so both ways are tried.
-TINY = ("timeouts", "down", "to go", "board play clock", "high play clock")
+TINY = (
+    "timeouts",
+    "down",
+    "to go",
+    "yard line",
+    "board play clock",
+    "high play clock",
+)
 TINY_BLUR = 0.7
 # So much more than the number itself is needed for that.
 BLUR_MARGIN = 4
@@ -87,20 +91,11 @@ BLUR_MARGIN = 4
 # Small moves tried around each number's place, in pixels.
 SHIFTS = (-0.8, -0.4, 0.0, 0.4, 0.8)
 
-# How well a number must match, and how clearly the total must beat every other
-# number: 1 is a perfect picture of it, 0 is a coin toss.
-# In a bad stream the right numbers still match at 0.7 or so. What keeps wrong ones out
-# is that the quarters must add up to the total.
-MIN_MATCH = 0.55
-MIN_LEAD = 0.10
-# A screen that is only half drawn is sharp in one place and broken in another; a blurry
-# one is soft all over. So a number that is not sharp counts only if the best one is not
-# much better: this much, and more the softer the best one is.
-SHARP = 0.85
-MOST_UNEVEN, SOFTNESS = 0.05, 0.6
-# A smeared 8 can look like a 0. A quarter this close between two numbers may be
-# either; the total settles it.
-TIE_LEAD = 0.10
+# How well a total must match, and how clearly it must beat every other number: 1 is a
+# perfect picture of it, 0 is a coin toss. On 2979 pictures of scoreboards of four games
+# every total was right. The worst one matched at 0.79, with a lead of 0.44.
+MIN_MATCH = 0.60
+MIN_LEAD = 0.25
 
 # Where the team names are, with some room around them, in the game's own pixels.
 NAME_X, NAME_WIDTH, NAME_HEIGHT = 2, 112, 24
@@ -117,18 +112,14 @@ class Score:
 
 @dataclass(frozen=True)
 class NumberRead:
-    """The best guess for one number, its match and its lead on the next guess.
-
-    could_be holds the best guess and any other number in a near tie with it.
-    """
+    """The best guess for one number, its match and its lead on the next guess."""
 
     value: int
     match: float
     lead: float
-    could_be: tuple[int, ...]
 
 
-def _normalize(images: Image) -> Image:
+def normalize(images: Image) -> Image:
     """Flatten the images on the last two axes to rows of zero mean and length 1."""
     rows = images.reshape(*images.shape[:-2], -1).astype(np.float32)
     rows = rows - rows.mean(axis=-1, keepdims=True)
@@ -177,7 +168,7 @@ def _numbers(kind: str, x: int, y: int, *, blurred: bool = False) -> Image:
             np.stack([_blur(number)[more:-more, more:-more] for number in numbers])
             for numbers in shifted
         ]
-    return _normalize(np.stack(shifted, axis=1))
+    return normalize(np.stack(shifted, axis=1))
 
 
 def read_number(
@@ -208,7 +199,7 @@ def _read_number(
     left, top, width, height = _window(kind, x, y)
     left, top = left - corner[0], top - corner[1]
     numbers = _numbers(kind, x, y, blurred=blurred)
-    seen = _normalize(area[top : top + height, left : left + width])
+    seen = normalize(area[top : top + height, left : left + width])
     per_shift = numbers @ seen
     matches = per_shift.max(axis=1)
     best = int(matches.argmax())
@@ -219,8 +210,7 @@ def _read_number(
     values = np.arange(len(numbers)) % (HIGHEST[kind] + 1)
     value = int(values[best])
     leads[values == value] = np.inf
-    ties = values[leads < TIE_LEAD].tolist()
-    return NumberRead(value, float(matches[best]), float(leads.min()), (value, *ties))
+    return NumberRead(value, float(matches[best]), float(leads.min()))
 
 
 def _peak(before: float, middle: float, after: float) -> float:
@@ -275,44 +265,12 @@ def cut_strip(frame: Image, picture: Picture) -> Image:
     return picture.cut(frame, STRIP_X, STRIP_Y, STRIP_WIDTH, STRIP_HEIGHT)
 
 
-def read_numbers(strip: Image) -> list[list[NumberRead]]:
-    """Read both rows of numbers from an aligned strip, the total last."""
-    return [
-        [
-            *(read_number(strip, "quarter", x, quarter_y) for x in QUARTER_XS),
-            read_number(strip, "total", TOTAL_X, total_y),
-        ]
-        for quarter_y, total_y in zip(QUARTER_YS, TOTAL_YS, strict=True)
-    ]
-
-
-def confirm_total(quarters: Sequence[NumberRead], total: NumberRead) -> int | None:
-    """Return the total if it is clear and the quarters add up to it."""
-    if total.lead < MIN_LEAD:
-        return None
-    if min(number.match for number in (*quarters, total)) < MIN_MATCH:
-        return None
-    sums = map(sum, product(*(quarter.could_be for quarter in quarters)))
-    return total.value if total.value in sums else None
-
-
-def _is_whole(matches: Sequence[float]) -> bool:
-    """Tell whether all numbers are about equally clear, so none is half drawn."""
-    worst, best = min(matches), max(matches)
-    return worst >= SHARP or best - worst <= MOST_UNEVEN + SOFTNESS * (1 - best)
-
-
 def read_score(strip: Image) -> Score | None:
-    """Read the score from an aligned strip.
-
-    Returns None unless both teams' totals are beyond doubt.
-    """
-    rows = read_numbers(strip)
-    if not _is_whole([number.match for row in rows for number in row]):
+    """Read the score from an aligned strip; None unless both totals are clear."""
+    totals = [read_number(strip, "total", TOTAL_X, y) for y in TOTAL_YS]
+    if any(each.match < MIN_MATCH or each.lead < MIN_LEAD for each in totals):
         return None
-    away, home = (confirm_total(quarters, total) for *quarters, total in rows)
-    if away is None or home is None:
-        return None
+    away, home = (each.value for each in totals)
     return Score(away, home)
 
 

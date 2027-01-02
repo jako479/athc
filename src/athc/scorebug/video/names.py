@@ -147,9 +147,13 @@ class TextReader[T]:
         self._read = read
         self._last: tuple[tuple[Image, ...], T] | None = None
 
+    def knows(self, *images: Image) -> bool:
+        """Tell whether these pictures were read already."""
+        return self._last is not None and all(map(_is_same, self._last[0], images))
+
     def __call__(self, *images: Image) -> T:
         """Return what the pictures say."""
-        if self._last is None or not all(map(_is_same, self._last[0], images)):
+        if self._last is None or not self.knows(*images):
             self._last = tuple(image.copy() for image in images), self._read(*images)
         return self._last[1]
 

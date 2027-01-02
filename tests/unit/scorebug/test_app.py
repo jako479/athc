@@ -1,7 +1,6 @@
 """When the overlay shows and hides."""
 
 import dataclasses
-import re
 from collections.abc import Iterator
 from functools import partial
 from pathlib import Path
@@ -32,6 +31,7 @@ from athc.scorebug.sheet import NOTICE as NOTICE_LAYER
 from athc.scorebug.sheet import SCORE as SCORE_LAYER
 from athc.scorebug.sheet import find_area
 from athc.scorebug.sources import GAME
+from athc.scorebug.video.mishaps import Moment
 from athc.scorebug.video.own_window import PROGRAM
 from athc.scorebug.video.watcher import Watcher
 from athc.scorebug.windows import Rect
@@ -193,6 +193,7 @@ class FakeWatcher:
         self.has_record = False
         self.new_games = 0
         self.game = FakeGame()
+        self.moment = Moment(753, 2, 628)
         self.in_front = None
         # In how many seconds something changes by itself.
         self.due = None
@@ -292,9 +293,7 @@ def desktop(monkeypatch, tmp_path):
     monkeypatch.setattr(windows, "is_uncovered", is_clear)
     monkeypatch.setattr(windows, "is_clear", is_clear)
     monkeypatch.setattr(windows, "is_free", is_clear)
-    monkeypatch.setattr(windows, "find_window_over", lambda *_: desktop.over)
     monkeypatch.setattr(windows, "is_cloaked", lambda _: desktop.cloaked)
-    monkeypatch.setattr(windows, "is_visible", lambda _: desktop.visible)
     # The screens without their taskbars. There is room on every side, unless a test
     # says otherwise.
     desktop.screens = [Rect(-1000, -1000, 4000, 4000)]
@@ -619,7 +618,8 @@ def test_tells_what_the_shortcuts_are(desktop, running, said):
     desktop.settings_file.write_text(text, encoding="utf-8")
     running._start_shortcuts()
     running.shortcuts.stop()
-    told = "".join(f"{line}\n" for line in said.of("INFO"))
+    told = "".join(f"{line}\n" for line in said.not_logged)
+    assert said.lines == []
     assert "Ctrl+Alt+F9" in told
     assert all(text in told for text in keys.WHAT_THEY_DO.values())
     assert "  Ctrl+Alt+V        Cycle through vertical positions\n" in told
@@ -1376,7 +1376,7 @@ def test_a_step_that_fails_waits_for_the_next_update(
     fading._on_news()
     fading._on_step()
     assert steps_done == [1]
-    assert warnings(log) == ["[1, process 35988]"]
+    assert warnings(log) == ["[1]"]
 
 
 def test_an_error_in_a_look_leaves_the_others(two_windows, running, monkeypatch, log):
@@ -1398,7 +1398,7 @@ def test_an_error_in_a_look_leaves_the_others(two_windows, running, monkeypatch,
     one(running, 2).watcher.due = 0.7
     root.go_off(running._look_over)
     assert root.planned["_on_news"] == 700
-    assert warnings(log) == ["[1, process 35988]"]
+    assert warnings(log) == ["[1]"]
 
 
 def test_tells_the_same_error_only_once(desktop, running, monkeypatch, said):
@@ -1413,9 +1413,9 @@ def test_tells_the_same_error_only_once(desktop, running, monkeypatch, said):
     end = f"See {log_path()} for details. Retrying in half a second."
     # Each says which window it is about, as every line about one does.
     assert said.of("WARNING") == [
-        f"[1, process 35988] Unexpected OSError: one. {end}",
-        f"[1, process 35988] Unexpected OSError: two. {end}",
-        f"[1, process 35988] Unexpected OSError. {end}",
+        f"[1] Unexpected OSError: one. {end}",
+        f"[1] Unexpected OSError: two. {end}",
+        f"[1] Unexpected OSError. {end}",
     ]
     # Each came while its error was handled, so the run log has its traceback.
     assert said.traced == said.of("WARNING")
@@ -1603,7 +1603,6 @@ def test_says_at_the_start_where_the_records_come_from(
     assert named is None or started.league is named
     # It runs all the same, and its scorebugs know the league.
     assert one(started).league is started.league
-    assert "INFO [1, process 35988] Watching: Game" in said.lines
 
 
 def look_around(running):
@@ -1694,35 +1693,6 @@ def test_closed_window_with_another_video_starts_over(desktop, running):
     desktop.title = "Next game - YouTube"
     assert running._follow()
     assert one(running).watcher.game is not old.game
-
-
-def test_logs_a_video_only_once_there_is_a_game_in_it(desktop, running, capsys, said):
-    capsys.readouterr()
-    # A channel's page, for example.
-    desktop.title = "PNFL Network - YouTube"
-    one(running).watcher.display = None
-    running._follow()
-    running._follow()
-    assert "PNFL Network" not in told(said)
-    desktop.title = "49W16 Jets@Dolphins - YouTube"
-    running._follow()
-    one(running).watcher.display = SCORE
-    running._follow()
-    running._follow()
-    # Nothing is printed: these lines are only for the log.
-    assert capsys.readouterr() == ("", "")
-    text = told(said)
-    assert text.count("Watching: 49W16 Jets@Dolphins\n") == 1
-    assert text.index("Watching: 49W16") < text.index("Score: Denver 7")
-
-
-def test_logs_each_score_once(desktop, running, said):
-    one(running).watcher.display = Display("Denver", 14, "Minnesota", 0)
-    running._follow()
-    # The clock running is no news.
-    one(running).watcher.display = Display("Denver", 14, "Minnesota", 0, 1, 500)
-    running._follow()
-    assert told(said).count("Denver 14") == 1
 
 
 def test_tells_whether_the_games_window_is_in_front(desktop, running):
@@ -2754,57 +2724,17 @@ def test_the_log_tells_the_windows_apart(desktop, log):
     desktop.windows = [1, 2]
     started = app.App()
     started._follow()
-    one(started, 2).watcher.display = Display("Denver", 14, "Minnesota", 0)
+    one(started, 2).watcher.lost = True
     started._follow()
-    lines = log()
-    for line in (
-        "INFO [1, process 35988] Watching: Game",
-        "INFO [2, process 35988] Watching: Game",
-        "INFO [1, process 35988] Score: Denver 7, Minnesota 0",
-        "INFO [2, process 35988] Score: Denver 14, Minnesota 0",
-    ):
-        assert lines.count(line) == 1
-    assert "INFO [1, process 35988] Score: Denver 14, Minnesota 0" not in lines
-
-
-def test_the_log_says_when_a_window_closes(desktop, monkeypatch, said):
-    class Picky(FakeWatcher):
-        def start(self, handle):
-            if handle == 2:
-                self.picture = self.display = None
-
-    class Root(FakeRoot):
-        def mainloop(self):
-            back_up = self.timers.popitem()[1][1]
-            # The second has no game. The last one is still open at the end.
-            for desktop.windows in ([1, 2], [1], [], [3]):
-                back_up()
-                back_up()
-
-    monkeypatch.setattr(scorebug, "Watcher", Picky)
-    monkeypatch.setattr(app, "open_root", Root)
-    monkeypatch.setattr(app.App, "_start_shortcuts", lambda _: None)
-    monkeypatch.setattr(app.signal, "signal", lambda *_: None)
-    monkeypatch.setattr(windows, "use_real_pixels", lambda: None)
-    app.run(**said.callbacks)
-    lines = said.of("INFO")
-    assert [line for line in lines if "picture" not in line] == [
-        "Running without league file.",
-        "[1, process 35988] Watching: Game",
-        "[1, process 35988] Score: Denver 7, Minnesota 0",
-        "[1, process 35988] Closed.",
-        "[3, process 35988] Watching: Game",
-        "[3, process 35988] Score: Denver 7, Minnesota 0",
-    ]
-    assert said.shown == ["INFO Running without league file."]
+    assert log() == [f"WARNING [2] {LOST}"]
 
 
 def test_a_capture_that_breaks_off_keeps_the_number(running, log):
     one(running).watcher.is_closed = True
     running._follow()
-    one(running).watcher.display = Display("Denver", 14, "Minnesota", 0)
+    one(running).watcher.lost = True
     running._follow()
-    assert log() == ["INFO [1, process 35988] Score: Denver 14, Minnesota 0"]
+    assert log() == [f"WARNING [1] {LOST}"]
 
 
 def test_a_window_that_cannot_be_watched_is_logged_with_its_number(
@@ -2817,16 +2747,13 @@ def test_a_window_that_cannot_be_watched_is_logged_with_its_number(
     app.App()._follow()
     warned = [line for line in log() if line.startswith("WARNING")]
     assert warned == [
-        "WARNING [1, process 35988] Failed to retrieve screenshot: no capture. "
-        "Restart athc scorebug."
+        "WARNING [1] Failed to retrieve screenshot: no capture. Restart athc scorebug."
     ]
     assert said.shown == warned
 
 
-def about_hiding(log) -> list[str]:
-    """Return what the log says about a score that hides or is back."""
-    found = (re.search(r"(Hidden:|Shown).*", line) for line in log())
-    return [each[0] for each in found if each is not None]
+# The place of FakeWatcher's game, and what the log says when that is gone.
+LOST = "[12:33] Q2 10:28 Lost game: picture not found"
 
 
 def follow(running, looks=2):
@@ -2834,211 +2761,71 @@ def follow(running, looks=2):
         running._follow()
 
 
-COVERED = "Hidden: chrome.exe is in front."
-MINIMIZED = "Hidden: its window is minimized."
-SOMETHING_ELSE = "Hidden: its window shows something else."
-SHOWN = "Shown again."
-# What can happen to a window, and what the log says then.
-HIDING = [
-    ({"title": "Mail"}, SOMETHING_ELSE),
-    ({"rect": None}, MINIMIZED),
-    ({"uncovered": False}, COVERED),
-    ({"uncovered": False, "over": 0}, "Hidden: another window is in front."),
-    (
-        {"uncovered": False, "cloaked": True},
-        "Hidden: its window is on another desktop.",
-    ),
-]
-
-
-@pytest.mark.parametrize(("change", "line"), HIDING)
-def test_the_log_says_why_the_score_hides(desktop, running, log, said, change, line):
-    before = {name: getattr(desktop, name) for name in change}
-    vars(desktop).update(change)
-    follow(running)
-    assert about_hiding(log) == [line]
-    vars(desktop).update(before)
-    follow(running)
-    assert about_hiding(log) == [line, SHOWN]
-    assert said.shown == []
-
-
-def test_the_log_says_that_the_picture_is_gone(running, log):
-    line = "Hidden: the game's picture is not found."
+def test_the_log_says_that_the_game_is_lost_and_found(running, log, said):
     one(running).watcher.lost = True
     follow(running)
-    assert about_hiding(log) == [line]
+    assert log() == [f"WARNING [1] {LOST}"]
     one(running).watcher.lost = False
     follow(running)
-    assert about_hiding(log) == [line, SHOWN]
-
-
-def test_the_log_says_that_the_shortcut_hid_the_score(running, monkeypatch, log):
-    while not one(running).look.hidden:
-        assert about_hiding(log) == []
-        press(running, monkeypatch, keys.NEXT_STYLE)
-    follow(running)
-    assert about_hiding(log) == ["Hidden: its shortcut was pressed."]
-    press(running, monkeypatch, keys.NEXT_STYLE)
-    assert about_hiding(log) == ["Hidden: its shortcut was pressed.", SHOWN]
+    found = "INFO [1] [12:33] Q2 10:28 Found game again"
+    assert log() == [f"WARNING [1] {LOST}", found]
+    assert said.shown == []
 
 
 def test_the_log_says_that_the_capture_is_gone(running, log):
     one(running).watcher = None
-    for _ in range(2):
-        one(running).update(1000.0)
-    assert about_hiding(log) == ["Hidden: its window cannot be captured."]
+    with messages.about_window("1"):
+        for _ in range(2):
+            one(running).update(1000.0)
+    assert log() == ["WARNING [1] Lost game: window not captured"]
 
 
-def test_the_log_leaves_out_gameplay(running, log):
-    bug = one(running)
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"title": "Mail"},
+        {"title": "Other - YouTube"},
+        {"rect": None},
+        {"uncovered": False},
+        {"uncovered": False, "cloaked": True},
+    ],
+)
+def test_the_log_leaves_out_what_the_user_did(desktop, running, log, change):
+    before = {name: getattr(desktop, name) for name in change}
+    vars(desktop).update(change)
     follow(running)
-    assert bug.overlay.visible
-    # One of the game's own screens.
+    vars(desktop).update(before)
+    follow(running)
+    assert log() == []
+
+
+def test_the_log_leaves_out_the_shortcut_and_gameplay(running, monkeypatch, log):
+    bug = one(running)
+    bug.look.hide_at_snap = bug.watcher.after_snap = True
+    follow(running)
     bug.watcher.in_the_way = True
     follow(running)
-    assert not bug.overlay.visible
-    bug.watcher.in_the_way = False
+    while not bug.look.hidden:
+        press(running, monkeypatch, keys.NEXT_STYLE)
     follow(running)
-    assert bug.overlay.visible
-    assert about_hiding(log) == []
+    assert log() == []
 
 
-def test_the_log_waits_for_the_end_of_a_play(desktop, running, log):
-    one(running).look.hide_at_snap = True
+def test_a_video_without_a_score_cannot_be_lost(running, log):
     watcher = one(running).watcher
-    watcher.after_snap = True
+    one(running).scored = ""
+    watcher.display, watcher.lost = None, True
     follow(running)
-    desktop.uncovered = False
-    follow(running)
-    assert about_hiding(log) == []
-    for watcher.after_snap in (False, True, False):
-        follow(running)
-        assert about_hiding(log) == [COVERED]
-    desktop.uncovered = True
-    follow(running)
-    assert about_hiding(log) == [COVERED, SHOWN]
+    assert log() == []
 
 
-def test_the_log_names_only_the_first_app_in_front(desktop, running, log):
-    desktop.programs[6] = "notepad.exe"
-    desktop.uncovered = False
-    for desktop.over in (5, 6, 0):
-        follow(running)
-    assert about_hiding(log) == [COVERED]
-
-
-@pytest.mark.parametrize("place", [ON, UNDER])
-def test_the_log_names_the_app_over_the_body_of_the_score(
-    desktop, running, monkeypatch, log, place
-):
-    asked = []
-
-    def find_window_over(*call):
-        asked.append(call)
-        return desktop.over
-
-    monkeypatch.setattr(windows, "find_window_over", find_window_over)
-    one(running).look.edge = place
-    desktop.uncovered = False
-    follow(running)
-    assert about_hiding(log) == [COVERED]
-    # Beside the picture, what is behind the window does not count.
-    assert asked == [(1, FakeOverlay.rectangle, place != ON, desktop.rect)]
-
-
-def test_the_log_blames_no_app_for_a_window_that_is_hidden(desktop, running, log):
-    # As one in the tray: whatever was behind it is seen in its place.
-    desktop.uncovered = desktop.visible = False
-    follow(running)
-    assert not one(running).overlay.visible
-    assert about_hiding(log) == []
-    desktop.visible = True
-    follow(running)
-    assert about_hiding(log) == [COVERED]
-
-
-def test_the_log_leaves_out_the_message_boxes_of_the_game(
-    game_desktop, playing, monkeypatch, log
-):
-    game_desktop.programs.update({5: PROGRAM, 6: "chrome.exe"})
-    processes = {1: 35988, 5: 35988, 6: 40112}
-    monkeypatch.setattr(windows, "get_process", lambda handle: processes[handle])
-    game_desktop.uncovered = False
-    follow(playing)
-    assert not one(playing).overlay.visible
-    assert about_hiding(log) == []
-    game_desktop.over = 6
-    follow(playing)
-    assert about_hiding(log) == [COVERED]
-
-
-def test_the_log_has_each_reason_in_a_row(desktop, running, log):
-    desktop.uncovered = False
-    follow(running)
-    desktop.rect = None
-    follow(running)
-    desktop.uncovered, desktop.rect = True, Rect(0, 0, 800, 600)
-    follow(running)
-    assert about_hiding(log) == [COVERED, MINIMIZED, SHOWN]
-
-
-def test_the_log_does_not_say_that_a_notice_is_covered(
-    desktop, running, monkeypatch, clock, log
-):
-    one(running).look.hide_at_snap = True
-    one(running).watcher.after_snap = True
-    press(running, monkeypatch, keys.TRANSPARENCY)
-    assert one(running).notice.visible
-    desktop.uncovered = False
-    follow(running)
-    assert not one(running).notice.visible
-    assert about_hiding(log) == []
-
-
-def test_the_log_says_nothing_without_a_score(desktop, monkeypatch, log):
-    class Blank(FakeWatcher):
-        def start(self, handle):
-            self.display = None
-
-    monkeypatch.setattr(scorebug, "Watcher", Blank)
-    started = app.App()
-    follow(started)
-    for change, _ in HIDING:
-        before = {name: getattr(desktop, name) for name in change}
-        vars(desktop).update(change)
-        follow(started)
-        vars(desktop).update(before)
-        follow(started)
-    assert about_hiding(log) == []
-
-
-def test_the_log_tells_of_another_video(desktop, running, log):
-    desktop.title = "Other - YouTube"
-    one(running).watcher.display = None
-    follow(running)
-    assert about_hiding(log) == [SOMETHING_ELSE]
-    desktop.rect = None
-    follow(running)
-    desktop.rect = Rect(0, 0, 800, 600)
-    follow(running)
-    assert about_hiding(log) == [SOMETHING_ELSE]
-    one(running).watcher.display = SCORE
-    follow(running)
-    assert about_hiding(log) == [SOMETHING_ELSE, SHOWN]
-
-
-def test_a_window_that_closes_while_hidden_only_closes(desktop, running, log):
-    desktop.uncovered = False
-    follow(running)
+def test_a_window_that_closes_is_not_lost(desktop, running, log):
     # It can close at any time, also right before it is looked at.
-    desktop.windows, desktop.rect = [], None
-    for desktop.title in ("Game - YouTube", ""):
-        one(running).update(1000.0)
-    assert about_hiding(log) == [COVERED]
+    desktop.windows = []
+    one(running).watcher.lost = True
+    one(running).update(1000.0)
     running._follow()
-    assert about_hiding(log) == [COVERED]
-    assert log()[-1] == "INFO [1, process 35988] Closed."
+    assert log() == []
 
 
 def warnings(log) -> list[str]:
@@ -3072,7 +2859,7 @@ def test_an_error_in_one_window_leaves_the_others(
         # In the same turn.
         assert one(running, 2).overlay.display.away_points == number
     # Once, however often it fails.
-    assert warnings(log) == ["[1, process 35988]"]
+    assert warnings(log) == ["[1]"]
 
 
 def test_the_same_error_in_two_windows_is_logged_for_both(
@@ -3084,7 +2871,7 @@ def test_the_same_error_in_two_windows_is_logged_for_both(
     for _ in range(3):
         running._on_news()
     # Once for each, however often it fails.
-    assert warnings(log) == ["[1, process 35988]", "[2, process 35988]"]
+    assert warnings(log) == ["[1]", "[2]"]
 
 
 def test_a_window_that_cannot_be_closed_is_gone_all_the_same(
@@ -3103,7 +2890,7 @@ def test_a_window_that_cannot_be_closed_is_gone_all_the_same(
     assert list(running.scorebugs) == [2]
     assert overlay.is_closed
     assert one(running, 2).overlay.display.away_points == 14
-    assert warnings(log) == ["[1, process 35988]"]
+    assert warnings(log) == ["[1]"]
 
 
 def test_an_error_after_a_shortcut_is_told_for_its_window(
@@ -3121,7 +2908,7 @@ def test_an_error_after_a_shortcut_is_told_for_its_window(
     one(running, 2).watcher.display = Display("Denver", 14, "Minnesota", 0)
     running._on_news()
     assert one(running, 2).overlay.display.away_points == 14
-    assert warnings(log) == ["[1, process 35988]"]
+    assert warnings(log) == ["[1]"]
 
 
 def test_a_window_that_gets_no_scorebug_leaves_the_others(
@@ -3145,7 +2932,7 @@ def test_a_window_that_gets_no_scorebug_leaves_the_others(
         assert one(running, 3).overlay.visible
     assert len(warnings(log)) == 1
     # The one that did not come about has used up no number.
-    assert "INFO [2, process 35988] Watching: Third game" in log()
+    assert one(running, 3).tag == "2"
 
 
 def test_one_that_cannot_be_closed_at_the_end_leaves_no_other_open(
@@ -3162,6 +2949,6 @@ def test_one_that_cannot_be_closed_at_the_end_leaves_no_other_open(
     monkeypatch.setattr(one(running).watcher, "stop", fail)
     running.run()
     assert one(running, 2).overlay.is_closed
-    assert warnings(log) == ["[1, process 35988]"]
+    assert warnings(log) == ["[1]"]
     # There is no next time.
     assert "Retrying" not in "".join(log())

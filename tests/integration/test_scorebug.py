@@ -136,7 +136,7 @@ def test_what_it_says_goes_through_the_console(
     def run(*, progress, warn, warn_traced, fail, **_: object) -> None:
         messages.log("Score: Denver 7, Minnesota 0")
         warn("Failed to register shortcut Ctrl+Alt+S: It is already in use.")
-        fail("[1, process 35988] Something does not work.")
+        fail("[1] Something does not work.")
         try:
             raise OSError("no title")
         except OSError:
@@ -150,7 +150,7 @@ def test_what_it_says_goes_through_the_console(
     # only the end is a result.
     assert result.stderr == (
         "WARN Failed to register shortcut Ctrl+Alt+S: It is already in use.\n"
-        "FAIL [1, process 35988] Something does not work.\n"
+        "FAIL [1] Something does not work.\n"
         "WARN Unexpected OSError: no title. Retrying in 1 second.\n"
         "Ctrl+C pressed.\n"
     )
@@ -159,7 +159,7 @@ def test_what_it_says_goes_through_the_console(
     for line in (
         "INFO Score: Denver 7, Minnesota 0\n",
         "WARNING Failed to register shortcut Ctrl+Alt+S: It is already in use.\n",
-        "ERROR [1, process 35988] Something does not work.\n",
+        "ERROR [1] Something does not work.\n",
         "WARNING Unexpected OSError: no title. Retrying in 1 second.\n",
         "INFO Ctrl+C pressed.\n",
         "INFO Stopped.\n",
@@ -264,7 +264,9 @@ def test_a_missing_module_exits_2(
     assert result.stdout == ""
 
 
-@pytest.mark.parametrize("module", ["comtypes", "windows_capture"])
+@pytest.mark.parametrize(
+    "module", ["comtypes", "windows_capture", "winrt.windows.media.control"]
+)
 def test_a_module_that_is_only_imported_later_is_missed_at_the_start(
     runner, monkeypatch: pytest.MonkeyPatch, module: str
 ) -> None:
@@ -283,7 +285,7 @@ def test_looking_for_the_later_modules_imports_none_of_them(
     runner, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """comtypes sets up the thread that imports it, which must be the scorebug's own."""
-    later = {"comtypes", "windows_capture"}
+    later = {"comtypes", "windows_capture", "winrt.windows.media.control"}
     for name in [
         name
         for name in sys.modules

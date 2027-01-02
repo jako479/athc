@@ -28,6 +28,7 @@ dependencies = [
     "numpy>=2.4.6",
     "comtypes>=1.5.1",
     "windows-capture>=2.0.1",
+    "winrt-Windows.Media.Control>=4!10.0.28000",  # scorebug: the time in a video
 ]
 
 # Dev tooling is a dependency group, not an extra: extras ship to whoever

@@ -16,6 +16,33 @@ Where things stand now: [STATUS.md](STATUS.md).
   Bengals had been orange everywhere, as CBS had them in each color three
   times. It is a list of two teams and not a rule for all, as CBS did not do
   it with the others. Every pairing of two teams was tried: none is too alike.
+- 2027-01-01 — **scorebug**: the quarters had to add up to the total for a score to
+  count. On 2979 pictures that never caught a mistake, and it threw away 51 good
+  ones, five scoreboards among them. It is gone. The situation number of the
+  team without the ball is red on green, and a small video keeps too little
+  color for it: a 0 looked like an 8. Compared with numbers that are drawn with
+  as little color, 2 of 316 were wrong instead of 30 of 240.
+- 2027-01-01 — **scorebug**: the log told a lot, and nothing of what matters:
+  where in a game something was missed. Two thirds of it were clocks that
+  were hard to read and score bugs that hid. Now a game that is read well is
+  one line, and a mistake has the time in the video, to look it up there. That
+  time comes from Windows, which every browser tells it for the media keys.
+- 2027-01-01 — **scorebug**: a league game watched at twice the speed had the
+  wrong down and the wrong team after nearly every punt and turnover. The
+  cause was new that day: reading the play results stopped everything else,
+  and the scoreboard came and went meanwhile. It had been measured on
+  pictures from the middle of each results screen, never in real time. So
+  nothing waits for the reading any more, in three steps: copy, read, and read
+  long texts. Two looks at the results were once the rule, to be sure, but
+  after a punt there is only one. The same game showed a down that went blank
+  after a time-out, a FLAG that stayed, and the 3rd quarter before halftime.
+  The quarter had turned by itself at 0:00, as a backup for a scoreboard that
+  does not show before a kickoff. Those kickoffs were all in two games, and on
+  one the scoreboard was there, half drawn: it was left out as its score could
+  not be read. Now the referee sets 0:00, and the coin toss or the scoreboard
+  starts the quarter. Playing the game again then showed
+  the old 3-0 at the kickoff, as a lower score had to be read twice. On three
+  whole games no score was ever read wrong, so that rule is gone.
 - 2027-01-01 — **scorebug**: on a touchdown only the score changed, where the
   networks take their bar away for a graphic. Now each of the seven has its
   own, measured on real 2026 games as the flags were. It takes the place of

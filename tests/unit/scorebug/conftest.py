@@ -57,6 +57,8 @@ class Said:
         self.shown: list[str] = []
         # The warnings that came while their error was handled, for its traceback.
         self.traced: list[str] = []
+        # What only the console shows.
+        self.not_logged: list[str] = []
 
     @property
     def callbacks(self) -> dict[str, Callable[[str], None]]:
@@ -66,6 +68,7 @@ class Said:
             "warn": partial(self._hear, "WARNING"),
             "warn_traced": self._hear_traced,
             "fail": partial(self._hear, "ERROR"),
+            "show": self.not_logged.append,
         }
 
     def hear_logged(self, level: str, text: str) -> None:
@@ -172,6 +175,24 @@ def without_the_clock(image: Image) -> Image:
     x, y, width, height = FIELD_CLOCK_AREA
     image = image.copy()
     image[y : y + height, x : x + width] = np.median(image[y - 9 : y], axis=(0, 1))
+    return image
+
+
+# Where both totals are on a score screen, in game coordinates: rows, and then columns.
+TOTALS = np.s_[224:241, 283:312], np.s_[257:273, 283:312]
+
+
+def without_totals(image: Image, picture: Picture = WHOLE) -> Image:
+    """Return a score screen whose score cannot be read. All the rest can."""
+    image = image.copy()
+    scale = picture.scale
+    for rows, columns in TOTALS:
+        top, bottom = (round(picture.top + y * scale) for y in (rows.start, rows.stop))
+        left, right = (
+            round(picture.left + x * scale) for x in (columns.start, columns.stop)
+        )
+        beside = image[top:bottom, left - 3 : left]
+        image[top:bottom, left:right] = np.median(beside, axis=(0, 1))
     return image
 
 

@@ -140,28 +140,6 @@ def test_every_thread_has_its_own_tag(heard):
     assert sorted(heard.progress) == ["[1, process 5] from 1", "[2, process 5] from 2"]
 
 
-def test_says_the_same_trouble_only_now_and_then(heard, monkeypatch):
-    now = 100.0
-    monkeypatch.setattr(messages.time, "monotonic", lambda: now)
-    # At the limit it is said again, and right before it not yet.
-    for now in (100.0, 100.0 + messages.RARELY - 0.01, 100.0 + messages.RARELY):
-        messages.log_rarely("clock", f"at {now}")
-    messages.log_rarely("something else", "other")
-    assert heard.log == [
-        "INFO at 100.0",
-        f"INFO at {100.0 + messages.RARELY}",
-        "INFO other",
-    ]
-
-
-def test_the_same_trouble_is_said_for_each_window(heard, monkeypatch):
-    monkeypatch.setattr(messages.time, "monotonic", lambda: 100.0)
-    for tag in ("1, process 5", "1, process 5", "2, process 5"):
-        with about_window(tag):
-            messages.log_rarely("clock", "x")
-    assert heard.log == ["INFO [1, process 5] x", "INFO [2, process 5] x"]
-
-
 def test_an_unexpected_error_goes_to_whoever_keeps_its_traceback(heard):
     try:
         # As OpenCV has them.

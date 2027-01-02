@@ -15,6 +15,7 @@ from athc.scorebug.video.screens import (
     BRIGHTEST_IN_BOX,
     COLOR_STEP,
     MIN_COLORED,
+    MIN_END_MATCH,
     MIN_INJURY_MATCH,
     MIN_MAIN_MENU_MATCH,
     MIN_PENALTY_MATCH,
@@ -24,6 +25,7 @@ from athc.scorebug.video.screens import (
     is_kick,
     is_main_menu,
     is_penalty_up,
+    is_quarter_over,
     is_referee_up,
     is_report_up,
     is_unrendered_scoreboard,
@@ -120,6 +122,39 @@ def test_a_penalty_needs_a_good_match(monkeypatch, frame, match, is_up):
     assert is_penalty_up(frame("gameplay"), WHOLE) is is_up
 
 
+# What the referee says at the end of a quarter.
+ENDS = ["end_of_half", "end_of_quarter", "end_of_regulation"]
+
+
+# After a touchdown in overtime the game is over with time left on the clock.
+@pytest.mark.parametrize("name", [*ENDS, "end_of_game_on_black"])
+@pytest.mark.parametrize("scale", [0.7, 2.25])
+def test_knows_the_end_of_a_quarter(in_window, name, scale):
+    screen, picture = in_window(name, scale, 100, 0), Picture(100, 0, scale)
+    assert is_quarter_over(screen, picture) is (name in ENDS)
+
+
+@pytest.mark.parametrize("name", [*ENDS, "end_of_game_on_black"])
+def test_knows_the_end_of_a_quarter_in_a_bad_stream(in_bad_stream, name):
+    screen, picture = in_bad_stream(name), Picture(0.15, 0.15, 1.3)
+    assert is_quarter_over(screen, picture) is (name in ENDS)
+
+
+def test_no_other_frame_has_the_end_of_a_quarter(frame):
+    names = [file.stem for file in FRAMES.glob("*.png")]
+    whole = [name for name in names if frame(name).shape[:2] == (480, 616)]
+    found = [name for name in whole if is_quarter_over(frame(name), WHOLE)]
+    assert sorted(found) == ENDS
+
+
+@pytest.mark.parametrize(
+    ("match", "is_over"), [(MIN_END_MATCH, True), (MIN_END_MATCH - 0.01, False)]
+)
+def test_the_end_of_a_quarter_needs_a_good_match(monkeypatch, frame, match, is_over):
+    monkeypatch.setattr(screens, "best_match", lambda *_: (match, 0, 0))
+    assert is_quarter_over(frame("gameplay"), WHOLE) is is_over
+
+
 # Every score screen in the test frames, also those that are half drawn or garbled.
 SCORE_SCREENS = [
     "extra_point_13_6",
@@ -133,6 +168,8 @@ SCORE_SCREENS = [
     "half_drawn_7_3",
     "kickoff_7_6",
     "late_seconds_14_41",
+    "no_score_2nd",
+    "no_score_overtime",
     "one_frame_14_3",
     "one_frame_7_0",
     "overtime_1st_down",

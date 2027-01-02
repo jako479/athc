@@ -1,6 +1,5 @@
 """The scorebug on YouTube in Chrome, from the window to what shows on it."""
 
-import re
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any, cast
@@ -20,8 +19,6 @@ from tests.unit.scorebug.test_game_in_video import FULL_SCREEN, NORMAL, WIDE, In
 
 WINDOW = 1
 TITLE = f"{VIDEO_NAME} - YouTube - Google Chrome"
-HIDDEN, SHOWN = "Hidden: {}.", "Shown again."
-SCROLLED = HIDDEN.format("its video is scrolled out of sight")
 
 
 class Overlay:
@@ -147,14 +144,12 @@ def desk(monkeypatch: pytest.MonkeyPatch, tmp_path) -> SimpleNamespace:
         "get_rect": never,
         "list_work_areas": lambda: [big],
         "is_open": lambda _: True,
-        "is_visible": lambda _: True,
         "is_cloaked": lambda _: False,
         "is_active": lambda _: True,
         "is_in_front": lambda _: True,
         "is_clear": lambda *_: not desk.covered_by,
         "is_free": lambda *_: not desk.covered_by,
         "is_uncovered": lambda *_: not desk.covered_by,
-        "find_window_over": lambda *_: 5 if desk.covered_by else 0,
         "keep_above": lambda *_: None,
     }.items():
         monkeypatch.setattr(windows, name, answer)
@@ -170,11 +165,11 @@ def videos() -> AppVideos:
 
 @pytest.fixture
 def log(desk: SimpleNamespace, said: Said) -> Callable[[], list[str]]:
-    """Call it for what was said about a scorebug that hides or is back."""
+    """Call it for what was logged about a game that is lost or found."""
 
     def read() -> list[str]:
-        found = (re.search(r"(Hidden:|Shown).*", line) for line in said.lines)
-        return [each[0] for each in found if each is not None]
+        about = [line for line in said.lines if " game" in line]
+        return [line.split("] ", 1)[1] for line in about]
 
     return read
 
@@ -286,38 +281,20 @@ def test_it_hides_on_the_miniplayer(running: Running, videos: AppVideos, log):
     videos.change(video=Rect(1500, 830, 400, 225), is_mini=True)
     running.follow()
     assert not running.shows
-    line = HIDDEN.format("its video plays in the miniplayer")
-    assert log() == [line]
     videos.change(video=NORMAL[0], is_mini=False)
     running.follow()
     assert (running.shows, running.watcher.game) == (True, game)
-    assert log() == [line, SHOWN]
+    assert log() == []
 
 
 def test_chrome_does_not_tell(running: Running, videos: AppVideos, log):
     told, videos.place = videos.place, None
     running.follow()
-    line = HIDDEN.format("Chrome does not tell where the video is")
-    assert (running.shows, log()) == (False, [line])
+    lost = "Q1 7:19 Lost game: video not found in Chrome"
+    assert (running.shows, log()) == (False, [lost])
     videos.place = told
     running.follow()
-    assert (running.shows, log()) == (True, [line, SHOWN])
-
-
-def test_back_from_another_tab_chrome_may_take_a_moment(
-    desk, running: Running, videos: AppVideos, log
-):
-    told, videos.place = videos.place, None
-    desk.title = "Mail - Google Chrome"
-    running.follow()
-    desk.title = TITLE
-    running.follow()
-    # That is no news for the log.
-    line = HIDDEN.format("its window shows something else")
-    assert (running.shows, log()) == (False, [line])
-    videos.place = told
-    running.follow()
-    assert (running.shows, log()) == (True, [line, SHOWN])
+    assert (running.shows, log()) == (True, [lost, "Q1 7:19 Found game again"])
 
 
 def test_it_hides_while_precise_seeking_is_open(
@@ -332,8 +309,7 @@ def test_it_hides_while_precise_seeking_is_open(
         videos.change(has_strip=False)
         running.follow()
         assert running.shows
-    line = HIDDEN.format("YouTube's precise seeking is open")
-    assert log() == [line, SHOWN, line, SHOWN]
+    assert log() == []
 
 
 @pytest.mark.parametrize("place", [ABOVE])
@@ -347,24 +323,6 @@ def test_beside_the_picture_it_stays_while_precise_seeking_is_open(
     running.follow()
     assert running.shows
     assert log() == []
-
-
-def test_a_covered_chrome_names_the_window_in_front(
-    desk, running: Running, videos: AppVideos, log
-):
-    desk.covered_by, videos.place = "notes.exe", None
-    running.follow()
-    assert (running.shows, log()) == (False, [HIDDEN.format("notes.exe is in front")])
-
-
-def test_a_hidden_look_says_nothing_of_chrome(
-    running: Running, videos: AppVideos, monkeypatch, log
-):
-    while not running.bug.look.hidden:
-        running.bug.obey([keys.NEXT_STYLE], 0.0)
-    videos.place = None
-    running.follow()
-    assert log() == [HIDDEN.format("its shortcut was pressed")]
 
 
 @pytest.mark.parametrize(
@@ -384,10 +342,10 @@ def test_scrolled_off_the_page(
     desk.rect = Rect(100, 50, 1920, 1080)
     videos.change(page=page)
     running.follow()
-    assert (running.shows, log()) == (is_up, [] if is_up else [SCROLLED])
+    assert (running.shows, log()) == (is_up, [])
     videos.change(page=Rect(0, 90, 1920, 990))
     running.follow()
-    assert (running.shows, log()) == (True, [] if is_up else [SCROLLED, SHOWN])
+    assert (running.shows, log()) == (True, [])
 
 
 @pytest.mark.parametrize("place", [ON, UNDER])
@@ -423,7 +381,7 @@ def test_beside_the_picture_it_goes_by_the_edge(
     videos.change(page=page)
     running.follow()
     assert running.bug.place == place
-    assert (running.shows, log()) == (is_up, [] if is_up else [SCROLLED])
+    assert (running.shows, log()) == (is_up, [])
 
 
 @pytest.mark.parametrize(("height", "is_up"), [(816, True), (815, False)])

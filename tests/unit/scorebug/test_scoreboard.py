@@ -9,16 +9,14 @@ from athc.scorebug.video.scoreboard import (
     MAX_LABEL_SPREAD,
     MIN_LEAD,
     MIN_MATCH,
-    SHARP,
     NumberRead,
     Score,
-    _is_whole,
     align,
-    confirm_total,
     cut_names,
     cut_strip,
     read_score,
 )
+from tests.unit.scorebug.conftest import without_totals
 
 WHOLE_FRAME = Picture(0, 0, 1)
 
@@ -42,7 +40,6 @@ def test_reads_real_score_screens(frame, name, score):
 
 @pytest.mark.parametrize(
     ("name", "score", "scale"),
-    # The hardest one: its last 08 can look almost like 00.
     [("score_18_14", Score(18, 14), scale) for scale in (0.9, 1.2, 2.25)],
 )
 def test_reads_at_any_player_size_even_if_slightly_misplaced(
@@ -66,15 +63,8 @@ def test_reads_the_score_in_overtime_at_any_player_size(in_window, name, scale):
 
 
 def test_reads_a_smeared_screen_captured_live_from_chrome(frame):
-    # The last 08 looks almost like 00 here; the total settles it.
     picture = Picture(0.865, 0.102, 1.50365)
     assert read(frame("live_capture_18_14"), picture) == Score(18, 14)
-
-
-@pytest.mark.parametrize("scale", [1.0, 1.5])
-@pytest.mark.parametrize("name", ["half_drawn_15_6"])
-def test_rejects_half_drawn_score_screens(in_window, name, scale):
-    assert read(in_window(name, scale, 0, 0), Picture(0, 0, scale)) is None
 
 
 @pytest.mark.parametrize("name", ["gameplay", "results"])
@@ -82,11 +72,23 @@ def test_other_screens_are_not_score_screens(frame, name):
     assert align(cut_strip(frame(name), WHOLE_FRAME), WHOLE_FRAME) is None
 
 
-def test_mixing_two_score_screens_is_rejected(frame):
-    # Old totals with new quarters: the numbers no longer add up.
-    image = frame("final_28_14")
-    image[:, 280:320] = frame("one_frame_14_3")[:, 280:320]
-    assert read(image) is None
+@pytest.mark.parametrize(
+    ("name", "score"),
+    [
+        ("half_drawn_15_6", Score(15, 6)),
+        ("half_drawn_7_3", Score(7, 3)),
+        ("garbled_scoreboard", Score(20, 20)),
+        ("no_score_2nd", Score(0, 0)),
+        ("no_score_overtime", Score(20, 20)),
+    ],
+)
+def test_reads_the_score_of_a_half_drawn_scoreboard(frame, name, score):
+    # A video can leave out rows of it. The totals are large enough for that.
+    assert read(frame(name)) == score
+
+
+def test_without_its_totals_it_has_no_score(frame):
+    assert read(without_totals(frame("final_28_14"))) is None
 
 
 def test_corrects_a_misplaced_picture(in_window):
@@ -99,40 +101,23 @@ def test_corrects_a_misplaced_picture(in_window):
     assert found.top == pytest.approx(50, abs=0.8)
 
 
-def number(value, match=1.0, lead=1.0, ties=()):
-    return NumberRead(value, match, lead, (value, *ties))
-
-
 @pytest.mark.parametrize(
-    ("match", "lead", "total"),
+    ("match", "lead", "score"),
     [
-        (MIN_MATCH, MIN_LEAD, 14),
+        (MIN_MATCH, MIN_LEAD, Score(14, 7)),
         (MIN_MATCH - 0.001, MIN_LEAD, None),
         (MIN_MATCH, MIN_LEAD - 0.001, None),
     ],
 )
-def test_total_must_be_clear(match, lead, total):
-    quarters = [number(7), number(7), number(0), number(0)]
-    assert confirm_total(quarters, number(14, match, lead)) == total
+def test_both_totals_must_be_clear(monkeypatch, match, lead, score):
+    totals = iter((NumberRead(14, 1, 1), NumberRead(7, match, lead)))
+    monkeypatch.setattr(scoreboard, "read_number", lambda *_: next(totals))
+    assert read_score(np.zeros((68, 608), np.uint8)) == score
 
 
-@pytest.mark.parametrize(
-    ("match", "total"), [(MIN_MATCH, 14), (MIN_MATCH - 0.001, None)]
-)
-def test_quarters_must_match_well(match, total):
-    quarters = [number(7, match), number(7), number(0), number(0)]
-    assert confirm_total(quarters, number(14)) == total
-
-
-def test_total_settles_a_near_tie():
-    quarters = [number(0), number(6), number(0), number(0, lead=0.03, ties=(8,))]
-    assert confirm_total(quarters, number(14)) == 14
-    assert confirm_total(quarters, number(17)) is None
-
-
-@pytest.mark.parametrize(("kind", "highest"), [("quarter", 59), ("total", 99)])
+@pytest.mark.parametrize(("kind", "highest"), [("wind", 45), ("total", 99)])
 def test_every_number_reads_back_as_itself(kind, highest):
-    x, y = (171, 239) if kind == "quarter" else (300, 239)
+    x, y = (374, 250) if kind == "wind" else (300, 239)
     numbers = scoreboard._numbers(kind, x, y)
     assert len(numbers) == highest + 1
     left, top, width, height = scoreboard._window(kind, x, y)
@@ -147,7 +132,6 @@ def test_every_number_reads_back_as_itself(kind, highest):
         result = scoreboard.read_number(strip, kind, x, y)
         assert result.value == number
         assert result.lead >= MIN_LEAD
-        assert result.could_be == (number,)
 
 
 @pytest.mark.parametrize(("name", "score"), [("timeouts_3_1", Score(18, 14))])
@@ -155,27 +139,12 @@ def test_reads_the_score_of_a_bad_stream(in_bad_stream, name, score):
     assert read(in_bad_stream(name), Picture(0.15, 0.15, 1.3)) == score
 
 
-@pytest.mark.parametrize(
-    ("worst", "best", "whole"),
-    [
-        # Sharp enough, however uneven.
-        (SHARP, 1.0, True),
-        (SHARP - 0.001, 1.0, False),
-        # Soft all over: 0.05 and six tenths of what the best one lacks.
-        (0.631, 0.8, True),
-        (0.629, 0.8, False),
-    ],
-)
-def test_knows_half_drawn_from_blurry(worst, best, whole):
-    assert _is_whole([best, worst, best]) is whole
-
-
 def test_skips_a_tiny_digit_that_looks_different_when_blurred(monkeypatch):
     values = iter([3, 2, 3, 3])
     monkeypatch.setattr(
         scoreboard,
         "_read_number",
-        lambda *_, **__: NumberRead(next(values), 0.9, 0.5, ()),
+        lambda *_, **__: NumberRead(next(values), 0.9, 0.5),
     )
     area = np.zeros((68, 608), np.uint8)
     assert scoreboard.read_number(area, "down", 538, 237).lead == 0

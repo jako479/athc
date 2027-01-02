@@ -27,7 +27,6 @@ from tests.unit.scorebug.conftest import WHOLE
 PENALTIES = Path(__file__).parent / "data" / "penalties"
 # Where a saved box starts in the game's own pixels, and how wide it is there.
 BOX_LEFT, BOX_TOP, BOX_WIDTH = 143, 256, 354
-
 MOTLEY = Penalty("Holding", True, "Parnell", "Motley", "CB", 20)
 SMITH = Penalty("Holding", True, "Jaylin", "Smith", "CB", 2)
 
@@ -41,11 +40,19 @@ def load_box(name: str) -> tuple[Image, Picture]:
     return image, Picture(left, top, scale * CLIENT_SCALE)
 
 
+def look(
+    reader: PenaltyReader, frame: Image, picture: Picture, away: str, home: str
+) -> Penalty:
+    """Look at the box once, and read it."""
+    box = reader.look(frame, picture)
+    return reader.penalty if box is None else reader.read(box, away, home)
+
+
 def read_all(frame: Image, picture: Picture, away: str, home: str) -> Penalty:
     """Look until nothing more comes."""
     reader = PenaltyReader()
-    while not reader.is_done:
-        reader.read(frame, picture, away, home)
+    for _ in range(MOST_READS + 1):
+        look(reader, frame, picture, away, home)
     return reader.penalty
 
 
@@ -91,9 +98,8 @@ def test_two_teams_of_one_city_leave_the_team_open(frame):
 @pytest.mark.parametrize(("scale", "is_read"), [(0.75, True), (0.74, False)])
 def test_a_small_picture_is_not_read(in_window, scale, is_read):
     screen = in_window("referee", scale, 0, 0)
-    read = PenaltyReader().read(
-        screen, Picture(0, 0, scale), "New York", "Jacksonville"
-    )
+    place = Picture(0, 0, scale)
+    read = look(PenaltyReader(), screen, place, "New York", "Jacksonville")
     assert bool(read.name) is is_read
 
 
@@ -255,7 +261,8 @@ def test_a_later_look_fills_in_what_is_missing(monkeypatch, frame):
     )
     reader, image = PenaltyReader(), frame("referee")
     looks = [
-        reader.read(image, WHOLE, "New York", "Jacksonville") for _ in range(MOST_READS)
+        look(reader, image, WHOLE, "New York", "Jacksonville")
+        for _ in range(MOST_READS)
     ]
     # The number only counts once two looks say the same.
     nameless, no_number = Penalty("Holding", True), replace(SMITH, number=None)
@@ -272,16 +279,16 @@ def test_a_later_look_fills_in_what_is_missing(monkeypatch, frame):
 @pytest.mark.parametrize(("away", "home"), [("New York", "")])
 def test_an_unread_city_is_nobody(monkeypatch, frame, away, home):
     Lines(monkeypatch, ["Defensive holding, #2 Jaylin Smith", "", "please choose:"])
-    read = PenaltyReader().read(frame("referee"), WHOLE, away, home)
+    read = look(PenaltyReader(), frame("referee"), WHOLE, away, home)
     assert read.against_away is None
 
 
 def test_it_is_only_read_so_often(monkeypatch, frame):
     lines = Lines(monkeypatch, ["??", "", ""])
     reader = PenaltyReader()
-    for look in range(MOST_READS + 1):
-        assert reader.is_done is (look == MOST_READS)
-        reader.read(frame("referee"), WHOLE, "New York", "Jacksonville")
+    for count in range(MOST_READS + 1):
+        assert reader.is_done is (count == MOST_READS)
+        look(reader, frame("referee"), WHOLE, "New York", "Jacksonville")
     assert lines.count == MOST_READS
     assert reader.penalty == Penalty()
 

@@ -141,10 +141,10 @@ class App:
         self.shortcuts.start()
         for text in self.shortcuts.taken:
             messages.warn(f"Failed to register shortcut {text}: It is already in use.")
-        messages.progress(f"Shortcuts (change them in {file}):")
+        messages.show(f"Shortcuts (change them in {file}):")
         for action, does in keys.WHAT_THEY_DO.items():
-            messages.progress(f"  {chosen[action]:<18}{does}")
-        messages.progress("Press Ctrl+C in this window to stop.")
+            messages.show(f"  {chosen[action]:<18}{does}")
+        messages.show("Press Ctrl+C in this window to stop.")
 
     def _find_active(self) -> Scorebug | None:
         """Return the scorebug that the shortcuts are for, if there is one."""
@@ -378,9 +378,6 @@ class App:
 
     def _let_go(self, each: Scorebug) -> None:
         """Remove the scorebug of a window that closed."""
-        # Only about a window that was told of before.
-        if each.reported is not None:
-            messages.log("Closed.")
         each.close()
 
     def _watch(self, handle: int) -> None:
@@ -438,13 +435,15 @@ def run(
     warn: Say | None = None,
     warn_traced: Say | None = None,
     fail: Say | None = None,
+    show: Say | None = None,
 ) -> None:
     """Run the scorebug until Ctrl+C. Everything that can be changed has a shortcut.
 
     The teams' records are from `league_file`, or else from the file of `league`, a
     league in athc's settings. With neither they are from the league set there.
 
-    `progress` hears how it starts and that Ctrl+C ends it, `warn` what is wrong while
+    `show` hears the shortcuts, which are of no use in a log. `progress` hears how it
+    starts and that Ctrl+C ends it, `warn` what is wrong while
     it goes on, and `fail` what does not work; `warn_traced` hears a warning about an
     error while that error is handled, so its caller can keep the traceback. Nothing is
     printed here. What is only for the log goes straight to the run log, and no callback
@@ -455,7 +454,9 @@ def run(
     before it starts. Ctrl+C before it runs is the usual
     KeyboardInterrupt; once it runs, Ctrl+C is its usual end.
     """
-    messages.connect(progress=progress, warn=warn, warn_traced=warn_traced, fail=fail)
+    messages.connect(
+        progress=progress, warn=warn, warn_traced=warn_traced, fail=fail, show=show
+    )
     try:
         records = find_league(league_file, league)
         if not windows.claim(ONLY_ONE):

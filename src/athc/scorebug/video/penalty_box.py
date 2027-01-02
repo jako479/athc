@@ -218,7 +218,11 @@ def _line_up(frame: Image, picture: Picture) -> tuple[Picture, int] | None:
 
 
 class PenaltyReader:
-    """Reads one penalty, look by look, until nothing is missing."""
+    """Reads one penalty, look by look, until nothing is missing.
+
+    Looking takes a moment. Reading takes longer than several pictures are up, so it is
+    for a thread of its own, and no look may come meanwhile.
+    """
 
     def __init__(self) -> None:
         self.penalty = Penalty()
@@ -234,20 +238,24 @@ class PenaltyReader:
         known = self.penalty.name and self.penalty.against_away is not None
         return bool(known and self._has_player) or self._reads >= MOST_READS
 
-    def read(self, frame: Image, picture: Picture, away: str, home: str) -> Penalty:
-        """Take a look at the box; return what is known of the penalty by now.
+    def look(self, frame: Image, picture: Picture) -> Image | None:
+        """Cut the box out to be read; None if nothing is missing any more, or the
+        picture is too small."""
+        found = None if self.is_done else _line_up(frame, picture)
+        if found is None:
+            return None
+        place, row = found
+        return place.cut_color(frame, BOX_LEFT, row - ABOVE, BOX_WIDTH, ABOVE + BELOW)
+
+    def read(self, box: Image, away: str, home: str) -> Penalty:
+        """Read a box; return what is known of the penalty by now.
 
         `away` and `home` are the cities of the two teams. What is not clear stays
         empty.
         """
-        found = None if self.is_done else _line_up(frame, picture)
-        if found is None:
-            return self.penalty
-        place, row = found
-        area = place.cut_color(frame, BOX_LEFT, row - ABOVE, BOX_WIDTH, ABOVE + BELOW)
         letters = load_letters(SETS[self._reads % len(SETS)])
         self._reads += 1
-        lines = letters.read_centered(area, [ABOVE + line for line in LINES])
+        lines = letters.read_centered(box, [ABOVE + line for line in LINES])
         if lines is not None:
             first, second, asked = lines
             self._take(first, second, asked, away, home)

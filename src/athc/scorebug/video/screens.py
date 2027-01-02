@@ -8,7 +8,9 @@ A play ends with the referee's picture, or a report with two buttons below it. T
 of the buttons comes from the game log creator.
 
 With a penalty to accept or decline there are words below the referee. Their image is
-cut from the test frame `penalty_choice`, of 48W4 Giants @ Jaguars.
+cut from the test frame `penalty_choice`, of 48W4 Giants @ Jaguars. At the end of a
+quarter he says so there. Those three images are cut from 48W18 Dolphins @ Bengals,
+48W15 Broncos @ Steelers and 48W2 Redskins @ Eagles.
 
 A scoreboard whose words and numbers did not render is known by its colors.
 
@@ -59,6 +61,18 @@ MIN_REFEREE_MATCH = 0.68
 # two of them in a bad stream, and at 0.48 at most with any other picture of him.
 PENALTY_WORDS_AREA = 190, 318, 270, 25
 MIN_PENALTY_MATCH = 0.63
+# What he says when a quarter is over, and where it starts. Each text is in the middle,
+# so "End of game" starts five columns left of "End of half". That is why these have
+# less slack: the game can end in overtime with time left on the clock.
+# On every picture of him in five games they match at 0.90 and up, and at 0.78 and up in
+# a bad stream. Anything else he says matches at 0.53 at most.
+QUARTER_ENDS = {
+    "end_of_quarter.png": (258, 311),
+    "end_of_half.png": (271, 310),
+    "end_of_regulation.png": (233, 311),
+}
+END_SLACK = 3
+MIN_END_MATCH = 0.65
 # The field shows through between the buttons. They match at 0.79 and up, and anything
 # else at 0.69 at most, or 0.70 in a bad stream: the end line of an end zone.
 # The longer the report, the lower the buttons: they start at row 111 below five lines
@@ -134,7 +148,13 @@ MIDDLE = 308, 245, 75
 
 
 def _match(
-    frame: Image, picture: Picture, name: str, x: int, y: int, brightest: int = 255
+    frame: Image,
+    picture: Picture,
+    name: str,
+    x: int,
+    y: int,
+    brightest: int = 255,
+    slack: int = SLACK,
 ) -> float:
     """Return how well an image matches at its place, give or take a little.
 
@@ -142,16 +162,23 @@ def _match(
     frame.
     """
     image = np.minimum(load_image(name), brightest)
-    return best_match(_cut_around(frame, picture, image, x, y, brightest), image)[0]
+    area = _cut_around(frame, picture, image, x, y, brightest, slack)
+    return best_match(area, image)[0]
 
 
 def _cut_around(
-    frame: Image, picture: Picture, image: Image, x: int, y: int, brightest: int
+    frame: Image,
+    picture: Picture,
+    image: Image,
+    x: int,
+    y: int,
+    brightest: int,
+    slack: int = SLACK,
 ) -> Image:
     """Cut the place of an image with a little around it, no brighter than asked."""
     height, width = image.shape
     area = picture.cut(
-        frame, x - SLACK, y - SLACK, width + 2 * SLACK, height + 2 * SLACK
+        frame, x - slack, y - slack, width + 2 * slack, height + 2 * slack
     )
     return np.minimum(area, brightest)
 
@@ -190,6 +217,17 @@ def is_penalty_up(frame: Image, picture: Picture) -> bool:
     """
     area = picture.cut(frame, *PENALTY_WORDS_AREA)
     return best_match(area, load_image("please_choose.png"))[0] >= MIN_PENALTY_MATCH
+
+
+def is_quarter_over(frame: Image, picture: Picture) -> bool:
+    """Tell whether the referee says that a quarter, a half or regulation is over.
+
+    Only his words, so this counts only while he is up.
+    """
+    return any(
+        _match(frame, picture, name, x, y, slack=END_SLACK) >= MIN_END_MATCH
+        for name, (x, y) in QUARTER_ENDS.items()
+    )
 
 
 def is_report_up(frame: Image, picture: Picture) -> bool:

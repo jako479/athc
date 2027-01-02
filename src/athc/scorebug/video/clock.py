@@ -375,6 +375,13 @@ class RunningClock:
         since this one."""
         return since + MISSED_AFTER * self.stretch + A_HAIR
 
+    def has_missed_scoreboard(self, now: float) -> bool:
+        """Tell whether the field has been up for so long that no score screen comes any
+        more before the next play."""
+        return self._field_since is not None and now > self._missed_from(
+            self._field_since
+        )
+
     def open_scoreboard(self, now: float) -> None:
         """Take note that a score screen came up."""
         # What was counted since the last frame stays, and nothing more comes to it.
@@ -464,9 +471,10 @@ class RunningClock:
         """Count from here: what was counted so far has been kept by the caller."""
         self._played, self._counted_to, self._taken_off = 0.0, now, 0
 
-    def expect_kick(self) -> None:
-        """Take note of the coin toss, which a kickoff follows."""
-        self._play, self._kick_due = Play.KICKOFF, True
+    def expect_kick(self, play: Play = Play.KICKOFF) -> None:
+        """Take note of the coin toss or a good kick, which a kickoff follows, or of a
+        touchdown, which a try follows."""
+        self._play, self._kick_due = play, True
         self._stand_still()
 
     def leave_scoreboard(self, now: float) -> None:

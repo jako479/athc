@@ -6,7 +6,7 @@ import pytest
 
 from athc.scorebug.display import Play
 from athc.scorebug.picture import Picture
-from athc.scorebug.video import reader, situation
+from athc.scorebug.video import pause, reader, situation
 from athc.scorebug.video.reader import GameReader
 from athc.scorebug.video.scoreboard import NumberRead
 from athc.scorebug.video.situation import (
@@ -36,7 +36,7 @@ class Showing:
 
     def __init__(self, monkeypatch, frame) -> None:
         self.load, self.now, self.game = frame, 100.0, GameReader()
-        monkeypatch.setattr(reader.time, "monotonic", lambda: self.now)
+        monkeypatch.setattr(pause.time, "monotonic", lambda: self.now)
         self.playing = without_the_clock(frame("gameplay"))
         self.show("timeouts_3_1", "gameplay")
         assert self.game.on_field
@@ -55,7 +55,7 @@ def showing(monkeypatch, frame) -> Showing:
 def read_from(game: GameReader, frames, numbers, name: str, monkeypatch) -> list[int]:
     """Read these frames of a clip; return those on which the snap is told."""
     told, now = [], [0.0]
-    monkeypatch.setattr(reader.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(pause.time, "monotonic", lambda: now[0])
     for number in numbers:
         now[0] = number * CLIP_FRAME
         before = is_hidden(game)
@@ -142,7 +142,7 @@ def test_a_clock_that_is_not_clear_is_not_gone(
 ):
     assert ALMOST_A_CLOCK == 0.42
     # The seconds are clear, and the minutes match only this well.
-    numbers = [NumberRead(0, match, 0.9, (0,)), NumberRead(52, 0.9, 0.9, (52,))]
+    numbers = [NumberRead(0, match, 0.9), NumberRead(52, 0.9, 0.9)]
     monkeypatch.setattr(situation, "_read_numbers", lambda *_: numbers)
     assert is_field_clock_gone(showing.playing, WHOLE) is is_gone
     showing.show("gameplay")
@@ -165,7 +165,7 @@ def test_a_clock_behind_youtubes_thin_bar_is_not_gone(clip, monkeypatch, color, 
     """On some of its rows the numbers cannot be read, and on none is it a snap."""
     frames, game, scale = clip("two_plays"), GameReader(), height / 480
     now, unread = [0.0], 0
-    monkeypatch.setattr(reader.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(pause.time, "monotonic", lambda: now[0])
     # The scoreboard, the field, and then the bar on every row of the clock's box.
     rows = range(round(424 * scale), round(450 * scale))
     shown = [*range(1650, 1670), *[1720] * len(rows)]

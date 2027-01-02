@@ -9,10 +9,15 @@ import pytest
 
 from athc.scorebug.display import OVERTIME, Display, Play
 from athc.scorebug.picture import Picture
-from athc.scorebug.video import reader, scoreboard
+from athc.scorebug.video import pause, reader, scoreboard
 from athc.scorebug.video.reader import PAUSED_AFTER, GameReader
 from athc.scorebug.video.scoreboard import Score
-from athc.scorebug.video.situation import read_field_clock, read_play_clock, read_try
+from athc.scorebug.video.situation import (
+    SituationTracker,
+    read_field_clock,
+    read_play_clock,
+    read_try,
+)
 from tests.unit.scorebug.conftest import (
     CLIP_FRAME,
     CLIP_PLACES,
@@ -21,6 +26,7 @@ from tests.unit.scorebug.conftest import (
     _read_clip,
     count_alone,
     without_the_clock,
+    without_totals,
 )
 
 FRAME = 1 / 32  # a power of two adds up exactly
@@ -28,6 +34,9 @@ FRAME = 1 / 32  # a power of two adds up exactly
 
 def time(minutes: int, seconds: int) -> int:
     return 60 * minutes + seconds
+
+
+SEE_FIELD_CLOCKS = GameReader._see_field_clocks
 
 
 class Watched:
@@ -42,7 +51,7 @@ class Watched:
         self.after_snap: dict[int, bool] = {}
         now = [0.0]
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(reader.time, "monotonic", lambda: now[0])
+            patch.setattr(pause.time, "monotonic", lambda: now[0])
             if not field_clocks:
                 count_alone(patch)
             for number, frame in frames.items():
@@ -83,7 +92,7 @@ def watch(name: str, *, field_clocks=False, speed=1.0) -> Watched:
 # differ, it says why. From a snap on, the recording shows no clock. Ours takes 2 seconds
 # off there.
 TWO_PLAYS = [
-    # Nothing was read yet: the 1st quarter, 15:00.
+    # Nothing was read yet.
     (1235, time(15, 0), None),
     (1237, time(14, 50), 40),
     # 40 became 34 after an instant score screen.
@@ -219,7 +228,7 @@ def shown(seen: "Field") -> Display:
 def read_clip(game: GameReader, frames, numbers, monkeypatch) -> None:
     """Read some frames of a clip at 30 a second."""
     now = [0.0]
-    monkeypatch.setattr(reader.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(pause.time, "monotonic", lambda: now[0])
     for number in numbers:
         now[0] = number * CLIP_FRAME
         game.read(frames[number], WHOLE)
@@ -284,7 +293,7 @@ class Field:
         self.game = GameReader()
         # Whether a play is on, so that the field has no clock.
         self.is_playing = False
-        monkeypatch.setattr(reader.time, "monotonic", lambda: self.now)
+        monkeypatch.setattr(pause.time, "monotonic", lambda: self.now)
         count_alone(monkeypatch)
 
     def watch(self, seconds: float, *, is_moving=True) -> int | None:
@@ -321,6 +330,14 @@ def field(monkeypatch, frame):
     field.call_play()
     field.watch(1)
     return field
+
+
+def test_a_game_starts_before_the_1st_quarter_at_15_minutes(monkeypatch, frame):
+    """Its coin toss starts that quarter."""
+    seen = Field(monkeypatch, frame)
+    assert (seen.game.situation.quarter, seen.game.seconds_left) == (0, 900)
+    # Without a score there is nothing to show yet.
+    assert seen.game.display is None
 
 
 def listen(monkeypatch, clock, *names) -> list[str]:
@@ -529,12 +546,65 @@ def test_the_clock_stays_at_zero_until_the_play_is_over(field):
     assert field.game.situation.quarter == 4
 
 
-@pytest.mark.parametrize("name", ["referee"])
-def test_the_end_of_a_play_at_zero_turns_the_quarter(field, frame, name):
+@pytest.mark.parametrize("name", ["referee", "play_report", "halftime", "results"])
+def test_the_end_of_a_play_at_zero_turns_nothing(field, frame, name):
+    """No 3rd quarter before halftime, and no overtime at the end of the game."""
     at_zero(field)
     field.field = frame(name)
     field.watch(FRAME)
-    assert (field.game.situation.quarter, field.game.seconds_left) == (OVERTIME, 900)
+    assert (field.game.situation.quarter, field.game.seconds_left) == (4, 0)
+
+
+@pytest.mark.parametrize("name", ["end_of_quarter", "end_of_half", "end_of_regulation"])
+def test_the_referee_ends_the_quarter_at_zero(field, frame, name):
+    """With his first picture. Ours stood at 0:01 after a score screen that ran down."""
+    field.game.situation.seconds_left = 1
+    field.field = frame(name)
+    assert field.watch(FRAME) == 0
+    assert field.game.situation.quarter == 4
+    field.field = frame("gameplay")
+    assert field.watch(1) == 0
+
+
+def test_the_end_of_the_game_leaves_the_time(field, frame):
+    """After a touchdown in overtime there can be some left."""
+    field.field = frame("end_of_game_on_black")
+    assert field.watch(1) == time(0, 52)
+
+
+def test_the_field_after_the_end_of_a_quarter_leaves_it(field, frame, monkeypatch):
+    """The next scoreboard says the quarter."""
+    monkeypatch.setattr(GameReader, "_see_field_clocks", SEE_FIELD_CLOCKS)
+    monkeypatch.setattr(reader, "read_field_clock", lambda *_: 900)
+    monkeypatch.setattr(reader, "read_play_clock", lambda *_: None)
+    field.field = frame("end_of_quarter")
+    assert field.watch(1) == 0
+    field.field = frame("gameplay")
+    assert field.watch(1) == 900
+    assert field.game.situation.quarter == 4
+
+
+@pytest.mark.parametrize(
+    ("name", "quarter", "down", "away_has_ball"),
+    [
+        ("no_score_2nd", 2, (4, 5), False),
+        # Before a kickoff. Its ball is not clear.
+        ("no_score_overtime", OVERTIME, (1, 10), True),
+    ],
+)
+def test_what_is_clear_on_a_scoreboard_without_a_score_counts(
+    field, frame, name, quarter, down, away_has_ball
+):
+    """The field comes next, as in 48W4 and 48W2. The score and the rest stay."""
+    before = str(field.game.display)
+    field.game.situation = SituationTracker(quarter - 1, 0, 3, 3, 1, 10, True)
+    field.scoreboard = without_totals(frame(name))
+    field.call_play()
+    after = field.game.display
+    assert str(after) == before
+    assert (after.quarter, after.seconds_left) == (quarter, 900)
+    assert (after.down, after.to_go) == down
+    assert after.away_has_ball is away_has_ball
 
 
 @pytest.mark.parametrize(
@@ -600,14 +670,8 @@ def test_display_sees_the_button_while_the_score_cannot_be_read(field, frame):
     # As in a noisy stream: the score of a try's screen is read once, and then no more,
     # on frames that all differ.
     assert kind_of_play(field, frame("try_kicks_13_6")) is Play.EXTRA_POINT
-    # Without one team's points of each quarter, nothing adds up to its total.
-    for top, bottom in ((226, 238), (257, 271)):
-        two_point = frame("extra_point_13_6")
-        points = two_point[top:bottom, 160:275]
-        points[:] = np.median(points.reshape(-1, 3), axis=0)
-        aligned = scoreboard.align(scoreboard.cut_strip(two_point, WHOLE), WHOLE)
-        assert aligned is not None
-        assert scoreboard.read_score(scoreboard.cut_strip(two_point, aligned)) is None
+    for _ in range(2):
+        two_point = without_totals(frame("extra_point_13_6"))
         field.now += FRAME
         field.game.read(two_point, WHOLE)
     assert field.game.display is not None
@@ -717,10 +781,24 @@ def test_display_counts_a_late_kickoff_five_seconds_after_the_kick(field, frame,
     assert field.watch(3.5) == left - (1 if late else 6)
 
 
-def test_a_half_drawn_scoreboard_does_not_tell_the_new_down(field, frame):
+def test_the_play_clock_counts_without_a_score(field, frame):
     field.snap()
     field.watch(1)
-    field.scoreboard = frame("half_drawn_7_3")
+    field.scoreboard = without_totals(frame("goal_to_go"))
+    field.call_play()
+    assert field.game.play_clock == 39
+    # A kick has none, whatever its score screen shows.
+    field.scoreboard = without_totals(frame("extra_point_13_6"))
+    field.watch(1)
+    before = field.game.play_clock
+    field.call_play()
+    assert field.game.play_clock == before
+
+
+def test_a_scoreboard_without_a_score_does_not_end_the_play(field, frame):
+    field.snap()
+    field.watch(1)
+    field.scoreboard = without_totals(frame("half_drawn_7_3"))
     field.call_play()
     assert field.game.play_calling
     assert field.game.after_snap
@@ -812,9 +890,6 @@ def test_an_injury_message_is_over_on_the_scoreboard(field, frame):
     assert field.game.injury_up
     field.call_play()
     assert not field.game.injury_up
-
-
-# When our clocks change next.
 
 
 def shown_after(field, seconds: float) -> Display:

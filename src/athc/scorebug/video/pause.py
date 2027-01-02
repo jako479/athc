@@ -88,16 +88,21 @@ class GameTime:
     def __init__(self) -> None:
         self._held_at: float | None = None
         self._held_for = 0.0
+        # When the last pause ended.
+        self._went_on_at = float("-inf")
 
     @property
     def is_held(self) -> bool:
         """Tell whether the game is paused."""
         return self._held_at is not None
 
-    def now(self) -> float:
-        """Return the time in seconds, less every pause."""
-        at = time.monotonic() if self._held_at is None else self._held_at
-        return at - self._held_for
+    def now(self, at: float | None = None) -> float:
+        """Return the time in seconds, less every pause: that of this moment, or of the
+        one at which a picture came. It never goes back behind a pause."""
+        at = time.monotonic() if at is None else at
+        if self._held_at is None:
+            return max(at, self._went_on_at) - self._held_for
+        return min(at, self._held_at) - self._held_for
 
     def hold(self, is_paused: bool) -> None:
         """Stop the time, or let it go on. Being told the same again changes nothing."""
@@ -108,7 +113,7 @@ class GameTime:
             self._held_at = now
         else:
             self._held_for += now - self._held_at
-            self._held_at = None
+            self._held_at, self._went_on_at = None, now
 
 
 def read_message(frame: Image, picture: Picture) -> Message | None:

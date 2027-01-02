@@ -197,12 +197,6 @@ def test_covered_at_a_corner_or_in_the_middle(screen, other, expected):
     assert windows.is_clear(OURS, AREA, screen["window"]) is expected
 
 
-@pytest.mark.parametrize(("other", "expected"), [(Rect(100, 500, 1, 1), OTHER)])
-def test_finds_the_window_over_the_score(screen, other, expected):
-    screen["other"] = other
-    assert windows.find_window_over(OURS, AREA, False, screen["window"]) == expected
-
-
 def test_a_corner_outside_the_window_counts_at_its_edge(screen):
     # As wide as the game, a bar reaches a little past its window.
     wide, window = Rect(48, 612, 804, 50), screen["window"]
@@ -223,7 +217,6 @@ def test_a_corner_off_the_screen_is_not_covered(screen):
 
 def test_a_window_without_a_place_is_not_clear(screen):
     assert not windows.is_clear(OURS, AREA, None)
-    assert windows.find_window_over(OURS, AREA, False, None) == 0
 
 
 CHILD, DESKTOP = 9, 10
@@ -275,16 +268,6 @@ def test_one_in_front_counts_beside_one_behind(stack):
     assert windows.is_free(OURS, AREA)
     stack.insert(0, (OTHER + 100, Rect(390, 540, 100, 100)))
     assert not windows.is_free(OURS, AREA)
-
-
-def test_finds_the_window_over_a_score_beside_the_picture(stack):
-    # Our own window's place does not matter there.
-    assert windows.find_window_over(OURS, AREA, True, None) == 0
-    stack.insert(1, (OTHER, SCREEN))
-    assert windows.find_window_over(OURS, AREA, True, None) == 0
-    # The same one in front of ours.
-    stack[:2] = reversed(stack[:2])
-    assert windows.find_window_over(OURS, AREA, True, None) == OTHER
 
 
 @pytest.mark.parametrize(("cloaked", "expected"), [(2, False)])

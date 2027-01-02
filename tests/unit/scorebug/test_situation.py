@@ -15,7 +15,6 @@ from athc.scorebug.video.scoreboard import (
     cut_strip,
 )
 from athc.scorebug.video.situation import (
-    ALMOST_A_CLOCK,
     AROUND_DOWN,
     DOWN_PLACE,
     FIELD_CLOCK,
@@ -230,6 +229,9 @@ def play_of(image, picture=WHOLE_FRAME):
     return read_play(strip, read_situation(strip).down)
 
 
+EXTRA_POINTS = ["extra_point_6_0", "extra_point_13_6"]
+
+
 # The first frame of a scoreboard: the yards to go are not clear yet, so the down does
 # not count as read either. But it is there.
 @pytest.mark.parametrize("scale", [1])
@@ -392,74 +394,30 @@ def test_overtime_has_a_two_minute_time_too(seconds_left, late):
 
 @pytest.mark.parametrize("away_kicks", [True, None])
 def test_after_a_coin_toss_the_team_that_kicks_has_the_ball(away_kicks):
-    tracker = SituationTracker(3, 900, 2, 3, 1, 10, None)
+    tracker = SituationTracker(2, 628, 2, 1, 1, 10, None)
     tracker.start_after_toss(away_kicks)
     assert tracker == SituationTracker(3, 900, 3, 3, None, None, away_kicks)
 
 
 @pytest.mark.parametrize(
-    ("before", "after"),
-    [(4, OVERTIME), (OVERTIME, OVERTIME), (None, None)],
+    ("before", "after", "timeouts"),
+    [(0, 1, 3), (2, 3, 3), (4, OVERTIME, 2), (None, None, 3)],
 )
-def test_the_end_of_a_quarter_gives_the_next_one_and_15_minutes(before, after):
-    # Never past overtime, and no quarter is made up where none is known.
-    tracker = SituationTracker(before, 0, 2, 1, 3, 7, True)
-    tracker.end_quarter()
-    assert tracker == SituationTracker(after, 900, 2, 1, 3, 7, True)
+def test_a_coin_toss_starts_the_next_quarter_once(before, after, timeouts):
+    """The box is up for many pictures. Overtime has two timeouts."""
+    tracker = SituationTracker(before, 0)
+    for _ in range(3):
+        tracker.start_after_toss(True)
+        assert (tracker.quarter, tracker.seconds_left) == (after, 900)
+        assert (tracker.away_timeouts, tracker.home_timeouts) == (timeouts, timeouts)
 
 
-def test_a_try_at_the_end_of_a_quarter_leads_to_the_same_next_quarter():
-    # A touchdown on the last play: the try's score screen says 0:00 and the old
-    # quarter again.
-    tracker = SituationTracker(2, 0, 3, 3)
-    tracker.end_quarter()
-    tracker.update(Situation(2, 0, 3, 3))
-    assert (tracker.quarter, tracker.seconds_left) == (2, 0)
-    tracker.end_quarter()
-    assert (tracker.quarter, tracker.seconds_left) == (3, 900)
-
-
-def test_a_try_whose_quarter_cannot_be_read_leads_to_the_same_next_quarter():
-    tracker = SituationTracker(2, 0, 3, 3)
-    tracker.end_quarter()
-    tracker.update(Situation(None, 0, 3, 3))
-    assert (tracker.quarter, tracker.seconds_left) == (3, 0)
-    tracker.end_quarter()
-    assert (tracker.quarter, tracker.seconds_left) == (3, 900)
-
-
-@pytest.mark.parametrize(
-    ("seen", "quarter"), [(0, 3), (1, 4), (899, 4), (900, 3), (None, 3)]
-)
-def test_a_time_within_the_quarter_puts_its_end_behind(seen, quarter):
-    # The 0:00 of the 2nd quarter led to the 3rd. Only a time between 0:00 and 15:00
-    # says that the 3rd is being played, so that its own 0:00 leads to the 4th.
-    tracker = SituationTracker(2, 0, 3, 3)
-    tracker.end_quarter()
-    tracker.see_time(seen)
-    tracker.seconds_left = 0
-    tracker.end_quarter()
-    assert tracker.quarter == quarter
-
-
-@pytest.mark.parametrize(("read", "after"), [(1, 2), (3, 3)])
-def test_a_score_screen_of_another_quarter_puts_the_end_behind(read, after):
-    # The 0:00 of the 2nd quarter led to the 3rd. A score screen that says another
-    # quarter than those two means the video was wound somewhere else.
-    tracker = SituationTracker(2, 0, 3, 3)
-    tracker.end_quarter()
-    tracker.update(Situation(read, 0, 3, 3))
-    tracker.end_quarter()
-    assert tracker.quarter == after
-
-
-def test_a_score_screen_with_a_time_within_the_quarter_puts_its_end_behind():
-    tracker = SituationTracker(2, 0, 3, 3)
-    tracker.end_quarter()
-    tracker.update(Situation(3, time(14, 48), 3, 3))
-    tracker.update(Situation(3, 0, 3, 3))
-    tracker.end_quarter()
-    assert (tracker.quarter, tracker.seconds_left) == (4, 900)
+@pytest.mark.parametrize("quarter", [1, 3, OVERTIME])
+def test_no_coin_toss_follows_any_other_quarter(quarter):
+    """It is one that the video was wound back to."""
+    tracker = SituationTracker(quarter, 300)
+    tracker.start_after_toss(True)
+    assert (tracker.quarter, tracker.seconds_left) == (quarter, 900)
 
 
 def test_without_a_box_there_is_no_quarter(frame):
@@ -479,7 +437,7 @@ def test_no_quarter_is_longer_than_15_minutes(monkeypatch, minutes, seconds, exp
 
 
 def number(value: int, match: float = 1.0, lead: float = 1.0) -> NumberRead:
-    return NumberRead(value, match, lead, (value,))
+    return NumberRead(value, match, lead)
 
 
 @pytest.mark.parametrize(
@@ -493,23 +451,6 @@ def number(value: int, match: float = 1.0, lead: float = 1.0) -> NumberRead:
 def test_the_clock_must_be_clear(monkeypatch, match, lead, expected):
     monkeypatch.setattr(situation, "read_number", lambda *_: number(7, match, lead))
     assert read_field_clock(np.zeros((480, 616), np.uint8), WHOLE_FRAME) == expected
-
-
-@pytest.mark.parametrize(
-    ("match", "is_logged"),
-    [
-        (ALMOST_A_CLOCK - 0.001, False),
-        (ALMOST_A_CLOCK, True),
-        (MIN_FIELD_MATCH - 0.001, True),
-        (MIN_FIELD_MATCH, False),
-    ],
-)
-def test_logs_a_clock_it_could_almost_read(monkeypatch, match, is_logged):
-    logged = []
-    monkeypatch.setattr(situation, "log_rarely", lambda *line: logged.append(line))
-    monkeypatch.setattr(situation, "read_number", lambda *_: number(7, match))
-    read_field_clock(np.zeros((480, 616), np.uint8), WHOLE_FRAME)
-    assert bool(logged) == is_logged
 
 
 @pytest.mark.parametrize(
@@ -563,34 +504,20 @@ def test_new_quarter_does_not_keep_the_old_time():
     assert tracker == SituationTracker(2, None, 3, 3)
 
 
-@pytest.mark.parametrize("seconds_left", [0, time(15, 0)])
-def test_the_field_clock_never_changes_the_quarter(seconds_left):
-    tracker = SituationTracker(2, time(5, 0), 3, 3)
+@pytest.mark.parametrize("seconds_left", [0, time(5, 1), time(15, 0)])
+@pytest.mark.parametrize("ours", [0, time(5, 0)])
+def test_the_field_clock_never_changes_the_quarter(seconds_left, ours):
+    tracker = SituationTracker(2, ours, 3, 3)
     tracker.update_clock(seconds_left)
     assert tracker == SituationTracker(2, seconds_left, 3, 3)
 
 
-def test_a_field_clock_at_the_same_zero_stays_out_of_the_next_quarter():
-    tracker = SituationTracker(1, 0)
-    tracker.end_quarter()
-    tracker.update_clock(0)
-    assert tracker == SituationTracker(2, time(15, 0))
-    # The next quarter's own time counts, down to its own 0:00.
-    for left in (1, 0):
-        tracker.update_clock(left)
-        tracker.see_time(left)
-        assert tracker == SituationTracker(2, left)
-    # A try after the last play has the old quarter's score screen again.
-    tracker.end_quarter()
-    tracker.update(Situation(2, 0, None, None))
-    tracker.update_clock(0)
-    assert tracker == SituationTracker(2, 0)
-
-
-def test_a_field_clock_at_zero_counts_in_a_quarter_that_is_not_known():
-    tracker = SituationTracker(None, 5)
-    tracker.update_clock(0)
-    assert tracker == SituationTracker(None, 0)
+def test_of_a_half_drawn_score_screen_only_what_is_clear_counts():
+    tracker = SituationTracker(1, 0, 2, 1, 3, 7, True)
+    tracker.update_clear(Situation(2, 900))
+    assert tracker == SituationTracker(2, 900, 2, 1, 3, 7, True)
+    tracker.update_clear(Situation(None, None, 3, None, 4, 5, False))
+    assert tracker == SituationTracker(2, 900, 3, 1, 4, 5, False)
 
 
 def test_a_blurry_moment_keeps_what_was_clear_on_the_same_screen():
@@ -639,6 +566,23 @@ BOARD_PLAY_CLOCKS = [
 ]
 # The box is empty: the one that looks most like a number.
 EMPTY_BOXES = ["half_drawn_15_6"]
+# It says 40, but too faintly to count.
+FAINT_PLAY_CLOCKS = ["kickoff_7_6"]
+# The box of each of these looks just like that of another one, so they are only read at
+# their own size.
+SAME_BOXES = {
+    "try_pressed_13_6": "extra_point_13_6",
+    "unread_down_0_0": "score_18_14",
+    "unread_down_28_14": "one_frame_7_0",
+    "half_drawn_7_3": "half_drawn_15_6",
+    "overtime_kickoff": "overtime_4th_down",
+    "overtime_1st_down": "overtime_4th_down",
+}
+DIFFERENT_BOXES = [
+    *(each for each in BOARD_PLAY_CLOCKS if each[0] not in SAME_BOXES),
+    *((name, None) for name in FAINT_PLAY_CLOCKS),
+    *((name, None) for name in EMPTY_BOXES if name not in SAME_BOXES),
+]
 # A score screen of a clip after a time-out, by frame of the recording. The picture has
 # another place there.
 TIME_OUT_PLAY_CLOCKS = [(33018, 89)]
@@ -745,7 +689,7 @@ def test_the_play_clock_of_the_score_screen_must_be_clear(
     monkeypatch, match, lead, counts
 ):
     assert (MIN_BOARD_PLAY_CLOCK_MATCH, MIN_BOARD_PLAY_CLOCK_LEAD) == (0.60, 0.20)
-    seen = NumberRead(25, match, lead, (25,))
+    seen = NumberRead(25, match, lead)
     monkeypatch.setattr(situation, "read_number", lambda *_: seen)
     read_now = read_board_play_clock(np.zeros((68, 608), np.uint8))
     assert read_now == (25 if counts else None)
@@ -758,6 +702,13 @@ CALLS = [
     # With the mouse pointer on a button.
     ("half_drawn_7_3", False, False),
 ]
+# The buttons of each of these look just like those of another one, so they are only
+# read at their own size.
+SAME_BUTTONS = {
+    "try_defense_18_20": "extra_point_13_6",
+    "two_point_18_12": "extra_point_13_6",
+    "try_pressed_13_6": "timeouts_3_1",
+}
 
 
 def calls(image, picture=WHOLE_FRAME):
