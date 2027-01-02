@@ -94,6 +94,9 @@ class Graphic:
     # How far anything of it reaches above the bar and below it.
     rise: float
     sink: float = 0
+    # Whether the points change while it runs. If not, the bar comes back with the old
+    # ones, and they change then, as after any score.
+    has_points: bool = False
 
 
 class Canvas(Board):

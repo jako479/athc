@@ -23,7 +23,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 from athc.scorebug.colors import Paint, paint_teams, pick_art
 from athc.scorebug.display import OVERTIME, Display, Play, ordinal
 from athc.scorebug.logos import ALTERNATES, LOGOS
-from athc.scorebug.teams import UNKNOWN_COLOR, Color, find_team
+from athc.scorebug.teams import UNKNOWN_COLOR, Color, Team, find_team
 
 FONTS = Path("C:/Windows/Fonts")
 # A free font, wide and heavy like some of the networks'. Windows has none like it.
@@ -343,9 +343,19 @@ class Side:
     record: Words | None = None
 
 
+class Part(Enum):
+    """What can be left out of a team's side of the bar."""
+
+    POINTS = "points"
+    EMBLEM = "emblem"
+    RECORD = "record"
+    NAME = "name"
+    TIMEOUTS = "timeouts"
+
+
 @dataclass(frozen=True)
 class SideLook:
-    """How a team's side of the bar looks while a penalty is shown."""
+    """How a team's side of the bar looks during a penalty or a new score."""
 
     # The color of the team, if it gets another one, and that of what is written there.
     color: Color | None = None
@@ -353,6 +363,8 @@ class SideLook:
     # Whether its helmet or logo loses its colors, and how many times lighter it gets.
     gray: bool = False
     lighter: float = 1
+    # What of the side is left out, as something else is drawn there.
+    hides: frozenset[Part] = frozenset()
 
 
 class RecordInk(Enum):
@@ -2501,16 +2513,10 @@ def draw_layers(
         (bar.away, away, "right", away_look, away_paint),
         (bar.home, home, "left", home_look, home_paint),
     ):
-        emblem = find_emblem(team.name, pick_art(team, art), facing)
-        if paint.is_white and team.name in ALTERNATES:
-            emblem = f"{ALTERNATE_LOGOS}{team.name}.png"
-        if emblem is None:
+        if Part.EMBLEM in look.hides:
             continue
         canvas.gray = look.lighter if look.gray else None
-        if art == "modern" and emblem.startswith(MODERN_LOGOS):
-            canvas.modern_logo(emblem, side)
-        else:
-            canvas.emblem(emblem, side.helmet, side.helmet_height)
+        _draw_emblem(canvas, side, team, facing, art, paint)
     for side, team, record, points, timeouts, look, paint in (
         (
             bar.away,
@@ -2532,13 +2538,16 @@ def draw_layers(
         ),
     ):
         ink = look.ink
-        canvas.record(side, record, paint.color, ink or paint.record_ink)
-        score = side.score
-        if ink or paint.score_ink:
-            score = replace(score, color=ink or paint.score_ink)
-        canvas.write(score, (str(points), "big"))
-        canvas.timeouts(side, timeouts, in_overtime, ink)
-        if side.name is not None:
+        if Part.RECORD not in look.hides:
+            canvas.record(side, record, paint.color, ink or paint.record_ink)
+        if Part.POINTS not in look.hides:
+            score = replace(
+                side.score, color=ink or paint.score_ink or side.score.color
+            )
+            canvas.write(score, (str(points), "big"))
+        if Part.TIMEOUTS not in look.hides:
+            canvas.timeouts(side, timeouts, in_overtime, ink)
+        if side.name is not None and Part.NAME not in look.hides:
             name = side.name
             if paint.name_ink is not None:
                 name = replace(name, color=paint.name_ink)
@@ -2624,6 +2633,67 @@ def draw_layers(
         return _raise(layer.image, above)
 
     return Layers(whole, empty, ground, write, mark, count)
+
+
+def _draw_emblem(
+    canvas: _Canvas, side: Side, team: Team, facing: str, art: str, paint: Paint
+) -> None:
+    """Draw a team's helmet or logo, if there is one."""
+    emblem = find_emblem(team.name, pick_art(team, art), facing)
+    if paint.is_white and team.name in ALTERNATES:
+        emblem = f"{ALTERNATE_LOGOS}{team.name}.png"
+    if emblem is None:
+        return
+    if art == "modern" and emblem.startswith(MODERN_LOGOS):
+        canvas.modern_logo(emblem, side)
+    else:
+        canvas.emblem(emblem, side.helmet, side.helmet_height)
+
+
+def draw_emblem(
+    bar: Bar, display: Display, width: int, art: str, *, is_away: bool
+) -> np.ndarray:
+    """Return a team's helmet or logo alone, as large as the bar.
+
+    It is empty if the team has none.
+    """
+    name, nickname = display.home_name, display.home_nickname
+    if is_away:
+        name, nickname = display.away_name, display.away_nickname
+    canvas = _Canvas(bar, _open(f"bars/{bar.plate}.png"), width).bare((0, 0, 0))
+    _draw_emblem(
+        canvas,
+        bar.away if is_away else bar.home,
+        find_team(name, nickname),
+        "right" if is_away else "left",
+        art,
+        paint_sides(bar, display, art)[0 if is_away else 1],
+    )
+    return np.asarray(canvas.image)
+
+
+def draw_on_side(
+    bar: Bar,
+    display: Display,
+    width: int,
+    art: str,
+    *,
+    is_away: bool,
+    text: str,
+    words: Words | None = None,
+) -> np.ndarray:
+    """Return a text alone, as large as the bar, the way that it writes the points.
+
+    Without a place and look of its own it has those of the team's points.
+    """
+    side = bar.away if is_away else bar.home
+    paint = paint_sides(bar, display, art)[0 if is_away else 1]
+    words = words or side.score
+    words = replace(words, color=words.color or paint.score_ink)
+    canvas = _Canvas(bar, _open(f"bars/{bar.plate}.png"), width)
+    layer = canvas.bare(words.color or bar.white)
+    layer.write(words, (text, "big"))
+    return np.asarray(layer.image)
 
 
 def _raise(layer: Image.Image, above: int) -> np.ndarray:

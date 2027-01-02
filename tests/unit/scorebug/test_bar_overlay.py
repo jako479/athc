@@ -267,8 +267,8 @@ def test_tries_again_after_a_failure(bar, painted, monkeypatch):
     def fail(*_):
         raise OSError
 
-    # A drawing that failed must not leave the old score standing.
-    new = Display("Denver", 35, "Minnesota", 14)
+    # A drawing that failed must not leave the old bar standing.
+    new = dataclasses.replace(SCORE, away_timeouts=2)
     with monkeypatch.context() as broken:
         broken.setattr(bar_overlay, "draw_layers", fail)
         for _ in range(2):

@@ -26,6 +26,8 @@ AFTER = dataclasses.replace(
     BEFORE, away_points=9, down=None, to_go=None, away_has_ball=None
 )
 SCORED = dataclasses.replace(AFTER, touchdown=Touchdown(True))
+# What the bar comes back with: its points only change then.
+BACK = dataclasses.replace(AFTER, away_points=3)
 LASTS = 4.0
 
 
@@ -91,11 +93,26 @@ def test_it_runs_once_and_then_the_bar_is_back(bar, show, scenes):
     show(SCORED, 1 + LASTS - 0.01)
     assert [round(scene.seconds, 2) for scene in scenes] == [0, LASTS - 0.01]
     assert np.array_equal(scenes[-1].old, drawn(BEFORE))
+    assert np.array_equal(scenes[-1].new, drawn(BACK))
+    first = show(SCORED, 1 + LASTS).astype(int)
+    assert np.abs(first - drawn(BACK)).max() <= 2
+    assert bar.is_changing
+    assert np.array_equal(show(SCORED, 60), drawn(AFTER))
+    assert not bar.is_changing
+    assert len(scenes) == 2
+
+
+def test_points_that_changed_in_the_graphic_are_there_after_it(
+    bar, show, scenes, monkeypatch
+):
+    graphic = dataclasses.replace(GRAPHICS["world"], has_points=True)
+    monkeypatch.setitem(GRAPHICS, "world", graphic)
+    show(BEFORE, 0)
+    show(SCORED, 1)
+    show(SCORED, 2)
     assert np.array_equal(scenes[-1].new, drawn(AFTER))
     assert np.array_equal(show(SCORED, 1 + LASTS), drawn(AFTER))
     assert not bar.is_changing
-    show(SCORED, 60)
-    assert len(scenes) == 2
 
 
 def test_the_next_touchdown_has_one_too(show, scenes):
@@ -122,7 +139,7 @@ def test_a_clock_goes_on_below_it(show, scenes):
     later = dataclasses.replace(SCORED, play_clock=20)
     show(later, 2)
     show(later, 3)
-    wanted = dataclasses.replace(AFTER, play_clock=20)
+    wanted = dataclasses.replace(BACK, play_clock=20)
     assert np.array_equal(scenes[-1].new, drawn(wanted))
 
 

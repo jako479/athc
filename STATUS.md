@@ -47,7 +47,7 @@ athc standings                  DONE
 ## scorebug
 
 - Touchdowns (2027-01-01): every network's bar gives way to that network's own
-  TOUCHDOWN, in the team's colors, and comes back with the new score. A caller
+  TOUCHDOWN, in the team's colors, and comes back. Then its points change. A caller
   sets `touchdown` on a `Display`; nothing does yet, as the touchdown is not
   told from the picture. Each network has a file of its own in
   `src/athc/scorebug/touchdown/`.
@@ -61,6 +61,11 @@ athc standings                  DONE
   at home: the rule was tried on the 82 games of CBS without a
   throwback, and the cutoffs fit those. What was not seen on a network is a
   guess, marked in `teams.py` and on the sheet `colors/network-colors.png`.
+- New scores (2027-01-01): every network's bar changes the points its own way,
+  measured on real 2026 games, such as a "+3" that grows or numbers that roll.
+  A `Display` with more points is enough. Each network has a file of its own
+  in `src/athc/scorebug/new_score/`. Two points were not seen on NBC, ESPN and
+  the World feed, and a safety only on CBS: those go like any other score.
 - Flags and penalties (2027-01-01): every network's bar shows a flag its own
   way, then names the penalty and the player and highlights the guilty team,
   all animated as on TV. A caller sets `flag` and `penalty` on a `Display`,

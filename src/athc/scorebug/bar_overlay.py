@@ -1,10 +1,8 @@
 """Show a network's score bar on top of the video."""
 
 import time
-from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
-from typing import Any, Protocol
 
 import numpy as np
 
@@ -24,7 +22,13 @@ from athc.scorebug.bars import (
     under_flag,
 )
 from athc.scorebug.changes import Change, Scene, pick
-from athc.scorebug.display import Display, Touchdown
+from athc.scorebug.display import (
+    Display,
+    Touchdown,
+    clocks_of,
+    is_same_but_clocks,
+)
+from athc.scorebug.new_score.show import NewScore, Worker, find_scorer
 from athc.scorebug.penalty.show import Show, rows_above
 from athc.scorebug.picture import ABOVE, GAME_WIDTH, ON, Picture
 from athc.scorebug.sheet import SCORE, Sheet
@@ -47,14 +51,6 @@ OF_THE_DOWN = (
     "week",
     "shows_league",
 )
-# What of it changes by itself, several times while a flag is up.
-CLOCKS = ("seconds_left", "play_clock", "play_clock_in_play")
-
-
-class Worker(Protocol):
-    """Draws in the background."""
-
-    def submit(self, do: Callable[..., Any], /, *how: Any) -> Future[Any]: ...
 
 
 @dataclass(frozen=True)
@@ -84,16 +80,6 @@ class _Run:
 def _with_down_of(display: Display, other: Display) -> Display:
     """Return a score with what another one has in the down's place."""
     return replace(display, **{name: getattr(other, name) for name in OF_THE_DOWN})
-
-
-def _clocks_of(display: Display) -> dict[str, int | None]:
-    """Return what the clocks of a score show."""
-    return {name: getattr(display, name) for name in CLOCKS}
-
-
-def _is_same_but_clocks(one: Display, other: Display) -> bool:
-    """Tell whether two scores are the same but for their clocks."""
-    return replace(one, **_clocks_of(other)) == other
 
 
 def _draw(bar: Bar, display: Display, width: int, art: str) -> _Drawn:
@@ -178,6 +164,8 @@ class BarOverlay:
         self._scored: Touchdown | None = None
         # Whether a flag moved in the last picture.
         self._moved = False
+        # What flies out of the bar in the last picture, and whether to its left.
+        self._beside: tuple[np.ndarray, bool] | None = None
         # Draws a new clock while a change goes on, which must not wait for it. It only
         # starts when it is first used.
         self._pool = ThreadPoolExecutor(max_workers=1)
@@ -216,6 +204,9 @@ class BarOverlay:
         self._graphic: TouchdownShow | None = None
         self._coming: Future[_Drawn] | None = None
         self._new: _Drawn | None = None
+        # The score that was last asked for, and the change to a new one.
+        self._wanted: Display | None = None
+        self._new_score: NewScore | None = None
 
     def move_to(self, edge: str) -> None:
         """Go above the picture, on it or under it, from the next time it is shown."""
@@ -331,11 +322,18 @@ class BarOverlay:
             bar = self._lay(bar)
         height, width = bar.shape[:2]
         area = self._find_place(width, height, window, picture, cut_at)
+        left, room = area.left, area.width
+        if self._beside is not None:
+            beside, is_left = self._beside
+            bar = np.hstack([beside, bar] if is_left else [bar, beside])
+            left -= beside.shape[1] if is_left else 0
+            # What is cut off ends at the same place.
+            room += beside.shape[1] if is_left or room >= width else 0
         # The same picture as long as nothing is cut off, which the sheet then knows
         # at a glance.
-        shown = bar if area.width >= width else bar[:, : max(area.width, 0)]
+        shown = bar if room >= bar.shape[1] else bar[:, : max(room, 0)]
         self.visible = True
-        self.sheet.draw(SCORE, shown, area.left, area.top, opacity)
+        self.sheet.draw(SCORE, shown, left, area.top, opacity)
 
     def _find_graphic(self, display: Display, width: int) -> TouchdownShow | None:
         """Return the touchdown's graphic that runs now, None if there is none.
@@ -355,9 +353,12 @@ class BarOverlay:
             graphic.touchdown = touchdown or graphic.touchdown
             return graphic
         if graphic is not None:
-            # The bar below it is the new one, so nothing is animated there.
+            # The bar below it is the new one, so nothing is animated there but the
+            # points, which are still the old ones.
             self._drawn = self._new or self._drawn
             self._run = self._show = None
+            if graphic.graphic.has_points:
+                self._wanted = display
             self._end_graphic()
         if touchdown is None or not is_new:
             return None
@@ -385,7 +386,7 @@ class BarOverlay:
         left = window.left + picture.left
         right = round(left + GAME_WIDTH * picture.scale)
         area = graphic.find_area(place, round(left), right)
-        new = self._find_new(display, graphic.width)
+        new = self._find_new(self._find_coming(graphic, display), graphic.width)
         now = time.monotonic()
         shown = graphic.paint(display, new, area, place.left, now)
         graphic.begin(time.monotonic())
@@ -394,6 +395,17 @@ class BarOverlay:
             shown = shown[:, : max(end - area.left, 0)]
         self.visible = True
         self.sheet.draw(SCORE, shown, area.left, area.top, opacity)
+
+    def _find_coming(self, graphic: TouchdownShow, display: Display) -> Display:
+        """Return the score that the bar comes back with after a graphic."""
+        before = self._wanted
+        if graphic.graphic.has_points or display.flag or before is None:
+            return display
+        if find_scorer(before, display) is None:
+            return display
+        return replace(
+            display, away_points=before.away_points, home_points=before.home_points
+        )
 
     def _find_new(self, display: Display, width: int) -> np.ndarray:
         """Return the bar for after a graphic, drawn in the background.
@@ -431,7 +443,8 @@ class BarOverlay:
 
     @property
     def is_changing(self) -> bool:
-        """Tell whether a new down or a flag is animated, until its end is drawn."""
+        """Tell whether a new down, a flag or a new score is animated, until its end is
+        drawn."""
         if not self.visible:
             return False
         show = self._show
@@ -439,12 +452,56 @@ class BarOverlay:
         return (
             self._run is not None
             or self._graphic is not None
+            or self._new_score is not None
             or self._moved
             or (show is not None and show.is_moving(time.monotonic()))
         )
 
     def _find_picture(self, display: Display, width: int) -> np.ndarray:
-        """Return the bar as it is to be now, with a flag if there is one."""
+        """Return the bar as it is to be now, with a new score on its way if there is
+        one."""
+        # First, as drawing it takes a while: what else is new then starts with it.
+        new_score = self._find_new_score(display, width)
+        picture = self._find_flagged(display, width)
+        self._beside = None
+        if new_score is None:
+            return picture
+        picture = new_score.paint(picture, time.monotonic())
+        beside = new_score.paint_beyond(len(picture))
+        if beside is not None:
+            self._beside = beside, new_score.stage.is_away
+        return picture
+
+    def _find_new_score(self, display: Display, width: int) -> NewScore | None:
+        """Return the change to a new score that is under way, None if there is none.
+
+        As a new down, it only comes on a bar that was there. Under a flag, which can
+        cover the score, the new one is just there.
+        """
+        drawn, before, self._wanted = self._drawn, self._wanted, display
+        is_new = drawn is None or not self.visible or drawn.width != width
+        if is_new or before is None or display.flag or self._show is not None:
+            self._new_score = None
+            return None
+        scorer = find_scorer(before, display)
+        if scorer is not None:
+            self._new_score = NewScore(
+                self.bar, width, self.art, before, display, scorer
+            )
+            return self._new_score
+        new_score = self._new_score
+        if new_score is None:
+            return None
+        is_other = before.points != display.points
+        if is_other or new_score.is_over(time.monotonic()):
+            # Taken back, or done.
+            self._new_score = None
+            return None
+        new_score.take(display, self.worker)
+        return new_score
+
+    def _find_flagged(self, display: Display, width: int) -> np.ndarray:
+        """Return the bar below a new score, with a flag if there is one."""
         now, before = time.monotonic(), self._drawn
         # As a new down, a flag only comes in on a bar that was there.
         is_new = before is None or not self.visible or before.width != width
@@ -453,7 +510,7 @@ class BarOverlay:
         was_up = self._show is not None
         show = self._show = self._find_show(display, now, is_new)
         if show is not None and show.holds(now):
-            display = replace(show.display, **_clocks_of(display))
+            display = replace(show.display, **clocks_of(display))
         below = self._find_below(display, now)
         if not is_new and self._is_new_there(show, was_up, below):
             # A new down is just there below a flag, which then uncovers it.
@@ -492,7 +549,7 @@ class BarOverlay:
         """Tell whether something new is below a flag that lies on it."""
         if self._drawn is None or self._run is not None or not self.bar.flag_in_box:
             return False
-        return was_up and not _is_same_but_clocks(self._drawn.display, below)
+        return was_up and not is_same_but_clocks(self._drawn.display, below)
 
     def _find_below(self, display: Display, now: float) -> Display:
         """Return the score as it is drawn below a flag.
@@ -515,13 +572,13 @@ class BarOverlay:
         last = self._drawn
         if last is None or self._run is not None:
             return None
-        if not _is_same_but_clocks(last.display, display):
+        if not is_same_but_clocks(last.display, display):
             return None
         if self._drawing is not None and self._drawing.done():
             # Out of its place first: one that failed must not fail again and again.
             drawing, self._drawing = self._drawing, None
             drawn = drawing.result()
-            if _is_same_but_clocks(drawn.display, display):
+            if is_same_but_clocks(drawn.display, display):
                 last = self._drawn = drawn
         if last.display != display and self._drawing is None:
             self._drawing = self.worker.submit(
@@ -544,7 +601,7 @@ class BarOverlay:
         if last is not None and (last.looks, last.width) == (looks, drawn.width):
             if last.display == drawn.display:
                 return last.picture
-            if moves and _is_same_but_clocks(last.display, drawn.display):
+            if moves and is_same_but_clocks(last.display, drawn.display):
                 if self._tinting is None:
                     self._tinting = self.worker.submit(
                         _tint, self.bar, *wanted, self.art, looks

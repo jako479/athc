@@ -1516,4 +1516,4 @@ def _draw_tab(
 
 
 LASTS = BACK + 31
-GRAPHIC = Graphic(paint, lasts=LASTS / RATE, rise=70, sink=5)
+GRAPHIC = Graphic(paint, lasts=LASTS / RATE, rise=70, sink=5, has_points=True)

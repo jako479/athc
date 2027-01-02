@@ -4,6 +4,13 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2027-01-02 — **scorebug**: a new score was just there, while the down, the ball
+  and a flag were already animated. All seven networks animate their points,
+  each in another way, so they were measured picture by picture as the flags
+  were. It is painted over the bar by itself, only where the points are, so a
+  new down that comes at the same moment goes on beside it. It needs nothing
+  from a caller, as more points say all of it. Only Netflix has words, and only
+  on a field goal.
 - 2027-01-02 — **scorebug**: on CBS the Bengals are now black at home and the
   Browns brown, and both orange away, as in all five of their home games. The
   Bengals had been orange everywhere, as CBS had them in each color three

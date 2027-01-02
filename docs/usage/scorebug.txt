@@ -33,7 +33,8 @@ The score bug appears after the first score screen in the video, and
 keeps up with every new one. The new down and distance show as soon as
 the results of the play come up, and FLAG stands in their place after
 a penalty. The bars also name the penalty and the player, and
-highlight the guilty team; what cannot be read is left out. Dots or
+highlight the guilty team; what cannot be read is left out. New points
+come in the way that network shows them on TV. Dots or
 stripes are the timeouts each team has left. It stays up over the
 scoreboard, and Ctrl+Alt+T sets how transparent it is there. It hides
 at halftime, until the kickoff, at the end of the game, and on the

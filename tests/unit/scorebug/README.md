@@ -2,7 +2,7 @@
 
 Cases covered for the scorebug, `src/athc/scorebug`. Convention in [../../../docs/design/testing-unit.md](../../../docs/design/testing-unit.md).
 
-The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; those that are new here, the messages, the template matching, what wakes the app and the teams' records from the league file and from the stadium screen, a penalty, the results of a play and the new down, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 2839 cases.
+The tests came with the scorebug, with only their imports, paths and the names of what athc replaced changed. So the files that came are listed one row each, by what they cover; those that are new here, the messages, the template matching, what wakes the app and the teams' records from the league file and from the stadium screen, a penalty, the results of a play, the new down and a new score, have a row per case. `[P]` = parametrized over variants. Status: ☐ planned · ☑ done. **Implemented** — `pytest tests/unit/scorebug` → 3233 cases.
 
 The command itself, with the tool stubbed: [tests/integration/README.md](../../integration/README.md#athc-scorebug). The scorebug on real games and real videos is not tested here: [tests/ai_driven](../../ai_driven/README.md) is run by hand.
 
@@ -64,7 +64,8 @@ In `test_touchdown.py`, with a plain graphic of 4 seconds in the World feed's pl
 
 | Case | Input | Expected | Test | Status |
 |---|---|---|---|---|
-| It runs once | a touchdown that stays passed | the graphic for 4 s, then the new bar for good | `test_it_runs_once_and_then_the_bar_is_back` | ☑ |
+| It runs once | a touchdown that stays passed | the graphic for 4 s, then the bar with the old points, which change to the new ones | `test_it_runs_once_and_then_the_bar_is_back` | ☑ |
+| Points that change in the graphic | a network that does so, as ESPN | the new points right after it | `test_points_that_changed_in_the_graphic_are_there_after_it` | ☑ |
 | The next one | a score without one in between | a graphic again | `test_the_next_touchdown_has_one_too` | ☑ |
 | The scorer comes later, the touchdown goes early | a name after 1 s, no touchdown after 2 s | the name from then on, to the end | `test_it_runs_to_its_end_and_takes_in_a_name` | ☑ |
 | A clock goes on | another play clock meanwhile | the bar that comes back has it | `test_a_clock_goes_on_below_it` | ☑ |
@@ -159,6 +160,23 @@ Three boxes cut from other videos are in `data/penalties`. The last three rows a
 | The next scoreboard | with a down, a kickoff | what it says | `test_the_next_scoreboard_has_the_last_word` `[P]` | ☑ |
 | A scoreboard whose down is not clear | right after the results; the next one; after a snap; after one that was none | the down of the results; none; none; that of the results | `test_a_scoreboard_whose_down_is_not_clear_keeps_that_of_the_results` `[P]`, `test_a_snap_forgets_what_the_results_said`, `test_no_snap_brings_back_what_the_results_said` | ☑ |
 | Hidden at the snap | a play, then results | back with the new down | `test_hidden_at_the_snap_it_is_back_with_the_new_down` | ☑ |
+
+## new_score — the points after a score
+
+The shared part is in `test_new_score.py`, and each network has a file of its own, such as `test_new_score_cbs.py`.
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| What is a new score | 1 and 8 more points for either team; 0, 9, fewer, both teams; another team | the team that scored; none | `test_one_team_scores_one_to_eight_points` `[P]`, `test_another_game_is_no_new_score` | ☑ |
+| From start to end | a field goal | it runs once, and ends with the new bar | `test_a_new_score_runs_once_and_ends_with_the_new_bar` | ☑ |
+| Another score meanwhile | an extra point during a touchdown; points that are taken back | it starts over; gone at once | `test_the_next_score_starts_over`, `test_a_score_that_is_taken_back_is_gone_at_once` | ☑ |
+| No animation | a bar that was away, in another size, under a flag | the new points at once | `test_a_bar_that_was_away_has_the_new_score_at_once`, `test_a_bar_in_another_size_has_the_new_score_at_once`, `test_under_a_flag_the_new_score_is_just_there` | ☑ |
+| A name that is read meanwhile | a team without one, then Miami | its own logo from then on | `test_a_team_whose_name_is_read_meanwhile_gets_its_own_logo` | ☑ |
+| What else goes on | a kickoff at the same moment; a clock; a time-out; the tab of a two-point play | beside it; not drawn again; drawn in the background; still there | `test_a_new_down_goes_on_below_it`, `test_it_goes_on_with_what_else_is_new_once_that_is_drawn`, `test_the_tab_of_a_two_point_play_stays_above_it` | ☑ |
+| What flies out of the bar | arrows beside either team; a bar that is cut off | beside that team, the bar in its place; cut off at the same place | `test_what_flies_out_is_beside_the_team_and_moves_nothing` `[P]` | ☑ |
+| A side without a part | the points, the logo, the record, the name, the timeouts | only that side differs | `test_a_part_of_a_side_can_be_left_out` `[P]` | ☑ |
+| Every network | 1, 2, 3, 6, 7 and 8 points; the smallest bar | from the old bar to the new one; drawn | `test_every_network_goes_from_the_old_score_to_the_new_one` `[P]`, `test_the_smallest_bar_changes_its_score_too` `[P]` | ☑ |
+| Each network's own | both teams, one, two and three digits, several widths | no jump at either end, nothing beside the points changes, and what that network shows in between | `test_new_score_cbs.py`, `test_new_score_espn.py`, `test_new_score_fox.py`, `test_new_score_nbc.py`, `test_new_score_netflix.py`, `test_new_score_prime.py`, `test_new_score_world.py` | ☑ |
 
 ## league.py — the teams' records from the league file
 

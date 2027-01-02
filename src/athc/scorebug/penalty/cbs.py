@@ -691,29 +691,29 @@ def _wipe_team(board: Board, stage: Stage) -> None:
     half, scale = board.picture[here], board.scale
     if not half.size:
         return
-    out = _find_out(scale, here[1].start, half.shape[:2])
+    out = find_out(scale, here[1].start, half.shape[:2])
     own = half.copy()
     yellow = _cut(board, stage.tinted, here)
     down = _find_places(board, here)[0]
     lighter = along(HALF_LIGHTER, down).astype(np.float32)
     yellow[..., :3] *= lighter[:, None, None]
     light = at(GLOWS, seconds)
-    bands = _find_bands(seconds - GLOW_GONE, GLOW_FADES, light)
+    bands = find_bands(seconds - GLOW_GONE, GLOW_FADES, light)
     _wipe(half, yellow, bands, out, seconds, scale)
     if stage.times.leaves is not None and stage.times.leaves > BACK_AFTER:
         back = stage.times.leaves - BACK_AFTER
-        bands = _find_bands(back - BACK_GONE, BACK_FADES, BACK_MOST)
+        bands = find_bands(back - BACK_GONE, BACK_FADES, BACK_MOST)
         _wipe(half, own, bands, out, back, scale)
 
 
-def _find_bands(since: float, fades: float, most: float) -> list[float]:
+def find_bands(since: float, fades: float, most: float) -> list[float]:
     """Return how strong the light is in each band, this long after the first went."""
     left = (number * GLOW_STEP - since for number in range(BANDS))
     return [min(max(each * fades, 0), most) for each in left]
 
 
 @lru_cache(maxsize=4)
-def _find_out(scale: float, left: int, shape: tuple[int, int]) -> np.ndarray:
+def find_out(scale: float, left: int, shape: tuple[int, int]) -> np.ndarray:
     """Return where the arrow's point is when it reaches each pixel of a half."""
     rows, columns = (np.arange(size, dtype=np.float32) + 0.5 for size in shape)
     across = np.abs((columns + left) / scale - CBS_MIDDLE)
@@ -721,7 +721,7 @@ def _find_out(scale: float, left: int, shape: tuple[int, int]) -> np.ndarray:
     return across + LEAN * down[:, None]
 
 
-def _find_light(bands: list[float], scale: float) -> Table:
+def find_light(bands: list[float], scale: float) -> Table:
     """Return how strong the light is by how far out it is, with lines in between."""
     # As soft as a pixel, but not wider than a part of the band.
     soft = min(0.5 / scale, BAND / 4)
@@ -746,7 +746,7 @@ def _wipe(
     # Each color by itself, which is much faster.
     colors = [other[..., number] for number in range(4)]
     if any(bands):
-        light = along(_find_light(bands, scale), out).astype(np.float32)
+        light = along(find_light(bands, scale), out).astype(np.float32)
         colors = [*_light_up(colors[:3], light), colors[3]]
     share = np.clip((at(WIPES, seconds) - out) * scale + 0.5, 0, 1)
     for number, color in enumerate(colors):

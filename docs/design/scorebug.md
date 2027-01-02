@@ -26,12 +26,13 @@ What to do for a new season and for a new color:
 8. [How a new down comes in](#how-a-new-down-comes-in)
 9. [A flag and the penalty](#a-flag-and-the-penalty)
 10. [A touchdown](#a-touchdown)
-11. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
-12. [Layout](#layout)
-13. [Boundaries](#boundaries)
-14. [Tests](#tests)
-15. [What it costs](#what-it-costs)
-16. [Limits](#limits)
+11. [A new score](#a-new-score)
+12. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
+13. [Layout](#layout)
+14. [Boundaries](#boundaries)
+15. [Tests](#tests)
+16. [What it costs](#what-it-costs)
+17. [Limits](#limits)
 
 ## What is supported
 
@@ -1052,6 +1053,7 @@ motion, shading and timing:
   one side and opens on the other, and an arrow fades over.
 - **From a logo or banner back to a down** it is the change of a new down. Only ESPN has
   another one: its black box turns gray before it gets the team's color.
+- **New points** have a way of their own as well: [A new score](#a-new-score).
 - **A flag** has a way of its own, over all of this: [A flag and the
   penalty](#a-flag-and-the-penalty).
 - **Another text in the middle of a change** still comes in the same one, as long as the
@@ -1134,7 +1136,8 @@ Each network has a file of its own in `penalty/`, with its tables of numbers and
 ## A touchdown
 
 On a touchdown the bar goes away, the network's own TOUCHDOWN comes in its place, and the bar
-comes back with the new score:
+comes back. Then its points change, as after any score: [A new score](#a-new-score). On ESPN they
+change in the graphic already, where the bar stays beside it:
 
 | Bar | The graphic | Seconds |
 | :--- | :--- | ---: |
@@ -1161,14 +1164,56 @@ Display(..., touchdown=Touchdown(True, "Jahmyr", "Gibbs"))
 - **The colors and the logo** are those that the team has on that bar.
 - **Without a picture of a player, a mascot or a helmet:** the networks have those as well, and
   we do not.
-- **The bar goes on below it:** it comes back with the newest score and clocks, and with a flag if
-  there is one by then.
+- **The bar goes on below it:** it comes back with the newest clocks, and with a flag if there is
+  one by then. With a flag the new points are there at once.
 - **It is as wide as the game's picture,** and what it has above the bar hangs over the picture.
 - **On a bar that was away,** or that gets another size meanwhile, there is none.
 - **Nothing passes one yet:** telling a touchdown from the picture is still to come.
 
 They were measured picture by picture, as the flags were. Each network has a file of its own in
 `touchdown/`. `show.py` knows when one runs and where, and `parts.py` has what they share.
+
+## A new score
+
+When a team scores, every bar changes its points as its own network does. A touchdown, a field
+goal, an extra point and two points all go the same way, each with its own number:
+
+| Bar | A new score | Seconds |
+| :--- | :--- | ---: |
+| CBS | Light runs over the team's half, "+3" comes in place of the old points and the short name in place of the logo, and arrows fly out of the bar. Then the new points roll in from below, and the logo comes back | 2.3 |
+| FOX | The old points fade, a small "+3" grows, glows in the team's color and fades, and the new points fade in while they grow | 1.2 |
+| NBC | The old points blink, then roll up through every number between | 1.0 to 1.4 |
+| Prime | Slanted stripes in the team's color cut the old points away and uncover the new ones | 1.5 |
+| ESPN | The old points fade, a "+3" with a white glow grows and fades, and the new points fade in | 1.6 |
+| Netflix | Everything rolls down: the old points, "+3", the new points. A field goal first says FIELD GOAL, and the logo and the record fade meanwhile | 2.1, a field goal 3.3 |
+| World feed | The old points roll up and out, and after a moment the new ones roll in from below | 0.8 |
+
+- **Nobody has to set anything.** A `Display` with one to eight more points for one team is a new
+  score. Eight is a touchdown with two points that came at once. Any other difference is another
+  place in the video, and is just there.
+- **The next score starts over,** also in the middle of one. Points that are taken back are gone
+  at once.
+- **It is painted over the bar,** only where that team's points are. So the clocks, and a new down
+  that comes at the same time, go on beside it.
+- **A touchdown's graphic** comes first, if there is one, and the points change after it.
+- **Without the animation** the points are just there on a bar that was away or gets another size,
+  while a flag is up, and in the plain text style.
+
+All of it was measured picture by picture on real 2026 games, as the new downs were. Only Netflix
+has words, and only on a field goal: none of the extra points and two-point plays seen had PAT,
+2-PT or the like. Not seen, and so done like the network's other scores:
+
+- **Two points:** on NBC, ESPN and the World feed.
+- **A safety:** everywhere but on CBS. CBS keeps the logo then and writes SAFETY in the down's box;
+  ours does it like any other score.
+- **Seven or eight points at once,** which no network shows.
+
+What is not copied: the line under FOX's timeouts that turns white and then takes the team's color,
+as our bar has no such line, and the panel about the scoring drive.
+
+Each network has a file of its own in `new_score/`. `show.py` tells when a score is new, and
+`parts.py` has what a network gets to paint it: the bar without the team's points, and any text in
+their look.
 
 ## What it says and what can go wrong
 
@@ -1344,6 +1389,9 @@ tools/scorebug/            # the tools that draw docs/images/scorebug
 | `touchdown/show.py` | Since when a touchdown's graphic runs, where it is, and which network has one |
 | `touchdown/parts.py` | What the networks' touchdown graphics are painted with, and on |
 | `touchdown/cbs.py` and the others | How that network shows a touchdown |
+| `new_score/show.py` | When a score is new, and how far it is |
+| `new_score/parts.py` | What the networks' new scores are painted with |
+| `new_score/cbs.py` and the others | How that network changes the points |
 | `overlay.py`, `notice.py` | Draw the plain text style and the notices in it |
 | `letters.py` | The letters of both, with their black edge |
 | `window_events.py` | Knows where the watched windows are and which have a new title, by Windows' events, and moves ours with them |
@@ -1472,11 +1520,14 @@ the same PC, in all nine looks, at the usual size. At 144 Hz a step has 6.9 ms, 
 | An animation, the game at its own size | 0.4 to 3.6 ms | 4.5 ms |
 | An animation, in full screen at 1920 x 1080 | 1.6 to 5.7 ms | 11.5 ms |
 | A flag, in full screen at 1920 x 1080 | 1 to 10 ms | 16 ms |
+| A new score, in full screen at 1920 x 1080 | 0.1 to 2.2 ms | 7.2 ms |
 
 - Of a new down, only CBS has steps above 6.9 ms, 44 of its 149 in full screen.
 - A flag was measured on 2027-01-01, by its drawing alone. NBC's is the slowest, the World feed's
   the fastest. At rest it costs nothing, as it is the same picture again. The first picture with
   a new text takes up to 70 ms, once.
+- A new score was measured on 2027-01-01, by its drawing alone. CBS's and FOX's are the slowest. On
+  a 4K screen they take about 10 ms. Its first picture takes 12 to 45 ms, once.
 - The plain text has no animation.
 - The start of an animation takes 17 to 48 ms, as both bars are drawn then.
 

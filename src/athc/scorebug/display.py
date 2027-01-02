@@ -1,6 +1,6 @@
 """What a driver tells the display, whether it reads a video or the game itself."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 # The play clock is set to this at the snap and at the end of a play. After a time-out
@@ -14,6 +14,8 @@ GOAL = 0
 # The column where the box of an injury message starts, in game coordinates. It is as
 # wide whatever the message says.
 INJURY_LEFT = 375
+# What of a score changes by itself, also while anything is animated.
+CLOCKS = ("seconds_left", "play_clock", "play_clock_in_play")
 
 
 class Play(Enum):
@@ -126,6 +128,11 @@ class Display:
     home_record: str = ""
 
     @property
+    def points(self) -> tuple[int, int]:
+        """Return the points of the visitors and the home team."""
+        return self.away_points, self.home_points
+
+    @property
     def down_text(self) -> str:
         """Return the down and distance, such as "1st & 10"; empty if not known."""
         if self.flag:
@@ -140,3 +147,13 @@ class Display:
         return (
             f"{self.away_name} {self.away_points}, {self.home_name} {self.home_points}"
         )
+
+
+def clocks_of(display: Display) -> dict[str, int | None]:
+    """Return what the clocks of a score show."""
+    return {name: getattr(display, name) for name in CLOCKS}
+
+
+def is_same_but_clocks(one: Display, other: Display) -> bool:
+    """Tell whether two scores are the same but for their clocks."""
+    return replace(one, **clocks_of(other)) == other
