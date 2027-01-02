@@ -4,7 +4,7 @@ Where things stand now, per component: what is in, how it is laid out, what
 is open, and the decisions behind it. The details of a change live here, not
 in CHANGELOG.
 
-Updated 2027-01-01. Task list: [TODO.md](TODO.md). History:
+Updated 2027-01-02. Task list: [TODO.md](TODO.md). History:
 [WORKLOG.md](WORKLOG.md). Detail: [docs/](docs).
 
 Game plan, profile and league tools for Front Page Sports Football Pro '98.
@@ -46,6 +46,12 @@ athc standings                  DONE
 
 ## scorebug
 
+- Field goals and the wind (2027-01-02): every network's bar shows a tab with
+  the distance before a field goal, and CBS, FOX and NBC the wind, all with
+  their network's own motion, measured on real games. A caller sets
+  `field_goal` and `wind` on a `Display`; nothing does yet, as a field goal is
+  not told from the picture before the kick. Each network has a file of its
+  own in `src/athc/scorebug/kick/`. On TV only NBC shows the wind on a kick.
 - The whole scoreboard (2027-01-01): the yard line and whose it is, the wind, and
   each team's situation number are read and kept with the down and the clock,
   for later. Nothing shows them yet. The points per quarter are not read any

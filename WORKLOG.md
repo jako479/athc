@@ -4,6 +4,12 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2027-01-02 — **scorebug**: before a field goal the bar had only the down. About
+  300 real ones were looked at, the windiest games too: all seven networks
+  show the distance, each its own way, and CBS, FOX and NBC also have the
+  wind, but mostly between plays. Ours shows it at the kick on those three
+  and never on the others. The tab can lie beside the bar or behind it, so it
+  is painted around the bar, and not on it as a flag is.
 - 2027-01-02 — **scorebug**: a new score was just there, while the down, the ball
   and a flag were already animated. All seven networks animate their points,
   each in another way, so they were measured picture by picture as the flags

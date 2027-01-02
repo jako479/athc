@@ -9,6 +9,7 @@ from functools import cache, cached_property, lru_cache
 from importlib.resources import files
 from io import BytesIO
 from math import ceil, floor
+from typing import Protocol
 
 import cv2
 import numpy as np
@@ -259,13 +260,26 @@ def fill(
     return Patch(pixels, left, top)
 
 
+class Frame(Protocol):
+    """What a board has to know of the bar on it."""
+
+    @property
+    def bar(self) -> Bar: ...
+
+    @property
+    def width(self) -> int: ...
+
+    @property
+    def scale(self) -> float: ...
+
+
 class Board:
     """The bar with the rows above it, on which a flag is painted."""
 
     # How many columns of pixels are left of the bar.
     before = 0
 
-    def __init__(self, picture: np.ndarray, stage: Stage) -> None:
+    def __init__(self, picture: np.ndarray, stage: Frame) -> None:
         self.picture = picture.astype(np.float32)
         self.scale = stage.scale
         # The rows above the bar itself, whatever else is there.

@@ -8,6 +8,11 @@
 
 ## 1.0.0
 
+- [ ] scorebug: spot when a field goal kick is coming
+- [ ] scorebug: field goal kicker from the play results
+- [ ] scorebug: touchdown scorer from the play results
+- [ ] scorebug: read the weather from the game's first few frames
+- [ ] scorebug: show the weather (CBS, others?)
 - [ ] scorebug: PCFL teams' short names, colors, logos, video titles
 - [ ] scorebug: record the score bug with OBS, as a source of its own beside the game; see [docs/design/TODO/scorebug-obs-support.md](docs/design/TODO/scorebug-obs-support.md)
 - [ ] scorebug: show a player's stats for the game in a pop-up, as the networks do; see [docs/design/TODO/scorebug-player-stat-pop-ups.md](docs/design/TODO/scorebug-player-stat-pop-ups.md#to-start)

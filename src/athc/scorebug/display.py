@@ -86,6 +86,29 @@ class Touchdown:
 
 
 @dataclass(frozen=True)
+class FieldGoal:
+    """What is known of a field goal that is about to be tried."""
+
+    # Whether the visitors kick.
+    by_away: bool
+    # How far it is, if that is known.
+    yards: int | None = None
+    # Who kicks, if that is known.
+    first_name: str = ""
+    last_name: str = ""
+
+
+@dataclass(frozen=True)
+class Wind:
+    """The wind in the stadium."""
+
+    # In miles per hour.
+    speed: int
+    # Where it comes from, such as "SW"; empty if that is not known.
+    direction: str = ""
+
+
+@dataclass(frozen=True)
 class Display:
     """What the overlay shows."""
 
@@ -122,6 +145,11 @@ class Display:
     # A touchdown that was just scored, while the points are already the new ones. Its
     # graphic runs once, when this is first there.
     touchdown: Touchdown | None = None
+    # A field goal that is about to be tried, and the wind. Each is up as long as it is
+    # there. But some networks never show the wind, and where the tab needs its place,
+    # it is over once the tab comes.
+    field_goal: FieldGoal | None = None
+    wind: Wind | None = None
     # Each team's wins and losses, such as "11-2", or "5-6-1" with a tie; empty if there
     # is none to show.
     away_record: str = ""

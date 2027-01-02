@@ -28,6 +28,8 @@ from athc.scorebug.display import (
     clocks_of,
     is_same_but_clocks,
 )
+from athc.scorebug.kick.show import Show as KickShow
+from athc.scorebug.kick.show import rows_above as rows_above_kick
 from athc.scorebug.new_score.show import NewScore, Worker, find_scorer
 from athc.scorebug.penalty.show import Show, rows_above
 from athc.scorebug.picture import ABOVE, GAME_WIDTH, ON, Picture
@@ -207,6 +209,8 @@ class BarOverlay:
         # The score that was last asked for, and the change to a new one.
         self._wanted: Display | None = None
         self._new_score: NewScore | None = None
+        # The field goal tab and the wind.
+        self._kick: KickShow | None = None
 
     def move_to(self, edge: str) -> None:
         """Go above the picture, on it or under it, from the next time it is shown."""
@@ -248,6 +252,9 @@ class BarOverlay:
         height = picture_rows(self.bar, display, width)
         if display.flag or self._show is not None:
             least = bar_rows(self.bar, width) + rows_above(self.bar, width)
+            height = max(height, least)
+        if display.field_goal or display.wind or self._shows_kick:
+            least = bar_rows(self.bar, width) + rows_above_kick(self.bar, width)
             height = max(height, least)
         return self._find_place(width, height, window, picture, cut_at)
 
@@ -316,24 +323,52 @@ class BarOverlay:
         if graphic is not None:
             self._show_graphic(graphic, display, window, picture, cut_at, opacity)
             return
-        display = replace(display, touchdown=None)
+        kick = self._find_kick(display, picture)
+        display = replace(display, touchdown=None, field_goal=None, wind=None)
         bar = self._last = self._find_picture(display, self._find_width(picture))
+        width = bar.shape[1]
+        bar, out = kick.paint(bar, display, time.monotonic())
         if self.edge != ON:
             bar = self._lay(bar)
-        height, width = bar.shape[:2]
-        area = self._find_place(width, height, window, picture, cut_at)
-        left, room = area.left, area.width
+        area = self._find_place(width, len(bar), window, picture, cut_at)
+        left = area.left - out
         if self._beside is not None:
             beside, is_left = self._beside
+            missing = len(bar) - len(beside)
+            beside = np.pad(beside, ((missing, 0), (0, 0), (0, 0)))
             bar = np.hstack([beside, bar] if is_left else [bar, beside])
             left -= beside.shape[1] if is_left else 0
-            # What is cut off ends at the same place.
-            room += beside.shape[1] if is_left or room >= width else 0
+        room = bar.shape[1]
+        if cut_at is not None:
+            end = round(window.left + picture.left + cut_at * picture.scale)
+            room = min(room, end - left)
         # The same picture as long as nothing is cut off, which the sheet then knows
         # at a glance.
         shown = bar if room >= bar.shape[1] else bar[:, : max(room, 0)]
         self.visible = True
         self.sheet.draw(SCORE, shown, left, area.top, opacity)
+
+    @property
+    def _shows_kick(self) -> bool:
+        return self._kick is not None and self._kick.is_there
+
+    def _find_kick(self, display: Display, picture: Picture) -> KickShow:
+        """Return the field goal tab and the wind, as they are now.
+
+        As a new down, they only come in on a bar that was there.
+        """
+        kick, last, width = self._kick, self._last, self._find_width(picture)
+        was_there = self.visible and last is not None and last.shape[1] == width
+        if kick is None or not was_there:
+            middle = self.middle[0]
+            nearer = min(middle, GAME_WIDTH - middle) * picture.scale
+            free = nearer - width / 2
+            kick = self._kick = KickShow(self.bar, width, self.art, free)
+        # A flag that is still going away is in the way of what comes next.
+        now, flag = time.monotonic(), self._show
+        flag_leaves = was_there and flag is not None and not flag.is_over(now)
+        kick.take(display, now, settled=not was_there, flag_leaves=flag_leaves)
+        return kick
 
     def _find_graphic(self, display: Display, width: int) -> TouchdownShow | None:
         """Return the touchdown's graphic that runs now, None if there is none.
@@ -356,7 +391,7 @@ class BarOverlay:
             # The bar below it is the new one, so nothing is animated there but the
             # points, which are still the old ones.
             self._drawn = self._new or self._drawn
-            self._run = self._show = None
+            self._run = self._show = self._kick = None
             if graphic.graphic.has_points:
                 self._wanted = display
             self._end_graphic()
@@ -412,7 +447,14 @@ class BarOverlay:
 
         Until the first one is drawn it is the bar of before, which is what shows then.
         """
-        wanted = replace(display, touchdown=None, flag=False, penalty=None)
+        wanted = replace(
+            display,
+            touchdown=None,
+            flag=False,
+            penalty=None,
+            field_goal=None,
+            wind=None,
+        )
         if self._coming is not None and self._coming.done():
             # Out of its place first: one that failed must not fail again and again.
             coming, self._coming = self._coming, None
@@ -447,7 +489,7 @@ class BarOverlay:
         drawn."""
         if not self.visible:
             return False
-        show = self._show
+        show, kick = self._show, self._kick
         # A last picture comes after the end, with all of it and the newest clocks.
         return (
             self._run is not None
@@ -455,6 +497,7 @@ class BarOverlay:
             or self._new_score is not None
             or self._moved
             or (show is not None and show.is_moving(time.monotonic()))
+            or (kick is not None and kick.has_moved)
         )
 
     def _find_picture(self, display: Display, width: int) -> np.ndarray:

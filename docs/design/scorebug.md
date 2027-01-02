@@ -28,12 +28,13 @@ What to do for a new season and for a new color:
 10. [A flag and the penalty](#a-flag-and-the-penalty)
 11. [A touchdown](#a-touchdown)
 12. [A new score](#a-new-score)
-13. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
-14. [Layout](#layout)
-15. [Boundaries](#boundaries)
-16. [Tests](#tests)
-17. [What it costs](#what-it-costs)
-18. [Limits](#limits)
+13. [A field goal and the wind](#a-field-goal-and-the-wind)
+14. [What it says and what can go wrong](#what-it-says-and-what-can-go-wrong)
+15. [Layout](#layout)
+16. [Boundaries](#boundaries)
+17. [Tests](#tests)
+18. [What it costs](#what-it-costs)
+19. [Limits](#limits)
 
 ## What is supported
 
@@ -1307,6 +1308,51 @@ Each network has a file of its own in `new_score/`. `show.py` tells when a score
 `parts.py` has what a network gets to paint it: the bar without the team's points, and any text in
 their look.
 
+## A field goal and the wind
+
+Before a field goal every bar shows a tab with the distance, as its own network does. CBS, FOX
+and NBC show the wind as well:
+
+| Bar | The distance | The wind |
+| :--- | :--- | :--- |
+| CBS | `46-YD ATTEMPT` rises above the team that kicks, and its letters blink on | A strip on top of the bar, `WIND: SW 12 MPH` in its middle |
+| FOX | `46 YD ATTEMPT` slides out of the down's box, over the clock | A dark tab in the down's place, `WINDS: SW 12 MPH` |
+| NBC | The bar grows longer on that team's side, `46-YD ATT` | A dome above the clock, `WIND SPEED: 12 MPH` |
+| Prime | `46-YARD FG ATT` slides out from behind the team's logo | None |
+| ESPN | `46-YARD ATTEMPT` grows out of the bar in white and turns black | None |
+| Netflix | `46 YD ATTEMPT` grows out of the bar beside the team, with the kicker if he is known | None |
+| World feed | `46-YD FG ATT` rises from behind the bar, above the team | None |
+
+**How a caller sets it.** It passes what it knows, as long as it is to be up:
+
+```python
+Display(..., field_goal=FieldGoal(by_away=True, yards=46))
+Display(..., field_goal=FieldGoal(True, 46, "Jake", "Bates"), wind=Wind(12, "SW"))
+```
+
+- **Both come and go by themselves,** with their network's motion, as soon as they are passed or not
+  passed any more. One that is over before it has come in comes in first.
+- **The tab and the wind need the same place on CBS and FOX.** Passed together, the wind comes
+  first, stays for 4 seconds, and the tab follows. The wind does not come back after it. On NBC
+  both are up at once.
+- **Without a distance there is no tab,** but for FOX's, which then says FIELD GOAL ATTEMPT.
+- **The four others never show the wind,** whatever is passed: none of them did in about 300 field
+  goals, their windiest games included.
+- **On TV only NBC shows the wind on a kick,** CBS and FOX between plays. NBC's was seen in the
+  Super Bowl of February 2026, on the same bar.
+- **A flag takes the place of both,** and they come back once it is gone. Nobody writes that a kick was good or not: the tab goes,
+  and [the points change](#a-new-score).
+- **On a bar that was away** the tab is just there, without the animation, and so is the wind if
+  nothing else needs its place.
+- **Beside the bar there is less room than on TV,** as ours is larger in the picture. So the tabs of
+  NBC, Prime and Netflix are a little narrower. Where a large bar leaves too little room, they stand
+  above the bar instead, over the team that kicks. No network does that.
+- **Nothing passes either of them yet:** telling from the picture that a field goal comes is still
+  to come.
+
+They were measured picture by picture, as the flags were. Each network has a file of its own in
+`kick/`. `show.py` knows what is up and since when, and `parts.py` has what they share.
+
 ## What it says and what can go wrong
 
 The scorebug has a log of its own, `athc-scorebug.log`, beside `athc.log`, as
@@ -1446,6 +1492,7 @@ src/athc/scorebug/
 ├── sheet.py  bar_overlay.py  overlay.py  notice.py  letters.py  picture.py   # drawing
 ├── penalty/         # each network's flag and penalty, one file for each
 ├── touchdown/       # each network's touchdown, one file for each
+├── kick/            # each network's field goal tab and wind, one file for each
 ├── sources.py  windows.py  window_events.py # the windows of the desktop
 ├── video/           # reading the picture of a window
 │   ├── mishaps.py  video_time.py
@@ -1491,6 +1538,9 @@ tools/scorebug/            # the tools that draw docs/images/scorebug
 | `touchdown/show.py` | Since when a touchdown's graphic runs, where it is, and which network has one |
 | `touchdown/parts.py` | What the networks' touchdown graphics are painted with, and on |
 | `touchdown/cbs.py` and the others | How that network shows a touchdown |
+| `kick/show.py` | What of a field goal and the wind is up, and since when |
+| `kick/parts.py` | What the networks' field goal tabs are painted with, and on |
+| `kick/cbs.py` and the others | How that network shows the distance, and the wind if it does |
 | `new_score/show.py` | When a score is new, and how far it is |
 | `new_score/parts.py` | What the networks' new scores are painted with |
 | `new_score/cbs.py` and the others | How that network changes the points |

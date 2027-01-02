@@ -169,6 +169,22 @@ Three boxes cut from other videos are in `data/penalties`. The last three rows a
 | After a time-out | a second scoreboard whose down, or whose ball, is not clear; the same after a play and after a penalty | the one from before; no down | `test_a_scoreboard_after_a_time_out_keeps_the_down_if_its_own_is_not_clear`, `test_a_scoreboard_whose_ball_is_not_clear_keeps_the_team`, `test_a_down_from_before_a_play_or_a_penalty_is_not_kept` `[P]` | ☑ |
 | Hidden at the snap | a play, then results | back with the new down | `test_hidden_at_the_snap_it_is_back_with_the_new_down` | ☑ |
 
+## kick — the distance of a field goal, and the wind
+
+The shared part is in `test_kick.py`, with a plain tab in ESPN's place, and each network has a file of its own, such as `test_kick_cbs.py`.
+
+| Case | Input | Expected | Test | Status |
+|---|---|---|---|---|
+| From start to end | a field goal that is passed, then not any more | it comes, rests as one picture, goes, and leaves the bar as it was | `test_the_tab_comes_stays_and_goes` | ☑ |
+| Over too soon | gone before it has come in | it comes in first | `test_one_that_is_over_too_soon_comes_in_first` | ☑ |
+| No animation | a bar that was away | it is just there | `test_it_is_just_there_on_a_bar_that_was_away` | ☑ |
+| Where it is | room above and beside the bar; the usual and the largest size; a cut-off column in a bar and beside a small one | the bar does not move; nothing beside the picture; cut off at the same place; the area has it too | `test_the_bar_stays_where_it_was`, `test_nothing_is_beside_the_picture` `[P]`, `test_it_is_cut_off_at_the_same_place_as_the_bar` `[P]`, `test_the_area_has_what_is_above_the_bar` `[P]` | ☑ |
+| What is not shown | a flag; no distance; a network without wind | nothing of it | `test_a_flag_takes_its_place`, `test_without_a_distance_there_is_no_tab`, `test_a_network_without_wind_never_shows_it` | ☑ |
+| Both at once | one place for both; the wind while the tab goes; room for both | the wind for its time, painted once, then the tab; the wind after the tab; both together | `test_the_tab_waits_for_the_wind_in_its_place`, `test_a_wind_at_rest_is_not_painted_again_while_the_tab_waits`, `test_the_wind_waits_for_a_tab_that_goes`, `test_both_are_there_at_once_where_there_is_room` | ☑ |
+| With a flag or a touchdown | a flag that comes, where it needs the same place, and that goes; a touchdown | gone, at once there; back once the flag is gone; not back after the graphic | `test_it_is_gone_at_once_where_a_flag_needs_its_place`, `test_it_waits_until_a_flag_is_gone`, `test_it_does_not_come_back_after_a_touchdown` | ☑ |
+| With new points | every network, more points while the tab goes | the tab is still there at first, and the plain new bar at the end | `test_new_points_come_while_the_tab_goes` `[P]` | ☑ |
+| Each network's own | both teams, several widths | the bar as it was before and after, the tab at the right team in its color | `test_kick_cbs.py`, `test_kick_espn.py`, `test_kick_fox.py`, `test_kick_nbc.py`, `test_kick_netflix.py`, `test_kick_prime.py`, `test_kick_world.py` | ☑ |
+
 ## new_score — the points after a score
 
 The shared part is in `test_new_score.py`, and each network has a file of its own, such as `test_new_score_cbs.py`.
