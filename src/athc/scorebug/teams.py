@@ -510,6 +510,9 @@ CBS_ALTERNATES: dict[str, Color] = {
     "steelers": CBS_WHITE,
     "texans": (194, 7, 23),
 }
+# The teams that CBS has in their second color, the darker one, at home: in all of their
+# home games of 2026, and the other one in nearly all of the others.
+CBS_DARK_AT_HOME = frozenset({"bengals", "browns"})
 UNKNOWN_COLOR = (70, 74, 80)
 
 # Every city an NFL team has had since the early 1990s, spelled as the game does, with

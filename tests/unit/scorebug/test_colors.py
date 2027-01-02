@@ -14,6 +14,7 @@ from athc.scorebug.display import Display, Penalty
 from athc.scorebug.penalty.show import Show
 from athc.scorebug.teams import (
     CBS_ALTERNATES,
+    CBS_DARK_AT_HOME,
     CBS_WHITE,
     CITIES,
     NBC_WHITES,
@@ -56,6 +57,7 @@ def test_every_network_has_a_color_for_every_team_of_today():
         assert not whites & set(colors_there)
         assert whites | set(colors_there) == set(NFL_MODERN_COLORS)
     assert set(CBS_ALTERNATES) <= set(NFL_MODERN_COLORS)
+    assert set(CBS_ALTERNATES) >= CBS_DARK_AT_HOME
 
 
 @pytest.mark.parametrize("plate", ["fox", "nbc"])
@@ -94,7 +96,7 @@ def test_cbs_keeps_two_colors_of_which_one_is_much_lighter(away, home):
         # The visitors change, to CBS's own second color for them.
         ("ravens", "cowboys", CBS_WHITE, None),
         # They have none, so the home team does.
-        ("falcons", "browns", None, CBS_ALTERNATES["browns"]),
+        ("falcons", "broncos", None, CBS_ALTERNATES["broncos"]),
         # Neither has one: the visitors get their official one.
         ("packers", "eagles", NFL_MODERN_COLORS["packers"].alternate, None),
         # That of the visitors is too alike as well, and the home team has none.
@@ -105,6 +107,35 @@ def test_cbs_changes_one_of_two_colors_that_are_too_alike(away, home, own, their
     here, there = paint("cbs", away, home)
     assert here.color == (own or NETWORK_COLORS["cbs"][away])
     assert there.color == (theirs or NETWORK_COLORS["cbs"][home])
+
+
+@pytest.mark.parametrize("name", ["bengals", "browns"])
+def test_cbs_has_two_teams_in_their_dark_color_at_home(name):
+    usual, dark = NETWORK_COLORS["cbs"][name], CBS_ALTERNATES[name]
+    assert paint("cbs", "titans", name)[1].color == dark
+    assert paint("cbs", name, "titans")[0].color == usual
+    # Only on CBS, and only with the modern logos.
+    assert paint("fox", "titans", name)[1].color == NETWORK_COLORS["fox"][name]
+    assert paint("cbs", "titans", name, "helmet")[1] == Paint(team(name).pnfl.primary)
+
+
+@pytest.mark.parametrize(
+    ("away", "home", "own", "theirs"),
+    [
+        # The visitors change, as in every other game.
+        ("raiders", "bengals", CBS_WHITE, CBS_ALTERNATES["bengals"]),
+        # They have no other color that works, so the home team has its usual one.
+        (
+            "packers",
+            "browns",
+            NETWORK_COLORS["cbs"]["packers"],
+            NETWORK_COLORS["cbs"]["browns"],
+        ),
+    ],
+)
+def test_a_dark_home_team_on_cbs_is_told_apart_too(away, home, own, theirs):
+    here, there = paint("cbs", away, home)
+    assert (here.color, there.color) == (own, theirs)
 
 
 def test_no_two_teams_are_too_alike_on_cbs():

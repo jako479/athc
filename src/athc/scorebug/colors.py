@@ -7,6 +7,7 @@ import numpy as np
 
 from athc.scorebug.teams import (
     CBS_ALTERNATES,
+    CBS_DARK_AT_HOME,
     CBS_WHITE,
     ESPN_BOXES,
     NBC_GLOWS,
@@ -94,13 +95,13 @@ def pick_art(team: Team, art: str) -> str:
 def paint_teams(plate: str, away: Team, home: Team, art: str) -> tuple[Paint, Paint]:
     """Return how the visitors and the home team are painted on this network's bar.
 
-    With the modern logos each network has its own colors. CBS then changes one of the
-    two if they are too alike.
+    With the modern logos each network has its own colors. CBS then has some home teams
+    in their dark color, and changes one of the two if they are too alike.
     """
     paints = _paint_team(plate, away, art), _paint_team(plate, home, art)
     if plate != "cbs" or art != "modern":
         return paints
-    return _tell_apart(away, home, *paints)
+    return _paint_on_cbs(away, home, *paints)
 
 
 def _paint_team(plate: str, team: Team, art: str) -> Paint:
@@ -171,23 +172,28 @@ def _paint(plate: str, color: Color) -> Paint:
     return Paint(color, ink, is_white=color == CBS_WHITE)
 
 
-def _tell_apart(
+def _paint_on_cbs(
     away: Team, home: Team, here: Paint, there: Paint
 ) -> tuple[Paint, Paint]:
-    """Return the two with one in its alternate, if they are too alike on CBS.
+    """Return the two as CBS has them, with one in its alternate if they are too alike.
 
     CBS mostly changes the visitors. So they come first, then the home team, and only
     then the official second color of a team that CBS never changed.
     """
+    alternate = _find_alternate(home)
+    if alternate is not None and home.name in CBS_DARK_AT_HOME:
+        # The two change places: now its usual color is the one to change to.
+        alternate, there = there.color, _paint("cbs", alternate)
     if not are_alike(here.color, there.color):
         return here, there
-    for find in (_find_alternate, _find_backup):
-        other = find(away)
-        if other is not None and not are_alike(other, there.color):
-            return _paint("cbs", other), there
-        other = find(home)
-        if other is not None and not are_alike(here.color, other):
-            return here, _paint("cbs", other)
+    for own, theirs in (
+        (_find_alternate(away), alternate),
+        (_find_backup(away), _find_backup(home)),
+    ):
+        if own is not None and not are_alike(own, there.color):
+            return _paint("cbs", own), there
+        if theirs is not None and not are_alike(here.color, theirs):
+            return here, _paint("cbs", theirs)
     return here, there
 
 

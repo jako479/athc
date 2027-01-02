@@ -53,6 +53,7 @@ Every list below is on it.
 | --- | --- |
 | `NETWORK_COLORS` | Each network's color for each team |
 | `CBS_ALTERNATES` | CBS's second color for a team, for when the two teams are too alike |
+| `CBS_DARK_AT_HOME` | The teams that have that second color at home: the Bengals and the Browns |
 | `NBC_WHITES` | The four teams that NBC has in white, with the color of their texts |
 | `NBC_GLOWS` | What a team's color turns into at the foot of NBC's bar, if not a brighter one |
 | `PRIME_PANELS` | What Prime has behind a team's logo, if not the team's color |
@@ -68,6 +69,11 @@ What the scorebug does with them is in [its design](scorebug.md).
   color is the one it used most in its 90 games of weeks 1 to 16, and the alternate the next
   one. Of two used as often, the one more like the team's official color comes first. A team
   that had only one color has its official second color as a backup.
+- **Dark at home on CBS:** the Bengals were black in all three of their home games, and the
+  Browns brown in both of theirs. Away they were orange in ten of twelve. The Raiders and
+  the Texans were mostly dark at home too, but that is their usual color already. Of the
+  other teams whose second color is the darker one, none had it in all of its home games,
+  and the Bears had no home game on CBS.
 - **White on CBS** is one light gray for every team, with the down and distance in black.
   The same goes for a gold or silver backup.
 - **White on NBC:** the Bengals, Cowboys, Patriots and Rams were white in every game seen.

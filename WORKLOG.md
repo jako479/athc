@@ -4,6 +4,11 @@ History of what changed and why: one entry per session or piece of work, at a
 high level — what was worked on and the reasoning, not the resulting state.
 Where things stand now: [STATUS.md](STATUS.md).
 
+- 2027-01-02 — **scorebug**: on CBS the Bengals are now black at home and the
+  Browns brown, and both orange away, as in all five of their home games. The
+  Bengals had been orange everywhere, as CBS had them in each color three
+  times. It is a list of two teams and not a rule for all, as CBS did not do
+  it with the others. Every pairing of two teams was tried: none is too alike.
 - 2027-01-01 — **scorebug, autocontinue**: both printed lines that are only for
   finding faults later, as nothing could reach the log without the console.
   Now a tool can write a line to the log alone, straight with Python's logger,

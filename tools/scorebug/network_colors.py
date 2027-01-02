@@ -488,7 +488,7 @@ KEY = (
     ("Color", "the network's own of 2026 for the team, from its real score bug without throwback games. Texts are in the network's white where no column says otherwise"),
     ("Guess", "no normal game seen there through week 16: worked out from the official color and the other networks"),
     ("Same", "the color itself"),
-    ("CBS", "the color it used most, and the second one, for when the two teams are too alike; each with its number of games. White is one light gray for all"),
+    ("CBS", "the color it used most, and the second one, for when the two teams are too alike, and for the Bengals and the Browns at home; each with its number of games. White is one light gray for all"),
     ("Backup", "CBS showed the team in one color only, so its second color is the team's official one"),
     ("NBC", "a dark color gets much brighter toward the foot of the bar, a light one hardly changes. The texts are a white with some of the foot's color, least in the name, then in the points, the down and the record"),
     ("White", "the name, the record and the down are dark on NBC's white, which turns into the color at its edge here beside the score, where the points stay white"),
@@ -698,7 +698,7 @@ def draw_cbs_games(found: dict[tuple[str, str], list[Found]]) -> Image.Image:
         (
             "90 games, weeks 1 to 16. The color used most comes first. TB: throwback uniform, not counted.",
             "Measured on the real score bug where the tools have it, and else worked out from YouTube's small previews.",
-            "Ours: the color it usually has, and the second one it changes to if the two teams are too alike.",
+            "Ours: the color it usually has, and the second one it changes to if the two teams are too alike. The Bengals and the Browns have that at home.",
         )
     ):
         draw.text((20, 58 + 22 * row), words, font=font(15), fill=NOTE)

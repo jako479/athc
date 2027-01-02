@@ -600,6 +600,8 @@ The steps below are the same for each of them.
      each other and about as light. The visitors get CBS's second color for them, if it has
      one and it is different enough; else the home team does. Where neither works, a team
      that CBS only ever had in one color gets its official second color.
+   - **CBS's Bengals and Browns** are in their dark color at home, black and brown, and in
+     orange away. At home, orange is the color they change to.
    - **CBS's white** is one light gray for every team. The down is black on it, and on a gold
      or silver, and so is the player of a penalty. The score stays white.
    - **NBC has four teams in white:** the Bengals, Cowboys, Patriots and Rams. The name, the

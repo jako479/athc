@@ -90,7 +90,7 @@ out = Image.new("RGB", (len(KINDS) * (FW + 18) + 18, HEAD + 17 * ROW + 6), (24, 
 g = ImageDraw.Draw(out)
 g.text((18, 8), TITLE, font=f(38), fill="white")
 if NET == "cbs":
-    note = "The second color is for when the two teams are too alike: then one of them changes to it"
+    note = "The second color is for when the two teams are too alike: then one of them changes to it. The Bengals and the Browns have it at home"
     g.text((110, 22), note, font=f(20), fill=(160, 170, 185))
 for c, (art, title, paint) in enumerate(KINDS):
     bars.paint_teams = paint

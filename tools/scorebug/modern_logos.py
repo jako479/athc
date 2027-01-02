@@ -20,7 +20,7 @@ from network_documents import CITIES, STYLES, TITLES, records
 from athc.scorebug.bars import BARS, _open, bar_rows, draw_bar, paint_sides
 from athc.scorebug.display import Display
 from athc.scorebug.logos import LOGOS
-from athc.scorebug.teams import NETWORK_COLORS, Color
+from athc.scorebug.teams import CBS_ALTERNATES, CBS_DARK_AT_HOME, NETWORK_COLORS, Color
 
 NETS, OVERTIME, NO_DOWN, OUT = map(Path, sys.argv[1:5])
 # The picture that shows each team's logo best, on the left and on the right, or "-" where
@@ -237,7 +237,7 @@ def ours(net: str, side: str, team: str, record: str, theirs: Image.Image | None
     """Ours with this team on this side, and on CBS in the color most like theirs.
 
     Ours changes one of two teams on CBS that are too alike, so there a team has one of two
-    colors, by the other team. Without one of theirs it is the usual one.
+    colors, by the other team. Without one of theirs it is the usual one, or that at home.
     """
     if net != "cbs":
         return ours_against("Bears" if team != "bears" else "Lions", net, side, team, record)[0]
@@ -248,7 +248,8 @@ def ours(net: str, side: str, team: str, record: str, theirs: Image.Image | None
             if cell is not None:
                 drawn[color] = cell
     if theirs is None:
-        return drawn[NETWORK_COLORS["cbs"][team]]
+        dark = side == "right" and team in CBS_DARK_AT_HOME
+        return drawn[CBS_ALTERNATES[team] if dark else NETWORK_COLORS["cbs"][team]]
 
     def differs(cell: Image.Image) -> float:
         # At the top beside the logo, where there is only the team's color.

@@ -52,7 +52,8 @@ athc standings                  DONE
 - Team colors (2027-01-01): with the modern logos each network's bar has that
   network's own colors, measured on its real score bug of 2026, with its
   white teams on CBS and NBC. On CBS one of two teams that are too alike
-  changes its color: the rule was tried on the 82 games of CBS without a
+  changes its color, and the Bengals and the Browns are in their dark color
+  at home: the rule was tried on the 82 games of CBS without a
   throwback, and the cutoffs fit those. What was not seen on a network is a
   guess, marked in `teams.py` and on the sheet `colors/network-colors.png`.
 - Flags and penalties (2027-01-01): every network's bar shows a flag its own
